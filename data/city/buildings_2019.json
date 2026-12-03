@@ -1,0 +1,32 @@
+{
+	"note": "Google Open Buildings 2.5D Temporal for the play area (tools/city/open_buildings.py). buildings_2019.tif: band 1 presence in percent, band 2 height in decimeters (the highest cell), band 3 the change from 2019 to 2023 (1 new, 2 gone). The model detail is about 4 m: use it for the height and the year of a footprint, not for its outline.",
+	"license": "Google Open Buildings 2.5D Temporal, v1. CC BY 4.0 or ODbL 1.0 (the choice of the user). https://sites.research.google/gr/open-buildings/temporal/",
+	"made": "2026-12-03",
+	"epsg": 32648,
+	"grid_m": 2.0,
+	"origin_utm": [
+		724420.0,
+		1152634.0
+	],
+	"size": [
+		4426,
+		6667
+	],
+	"years_read": [
+		2019,
+		2023
+	],
+	"model_date": "30 June of each year (the images of the whole year)",
+	"counts": {
+		"cells_built_2019": 2356786,
+		"built_area_2019_km2": 9.427,
+		"cells_new_after_2019": 245072,
+		"cells_gone_after_2019": 168172,
+		"height_m_2019": {
+			"p50": 7.0,
+			"p90": 13.1,
+			"p99": 46.8,
+			"max": 98.1
+		}
+	}
+}
