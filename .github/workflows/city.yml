@@ -35,14 +35,20 @@ jobs:
         run: pip install pyproj==3.8.0 shapely==2.2.0 numpy==2.5.4
 
       - name: Get the OSM data of 2019
+        id: osm
+        continue-on-error: true
         run: python tools/city/osm_2019.py
 
       - name: Get the index of the Commons photos and the Wikidata facts
+        id: commons
+        continue-on-error: true
         run: python tools/city/commons.py
 
       - name: Commit the city data
         run: |
-          git add data/city/osm_2019.json data/city/osm_changes.json data/city/commons_photos.json data/city/wikidata.json
+          for file in osm_2019.json osm_changes.json commons_photos.json wikidata.json; do
+            if [ -f "data/city/$file" ]; then git add "data/city/$file"; fi
+          done
           if git diff --cached --quiet; then
             echo "The city data did not change."
             exit 0
@@ -52,3 +58,9 @@ jobs:
           git -c user.name="Sơn Trần-Nguyễn" -c user.email=github@sntran.com -c commit.gpgsign=false \
             pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Fail when a tool failed
+        if: steps.osm.outcome == 'failure' || steps.commons.outcome == 'failure'
+        run: |
+          echo "OSM of 2019: ${{ steps.osm.outcome }}. Commons: ${{ steps.commons.outcome }}."
+          exit 1

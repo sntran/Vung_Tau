@@ -7,8 +7,10 @@ Usage:
 
 The game is set on 22 January 2019 (AGENTS.md, section 1). The OSM extract of
 tools/geo/fetch.py is of today. The ohsome API (HeiGIT, https://api.ohsome.org)
-gives the state of the OSM data at a past date from the full history. The
-workspace cannot reach it (2026-12-03); CI can.
+gives the state of the OSM data at a past date from the full history. When
+it does not answer, the tool asks the Overpass API with a date
+([date:"..."]), which also reads the history. The workspace cannot reach
+them (2026-12-03); CI can.
 
 It writes:
 
@@ -47,6 +49,7 @@ AREA = ROOT / "data" / "geo" / "area.json"
 WORLD = ROOT / "data" / "geo" / "build" / "world.json"
 OUT_DIR = ROOT / "data" / "city"
 API = "https://api.ohsome.org/v1/elements/geometry"
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 AGENT = "city-reference-data/1.0 (open data index)"
 ROAD_TAGS = ("highway", "name", "lanes", "width", "oneway", "surface", "sidewalk", "junction", "bridge", "service")
 BUILDING_TAGS = ("building", "name", "building:levels", "height", "amenity", "religion")
@@ -57,21 +60,74 @@ def log(text: str) -> None:
 
 
 def ask(date: str, filter_text: str, box: dict) -> list[dict]:
+    """The features of the filter on the date, as GeoJSON features with the tags and @osmId in the properties."""
+    try:
+        return ask_ohsome(date, filter_text, box)
+    except (OSError, ValueError, KeyError) as error:
+        log(f"ohsome: {error}; I ask Overpass")
+    return ask_overpass(date, filter_text, box)
+
+
+def ask_ohsome(date: str, filter_text: str, box: dict) -> list[dict]:
     body = urllib.parse.urlencode({
         "bboxes": f"{box['west']},{box['south']},{box['east']},{box['north']}",
         "time": date,
         "filter": filter_text,
         "properties": "tags,metadata",
     }).encode("utf-8")
-    for attempt in range(5):
+    last = None
+    for attempt in range(3):
         try:
             request = urllib.request.Request(API, data=body, headers={"User-Agent": AGENT})
             with urllib.request.urlopen(request, timeout=600) as response:
-                return json.loads(response.read().decode("utf-8"))["features"]
+                text = response.read().decode("utf-8")
+                status = response.status
+            try:
+                return json.loads(text)["features"]
+            except (ValueError, KeyError) as error:
+                last = ValueError(f"status {status}, {len(text)} bytes: {text[:200]!r} ({error})")
         except OSError as error:
-            log(f"attempt {attempt + 1}: {error}")
-            time.sleep(10 * (attempt + 1))
-    raise SystemExit(f"The ohsome API did not answer for {date} and {filter_text!r}.")
+            last = error
+        log(f"ohsome attempt {attempt + 1}: {last}")
+        time.sleep(10 * (attempt + 1))
+    raise OSError(f"the ohsome API did not answer for {date} and {filter_text!r}: {last}")
+
+
+def ask_overpass(date: str, filter_text: str, box: dict) -> list[dict]:
+    key = "highway" if filter_text.startswith("highway") else "building"
+    bbox = f"{box['south']},{box['west']},{box['north']},{box['east']}"
+    query = (f'[out:json][timeout:600][date:"{date}T00:00:00Z"];'
+             f'way["{key}"]({bbox});out meta geom;')
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    last = None
+    for attempt in range(6):
+        url = OVERPASS[attempt % len(OVERPASS)]
+        try:
+            request = urllib.request.Request(url, data=body, headers={"User-Agent": AGENT})
+            with urllib.request.urlopen(request, timeout=900) as response:
+                elements = json.loads(response.read().decode("utf-8"))["elements"]
+            break
+        except (OSError, ValueError, KeyError) as error:
+            last = error
+            log(f"overpass attempt {attempt + 1} ({url}): {error}")
+            time.sleep(30 * (attempt + 1))
+    else:
+        raise SystemExit(f"No answer from Overpass for {date} and {key}: {last}")
+    features = []
+    for element in elements:
+        coords = [[p["lon"], p["lat"]] for p in element.get("geometry", [])]
+        if len(coords) < 2:
+            continue
+        closed = len(coords) > 3 and coords[0] == coords[-1]
+        if key == "building" and not closed:
+            continue
+        geometry = {"type": "Polygon", "coordinates": [coords]} if key == "building" else \
+            {"type": "LineString", "coordinates": coords}
+        props = dict(element.get("tags", {}))
+        props["@osmId"] = f"way/{element['id']}"
+        props["@version"] = element.get("version")
+        features.append({"type": "Feature", "geometry": geometry, "properties": props})
+    return features
 
 
 def main() -> int:
@@ -127,7 +183,7 @@ def main() -> int:
                     result[kind]["gone"].append(item)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    note = "© OpenStreetMap contributors, ODbL 1.0. History from the ohsome API (HeiGIT)."
+    note = "© OpenStreetMap contributors, ODbL 1.0. History from the ohsome API (HeiGIT) or the Overpass API."
     (OUT_DIR / "osm_2019.json").write_text(json.dumps({
         "note": (f"The roads and the buildings of OpenStreetMap on {args.date} in the play area "
                  "(tools/city/osm_2019.py), in the game frame (x east, z south, m). " + note),
