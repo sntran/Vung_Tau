@@ -1,0 +1,54 @@
+name: City data
+
+# Gets the reference data of the town that the workspace cannot reach:
+# the OpenStreetMap data of 22 January 2019 from the ohsome API
+# (tools/city/osm_2019.py), and the index of the open photos of Wikimedia
+# Commons with the Wikidata facts of the known features
+# (tools/city/commons.py). It commits the files of data/city/ to the branch
+# that it runs on (by hand, or on a push that changes these tools). A push
+# with the workflow token does not start the test workflow.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tools/city/osm_2019.py", "tools/city/commons.py", ".github/workflows/city.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: city-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  city:
+    name: Get the city data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install the Python packages
+        run: pip install pyproj==3.8.0 shapely==2.2.0 numpy==2.5.4
+
+      - name: Get the OSM data of 2019
+        run: python tools/city/osm_2019.py
+
+      - name: Get the index of the Commons photos and the Wikidata facts
+        run: python tools/city/commons.py
+
+      - name: Commit the city data
+        run: |
+          git add data/city/osm_2019.json data/city/osm_changes.json data/city/commons_photos.json data/city/wikidata.json
+          if git diff --cached --quiet; then
+            echo "The city data did not change."
+            exit 0
+          fi
+          git -c user.name="Sơn Trần-Nguyễn" -c user.email=github@sntran.com -c commit.gpgsign=false \
+            commit -m "Update the OSM data of 2019 and the index of the Commons photos"
+          git -c user.name="Sơn Trần-Nguyễn" -c user.email=github@sntran.com -c commit.gpgsign=false \
+            pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
