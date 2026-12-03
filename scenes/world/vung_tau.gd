@@ -117,6 +117,8 @@ var _road_materials: Dictionary = {}
 ## The band of rocks around the Hòn Bà path (R8h): polygons in game X, Z.
 var band_polygons: Array[PackedVector2Array] = []
 var street_trees: StreetTrees
+## The poles, the wires, and the lamps of the old center (--look=data), or null.
+var street_poles: StreetPoles
 ## All trees in their three forms (plan 0020).
 var trees: TreeField
 ## The far form of the hill trees (D-0005-01).
@@ -288,6 +290,14 @@ func setup(folder := GeoData.ROOT) -> bool:
 			data_lots.queue_free()
 			data_lots = null
 		StartProfile.mark("setup(): the houses of the data")
+	if data_lots:
+		street_poles = StreetPoles.new()
+		street_poles.name = "StreetPoles"
+		add_child(street_poles)
+		if not street_poles.setup(self):
+			street_poles.queue_free()
+			street_poles = null
+		StartProfile.mark("setup(): the poles and the wires of the streets")
 	street_trees = StreetTrees.new()
 	if data_lots:
 		street_trees.skip = data_lots.has_lot_at
