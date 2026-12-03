@@ -29,6 +29,14 @@ var _parts: Dictionary = {}
 var meshes_in := 0
 
 
+## Frees the copies of the shaders and of the materials. Call it when the
+## world goes: a copy that stays to the exit of the game is a leak of the
+## renderer (its textures and shaders).
+static func clear_cache() -> void:
+	_shaders = {}
+	_materials = {}
+
+
 ## Takes the meshes of a built house (its "meshes": material key ->
 ## MeshInstance3D) into the merge, and frees them at once. The house is a child of the
 ## parent of the merge (its transform is in that space).

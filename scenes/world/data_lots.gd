@@ -81,6 +81,18 @@ var _wait := 0.0
 var _first := true
 
 
+func _exit_tree() -> void:
+	# The houses of a side that the build did not add yet are not in the tree.
+	# Free them, or they keep their materials after the game stops.
+	if not _job.is_empty():
+		var row: Array[TubeHouse] = _job.row
+		for i in range(_job.next, row.size()):
+			row[i].free()
+		_job = {}
+	HouseMerge.clear_cache()
+	HouseMaterials.clear_cache()
+
+
 ## True when the argument --look=data asks for the houses of the data.
 static func wanted() -> bool:
 	return GameState.arg_value("look") == "data"
