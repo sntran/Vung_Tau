@@ -99,32 +99,50 @@ func commit(parent: Node3D, prefix := "Merged") -> Array[MeshInstance3D]:
 	var result: Array[MeshInstance3D] = []
 	for key: String in _parts:
 		for chunk: int in _parts[key]:
-			var part: Dictionary = _parts[key][chunk]
-			var arrays := []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = part.vertex
-			arrays[Mesh.ARRAY_NORMAL] = part.normal
-			arrays[Mesh.ARRAY_COLOR] = part.color
-			arrays[Mesh.ARRAY_TEX_UV] = part.uv
-			arrays[Mesh.ARRAY_INDEX] = part.index
-			var flags := 0
-			var material: Material = part.material
-			if part.uses_values:
-				arrays[Mesh.ARRAY_TEX_UV2] = part.uv2
-				for c in 4:
-					arrays[Mesh.ARRAY_CUSTOM0 + c] = part.custom[c]
-					flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
-				material = merged_material(key, part.material)
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-			var instance := MeshInstance3D.new()
-			instance.name = "%s_%s_%d" % [prefix, key, chunk]
-			instance.mesh = mesh
-			instance.material_override = material
-			parent.add_child(instance)
-			result.append(instance)
+			result.append(_commit_part(parent, prefix, key, chunk))
 	_parts = {}
 	return result
+
+
+## As commit(), but one mesh in each call, so that a build can go in small
+## steps over frames: returns the new mesh, or null when all are made (then the
+## merge is empty).
+func commit_next(parent: Node3D, prefix := "Merged") -> MeshInstance3D:
+	for key: String in _parts:
+		for chunk: int in _parts[key]:
+			var instance := _commit_part(parent, prefix, key, chunk)
+			_parts[key].erase(chunk)
+			if (_parts[key] as Dictionary).is_empty():
+				_parts.erase(key)
+			return instance
+	return null
+
+
+func _commit_part(parent: Node3D, prefix: String, key: String, chunk: int) -> MeshInstance3D:
+	var part: Dictionary = _parts[key][chunk]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = part.vertex
+	arrays[Mesh.ARRAY_NORMAL] = part.normal
+	arrays[Mesh.ARRAY_COLOR] = part.color
+	arrays[Mesh.ARRAY_TEX_UV] = part.uv
+	arrays[Mesh.ARRAY_INDEX] = part.index
+	var flags := 0
+	var material: Material = part.material
+	if part.uses_values:
+		arrays[Mesh.ARRAY_TEX_UV2] = part.uv2
+		for c in 4:
+			arrays[Mesh.ARRAY_CUSTOM0 + c] = part.custom[c]
+			flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+		material = merged_material(key, part.material)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	var instance := MeshInstance3D.new()
+	instance.name = "%s_%s_%d" % [prefix, key, chunk]
+	instance.mesh = mesh
+	instance.material_override = material
+	parent.add_child(instance)
+	return instance
 
 
 ## The instance uniforms of the shader of a material, in order:

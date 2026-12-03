@@ -278,7 +278,19 @@ func setup(folder := GeoData.ROOT) -> bool:
 	trees.setup(TreeLibrary.shared())
 	_read_hill_settings()
 	StartProfile.mark("setup(): the tree field")
+	# The lots of the data (--look=data) come before the street trees: no tree
+	# stands in a house.
+	if DataLots.wanted():
+		data_lots = DataLots.new()
+		data_lots.name = "DataLots"
+		add_child(data_lots)
+		if not data_lots.setup(self):
+			data_lots.queue_free()
+			data_lots = null
+		StartProfile.mark("setup(): the houses of the data")
 	street_trees = StreetTrees.new()
+	if data_lots:
+		street_trees.skip = data_lots.has_lot_at
 	street_trees.setup(data.root.path_join("trees.json"), trees)
 	StartProfile.mark("setup(): the street trees")
 	sea_objects = SeaObjects.new()
@@ -323,14 +335,6 @@ func setup(folder := GeoData.ROOT) -> bool:
 		houses.queue_free()
 		houses = null
 	StartProfile.mark("setup(): the street houses")
-	if DataLots.wanted():
-		data_lots = DataLots.new()
-		data_lots.name = "DataLots"
-		add_child(data_lots)
-		if not data_lots.setup(self):
-			data_lots.queue_free()
-			data_lots = null
-		StartProfile.mark("setup(): the houses of the data")
 	town = TownField.new()
 	town.name = "Town"
 	add_child(town)

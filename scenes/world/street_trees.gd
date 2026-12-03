@@ -6,6 +6,11 @@ extends RefCounted
 
 ## type -> number of trees.
 var counts: Dictionary = {}
+## A function (x, z) -> bool: true leaves out the tree there (the lots of
+## DataLots). Not set: all the trees.
+var skip := Callable()
+## The number of the trees that skip left out.
+var skipped := 0
 
 
 ## The turn of a tree that leans (plan 0026, R9): "tilt" degrees from the
@@ -28,6 +33,9 @@ func setup(path: String, field: TreeField) -> bool:
 		rng.seed = hash(type)
 		var transforms: Array[Transform3D] = []
 		for p: Array in types[type]:
+			if skip.is_valid() and skip.call(float(p[0]), float(p[2])):
+				skipped += 1
+				continue
 			var size := rng.randf_range(0.85, 1.15)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 			if p.size() >= 5:

@@ -540,6 +540,66 @@
 			},
 			"source_hash": "6119b8905f2bdfdae70190a8d15442993626e006c4dfb44dd0bf53ef3cabb787"
 		},
+		"rain_tree": {
+			"generator": "flame",
+			"variants": [
+				{
+					"file": "rain_tree_1.glb",
+					"near_triangles": 29088,
+					"mid_triangles": 272,
+					"cards": 84,
+					"height": 12.03,
+					"radius": 9.35,
+					"impostor_size": 19.271,
+					"sha256": "902736c3a829375150d7f0bdbdbe2f26d81c1a121024782334cb2220eb1db143"
+				},
+				{
+					"file": "rain_tree_2.glb",
+					"near_triangles": 29088,
+					"mid_triangles": 272,
+					"cards": 84,
+					"height": 10.19,
+					"radius": 8.2,
+					"impostor_size": 16.887,
+					"sha256": "9b278af0c7d7a07149b195eed324f269a9f44166bd8ffdb926ebce140b23537b"
+				},
+				{
+					"file": "rain_tree_3.glb",
+					"near_triangles": 29088,
+					"mid_triangles": 272,
+					"cards": 84,
+					"height": 10.8,
+					"radius": 9.41,
+					"impostor_size": 19.394,
+					"sha256": "f2bcfdb3a214037276dc567040110f5782faee2a8764dfca4488cd09bfec1448"
+				}
+			],
+			"templates": 3,
+			"cards": {
+				"file": "rain_tree_cards.png",
+				"cells": 3,
+				"mean": [
+					0.9997,
+					0.5016,
+					0.5
+				],
+				"sha256": "7107b7d054b9bc238e54839b94ae14e1edc33e04b67200abcc7074e62d9f2909"
+			},
+			"impostor": {
+				"file": "rain_tree_impostor.png",
+				"normal": "rain_tree_impostor_normal.png",
+				"views": 8,
+				"rows": 3,
+				"mean": [
+					0.8689,
+					0.1927,
+					0.1916
+				],
+				"sha256": "2b7463cd1db5ba923321a3caca846717c14f805644756ffc060a2ac22efa273b",
+				"normal_sha256": "3aa74349bbc2ebd9e2ab6e302b7f42efbf1bb5a5f7d49dcd9b6784a8483f7b44"
+			},
+			"source_hash": "cb37aba458cce4b68c5e3d348154e2a036b291f23e32c9d962d2a64b552f0a2e"
+		},
 		"hill_a": {
 			"generator": "broadleaf",
 			"variants": [

@@ -48,6 +48,7 @@ import hashlib
 import json
 import math
 import sys
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -62,21 +63,24 @@ ROOT = Path(__file__).resolve().parents[2]
 CITY = ROOT / "data" / "city"
 BUILD = ROOT / "data" / "geo" / "build"
 
-# The streets of the test: the OSM ways of the street (in order), and the
-# part of the line that has lots: from start_m, length_m long (m).
+# The streets of the old center of the town (around Lê Lợi and Ba Cu), in the
+# order of the build: at a corner, the lot goes to the street that comes first.
+# The tool takes all the roads of each name in AREA, cuts them into pieces of
+# PIECE_M, and makes the lots of each piece. A side of a piece with built
+# fronts on less than BUILT_SHARE of its length (a park, a school, a wall) has
+# no lots and no sidewalk.
 STREETS = [
-    {
-        "id": "le_loi",
-        "name": "Lê Lợi",
-        "about": "Lê Lợi north of Bùng binh Lam Sơn: the part with a row of houses on each side. The first 300 m "
-                 "from Bùng binh Lam Sơn and the part near Bãi Trước have few houses on the front (big buildings back "
-                 "from the street, trees, and a park).",
-        "ways": [199669382],
-        "from_end": False,
-        "start_m": 200.0,
-        "length_m": 300.0,
-    },
+    "Lê Lợi", "Ba Cu", "Trần Hưng Đạo", "Thống Nhất", "Lê Lai", "Lê Quý Đôn", "Nguyễn Văn Trỗi",
+    "Lý Thường Kiệt", "Lý Tự Trọng", "Đồ Chiểu", "Trưng Nhị", "Hoàng Diệu", "Phạm Ngũ Lão", "Nguyễn Du",
 ]
+# The box of the old center (game x, z): x from, x to, z from, z to.
+AREA = (-300.0, 1000.0, -1750.0, 260.0)
+PIECE_M = 150.0
+PIECE_MIN_M = 40.0
+AREA_NOTE = "the old center"
+BUILT_SHARE = 0.35
+# A lot that covers more than this share of a lot of an earlier street is out.
+OVERLAP = 0.15
 
 # The game frame: x = E - E0, z = -(N - N0) (UTM zone 48N).
 E0, N0 = 727110.0, 1144150.0
@@ -152,6 +156,8 @@ class Sentinel:
 
 def street_line(roads: list, street: dict) -> LineString:
     """The line of the street (game x, z), cut to its length."""
+    if "line_coords" in street:
+        return LineString(street["line_coords"])
     lines = [LineString([(p[0], p[2]) for p in r["points"]]) for r in roads if r["id"] in street["ways"]]
     line = shapely.line_merge(shapely.union_all(lines))
     if line.geom_type == "MultiLineString":
@@ -260,25 +266,70 @@ def lot_polygon(line: LineString, side: int, s0: float, s1: float, front: float,
     ])
 
 
-def lots_of_street(street: dict, roads: list, raster: Raster, sentinel: Sentinel, footprints: list,
-                   places: list) -> dict:
-    line = street_line(roads, street)
+class Context:
+    """The data that all the pieces share, with search trees."""
+
+    def __init__(self, roads: list, footprints: list, places: list, keep_out: list[Polygon]) -> None:
+        self.roads = roads
+        self.road_ids = [r["id"] for r in roads if len(r.get("points", [])) >= 2]
+        by_id = {r["id"]: r for r in roads}
+        self.road_lines = [LineString([(p[0], p[2]) for p in by_id[i]["points"]]) for i in self.road_ids]
+        self.road_shapes = [line.buffer(float(by_id[i].get("width", 4.0)) / 2.0, cap_style="flat")
+                            for i, line in zip(self.road_ids, self.road_lines)]
+        self.road_widths = [float(by_id[i].get("width", 8.0)) for i in self.road_ids]
+        self.road_tree = STRtree(self.road_shapes)
+        self.line_tree = STRtree(self.road_lines)
+        self.footprints = []
+        polys = []
+        for f in footprints:
+            poly = Polygon(f["outline"])
+            if not poly.is_valid:
+                poly = poly.buffer(0)
+            self.footprints.append(f)
+            polys.append(poly)
+        self.fp_polys = polys
+        self.fp_tree = STRtree(polys)
+        self.places = places
+        self.place_points = [Point(p["x"], p["z"]) for p in places]
+        self.place_tree = STRtree(self.place_points)
+        self.keep_out = keep_out
+        self.keep_out_tree = STRtree(keep_out)
+        # The lots of the pieces before, by cell of 20 m.
+        self.taken: dict[tuple[int, int], list[Polygon]] = {}
+
+    def overlaps_taken(self, poly: Polygon) -> bool:
+        x0, z0, x1, z1 = poly.bounds
+        for cx in range(int(x0 // 20), int(x1 // 20) + 1):
+            for cz in range(int(z0 // 20), int(z1 // 20) + 1):
+                for other in self.taken.get((cx, cz), []):
+                    if other.intersects(poly) and other.intersection(poly).area > OVERLAP * min(poly.area, other.area):
+                        return True
+        return False
+
+    def take(self, poly: Polygon) -> None:
+        x0, z0, x1, z1 = poly.bounds
+        for cx in range(int(x0 // 20), int(x1 // 20) + 1):
+            for cz in range(int(z0 // 20), int(z1 // 20) + 1):
+                self.taken.setdefault((cx, cz), []).append(poly)
+
+
+def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentinel) -> dict:
+    line = street_line(ctx.roads, street)
     way_ids = set(street["ways"])
-    half = max(float(r.get("width", 8.0)) for r in roads if r["id"] in way_ids) / 2.0
-    others = [LineString([(p[0], p[2]) for p in r["points"]]).buffer(float(r.get("width", 4.0)) / 2.0, cap_style="flat")
-              for r in roads if r["id"] not in way_ids and len(r.get("points", [])) >= 2]
+    # The width of the road at the middle of the piece.
+    middle = line.interpolate(0.5, normalized=True)
+    widths = [ctx.road_widths[i] for i in ctx.line_tree.query(middle.buffer(3.0))
+              if ctx.road_ids[i] in way_ids and ctx.road_lines[i].distance(middle) < 3.0]
+    half = max(widths) / 2.0 if widths else 4.0
+    zone = line.buffer(SCAN_M + 4.0)
+    others = [ctx.road_shapes[i] for i in ctx.road_tree.query(zone) if ctx.road_ids[i] not in way_ids]
     other_tree = STRtree(others)
-    fp_polys = []
-    for f in footprints:
-        poly = Polygon(f["outline"])
-        if not poly.is_valid:
-            poly = poly.buffer(0)
-        if poly.distance(line) < half + 14.0:
-            fp_polys.append((f, poly))
-    place_points = [(p, Point(p["x"], p["z"])) for p in places if line.distance(Point(p["x"], p["z"])) < half + 16.0]
+    fp_polys = [(ctx.footprints[i], ctx.fp_polys[i]) for i in ctx.fp_tree.query(line.buffer(half + 14.0))
+                if ctx.fp_polys[i].distance(line) < half + 14.0]
+    place_points = [(ctx.places[i], ctx.place_points[i]) for i in ctx.place_tree.query(line.buffer(half + 16.0))]
     lots = []
     sidewalks = []
-    dropped = {"empty": 0, "road": 0, "tall": 0}
+    dropped = {"empty": 0, "road": 0, "tall": 0, "open": 0, "corner": 0, "kept": 0}
     for side in (1, -1):
         name = "left" if side > 0 else "right"
         samples = []
@@ -287,7 +338,8 @@ def lots_of_street(street: dict, roads: list, raster: Raster, sentinel: Sentinel
             samples.append(scan(raster, line, side, s, half))
             s += STEP_M
         built = [r for r in samples if r["built"]]
-        if not built:
+        if len(built) < BUILT_SHARE * len(samples):
+            dropped["open"] += 1
             continue
         # One front line for the side: the lower quartile of the fronts (a
         # house that stands back from the street is the exception).
@@ -348,6 +400,15 @@ def lots_of_street(street: dict, roads: list, raster: Raster, sentinel: Sentinel
             if floors > TALL_FLOORS or width > 18.0:
                 dropped["tall"] += 1
                 continue
+            # A landmark, the showcase, or a house of World (plan 0009) is there.
+            if any(ctx.keep_out[i].intersects(inner) for i in ctx.keep_out_tree.query(inner)):
+                dropped["kept"] += 1
+                continue
+            # A lot of a street before has the corner.
+            if ctx.overlaps_taken(inner):
+                dropped["corner"] += 1
+                continue
+            ctx.take(inner)
             (cx, cz), d = frame(line, (sp["s0"] + sp["s1"]) / 2.0)
             nx, nz = normal(d, side)
             fx, fz = cx + nx * front, cz + nz * front
@@ -415,31 +476,92 @@ def lots_of_street(street: dict, roads: list, raster: Raster, sentinel: Sentinel
             "sidewalks": sidewalks, "dropped": dropped, "lots": lots}
 
 
+def slug(name: str) -> str:
+    """An id from a name: no marks, lower case, "_" for a space."""
+    text = unicodedata.normalize("NFD", name.replace("Đ", "D").replace("đ", "d"))
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    return "_".join(text.lower().split())
+
+
+def pieces_of_streets(roads: list) -> list[dict]:
+    """The pieces of the streets of STREETS in AREA: each piece is about PIECE_M long."""
+    box = shapely.box(AREA[0], AREA[2], AREA[1], AREA[3])
+    pieces = []
+    for name in STREETS:
+        mine = [r for r in roads if r.get("name") == name and len(r.get("points", [])) >= 2]
+        if not mine:
+            print(f"{name}: no road of this name", file=sys.stderr)
+            continue
+        merged = shapely.line_merge(shapely.union_all([LineString([(p[0], p[2]) for p in r["points"]])
+                                                       for r in mine]))
+        clipped = merged.intersection(box)
+        parts = [g for g in getattr(clipped, "geoms", [clipped]) if g.geom_type == "LineString"]
+        parts = [g for g in parts if g.length >= PIECE_MIN_M]
+        parts.sort(key=lambda g: -g.length)
+        for k, part in enumerate(parts):
+            count = max(1, round(part.length / PIECE_M))
+            step = part.length / count
+            for j in range(count):
+                piece = shapely.ops.substring(part, j * step, (j + 1) * step)
+                pieces.append({
+                    "id": f"{slug(name)}_{k}_{j}", "name": name,
+                    "about": f"{name}, part {k}, piece {j} ({AREA_NOTE}).",
+                    "ways": [r["id"] for r in mine],
+                    "line_coords": [(round(x, 2), round(z, 2)) for x, z in piece.coords],
+                })
+    return pieces
+
+
+def keep_out_shapes() -> list[Polygon]:
+    """The places that have their own buildings: the landmarks, the showcase of
+    Bãi Trước, and the houses of World of plan 0009."""
+    shapes = []
+    for mark in json.loads((BUILD / "landmarks.json").read_text())["landmarks"]:
+        if len(mark.get("outline") or []) >= 3:
+            shapes.append(Polygon(mark["outline"]).buffer(2.0))
+        elif mark.get("position"):
+            shapes.append(Point(mark["position"]).buffer(15.0))
+    showcase = ROOT / "data" / "showcase" / "bai_truoc.json"
+    if showcase.exists():
+        shapes.append(Polygon(json.loads(showcase.read_text())["outline"]).buffer(10.0))
+    houses = BUILD / "houses.json"
+    if houses.exists():
+        for house in json.loads(houses.read_text())["houses"]:
+            shapes.append(Polygon(house["outline"]).buffer(1.0))
+    return [s if s.is_valid else s.buffer(0) for s in shapes]
+
+
 def main() -> int:
     roads = json.loads((BUILD / "roads.json").read_text())["roads"]
     footprints = json.loads((CITY / "footprints.json").read_text())["footprints"]
     places = json.loads((CITY / "places.json").read_text())["places"]
     raster = Raster()
     sentinel = Sentinel()
-    streets = [lots_of_street(s, roads, raster, sentinel, footprints, places) for s in STREETS]
+    ctx = Context(roads, footprints, places, keep_out_shapes())
+    streets = [lots_of_street(s, ctx, raster, sentinel) for s in pieces_of_streets(roads)]
+    streets = [s for s in streets if s["lots"] or s["sidewalks"]]
     out = {
-        "note": "The lots of the test streets, one house of the house kit on each (tools/city/lots.py): the front, the "
+        "note": "The lots of the streets of the old center, in pieces of about 150 m, one house of the house kit on each (tools/city/lots.py): the front, the "
                 "width, the depth, and the height from the 2.5D raster of 2019, the wide footprints as one lot, the "
                 "shops from the places (today's data), and the roof color from Sentinel-2 of 28 January 2019. The "
                 "game reads it with --look=data (scenes/world/data_lots.gd).",
         "streets": streets,
     }
     (BUILD / "lots.json").write_text(json.dumps(out, ensure_ascii=False, indent="\t") + "\n")
+    by_name: dict[str, list[dict]] = {}
+    dropped: dict[str, int] = {}
     for s in streets:
-        lots = s["lots"]
-        widths = sorted(l["width"] for l in lots)
-        floors = {}
+        by_name.setdefault(s["name"], []).extend(s["lots"])
+        for k, v in s["dropped"].items():
+            dropped[k] = dropped.get(k, 0) + v
+    for name, lots in by_name.items():
+        floors: dict[int, int] = {}
         for l in lots:
             floors[l["floors"]] = floors.get(l["floors"], 0) + 1
-        print(f"{s['name']} ({s['length_m']} m): {len(lots)} lots, widths {widths[0]:.1f} to {widths[-1]:.1f} m, "
-              f"floors {dict(sorted(floors.items()))}, shops {sum(1 for l in lots if l['ground'] == 'shop')}, "
-              f"signs {sum(1 for l in lots if 'sign' in l)}, roofs {[sum(1 for l in lots if l['roof'] == k) for k in ('flat', 'metal', 'tiles')]}, "
-              f"sidewalks {s['sidewalks']}")
+        print(f"{name}: {len(lots)} lots, floors {dict(sorted(floors.items()))}, "
+              f"shops {sum(1 for l in lots if l['ground'] == 'shop')}, signs {sum(1 for l in lots if 'sign' in l)}")
+    total = sum(len(s["lots"]) for s in streets)
+    print(f"{len(streets)} pieces, {total} lots, dropped {dropped}")
     return 0
 
 

@@ -238,10 +238,13 @@ def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: l
             # A road with its own trees (plan 0020, Q1): for example the tall shade trees of Trần Hưng Đạo.
             side_trees(road, float(named[road.name]["spacing_m"]), named[road.name]["mix"], "named_roads")
         elif road.type in street["road_types"]:
+            # A road with a known kind of tree (for example the rain trees of
+            # Lê Lợi) keeps the tree tops of the canopy map, with its own mix.
+            mix = street.get("mix_by_road", {}).get(road.name, street["mix"])
             if use_tops:
-                top_trees(road, street["mix"], "street")
+                top_trees(road, mix, "street")
             else:
-                side_trees(road, float(street["spacing_m"]), street["mix"], "street")
+                side_trees(road, float(street["spacing_m"]), mix, "street")
 
     park_spec = spec["parks"]
     spacing = float(park_spec["spacing_m"])

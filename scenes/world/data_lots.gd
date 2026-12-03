@@ -1,21 +1,43 @@
 class_name DataLots
 extends Node3D
-## The houses of the test streets from the data of 2019 (data/geo/build/lots.json,
-## tools/city/lots.py). The game builds them only with the argument
-## --look=data (on the web, the URL parameter look=data): it is a test of the
-## look, next to the houses of World of plan 0009 (StreetHouses).
+## The houses of the streets of the old center from the data of 2019
+## (data/geo/build/lots.json, tools/city/lots.py). The game builds them only
+## with the argument --look=data (on the web, the URL parameter look=data): it
+## is a test of the look, next to the houses of World of plan 0009
+## (StreetHouses).
 ##
 ## Each lot has its own house of the house kit (TubeHouse, plan 0004): its
 ## width, depth, and height come from the data, and its front from the rules of
-## the kit with the id of the lot as the seed. Near the player the game draws
-## the houses; past NEAR_RANGE each lot is a box in the color of its paint. A
-## sidewalk with a curb goes from the edge of the road to the front of the
-## houses. The town leaves out its boxes under the lots (footprints).
+## the kit with the id of the lot as the seed. The streets are in pieces of
+## about 150 m. The game builds the houses of a piece when the camera comes
+## nearer than BUILD_RANGE, one side of a piece after the other, and frees them
+## past FREE_RANGE. The build of a side goes in steps of at most STEP_MS in a
+## frame (a house in each step, then each merged mesh), and the side shows
+## when all its steps are done. From far, each lot is a box in the color of its paint (in tiles
+## of FAR_TILE m); the boxes go away nearer than NEAR_RANGE, where the houses
+## show. A sidewalk with a curb goes from the road to the front of the houses.
+## The town leaves out its boxes under the lots (footprints), and the street
+## trees leave out the lots (has_lot_at()).
 
 const FILE := "lots.json"
 const TubeHouseScene := preload("res://scenes/world/tube_house.tscn")
-## The houses of the kit show to this distance (m); the boxes show past it.
-const NEAR_RANGE := 100.0
+## The far boxes go away nearer than this (m); the houses show to it.
+const NEAR_RANGE := 75.0
+## The merged meshes of a part of a side (HouseMerge.CHUNK long) show to this
+## distance of their middle (m): their nearest point can be a half chunk nearer.
+const MERGED_RANGE := NEAR_RANGE + 30.0
+## The game builds the houses of a piece nearer than this (m), and frees them past FREE_RANGE.
+const BUILD_RANGE := 170.0
+const FREE_RANGE := 260.0
+## The time between two looks at the distances (s).
+const CHECK_TIME := 0.25
+## The time of the build of the houses in a frame (ms): the game does the next
+## step of a side only before this time.
+const STEP_MS := 4.0
+## The size of a tile of the far boxes and of the sidewalks (m).
+const FAR_TILE := 256.0
+## The sidewalks show to this distance of the middle of their tile (m).
+const SIDEWALK_RANGE := 450.0
 ## The top of the sidewalk over the ground (m).
 const SIDEWALK_HEIGHT := 0.16
 const SIDEWALK_COLOR := Color("#958D80")
@@ -31,17 +53,32 @@ const CURB_COLOR := Color("#C9C6BD")
 const ROOF_COLOR := Color("#8C8A84")
 ## The step along the street of the sidewalk (m).
 const SIDEWALK_STEP := 2.0
+## The far box is this much smaller than its lot (m): it stays in the house.
+const FAR_INSET := 0.2
+## The size of a cell of the lookup of the lots (m).
+const LOOKUP_CELL := 20.0
 
-## The streets of the file.
-var streets: Array = []
-## The lots that the game builds.
+## The pieces of the file: {id, name, line, sides: {side: [lots]}, middle,
+## radius, built: {side: Node3D}}.
+var pieces: Array[Dictionary] = []
+## All the lots.
 var lots: Array[Dictionary] = []
 ## The outline of each lot (game x, z): the town leaves out its boxes there.
 var footprints: Array[PackedVector2Array] = []
-## The houses by the id of the lot.
+## The houses that are built now, by the name of the node.
 var houses: Dictionary = {}
-var far_boxes: Array[MeshInstance3D] = []
+## The number of the sides of pieces that the game built, the most time of the
+## build of one (ms, all its steps), and the most time of the build in one frame (ms).
+var sides_built := 0
+var slowest_side_ms := 0.0
+var slowest_frame_ms := 0.0
+## The side that the game builds now, in steps: {piece, side, group, parts,
+## merge, row, next, work_usec}, or {}.
+var _job: Dictionary = {}
+var _lookup: Dictionary = {}
 var _world: VungTau
+var _wait := 0.0
+var _first := true
 
 
 ## True when the argument --look=data asks for the houses of the data.
@@ -59,64 +96,145 @@ func setup(w: VungTau) -> bool:
 	if not parsed is Dictionary:
 		push_error("DataLots: %s cannot be read." % path)
 		return false
-	streets = parsed.get("streets", [])
-	for street: Dictionary in streets:
-		_build_street(street)
+	var far_tiles := {}
+	var walk_tiles := {}
+	for street: Dictionary in parsed.get("streets", []):
+		var piece := _read_piece(street)
+		if piece.is_empty():
+			continue
+		pieces.append(piece)
+		for side: String in piece.sides:
+			_add_far_boxes(far_tiles, piece.sides[side])
+		for sidewalk: Dictionary in street.get("sidewalks", []):
+			_add_sidewalk(walk_tiles, sidewalk, piece.line)
+	_commit_far_boxes(far_tiles)
+	_commit_sidewalks(walk_tiles)
 	return true
 
 
-func _build_street(street: Dictionary) -> void:
+## Reads a piece: the line, the lots of each side with their ground height,
+## paint, and outline.
+func _read_piece(street: Dictionary) -> Dictionary:
 	var line := PackedVector2Array()
 	for p: Array in street.get("line", []):
 		line.append(Vector2(p[0], p[1]))
 	if line.size() < 2:
-		return
+		return {}
+	var middle := Vector2.ZERO
+	for p in line:
+		middle += p / line.size()
+	var radius := 0.0
+	for p in line:
+		radius = maxf(radius, p.distance_to(middle))
+	var sides := {}
 	for side: String in ["left", "right"]:
 		var side_lots: Array = street.lots.filter(func(l: Dictionary) -> bool: return l.side == side)
 		if side_lots.is_empty():
 			continue
 		side_lots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.s) < float(b.s))
-		_build_side(str(street.id), side, side_lots, line)
-	for sidewalk: Dictionary in street.get("sidewalks", []):
-		_build_sidewalk(str(street.id), sidewalk, line)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(street.id) + side)
+		var paints := HousePalette.row(side_lots.size(), rng, "homes")
+		for i in side_lots.size():
+			var lot: Dictionary = side_lots[i]
+			lot["base"] = _world.ground_height(float(lot.front[0]), float(lot.front[1]))
+			lot["paint"] = paints[i]
+			var ring := PackedVector2Array()
+			for p: Array in lot.outline:
+				ring.append(Vector2(p[0], p[1]))
+			lot["ring"] = ring
+			_add_lookup(lots.size(), ring)
+			footprints.append(ring)
+			lots.append(lot)
+		sides[side] = side_lots
+	return {"id": str(street.id), "name": str(street.get("name", "")), "line": line, "sides": sides,
+			"middle": middle, "radius": radius + 30.0, "built": {}}
 
 
-## The houses of one side of a street. They share one HouseParts; the group
-## turns so that its x runs along the street (the parts are in chunks along x).
-func _build_side(street_id: String, side: String, side_lots: Array, line: PackedVector2Array) -> void:
+func _process(delta: float) -> void:
+	if not _job.is_empty():
+		var started := Time.get_ticks_usec()
+		while not _job.is_empty() and Time.get_ticks_usec() - started < STEP_MS * 1000.0:
+			_step()
+		slowest_frame_ms = maxf(slowest_frame_ms, (Time.get_ticks_usec() - started) / 1000.0)
+	_wait -= delta
+	if _wait > 0.0 and not _first:
+		return
+	_wait = CHECK_TIME
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	# The first time, all the near pieces at once (the start of the game).
+	var budget := 1000 if _first else 1
+	_first = false
+	var wanted: Array = []
+	for piece: Dictionary in pieces:
+		var distance := maxf(eye.distance_to(piece.middle) - float(piece.radius), 0.0)
+		for side: String in piece.sides:
+			var built: bool = piece.built.has(side)
+			if distance > FREE_RANGE and built:
+				_free_side(piece, side)
+			elif distance < BUILD_RANGE and not built:
+				wanted.append([distance, piece, side])
+	if not _job.is_empty():
+		return
+	wanted.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in mini(budget, wanted.size()):
+		if budget > 1:
+			_build_side(wanted[i][1], wanted[i][2])
+		else:
+			_start_side(wanted[i][1], wanted[i][2])
+
+
+## Builds the houses of all the pieces near a point now (for the start of the
+## game and for the play tests).
+func build_near(x: float, z: float) -> void:
+	while not _job.is_empty():
+		_step()
+	var eye := Vector2(x, z)
+	for piece: Dictionary in pieces:
+		if maxf(eye.distance_to(piece.middle) - float(piece.radius), 0.0) < BUILD_RANGE:
+			for side: String in piece.sides:
+				if not piece.built.has(side):
+					_build_side(piece, side)
+
+
+## Builds the houses of one side of a piece now (all the steps).
+func _build_side(piece: Dictionary, side: String) -> void:
+	_start_side(piece, side)
+	while not _job.is_empty():
+		_step()
+
+
+## Starts the build of the houses of one side of a piece. They share one
+## HouseParts; the group turns so that its x runs along the street (the parts
+## are in chunks along x). The group is hidden until the last step.
+func _start_side(piece: Dictionary, side: String) -> void:
+	var started := Time.get_ticks_usec()
+	var side_lots: Array = piece.sides[side]
+	var line: PackedVector2Array = piece.line
 	var group := Node3D.new()
-	group.name = "%s_%s" % [street_id, side]
+	group.name = "%s_%s" % [piece.id, side]
 	var along := (line[line.size() - 1] - line[0]).normalized()
 	group.transform = Transform3D(Basis(Vector3.UP, atan2(-along.y, along.x)), Vector3(line[0].x, 0.0, line[0].y))
+	group.visible = false
 	add_child(group)
 	var parts := HouseParts.new()
 	parts.name = "HouseParts"
 	group.add_child(parts)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(street_id + side)
-	var paints := HousePalette.row(side_lots.size(), rng, "homes")
 	var row: Array[TubeHouse] = []
 	var by_id := {}
-	for i in side_lots.size():
-		var lot: Dictionary = side_lots[i]
-		var house := _make_house(lot, paints[i])
+	for lot: Dictionary in side_lots:
+		var house := _make_house(lot, lot.paint)
 		house.parts = parts
-		var base := _world.ground_height(float(lot.front[0]), float(lot.front[1]))
-		var at := Transform3D(Basis(Vector3.UP, deg_to_rad(float(lot.yaw))), Vector3(lot.front[0], base, lot.front[1]))
+		var at := Transform3D(Basis(Vector3.UP, deg_to_rad(float(lot.yaw))), Vector3(lot.front[0], lot.base, lot.front[1]))
 		house.transform = group.transform.affine_inverse() * at
-		lot["base"] = base
-		lot["paint"] = paints[i].color
 		row.append(house)
 		by_id[lot.id] = house
-		var ring := PackedVector2Array()
-		for p: Array in lot.outline:
-			ring.append(Vector2(p[0], p[1]))
-		footprints.append(ring)
-		lots.append(lot)
 	# The side walls over a shorter neighbor are bare (plan 0004, R9). The
 	# left of a house is its -x.
-	for i in side_lots.size():
-		var lot: Dictionary = side_lots[i]
+	for lot: Dictionary in side_lots:
 		var house: TubeHouse = by_id[lot.id]
 		var right := house.transform.basis.x
 		house.left_neighbor_height = 0.0
@@ -133,26 +251,59 @@ func _build_side(street_id: String, side: String, side_lots: Array, line: Packed
 	# One mesh for each material and each part of the side (HouseMerge): the
 	# web build has room for the values of about 50 houses of the kit, and each
 	# mesh of a house is a draw call.
-	var merge := HouseMerge.new()
-	for house in row:
+	piece.built[side] = group
+	_job = {"piece": piece, "side": side, "group": group, "parts": parts, "merge": HouseMerge.new(), "row": row,
+			"next": 0, "work_usec": Time.get_ticks_usec() - started}
+
+
+## One step of the build of the side of _job: the next house, or the merge
+## when all the houses are built.
+func _step() -> void:
+	var started := Time.get_ticks_usec()
+	var row: Array[TubeHouse] = _job.row
+	var group: Node3D = _job.group
+	if _job.next < row.size():
+		var house := row[_job.next]
+		_job.next += 1
 		group.add_child(house)
-		merge.add(house)
+		(_job.merge as HouseMerge).add(house)
 		_set_range(house)
 		houses[house.name] = house
-	for node in merge.commit(group):
-		node.visibility_range_end = NEAR_RANGE
+		_job.work_usec += Time.get_ticks_usec() - started
+		return
+	# Then the merged meshes, one in each step.
+	var node := (_job.merge as HouseMerge).commit_next(group)
+	if node != null:
+		node.visibility_range_end = MERGED_RANGE
 		node.visibility_range_end_margin = 5.0
-	parts.commit()
-	_build_far_boxes(group.name, side_lots)
+		_job.work_usec += Time.get_ticks_usec() - started
+		return
+	(_job.parts as HouseParts).commit()
+	group.visible = true
+	sides_built += 1
+	slowest_side_ms = maxf(slowest_side_ms, (_job.work_usec + Time.get_ticks_usec() - started) / 1000.0)
+	_job = {}
+
+
+func _free_side(piece: Dictionary, side: String) -> void:
+	var group: Node3D = piece.built[side]
+	if not _job.is_empty() and _job.group == group:
+		# The houses that the build did not add yet are not in the tree.
+		var row: Array[TubeHouse] = _job.row
+		for i in range(_job.next, row.size()):
+			row[i].free()
+		_job = {}
+	for lot: Dictionary in piece.sides[side]:
+		houses.erase("Lot_%s" % lot.id)
+	group.queue_free()
+	piece.built.erase(side)
 
 
 ## The other parts of a house (the shutter, the signs, the lamps, the room of
-## a shop) show to NEAR_RANGE too.
+## a shop) show only near, with no shadow: each is a draw call.
 func _set_range(node: Node) -> void:
 	for child in node.get_children():
 		if child is GeometryInstance3D:
-			# The small parts (the shutter, the room, the lamps, the signs): each
-			# is a draw call, thus only near, and with no shadow.
 			(child as GeometryInstance3D).visibility_range_end = SMALL_RANGE
 			(child as GeometryInstance3D).visibility_range_end_margin = 5.0
 			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -186,31 +337,50 @@ func _make_house(lot: Dictionary, paint: Dictionary) -> TubeHouse:
 	return house
 
 
-## A box for each lot from far: the walls in the paint, a flat grey roof.
-func _build_far_boxes(group_name: String, side_lots: Array) -> void:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.92
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var center := Vector2.ZERO
+## The height of the top of the house of a lot over its base, as
+## TubeHouse.top_height() gives it (with no house).
+static func _top(lot: Dictionary) -> float:
+	var roof := str(lot.roof)
+	return int(lot.floors) * float(lot.floor_height) + (1.0 if roof == "flat" else 0.45) \
+			+ (1.6 if roof == "tiles" else 0.0)
+
+
+static func _tile_of(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / FAR_TILE), floori(p.y / FAR_TILE))
+
+
+static func _tile_tool(tiles: Dictionary, key: Vector2i) -> SurfaceTool:
+	if not tiles.has(key):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tiles[key] = tool
+	return tiles[key]
+
+
+## Adds a box for each lot to the tile of its middle: the walls in the paint,
+## a flat grey roof. The positions are from the middle of the tile.
+func _add_far_boxes(tiles: Dictionary, side_lots: Array) -> void:
 	for lot: Dictionary in side_lots:
-		center += Vector2(lot.front[0], lot.front[1]) / side_lots.size()
-	for lot: Dictionary in side_lots:
-		var house: TubeHouse = houses.get("Lot_%s" % lot.id)
-		var top := float(lot.base) + (house.top_height() if house else float(lot.height))
+		var ring: PackedVector2Array = lot.ring
+		var middle := Vector2.ZERO
+		for p in ring:
+			middle += p / ring.size()
+		var key := _tile_of(middle)
+		var origin := (Vector2(key) + Vector2(0.5, 0.5)) * FAR_TILE
+		var tool := _tile_tool(tiles, key)
+		var base := float(lot.base)
+		var top := base + _top(lot) - 0.1
 		var pts: Array[Vector3] = []
-		for p: Array in lot.outline:
-			pts.append(Vector3(float(p[0]) - center.x, 0.0, float(p[1]) - center.y))
+		for p in ring:
+			var q := p + (middle - p).normalized() * FAR_INSET - origin
+			pts.append(Vector3(q.x, 0.0, q.y))
 		# Each wall faces out: the ring turns one way or the other.
 		var area := 0.0
 		for e in pts.size():
 			area += pts[e].x * pts[(e + 1) % pts.size()].z - pts[(e + 1) % pts.size()].x * pts[e].z
 		if area > 0.0:
 			pts.reverse()
-		var paint: Color = lot.paint
-		var base := float(lot.base)
+		var paint: Color = lot.paint.color
 		for e in pts.size():
 			var a := pts[e]
 			var b := pts[(e + 1) % pts.size()]
@@ -222,34 +392,44 @@ func _build_far_boxes(group_name: String, side_lots: Array) -> void:
 			for p: Vector3 in [pts[0], pts[e + 1], pts[e]]:
 				tool.set_color(ROOF_COLOR)
 				tool.add_vertex(Vector3(p.x, top, p.z))
-	tool.generate_normals()
-	var node := MeshInstance3D.new()
-	node.name = "Far_%s" % group_name
-	node.mesh = tool.commit()
-	node.material_override = material
-	node.position = Vector3(center.x, 0.0, center.y)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_begin = NEAR_RANGE
-	node.visibility_range_begin_margin = 5.0
-	node.visibility_range_end = TownField.range_end
-	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	add_child(node)
-	far_boxes.append(node)
 
 
-## The sidewalk of one side: a strip from the edge of the road to the front
-## line of the houses, SIDEWALK_HEIGHT over the ground, with a curb face. Only
-## a look: the player walks over it on the ground (the curb is low).
-func _build_sidewalk(street_id: String, sidewalk: Dictionary, line: PackedVector2Array) -> void:
+func _commit_far_boxes(tiles: Dictionary) -> void:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = 0.92
+	# Nearer than NEAR_RANGE the houses show, and the boxes go (each pixel).
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	material.distance_fade_min_distance = NEAR_RANGE - 4.0
+	material.distance_fade_max_distance = NEAR_RANGE + 4.0
+	for key: Vector2i in tiles:
+		var tool: SurfaceTool = tiles[key]
+		tool.generate_normals()
+		var node := MeshInstance3D.new()
+		node.name = "Far_%d_%d" % [key.x, key.y]
+		node.mesh = tool.commit()
+		node.material_override = material
+		node.position = Vector3((key.x + 0.5) * FAR_TILE, 0.0, (key.y + 0.5) * FAR_TILE)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = TownField.range_end
+		add_child(node)
+
+
+## Adds the sidewalk of one side of a piece to its tile: a strip from the road
+## to the front line of the houses, SIDEWALK_HEIGHT over the ground, with a curb
+## face. Only a look: the player walks over it on the ground (the curb is low).
+func _add_sidewalk(tiles: Dictionary, sidewalk: Dictionary, line: PackedVector2Array) -> void:
 	var sign := 1.0 if str(sidewalk.side) == "left" else -1.0
 	var edge := maxf(float(sidewalk.edge_m) - ROAD_SIDEWALK, 0.0)
 	var front := float(sidewalk.front_m)
 	if front - edge < 0.5:
 		return
 	var points := _resample(line, SIDEWALK_STEP)
-	var center := Vector3(points[0].x, 0.0, points[0].y)
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var key := _tile_of(points[points.size() / 2])
+	var origin := (Vector2(key) + Vector2(0.5, 0.5)) * FAR_TILE
+	var center := Vector3(origin.x, 0.0, origin.y)
+	var tool := _tile_tool(tiles, key)
 	var rows: Array = []
 	for i in points.size():
 		var a := points[maxi(i - 1, 0)]
@@ -274,19 +454,25 @@ func _build_sidewalk(street_id: String, sidewalk: Dictionary, line: PackedVector
 			for k: int in order:
 				tool.set_color(quad_color[1])
 				tool.add_vertex(quad[k])
-	tool.generate_normals()
+
+
+func _commit_sidewalks(tiles: Dictionary) -> void:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	material.roughness = 0.95
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var node := MeshInstance3D.new()
-	node.name = "Sidewalk_%s_%s" % [street_id, sidewalk.side]
-	node.mesh = tool.commit()
-	node.material_override = material
-	node.position = center
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	for key: Vector2i in tiles:
+		var tool: SurfaceTool = tiles[key]
+		tool.generate_normals()
+		var node := MeshInstance3D.new()
+		node.name = "Sidewalks_%d_%d" % [key.x, key.y]
+		node.mesh = tool.commit()
+		node.material_override = material
+		node.position = Vector3((key.x + 0.5) * FAR_TILE, 0.0, (key.y + 0.5) * FAR_TILE)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = SIDEWALK_RANGE
+		add_child(node)
 
 
 ## The points of the line every step (m).
@@ -307,10 +493,27 @@ static func _resample(line: PackedVector2Array, step: float) -> PackedVector2Arr
 	return out
 
 
+func _add_lookup(index: int, ring: PackedVector2Array) -> void:
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for p in ring:
+		box = box.expand(p)
+	for cx in range(floori(box.position.x / LOOKUP_CELL), floori(box.end.x / LOOKUP_CELL) + 1):
+		for cz in range(floori(box.position.y / LOOKUP_CELL), floori(box.end.y / LOOKUP_CELL) + 1):
+			var key := Vector2i(cx, cz)
+			if not _lookup.has(key):
+				_lookup[key] = []
+			_lookup[key].append(index)
+
+
 ## The index of the lot that has the point (game x, z), or -1.
 func lot_at(x: float, z: float) -> int:
 	var p := Vector2(x, z)
-	for i in footprints.size():
-		if Geometry2D.is_point_in_polygon(p, footprints[i]):
-			return i
+	for index: int in _lookup.get(Vector2i(floori(x / LOOKUP_CELL), floori(z / LOOKUP_CELL)), []):
+		if Geometry2D.is_point_in_polygon(p, footprints[index]):
+			return index
 	return -1
+
+
+## True when a lot has the point (game x, z): the street trees leave it out.
+func has_lot_at(x: float, z: float) -> bool:
+	return lot_at(x, z) >= 0

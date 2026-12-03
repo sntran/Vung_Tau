@@ -420,6 +420,57 @@
 			"sprays_per_branch": 3,
 			"leaves_per_rosette": 5
 		},
+		"rain_tree": {
+			"generator": "flame",
+			"status": "check",
+			"source": "Samanea saman (me tây, the rain tree) of Lê Lợi: Son confirmed the kind on 3 December 2026 from the photos of Lê Lợi of 2014 on Wikimedia Commons. A wide dome crown, much wider than its height, on a short dark trunk with crooked limbs; leaves of two levels (bipinnate) with leaflets of 2 to 4 cm; pink flowers like brushes from about April to June; a few leaves fall in the dry season. A rain tree grows to 15 to 25 m with a crown of 25 to 30 m; the trees of a street are smaller.",
+			"seeds": [
+				46,
+				47,
+				48
+			],
+			"height": [
+				11.0,
+				14.0
+			],
+			"fork": 3.2,
+			"trunk_radius": 0.55,
+			"crown_width": 20.0,
+			"crown_height": 7.5,
+			"wood": "#4E463E",
+			"leaf": "#2F5A1E",
+			"leaf_young": "#4F7A2A",
+			"flower": "#D98AA8",
+			"season": {
+				"rainy": {
+					"leaf": "#2F5A1E"
+				},
+				"dry": {
+					"leaf": "#4A6428",
+					"red_share": 0.0,
+					"bare_share": 0.15
+				}
+			},
+			"group_size": 2.8,
+			"limbs": 6,
+			"twigs_per_limb": 28,
+			"leaves_per_group": 8,
+			"leaflet_pairs": 5,
+			"flowers": [
+				0.0,
+				0.0,
+				0.0,
+				0.05,
+				0.3,
+				0.4,
+				0.2,
+				0.05,
+				0.0,
+				0.0,
+				0.0,
+				0.0
+			]
+		},
 		"hill_a": {
 			"generator": "broadleaf",
 			"status": "check",
