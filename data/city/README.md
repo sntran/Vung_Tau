@@ -32,6 +32,7 @@ is `data/geo/area.json`.
 | `osm_changes.json` | The OSM roads and buildings that are new or gone between 22 January 2019 and today. | as above | ODbL 1.0 | `osm_2019.py` (CI) |
 | `commons_photos.json` | An index of the open photos of the play area: the page, the file URL, the license, the author, the date, the camera place, and the nearest landmark. No photo is in the repo. | Wikimedia Commons (the camera places in the play box, and the category Vũng Tàu). | Each photo has its own license. Keep it with any copy (`assets/CREDITS.md`). | `commons.py` (CI) |
 | `wikidata.json` | The Wikidata items that the OSM features name: heights, lengths, dates, and links. | Wikidata | CC0 | `commons.py` (CI) |
+| `landmarks/` | One file for each landmark, market, monument, beach, and hill, and `street_details.md`: the address, the dates, the sizes, the shape, the materials and colors, the changes after 2019, and the photos. Each fact has the status Source (with its URL) or Check. `landmarks/photos.json` lists 29 Commons photos: their license and author are not read yet (Check). | Web pages of news, travel, and religious sites, read on 2026-12-03. | Facts only, no copied text. Each photo has its own license. | none (notes) |
 
 The workflow "City data" (`.github/workflows/city.yml`) runs `osm_2019.py`
 and `commons.py`, because the workspace cannot reach the ohsome API,
@@ -88,6 +89,6 @@ again from the raw files.
   30 m models are open for this area. No open lidar is available.
 - **Aerial photos better than 10 m of 2019**: the open satellite images
   (Sentinel-2, Landsat) are 10 m to 30 m. The images of 0.5 m are not open.
-- **The town of about 1997** (9 Lê Lợi and the old Cầu Đá in front of the Hải
+- **The town of about 1997** (Lê Lợi and the old Cầu Đá in front of the Hải
   Âu hotel): no open map or image of that time is available. Old photos and
-  memories are the only sources.
+  my memories are the only sources.
