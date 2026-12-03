@@ -65,8 +65,9 @@ func _ready() -> void:
 
 ## Plan 0009, R16: on the web the URL of the page gives the arguments:
 ## world=hem (the test street; the Vũng Tàu world is the default there),
-## start=ID (data/geo/starts.json), debug, and ride (plan 0018, R8: the game
-## starts on the scooter of the start).
+## start=ID (data/geo/starts.json), debug, ride (plan 0018, R8: the game
+## starts on the scooter of the start), and look=data (the houses of the test
+## streets from the data, scenes/world/data_lots.gd).
 static var _web_args := PackedStringArray()
 static var _web_read := false
 

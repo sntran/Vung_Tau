@@ -1,0 +1,226 @@
+class_name HouseMerge
+extends RefCounted
+## Joins the meshes of many houses of the kit into one mesh for each material
+## and each part of the street (CHUNK meters).
+##
+## A house of the kit has a mesh for each material, and its own values (the
+## paint, the age, the seed) are instance uniforms of the shaders. The
+## Compatibility renderer (the web build) has room for the instance uniforms of
+## about 250 meshes in the whole world (16 places of 4 numbers for each mesh,
+## 4096 places), thus about 50 houses. And each mesh is one draw call.
+##
+## Here the values of each house go into the vertices: CUSTOM0 to CUSTOM3 (16
+## numbers), and the position of each vertex in the space of its house goes
+## into UV (x, y) and UV2.x (z), with the turn of the house in UV2.y. A copy of
+## each shader reads them from there (the instance uniforms become varyings).
+## Thus the houses of a part of the street are one draw call for each material.
+
+## The length of a part of the street along x of the parent (m).
+const CHUNK := 40.0
+
+## The copies of the shaders, by the path of the shader.
+static var _shaders: Dictionary = {}
+## The copies of the materials, by the material key.
+static var _materials: Dictionary = {}
+
+## material key -> chunk -> {arrays}
+var _parts: Dictionary = {}
+## The number of the meshes that the merge took.
+var meshes_in := 0
+
+
+## Takes the meshes of a built house (its "meshes": material key ->
+## MeshInstance3D) into the merge, and frees them at once. The house is a child of the
+## parent of the merge (its transform is in that space).
+func add(house: TubeHouse) -> void:
+	var to_parent := house.transform
+	var turn := house.transform.basis.get_euler().y
+	var chunk := floori(house.transform.origin.x / CHUNK)
+	for key: String in house.meshes:
+		var instance: MeshInstance3D = house.meshes[key]
+		if instance == null or instance.mesh == null:
+			continue
+		var material := instance.material_override
+		var info := _instance_info(material)
+		var values := PackedFloat32Array()
+		if not info.is_empty():
+			values = _values(instance, info)
+		for surface in instance.mesh.get_surface_count():
+			_add_surface(key, chunk, material, instance.mesh.surface_get_arrays(surface), to_parent, turn, values,
+					not info.is_empty())
+		meshes_in += 1
+		# Free it now: its instance uniforms keep their places until it goes.
+		instance.get_parent().remove_child(instance)
+		instance.free()
+	house.meshes = {}
+
+
+func _add_surface(key: String, chunk: int, material: Material, arrays: Array, xform: Transform3D, turn: float,
+		values: PackedFloat32Array, uses_values: bool) -> void:
+	if not _parts.has(key):
+		_parts[key] = {}
+	if not _parts[key].has(chunk):
+		_parts[key][chunk] = {"material": material, "uses_values": uses_values, "vertex": PackedVector3Array(),
+				"normal": PackedVector3Array(), "color": PackedColorArray(), "uv": PackedVector2Array(),
+				"uv2": PackedVector2Array(), "custom": [PackedFloat32Array(), PackedFloat32Array(),
+				PackedFloat32Array(), PackedFloat32Array()], "index": PackedInt32Array()}
+	var part: Dictionary = _parts[key][chunk]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: Variant = arrays[Mesh.ARRAY_NORMAL]
+	var colors: Variant = arrays[Mesh.ARRAY_COLOR]
+	var uvs: Variant = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+	var start: int = part.vertex.size()
+	var basis := xform.basis
+	for i in vertices.size():
+		var v := vertices[i]
+		part.vertex.append(xform * v)
+		part.normal.append((basis * (normals[i] as Vector3)).normalized() if normals != null else Vector3.UP)
+		part.color.append(colors[i] if colors != null else Color.WHITE)
+		if uses_values:
+			part.uv.append(Vector2(v.x, v.y))
+			part.uv2.append(Vector2(v.z, turn))
+			for c in 4:
+				for k in 4:
+					part.custom[c].append(values[c * 4 + k])
+		else:
+			part.uv.append(uvs[i] if uvs != null else Vector2.ZERO)
+	if indices != null and (indices as PackedInt32Array).size() > 0:
+		for index: int in indices:
+			part.index.append(start + index)
+	else:
+		for i in vertices.size():
+			part.index.append(start + i)
+
+
+## Makes one MeshInstance3D for each material and each part, and adds them to
+## the parent. Returns them.
+func commit(parent: Node3D, prefix := "Merged") -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for key: String in _parts:
+		for chunk: int in _parts[key]:
+			var part: Dictionary = _parts[key][chunk]
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = part.vertex
+			arrays[Mesh.ARRAY_NORMAL] = part.normal
+			arrays[Mesh.ARRAY_COLOR] = part.color
+			arrays[Mesh.ARRAY_TEX_UV] = part.uv
+			arrays[Mesh.ARRAY_INDEX] = part.index
+			var flags := 0
+			var material: Material = part.material
+			if part.uses_values:
+				arrays[Mesh.ARRAY_TEX_UV2] = part.uv2
+				for c in 4:
+					arrays[Mesh.ARRAY_CUSTOM0 + c] = part.custom[c]
+					flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+				material = merged_material(key, part.material)
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+			var instance := MeshInstance3D.new()
+			instance.name = "%s_%s_%d" % [prefix, key, chunk]
+			instance.mesh = mesh
+			instance.material_override = material
+			parent.add_child(instance)
+			result.append(instance)
+	_parts = {}
+	return result
+
+
+## The instance uniforms of the shader of a material, in order:
+## [{name, type, color, default}]. [] when it has none.
+static func _instance_info(material: Material) -> Array:
+	if not material is ShaderMaterial or (material as ShaderMaterial).shader == null:
+		return []
+	var shader := (material as ShaderMaterial).shader
+	if _shaders.has(shader.resource_path + "#info"):
+		return _shaders[shader.resource_path + "#info"]
+	var info := []
+	var regex := RegEx.create_from_string(
+			"instance uniform (vec4|float) (\\w+)( : source_color)?(?: = ([^;]+))?;")
+	for m in regex.search_all(shader.code):
+		var default: Variant = 0.0
+		var text := m.get_string(4).strip_edges()
+		if m.get_string(1) == "vec4":
+			var numbers := text.trim_prefix("vec4(").trim_suffix(")").split(",")
+			default = Color(float(numbers[0]), float(numbers[1]), float(numbers[2]), float(numbers[3])) \
+					if numbers.size() == 4 else Color(0, 0, 0, 0)
+		elif text != "":
+			default = float(text)
+		info.append({"type": m.get_string(1), "name": m.get_string(2), "color": m.get_string(3) != "",
+				"default": default})
+	_shaders[shader.resource_path + "#info"] = info
+	return info
+
+
+## The 16 numbers of the values of the instance, in the order of the uniforms.
+static func _values(instance: MeshInstance3D, info: Array) -> PackedFloat32Array:
+	var values := PackedFloat32Array()
+	for entry: Dictionary in info:
+		var value: Variant = instance.get_instance_shader_parameter(entry.name)
+		if value == null:
+			value = entry.default
+		if entry.type == "vec4":
+			var c: Color
+			if value is Vector4:
+				var v: Vector4 = value
+				c = Color(v.x, v.y, v.z, v.w)
+			else:
+				c = value
+			# A source_color uniform is in sRGB: the renderer makes it linear.
+			if entry.color:
+				var alpha := c.a
+				c = Color(c.r, c.g, c.b).srgb_to_linear()
+				c.a = alpha
+			values.append_array([c.r, c.g, c.b, c.a])
+		else:
+			values.append(float(value))
+	if values.size() > 16:
+		push_error("HouseMerge: the shader has more than 16 numbers of instance uniforms.")
+	values.resize(16)
+	return values
+
+
+## A copy of the material whose shader reads the values of each house from
+## its vertices.
+static func merged_material(key: String, material: Material) -> Material:
+	if _materials.has(key):
+		return _materials[key]
+	var original := material as ShaderMaterial
+	var copy := ShaderMaterial.new()
+	copy.shader = _merged_shader(original.shader)
+	for uniform: Dictionary in original.shader.get_shader_uniform_list():
+		var value: Variant = original.get_shader_parameter(uniform.name)
+		if value != null:
+			copy.set_shader_parameter(uniform.name, value)
+	_materials[key] = copy
+	return copy
+
+
+static func _merged_shader(shader: Shader) -> Shader:
+	if _shaders.has(shader.resource_path):
+		return _shaders[shader.resource_path]
+	var info := []
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	info = _instance_info(material)
+	var code := shader.code
+	var regex := RegEx.create_from_string("instance uniform (vec4|float) (\\w+)[^;]*;")
+	code = regex.sub(code, "varying $1 $2;", true)
+	var unpack := ""
+	var at := 0
+	for entry: Dictionary in info:
+		var parts := PackedStringArray()
+		for k in (4 if entry.type == "vec4" else 1):
+			parts.append("CUSTOM%d.%s" % [at / 4, "xyzw"[at % 4]])
+			at += 1
+		unpack += "\t%s = %s(%s);\n" % [entry.name, entry.type, ", ".join(parts)]
+	code = code.replace("void vertex() {\n", "void vertex() {\n" + unpack)
+	code = code.replace("local_pos = VERTEX;", "local_pos = vec3(UV.x, UV.y, UV2.x);")
+	# The normal in the space of the house: the turn of the house back.
+	code = code.replace("local_normal = NORMAL;", "local_normal = vec3(cos(UV2.y) * NORMAL.x - sin(UV2.y) * NORMAL.z, "
+			+ "NORMAL.y, sin(UV2.y) * NORMAL.x + cos(UV2.y) * NORMAL.z);")
+	var copy := Shader.new()
+	copy.code = code
+	_shaders[shader.resource_path] = copy
+	return copy

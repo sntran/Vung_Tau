@@ -4,6 +4,7 @@
 		{"id": "hem", "name": "The homestay hẻm (Hẻm 2 Hải Đăng)", "road": "Hẻm 2 Hải Đăng"},
 		{"id": "bai_truoc", "name": "Bãi Trước", "landmark": "bai_truoc", "road": "Quang Trung"},
 		{"id": "cho_xom_luoi", "name": "Chợ Xóm Lưới", "landmark": "cho_xom_luoi"},
-		{"id": "truong_cong_dinh", "name": "Trương Công Định, the first street of phase 3 (the middle of its first way, along the street)", "road": "Trương Công Định", "way": 270016704}
+		{"id": "truong_cong_dinh", "name": "Trương Công Định, the first street of phase 3 (the middle of its first way, along the street)", "road": "Trương Công Định", "way": 270016704},
+		{"id": "le_loi", "name": "Lê Lợi, the test street of the houses from the data (tools/city/lots.py, the URL parameter look=data)", "road": "Lê Lợi", "way": 199669382, "at": [55.7, -1204.4]}
 	]
 }

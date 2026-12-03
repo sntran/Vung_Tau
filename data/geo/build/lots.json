@@ -1,0 +1,4136 @@
+{
+	"note": "The lots of the test streets, one house of the house kit on each (tools/city/lots.py): the front, the width, the depth, and the height from the 2.5D raster of 2019, the wide footprints as one lot, the shops from the places (today's data), and the roof color from Sentinel-2 of 28 January 2019. The game reads it with --look=data (scenes/world/data_lots.gd).",
+	"streets": [
+		{
+			"id": "le_loi",
+			"name": "Lê Lợi",
+			"about": "Lê Lợi north of Bùng binh Lam Sơn: the part with a row of houses on each side. The first 300 m from Bùng binh Lam Sơn and the part near Bãi Trước have few houses on the front (big buildings back from the street, trees, and a park).",
+			"ways": [
+				199669382
+			],
+			"length_m": 300.0,
+			"line": [
+				[
+					40.05,
+					-1105.65
+				],
+				[
+					40.18,
+					-1108.98
+				],
+				[
+					40.83,
+					-1112.74
+				],
+				[
+					41.49,
+					-1116.5
+				],
+				[
+					42.15,
+					-1120.26
+				],
+				[
+					42.81,
+					-1124.03
+				],
+				[
+					43.47,
+					-1127.79
+				],
+				[
+					44.12,
+					-1131.55
+				],
+				[
+					44.78,
+					-1135.31
+				],
+				[
+					45.44,
+					-1139.07
+				],
+				[
+					46.1,
+					-1142.84
+				],
+				[
+					46.76,
+					-1146.6
+				],
+				[
+					47.41,
+					-1150.36
+				],
+				[
+					48.07,
+					-1154.12
+				],
+				[
+					48.73,
+					-1157.88
+				],
+				[
+					49.39,
+					-1161.65
+				],
+				[
+					50.05,
+					-1165.41
+				],
+				[
+					50.7,
+					-1169.17
+				],
+				[
+					51.36,
+					-1172.93
+				],
+				[
+					52.02,
+					-1176.7
+				],
+				[
+					52.68,
+					-1180.46
+				],
+				[
+					53.34,
+					-1184.22
+				],
+				[
+					53.78,
+					-1187.97
+				],
+				[
+					54.22,
+					-1191.72
+				],
+				[
+					54.67,
+					-1195.47
+				],
+				[
+					55.11,
+					-1199.22
+				],
+				[
+					55.56,
+					-1202.97
+				],
+				[
+					56.0,
+					-1206.72
+				],
+				[
+					56.44,
+					-1210.47
+				],
+				[
+					56.89,
+					-1214.22
+				],
+				[
+					57.33,
+					-1217.97
+				],
+				[
+					57.78,
+					-1221.72
+				],
+				[
+					58.22,
+					-1225.47
+				],
+				[
+					58.66,
+					-1229.22
+				],
+				[
+					59.12,
+					-1233.05
+				],
+				[
+					59.57,
+					-1236.88
+				],
+				[
+					60.02,
+					-1240.71
+				],
+				[
+					60.48,
+					-1244.54
+				],
+				[
+					60.93,
+					-1248.38
+				],
+				[
+					61.38,
+					-1252.21
+				],
+				[
+					61.84,
+					-1256.04
+				],
+				[
+					62.29,
+					-1259.87
+				],
+				[
+					62.74,
+					-1263.7
+				],
+				[
+					63.19,
+					-1267.53
+				],
+				[
+					63.65,
+					-1271.37
+				],
+				[
+					64.1,
+					-1275.2
+				],
+				[
+					64.55,
+					-1279.03
+				],
+				[
+					65.01,
+					-1282.86
+				],
+				[
+					65.46,
+					-1286.69
+				],
+				[
+					65.91,
+					-1290.53
+				],
+				[
+					66.37,
+					-1294.36
+				],
+				[
+					66.76,
+					-1298.07
+				],
+				[
+					67.15,
+					-1301.78
+				],
+				[
+					67.54,
+					-1305.49
+				],
+				[
+					67.93,
+					-1309.2
+				],
+				[
+					68.32,
+					-1312.91
+				],
+				[
+					68.71,
+					-1316.62
+				],
+				[
+					69.1,
+					-1320.34
+				],
+				[
+					69.5,
+					-1324.05
+				],
+				[
+					69.89,
+					-1327.76
+				],
+				[
+					70.28,
+					-1331.47
+				],
+				[
+					70.7,
+					-1335.39
+				],
+				[
+					71.13,
+					-1339.32
+				],
+				[
+					71.56,
+					-1343.25
+				],
+				[
+					71.98,
+					-1347.17
+				],
+				[
+					72.41,
+					-1351.1
+				],
+				[
+					72.83,
+					-1355.02
+				],
+				[
+					73.26,
+					-1358.95
+				],
+				[
+					73.68,
+					-1362.87
+				],
+				[
+					74.11,
+					-1366.8
+				],
+				[
+					74.54,
+					-1370.72
+				],
+				[
+					74.96,
+					-1374.65
+				],
+				[
+					75.39,
+					-1378.58
+				],
+				[
+					75.81,
+					-1382.5
+				],
+				[
+					76.24,
+					-1386.43
+				],
+				[
+					76.67,
+					-1390.35
+				],
+				[
+					77.09,
+					-1394.28
+				],
+				[
+					77.52,
+					-1398.2
+				],
+				[
+					77.94,
+					-1402.13
+				],
+				[
+					78.05,
+					-1403.11
+				]
+			],
+			"sidewalks": [
+				{
+					"side": "left",
+					"edge_m": 5.0,
+					"front_m": 10.5
+				},
+				{
+					"side": "right",
+					"edge_m": 5.0,
+					"front_m": 9.0
+				}
+			],
+			"dropped": {
+				"empty": 0,
+				"road": 2,
+				"tall": 1
+			},
+			"lots": [
+				{
+					"id": "le_loi-left-150",
+					"side": "left",
+					"s": 15.0,
+					"front": [
+						32.19,
+						-1124.25
+					],
+					"yaw": 80.07,
+					"width": 4.0,
+					"depth": 8.0,
+					"height": 4.7,
+					"floors": 1,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						75,
+						93,
+						54
+					],
+					"style": "new",
+					"paint_age": 0.67,
+					"seed": 1044,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							31.84,
+							-1122.28
+						],
+						[
+							32.53,
+							-1126.22
+						],
+						[
+							24.65,
+							-1127.61
+						],
+						[
+							23.96,
+							-1123.66
+						]
+					],
+					"sign": {
+						"text": "CẮT TÓC",
+						"bg": "#C4362C",
+						"fg": "#F2C33C"
+					},
+					"next": "le_loi-left-190"
+				},
+				{
+					"id": "le_loi-left-190",
+					"side": "left",
+					"s": 19.0,
+					"front": [
+						32.88,
+						-1128.2
+					],
+					"yaw": 80.04,
+					"width": 4.0,
+					"depth": 18.75,
+					"height": 8.3,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						75,
+						93,
+						54
+					],
+					"style": "old",
+					"paint_age": 0.26,
+					"seed": 71263,
+					"source": "raster",
+					"gone_by_2023": true,
+					"outline": [
+						[
+							32.53,
+							-1126.22
+						],
+						[
+							33.22,
+							-1130.14
+						],
+						[
+							14.75,
+							-1133.35
+						],
+						[
+							14.07,
+							-1129.46
+						]
+					],
+					"sign": {
+						"text": "CẮT TÓC",
+						"bg": "#2E7D4F",
+						"fg": "#FFFFFF"
+					},
+					"previous": "le_loi-left-150",
+					"next": "le_loi-left-230"
+				},
+				{
+					"id": "le_loi-left-230",
+					"side": "left",
+					"s": 23.0,
+					"front": [
+						33.56,
+						-1132.11
+					],
+					"yaw": 80.19,
+					"width": 4.0,
+					"depth": 23.25,
+					"height": 8.5,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						134,
+						139,
+						116
+					],
+					"style": "old",
+					"paint_age": 0.48,
+					"seed": 64944,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							33.22,
+							-1130.14
+						],
+						[
+							33.91,
+							-1134.1
+						],
+						[
+							11.01,
+							-1138.12
+						],
+						[
+							10.31,
+							-1134.12
+						]
+					],
+					"sign": {
+						"text": "CẮT TÓC",
+						"bg": "#2E7D4F",
+						"fg": "#FFFFFF"
+					},
+					"previous": "le_loi-left-190"
+				},
+				{
+					"id": "le_loi-left-350",
+					"side": "left",
+					"s": 35.0,
+					"front": [
+						35.73,
+						-1144.52
+					],
+					"yaw": 80.06,
+					"width": 5.15,
+					"depth": 20.0,
+					"height": 8.3,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						254,
+						251,
+						192
+					],
+					"style": "new",
+					"paint_age": 0.4,
+					"seed": 14510,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							35.29,
+							-1141.98
+						],
+						[
+							36.18,
+							-1147.06
+						],
+						[
+							16.48,
+							-1150.52
+						],
+						[
+							15.59,
+							-1145.43
+						]
+					],
+					"next": "le_loi-left-402"
+				},
+				{
+					"id": "le_loi-left-402",
+					"side": "left",
+					"s": 40.15,
+					"front": [
+						36.62,
+						-1149.56
+					],
+					"yaw": 80.19,
+					"width": 5.12,
+					"depth": 23.5,
+					"height": 8.5,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						255,
+						255,
+						233
+					],
+					"style": "new",
+					"paint_age": 0.36,
+					"seed": 76140,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							36.18,
+							-1147.06
+						],
+						[
+							37.05,
+							-1152.09
+						],
+						[
+							13.9,
+							-1156.13
+						],
+						[
+							13.03,
+							-1151.12
+						]
+					],
+					"previous": "le_loi-left-350",
+					"next": "le_loi-left-453"
+				},
+				{
+					"id": "le_loi-left-453",
+					"side": "left",
+					"s": 45.27,
+					"front": [
+						37.37,
+						-1153.91
+					],
+					"yaw": 80.04,
+					"width": 3.66,
+					"depth": 23.0,
+					"height": 9.1,
+					"floors": 3,
+					"floor_height": 3.03,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						255,
+						255,
+						233
+					],
+					"style": "old",
+					"paint_age": 0.43,
+					"seed": 6277,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							37.05,
+							-1152.09
+						],
+						[
+							37.69,
+							-1155.71
+						],
+						[
+							15.03,
+							-1159.68
+						],
+						[
+							14.39,
+							-1156.04
+						]
+					],
+					"previous": "le_loi-left-402",
+					"next": "le_loi-left-489"
+				},
+				{
+					"id": "le_loi-left-489",
+					"side": "left",
+					"s": 48.93,
+					"front": [
+						38.05,
+						-1157.78
+					],
+					"yaw": 80.04,
+					"width": 4.21,
+					"depth": 20.5,
+					"height": 9.2,
+					"floors": 3,
+					"floor_height": 3.07,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						255,
+						233
+					],
+					"style": "old",
+					"paint_age": 0.35,
+					"seed": 48615,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							37.69,
+							-1155.71
+						],
+						[
+							38.42,
+							-1159.85
+						],
+						[
+							18.22,
+							-1163.39
+						],
+						[
+							17.5,
+							-1159.25
+						]
+					],
+					"previous": "le_loi-left-453",
+					"next": "le_loi-left-531"
+				},
+				{
+					"id": "le_loi-left-531",
+					"side": "left",
+					"s": 53.14,
+					"front": [
+						38.92,
+						-1162.74
+					],
+					"yaw": 80.07,
+					"width": 5.86,
+					"depth": 19.0,
+					"height": 9.1,
+					"floors": 3,
+					"floor_height": 3.03,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						254,
+						250
+					],
+					"style": "old",
+					"paint_age": 0.21,
+					"seed": 4261,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							38.42,
+							-1159.85
+						],
+						[
+							39.43,
+							-1165.63
+						],
+						[
+							20.71,
+							-1168.91
+						],
+						[
+							19.7,
+							-1163.13
+						]
+					],
+					"previous": "le_loi-left-489"
+				},
+				{
+					"id": "le_loi-left-895",
+					"side": "left",
+					"s": 89.52,
+					"front": [
+						44.27,
+						-1196.92
+					],
+					"yaw": 83.25,
+					"width": 3.48,
+					"depth": 18.0,
+					"height": 7.5,
+					"floors": 2,
+					"floor_height": 3.75,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						208,
+						192,
+						194
+					],
+					"style": "old",
+					"paint_age": 0.31,
+					"seed": 539,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							44.06,
+							-1195.21
+						],
+						[
+							44.47,
+							-1198.63
+						],
+						[
+							26.59,
+							-1200.73
+						],
+						[
+							26.19,
+							-1197.35
+						]
+					]
+				},
+				{
+					"id": "le_loi-left-980",
+					"side": "left",
+					"s": 98.0,
+					"front": [
+						45.29,
+						-1205.51
+					],
+					"yaw": 83.31,
+					"width": 3.85,
+					"depth": 19.0,
+					"height": 9.2,
+					"floors": 3,
+					"floor_height": 3.07,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						133,
+						121,
+						92
+					],
+					"style": "old",
+					"paint_age": 0.34,
+					"seed": 84217,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							45.06,
+							-1203.62
+						],
+						[
+							45.51,
+							-1207.43
+						],
+						[
+							26.64,
+							-1209.64
+						],
+						[
+							26.2,
+							-1205.87
+						]
+					],
+					"next": "le_loi-left-1019"
+				},
+				{
+					"id": "le_loi-left-1019",
+					"side": "left",
+					"s": 101.85,
+					"front": [
+						45.74,
+						-1209.38
+					],
+					"yaw": 83.31,
+					"width": 3.94,
+					"depth": 20.5,
+					"height": 9.5,
+					"floors": 3,
+					"floor_height": 3.17,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						162,
+						121,
+						107
+					],
+					"style": "new",
+					"paint_age": 0.54,
+					"seed": 48167,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							45.51,
+							-1207.43
+						],
+						[
+							45.97,
+							-1211.35
+						],
+						[
+							25.61,
+							-1213.75
+						],
+						[
+							25.15,
+							-1209.82
+						]
+					],
+					"previous": "le_loi-left-980",
+					"next": "le_loi-left-1058"
+				},
+				{
+					"id": "le_loi-left-1058",
+					"side": "left",
+					"s": 105.79,
+					"front": [
+						46.26,
+						-1213.79
+					],
+					"yaw": 83.16,
+					"width": 4.89,
+					"depth": 18.0,
+					"height": 7.0,
+					"floors": 2,
+					"floor_height": 3.5,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "tiles",
+					"roof_rgb": [
+						162,
+						121,
+						107
+					],
+					"style": "new",
+					"paint_age": 0.61,
+					"seed": 5428,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							45.97,
+							-1211.35
+						],
+						[
+							46.55,
+							-1216.19
+						],
+						[
+							28.67,
+							-1218.3
+						],
+						[
+							28.1,
+							-1213.46
+						]
+					],
+					"previous": "le_loi-left-1019",
+					"next": "le_loi-left-1107"
+				},
+				{
+					"id": "le_loi-left-1107",
+					"side": "left",
+					"s": 110.68,
+					"front": [
+						46.86,
+						-1218.85
+					],
+					"yaw": 83.26,
+					"width": 5.33,
+					"depth": 19.5,
+					"height": 7.0,
+					"floors": 2,
+					"floor_height": 3.48,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						213,
+						228,
+						193
+					],
+					"style": "old",
+					"paint_age": 0.6,
+					"seed": 56020,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							46.55,
+							-1216.19
+						],
+						[
+							47.18,
+							-1221.51
+						],
+						[
+							27.82,
+							-1223.84
+						],
+						[
+							27.18,
+							-1218.47
+						]
+					],
+					"previous": "le_loi-left-1058",
+					"next": "le_loi-left-1160"
+				},
+				{
+					"id": "le_loi-left-1160",
+					"side": "left",
+					"s": 116.01,
+					"front": [
+						47.39,
+						-1223.23
+					],
+					"yaw": 83.25,
+					"width": 3.49,
+					"depth": 19.0,
+					"height": 6.5,
+					"floors": 2,
+					"floor_height": 3.25,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						213,
+						228,
+						193
+					],
+					"style": "old",
+					"paint_age": 0.41,
+					"seed": 27338,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							47.18,
+							-1221.51
+						],
+						[
+							47.59,
+							-1224.96
+						],
+						[
+							28.72,
+							-1227.17
+						],
+						[
+							28.32,
+							-1223.78
+						]
+					],
+					"previous": "le_loi-left-1107",
+					"next": "le_loi-left-1195"
+				},
+				{
+					"id": "le_loi-left-1195",
+					"side": "left",
+					"s": 119.51,
+					"front": [
+						47.79,
+						-1226.69
+					],
+					"yaw": 83.31,
+					"width": 3.49,
+					"depth": 18.5,
+					"height": 6.2,
+					"floors": 2,
+					"floor_height": 3.1,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						213,
+						228,
+						193
+					],
+					"style": "old",
+					"paint_age": 0.65,
+					"seed": 66493,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							47.59,
+							-1224.96
+						],
+						[
+							47.99,
+							-1228.43
+						],
+						[
+							29.62,
+							-1230.58
+						],
+						[
+							29.21,
+							-1227.11
+						]
+					],
+					"previous": "le_loi-left-1160"
+				},
+				{
+					"id": "le_loi-left-1310",
+					"side": "left",
+					"s": 131.0,
+					"front": [
+						49.16,
+						-1238.27
+					],
+					"yaw": 83.3,
+					"width": 3.83,
+					"depth": 18.25,
+					"height": 16.1,
+					"floors": 5,
+					"floor_height": 3.22,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						229,
+						226,
+						211
+					],
+					"style": "new",
+					"paint_age": 0.62,
+					"seed": 38637,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							48.94,
+							-1236.37
+						],
+						[
+							49.38,
+							-1240.17
+						],
+						[
+							31.26,
+							-1242.3
+						],
+						[
+							30.81,
+							-1238.5
+						]
+					],
+					"next": "le_loi-left-1348"
+				},
+				{
+					"id": "le_loi-left-1348",
+					"side": "left",
+					"s": 134.83,
+					"front": [
+						49.6,
+						-1241.98
+					],
+					"yaw": 83.22,
+					"width": 3.61,
+					"depth": 19.75,
+					"height": 16.5,
+					"floors": 5,
+					"floor_height": 3.3,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						244,
+						254,
+						220
+					],
+					"style": "old",
+					"paint_age": 0.47,
+					"seed": 6875,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							49.38,
+							-1240.17
+						],
+						[
+							49.81,
+							-1243.79
+						],
+						[
+							30.2,
+							-1246.14
+						],
+						[
+							29.77,
+							-1242.48
+						]
+					],
+					"previous": "le_loi-left-1310",
+					"next": "le_loi-left-1384"
+				},
+				{
+					"id": "le_loi-left-1384",
+					"side": "left",
+					"s": 138.44,
+					"front": [
+						50.13,
+						-1246.44
+					],
+					"yaw": 83.29,
+					"width": 5.4,
+					"depth": 20.0,
+					"height": 16.1,
+					"floors": 5,
+					"floor_height": 3.22,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						216,
+						228,
+						190
+					],
+					"style": "old",
+					"paint_age": 0.35,
+					"seed": 95969,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							49.81,
+							-1243.79
+						],
+						[
+							50.44,
+							-1249.12
+						],
+						[
+							30.58,
+							-1251.45
+						],
+						[
+							29.96,
+							-1246.17
+						]
+					],
+					"previous": "le_loi-left-1348",
+					"next": "le_loi-left-1438"
+				},
+				{
+					"id": "le_loi-left-1438",
+					"side": "left",
+					"s": 143.84,
+					"front": [
+						50.73,
+						-1251.52
+					],
+					"yaw": 83.3,
+					"width": 4.82,
+					"depth": 20.0,
+					"height": 15.7,
+					"floors": 5,
+					"floor_height": 3.14,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						254,
+						255,
+						250
+					],
+					"style": "old",
+					"paint_age": 0.4,
+					"seed": 24156,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							50.44,
+							-1249.12
+						],
+						[
+							51.01,
+							-1253.93
+						],
+						[
+							31.15,
+							-1256.3
+						],
+						[
+							30.58,
+							-1251.45
+						]
+					],
+					"previous": "le_loi-left-1384",
+					"next": "le_loi-left-1487"
+				},
+				{
+					"id": "le_loi-left-1487",
+					"side": "left",
+					"s": 148.66,
+					"front": [
+						51.3,
+						-1256.38
+					],
+					"yaw": 83.16,
+					"width": 4.91,
+					"depth": 21.0,
+					"height": 15.5,
+					"floors": 5,
+					"floor_height": 3.1,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						254,
+						255,
+						250
+					],
+					"style": "new",
+					"paint_age": 0.28,
+					"seed": 36633,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							51.01,
+							-1253.93
+						],
+						[
+							51.59,
+							-1258.79
+						],
+						[
+							30.73,
+							-1261.24
+						],
+						[
+							30.16,
+							-1256.42
+						]
+					],
+					"previous": "le_loi-left-1438",
+					"next": "le_loi-left-1536"
+				},
+				{
+					"id": "le_loi-left-1536",
+					"side": "left",
+					"s": 153.58,
+					"front": [
+						51.86,
+						-1261.11
+					],
+					"yaw": 83.3,
+					"width": 4.67,
+					"depth": 20.5,
+					"height": 16.5,
+					"floors": 5,
+					"floor_height": 3.3,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						237,
+						255,
+						219
+					],
+					"style": "old",
+					"paint_age": 0.29,
+					"seed": 51648,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							51.59,
+							-1258.79
+						],
+						[
+							52.14,
+							-1263.43
+						],
+						[
+							31.78,
+							-1265.82
+						],
+						[
+							31.23,
+							-1261.18
+						]
+					],
+					"previous": "le_loi-left-1487",
+					"next": "le_loi-left-1582"
+				},
+				{
+					"id": "le_loi-left-1582",
+					"side": "left",
+					"s": 158.24,
+					"front": [
+						52.41,
+						-1265.79
+					],
+					"yaw": 83.3,
+					"width": 4.76,
+					"depth": 20.75,
+					"height": 15.2,
+					"floors": 4,
+					"floor_height": 3.81,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						237,
+						255,
+						219
+					],
+					"style": "old",
+					"paint_age": 0.42,
+					"seed": 27522,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							52.14,
+							-1263.43
+						],
+						[
+							52.69,
+							-1268.16
+						],
+						[
+							32.08,
+							-1270.59
+						],
+						[
+							31.53,
+							-1265.85
+						]
+					],
+					"previous": "le_loi-left-1536"
+				},
+				{
+					"id": "le_loi-left-1650",
+					"side": "left",
+					"s": 165.0,
+					"front": [
+						53.21,
+						-1272.51
+					],
+					"yaw": 83.23,
+					"width": 4.75,
+					"depth": 21.0,
+					"height": 11.0,
+					"floors": 3,
+					"floor_height": 3.67,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						214,
+						247,
+						224
+					],
+					"style": "old",
+					"paint_age": 0.67,
+					"seed": 82673,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							52.93,
+							-1270.16
+						],
+						[
+							53.49,
+							-1274.85
+						],
+						[
+							32.63,
+							-1277.31
+						],
+						[
+							32.08,
+							-1272.66
+						]
+					],
+					"next": "le_loi-left-1698"
+				},
+				{
+					"id": "le_loi-left-1698",
+					"side": "left",
+					"s": 169.75,
+					"front": [
+						53.79,
+						-1277.44
+					],
+					"yaw": 83.3,
+					"width": 5.21,
+					"depth": 18.5,
+					"height": 11.0,
+					"floors": 3,
+					"floor_height": 3.67,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						214,
+						247,
+						224
+					],
+					"style": "old",
+					"paint_age": 0.59,
+					"seed": 55113,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							53.49,
+							-1274.85
+						],
+						[
+							54.1,
+							-1280.04
+						],
+						[
+							35.73,
+							-1282.22
+						],
+						[
+							35.11,
+							-1277.01
+						]
+					],
+					"previous": "le_loi-left-1650",
+					"next": "le_loi-left-1750"
+				},
+				{
+					"id": "le_loi-left-1750",
+					"side": "left",
+					"s": 174.96,
+					"front": [
+						54.34,
+						-1282.05
+					],
+					"yaw": 83.15,
+					"width": 4.02,
+					"depth": 18.0,
+					"height": 11.5,
+					"floors": 3,
+					"floor_height": 3.83,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						193,
+						217,
+						199
+					],
+					"style": "new",
+					"paint_age": 0.66,
+					"seed": 14510,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							54.1,
+							-1280.04
+						],
+						[
+							54.58,
+							-1284.03
+						],
+						[
+							36.7,
+							-1286.16
+						],
+						[
+							36.22,
+							-1282.16
+						]
+					],
+					"previous": "le_loi-left-1698",
+					"next": "le_loi-left-1790"
+				},
+				{
+					"id": "le_loi-left-1790",
+					"side": "left",
+					"s": 178.98,
+					"front": [
+						54.81,
+						-1286.02
+					],
+					"yaw": 83.3,
+					"width": 4.02,
+					"depth": 17.5,
+					"height": 11.5,
+					"floors": 3,
+					"floor_height": 3.83,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						193,
+						217,
+						199
+					],
+					"style": "old",
+					"paint_age": 0.45,
+					"seed": 10477,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							54.58,
+							-1284.03
+						],
+						[
+							55.04,
+							-1288.01
+						],
+						[
+							37.66,
+							-1290.05
+						],
+						[
+							37.2,
+							-1286.1
+						]
+					],
+					"previous": "le_loi-left-1750"
+				},
+				{
+					"id": "le_loi-left-2210",
+					"side": "left",
+					"s": 221.0,
+					"front": [
+						59.31,
+						-1327.53
+					],
+					"yaw": 84.0,
+					"width": 3.75,
+					"depth": 17.0,
+					"height": 8.7,
+					"floors": 3,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						121,
+						153,
+						128
+					],
+					"style": "new",
+					"paint_age": 0.55,
+					"seed": 99208,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							59.11,
+							-1325.67
+						],
+						[
+							59.5,
+							-1329.39
+						],
+						[
+							42.6,
+							-1331.17
+						],
+						[
+							42.21,
+							-1327.46
+						]
+					],
+					"next": "le_loi-left-2247"
+				},
+				{
+					"id": "le_loi-left-2247",
+					"side": "left",
+					"s": 224.75,
+					"front": [
+						59.78,
+						-1332.01
+					],
+					"yaw": 83.97,
+					"width": 5.25,
+					"depth": 16.5,
+					"height": 8.0,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						146,
+						144,
+						111
+					],
+					"style": "old",
+					"paint_age": 0.54,
+					"seed": 29765,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							59.5,
+							-1329.39
+						],
+						[
+							60.06,
+							-1334.63
+						],
+						[
+							43.65,
+							-1336.39
+						],
+						[
+							43.09,
+							-1331.12
+						]
+					],
+					"previous": "le_loi-left-2210"
+				},
+				{
+					"id": "le_loi-left-2330",
+					"side": "left",
+					"s": 233.0,
+					"front": [
+						60.58,
+						-1339.44
+					],
+					"yaw": 83.76,
+					"width": 3.62,
+					"depth": 17.5,
+					"height": 12.5,
+					"floors": 4,
+					"floor_height": 3.12,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						190,
+						213,
+						165
+					],
+					"style": "old",
+					"paint_age": 0.64,
+					"seed": 31033,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							60.38,
+							-1337.64
+						],
+						[
+							60.78,
+							-1341.24
+						],
+						[
+							43.38,
+							-1343.14
+						],
+						[
+							42.99,
+							-1339.54
+						]
+					],
+					"next": "le_loi-left-2366"
+				},
+				{
+					"id": "le_loi-left-2366",
+					"side": "left",
+					"s": 236.62,
+					"front": [
+						61.07,
+						-1343.91
+					],
+					"yaw": 83.79,
+					"width": 5.38,
+					"depth": 17.0,
+					"height": 12.0,
+					"floors": 4,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						190,
+						213,
+						165
+					],
+					"style": "old",
+					"paint_age": 0.64,
+					"seed": 57217,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							60.78,
+							-1341.24
+						],
+						[
+							61.36,
+							-1346.56
+						],
+						[
+							44.45,
+							-1348.38
+						],
+						[
+							43.88,
+							-1343.08
+						]
+					],
+					"previous": "le_loi-left-2330"
+				},
+				{
+					"id": "le_loi-left-2450",
+					"side": "left",
+					"s": 245.0,
+					"front": [
+						61.84,
+						-1351.06
+					],
+					"yaw": 83.76,
+					"width": 3.0,
+					"depth": 16.5,
+					"height": 4.5,
+					"floors": 1,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						170,
+						187,
+						157
+					],
+					"style": "old",
+					"paint_age": 0.36,
+					"seed": 11161,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							61.68,
+							-1349.57
+						],
+						[
+							62.0,
+							-1352.54
+						],
+						[
+							45.6,
+							-1354.31
+						],
+						[
+							45.28,
+							-1351.37
+						]
+					]
+				},
+				{
+					"id": "le_loi-left-2700",
+					"side": "left",
+					"s": 270.0,
+					"front": [
+						64.6,
+						-1376.54
+					],
+					"yaw": 83.77,
+					"width": 4.26,
+					"depth": 14.5,
+					"height": 6.0,
+					"floors": 2,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "tiles",
+					"roof_rgb": [
+						150,
+						125,
+						81
+					],
+					"style": "old",
+					"paint_age": 0.55,
+					"seed": 25667,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							64.37,
+							-1374.4
+						],
+						[
+							64.84,
+							-1378.66
+						],
+						[
+							50.42,
+							-1380.23
+						],
+						[
+							49.96,
+							-1375.94
+						]
+					],
+					"next": "le_loi-left-2743"
+				},
+				{
+					"id": "le_loi-left-2743",
+					"side": "left",
+					"s": 274.26,
+					"front": [
+						65.04,
+						-1380.5
+					],
+					"yaw": 83.87,
+					"width": 3.74,
+					"depth": 12.5,
+					"height": 5.1,
+					"floors": 2,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						167,
+						159,
+						129
+					],
+					"style": "new",
+					"paint_age": 0.64,
+					"seed": 83130,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							64.84,
+							-1378.66
+						],
+						[
+							65.23,
+							-1382.36
+						],
+						[
+							52.81,
+							-1383.69
+						],
+						[
+							52.41,
+							-1380.02
+						]
+					],
+					"previous": "le_loi-left-2700",
+					"next": "le_loi-left-2780"
+				},
+				{
+					"id": "le_loi-left-2780",
+					"side": "left",
+					"s": 278.0,
+					"front": [
+						65.56,
+						-1385.36
+					],
+					"yaw": 83.76,
+					"width": 6.0,
+					"depth": 18.5,
+					"height": 8.8,
+					"floors": 3,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						167,
+						159,
+						129
+					],
+					"style": "new",
+					"paint_age": 0.28,
+					"seed": 68989,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							65.23,
+							-1382.36
+						],
+						[
+							65.89,
+							-1388.35
+						],
+						[
+							47.5,
+							-1390.36
+						],
+						[
+							46.84,
+							-1384.33
+						]
+					],
+					"previous": "le_loi-left-2743"
+				},
+				{
+					"id": "le_loi-right-560",
+					"side": "right",
+					"s": 56.0,
+					"front": [
+						58.44,
+						-1161.13
+					],
+					"yaw": -99.96,
+					"width": 3.71,
+					"depth": 18.0,
+					"height": 8.0,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						149,
+						164,
+						112
+					],
+					"style": "new",
+					"paint_age": 0.69,
+					"seed": 19012,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							58.12,
+							-1159.3
+						],
+						[
+							58.76,
+							-1162.95
+						],
+						[
+							76.49,
+							-1159.84
+						],
+						[
+							75.85,
+							-1156.2
+						]
+					],
+					"next": "le_loi-right-597"
+				},
+				{
+					"id": "le_loi-right-597",
+					"side": "right",
+					"s": 59.71,
+					"front": [
+						59.13,
+						-1165.12
+					],
+					"yaw": -99.81,
+					"width": 4.36,
+					"depth": 19.0,
+					"height": 7.1,
+					"floors": 2,
+					"floor_height": 3.55,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						173,
+						201,
+						165
+					],
+					"style": "old",
+					"paint_age": 0.31,
+					"seed": 63288,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							58.76,
+							-1162.95
+						],
+						[
+							59.5,
+							-1167.27
+						],
+						[
+							78.22,
+							-1164.01
+						],
+						[
+							77.47,
+							-1159.67
+						]
+					],
+					"previous": "le_loi-right-560",
+					"next": "le_loi-right-641"
+				},
+				{
+					"id": "le_loi-right-641",
+					"side": "right",
+					"s": 64.07,
+					"front": [
+						59.84,
+						-1169.19
+					],
+					"yaw": -99.96,
+					"width": 3.93,
+					"depth": 19.5,
+					"height": 6.6,
+					"floors": 2,
+					"floor_height": 3.3,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						173,
+						201,
+						165
+					],
+					"style": "old",
+					"paint_age": 0.39,
+					"seed": 8812,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							59.5,
+							-1167.27
+						],
+						[
+							60.18,
+							-1171.12
+						],
+						[
+							79.39,
+							-1167.76
+						],
+						[
+							78.72,
+							-1163.93
+						]
+					],
+					"previous": "le_loi-right-597"
+				},
+				{
+					"id": "le_loi-right-800",
+					"side": "right",
+					"s": 80.0,
+					"front": [
+						62.61,
+						-1185.98
+					],
+					"yaw": -96.69,
+					"width": 5.09,
+					"depth": 20.5,
+					"height": 21.5,
+					"floors": 6,
+					"floor_height": 3.58,
+					"kind": "hotel",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						188,
+						221,
+						158
+					],
+					"style": "old",
+					"paint_age": 0.69,
+					"seed": 28196,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							62.29,
+							-1183.27
+						],
+						[
+							62.9,
+							-1188.51
+						],
+						[
+							83.26,
+							-1186.12
+						],
+						[
+							82.6,
+							-1180.46
+						]
+					],
+					"next": "le_loi-right-851"
+				},
+				{
+					"id": "le_loi-right-851",
+					"side": "right",
+					"s": 85.09,
+					"front": [
+						63.19,
+						-1190.93
+					],
+					"yaw": -96.79,
+					"width": 4.91,
+					"depth": 12.5,
+					"height": 20.3,
+					"floors": 6,
+					"floor_height": 3.38,
+					"kind": "hotel",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						166,
+						154,
+						150
+					],
+					"style": "old",
+					"paint_age": 0.37,
+					"seed": 62077,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							62.9,
+							-1188.51
+						],
+						[
+							63.48,
+							-1193.36
+						],
+						[
+							75.89,
+							-1191.87
+						],
+						[
+							75.32,
+							-1187.05
+						]
+					],
+					"previous": "le_loi-right-800"
+				},
+				{
+					"id": "le_loi-right-930",
+					"side": "right",
+					"s": 93.0,
+					"front": [
+						64.08,
+						-1198.45
+					],
+					"yaw": -96.79,
+					"width": 4.24,
+					"depth": 20.0,
+					"height": 8.5,
+					"floors": 2,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						234,
+						228,
+						251
+					],
+					"style": "new",
+					"paint_age": 0.4,
+					"seed": 84148,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							63.84,
+							-1196.36
+						],
+						[
+							64.33,
+							-1200.55
+						],
+						[
+							84.19,
+							-1198.16
+						],
+						[
+							83.7,
+							-1194.03
+						]
+					],
+					"next": "le_loi-right-972"
+				},
+				{
+					"id": "le_loi-right-972",
+					"side": "right",
+					"s": 97.24,
+					"front": [
+						64.54,
+						-1202.24
+					],
+					"yaw": -96.74,
+					"width": 3.38,
+					"depth": 20.5,
+					"height": 9.0,
+					"floors": 3,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						183,
+						129,
+						78
+					],
+					"style": "old",
+					"paint_age": 0.44,
+					"seed": 24757,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							64.33,
+							-1200.55
+						],
+						[
+							64.73,
+							-1203.93
+						],
+						[
+							85.09,
+							-1201.54
+						],
+						[
+							84.69,
+							-1198.1
+						]
+					],
+					"sign": {
+						"text": "QUÁN ĂN",
+						"bg": "#1F5FA8",
+						"fg": "#FFFFFF"
+					},
+					"previous": "le_loi-right-930",
+					"next": "le_loi-right-1006"
+				},
+				{
+					"id": "le_loi-right-1006",
+					"side": "right",
+					"s": 100.62,
+					"front": [
+						64.93,
+						-1205.61
+					],
+					"yaw": -96.69,
+					"width": 3.38,
+					"depth": 18.5,
+					"height": 11.0,
+					"floors": 3,
+					"floor_height": 3.67,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						183,
+						129,
+						78
+					],
+					"style": "old",
+					"paint_age": 0.63,
+					"seed": 931,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							64.73,
+							-1203.93
+						],
+						[
+							65.13,
+							-1207.29
+						],
+						[
+							83.5,
+							-1205.13
+						],
+						[
+							83.11,
+							-1201.77
+						]
+					],
+					"sign": {
+						"text": "QUÁN ĂN",
+						"bg": "#F2C33C",
+						"fg": "#C4362C"
+					},
+					"previous": "le_loi-right-972"
+				},
+				{
+					"id": "le_loi-right-1080",
+					"side": "right",
+					"s": 108.0,
+					"front": [
+						65.84,
+						-1213.3
+					],
+					"yaw": -96.76,
+					"width": 4.14,
+					"depth": 19.5,
+					"height": 12.0,
+					"floors": 4,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						189,
+						156,
+						108
+					],
+					"style": "new",
+					"paint_age": 0.42,
+					"seed": 97243,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							65.6,
+							-1211.23
+						],
+						[
+							66.09,
+							-1215.37
+						],
+						[
+							85.45,
+							-1213.1
+						],
+						[
+							84.96,
+							-1208.91
+						]
+					],
+					"next": "le_loi-right-1121"
+				},
+				{
+					"id": "le_loi-right-1121",
+					"side": "right",
+					"s": 112.14,
+					"front": [
+						66.31,
+						-1217.23
+					],
+					"yaw": -96.79,
+					"width": 3.77,
+					"depth": 20.0,
+					"height": 11.9,
+					"floors": 4,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						189,
+						156,
+						108
+					],
+					"style": "new",
+					"paint_age": 0.54,
+					"seed": 98355,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							66.09,
+							-1215.37
+						],
+						[
+							66.53,
+							-1219.09
+						],
+						[
+							86.39,
+							-1216.71
+						],
+						[
+							85.95,
+							-1213.04
+						]
+					],
+					"previous": "le_loi-right-1080",
+					"next": "le_loi-right-1159"
+				},
+				{
+					"id": "le_loi-right-1159",
+					"side": "right",
+					"s": 115.91,
+					"front": [
+						66.77,
+						-1221.14
+					],
+					"yaw": -96.73,
+					"width": 4.09,
+					"depth": 20.5,
+					"height": 10.2,
+					"floors": 3,
+					"floor_height": 3.42,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						189,
+						156,
+						108
+					],
+					"style": "old",
+					"paint_age": 0.26,
+					"seed": 57507,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							66.53,
+							-1219.09
+						],
+						[
+							67.01,
+							-1223.17
+						],
+						[
+							87.37,
+							-1220.78
+						],
+						[
+							86.88,
+							-1216.65
+						]
+					],
+					"previous": "le_loi-right-1121"
+				},
+				{
+					"id": "le_loi-right-1270",
+					"side": "right",
+					"s": 127.0,
+					"front": [
+						68.07,
+						-1232.09
+					],
+					"yaw": -96.77,
+					"width": 3.99,
+					"depth": 21.75,
+					"height": 12.1,
+					"floors": 4,
+					"floor_height": 3.04,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						177,
+						147,
+						126
+					],
+					"style": "new",
+					"paint_age": 0.6,
+					"seed": 31873,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							67.83,
+							-1230.1
+						],
+						[
+							68.3,
+							-1234.09
+						],
+						[
+							89.91,
+							-1231.55
+						],
+						[
+							89.43,
+							-1227.51
+						]
+					],
+					"next": "le_loi-right-1310"
+				},
+				{
+					"id": "le_loi-right-1310",
+					"side": "right",
+					"s": 130.99,
+					"front": [
+						68.53,
+						-1236.01
+					],
+					"yaw": -96.7,
+					"width": 3.87,
+					"depth": 22.25,
+					"height": 13.1,
+					"floors": 4,
+					"floor_height": 3.27,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						177,
+						147,
+						126
+					],
+					"style": "new",
+					"paint_age": 0.43,
+					"seed": 48103,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							68.3,
+							-1234.09
+						],
+						[
+							68.76,
+							-1237.93
+						],
+						[
+							90.85,
+							-1235.33
+						],
+						[
+							90.4,
+							-1231.49
+						]
+					],
+					"previous": "le_loi-right-1270",
+					"next": "le_loi-right-1349"
+				},
+				{
+					"id": "le_loi-right-1349",
+					"side": "right",
+					"s": 134.86,
+					"front": [
+						69.05,
+						-1240.46
+					],
+					"yaw": -96.84,
+					"width": 5.14,
+					"depth": 15.0,
+					"height": 12.4,
+					"floors": 4,
+					"floor_height": 3.1,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						177,
+						147,
+						126
+					],
+					"style": "old",
+					"paint_age": 0.51,
+					"seed": 34694,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							68.76,
+							-1237.93
+						],
+						[
+							69.36,
+							-1243.02
+						],
+						[
+							84.26,
+							-1241.24
+						],
+						[
+							83.65,
+							-1236.18
+						]
+					],
+					"previous": "le_loi-right-1310"
+				},
+				{
+					"id": "le_loi-right-1500",
+					"side": "right",
+					"s": 150.0,
+					"front": [
+						70.77,
+						-1254.92
+					],
+					"yaw": -96.78,
+					"width": 3.97,
+					"depth": 8.0,
+					"height": 3.3,
+					"floors": 1,
+					"floor_height": 3.3,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						138,
+						130,
+						128
+					],
+					"style": "new",
+					"paint_age": 0.55,
+					"seed": 93819,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							70.53,
+							-1252.94
+						],
+						[
+							71.0,
+							-1256.9
+						],
+						[
+							78.95,
+							-1255.97
+						],
+						[
+							78.48,
+							-1251.99
+						]
+					],
+					"next": "le_loi-right-1540"
+				},
+				{
+					"id": "le_loi-right-1540",
+					"side": "right",
+					"s": 153.97,
+					"front": [
+						71.29,
+						-1259.34
+					],
+					"yaw": -96.7,
+					"width": 4.91,
+					"depth": 8.0,
+					"height": 4.1,
+					"floors": 1,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						138,
+						130,
+						128
+					],
+					"style": "new",
+					"paint_age": 0.47,
+					"seed": 89895,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							71.0,
+							-1256.9
+						],
+						[
+							71.58,
+							-1261.78
+						],
+						[
+							79.52,
+							-1260.84
+						],
+						[
+							78.95,
+							-1255.97
+						]
+					],
+					"previous": "le_loi-right-1500",
+					"next": "le_loi-right-1589"
+				},
+				{
+					"id": "le_loi-right-1589",
+					"side": "right",
+					"s": 158.87,
+					"front": [
+						71.88,
+						-1264.33
+					],
+					"yaw": -96.7,
+					"width": 5.14,
+					"depth": 20.5,
+					"height": 5.3,
+					"floors": 2,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						147,
+						165,
+						125
+					],
+					"style": "old",
+					"paint_age": 0.23,
+					"seed": 65305,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							71.58,
+							-1261.78
+						],
+						[
+							72.17,
+							-1266.86
+						],
+						[
+							92.53,
+							-1264.44
+						],
+						[
+							91.94,
+							-1259.38
+						]
+					],
+					"previous": "le_loi-right-1540",
+					"next": "le_loi-right-1640"
+				},
+				{
+					"id": "le_loi-right-1640",
+					"side": "right",
+					"s": 164.01,
+					"front": [
+						72.41,
+						-1268.8
+					],
+					"yaw": -96.83,
+					"width": 3.91,
+					"depth": 12.5,
+					"height": 5.0,
+					"floors": 1,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						143,
+						147,
+						116
+					],
+					"style": "old",
+					"paint_age": 0.68,
+					"seed": 71814,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							72.17,
+							-1266.86
+						],
+						[
+							72.64,
+							-1270.75
+						],
+						[
+							85.05,
+							-1269.29
+						],
+						[
+							84.59,
+							-1265.38
+						]
+					],
+					"previous": "le_loi-right-1589",
+					"next": "le_loi-right-1679"
+				},
+				{
+					"id": "le_loi-right-1679",
+					"side": "right",
+					"s": 167.92,
+					"front": [
+						72.87,
+						-1272.76
+					],
+					"yaw": -96.7,
+					"width": 4.02,
+					"depth": 11.75,
+					"height": 5.0,
+					"floors": 1,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						114,
+						99,
+						93
+					],
+					"style": "old",
+					"paint_age": 0.25,
+					"seed": 72372,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							72.64,
+							-1270.75
+						],
+						[
+							73.11,
+							-1274.76
+						],
+						[
+							84.78,
+							-1273.38
+						],
+						[
+							84.31,
+							-1269.38
+						]
+					],
+					"previous": "le_loi-right-1640",
+					"next": "le_loi-right-1719"
+				},
+				{
+					"id": "le_loi-right-1719",
+					"side": "right",
+					"s": 171.94,
+					"front": [
+						73.35,
+						-1276.77
+					],
+					"yaw": -96.7,
+					"width": 4.06,
+					"depth": 10.5,
+					"height": 4.6,
+					"floors": 1,
+					"floor_height": 3.9,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						114,
+						99,
+						93
+					],
+					"style": "new",
+					"paint_age": 0.46,
+					"seed": 74360,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							73.11,
+							-1274.76
+						],
+						[
+							73.58,
+							-1278.76
+						],
+						[
+							84.01,
+							-1277.51
+						],
+						[
+							83.54,
+							-1273.53
+						]
+					],
+					"previous": "le_loi-right-1679"
+				},
+				{
+					"id": "le_loi-right-1820",
+					"side": "right",
+					"s": 182.0,
+					"front": [
+						74.53,
+						-1286.78
+					],
+					"yaw": -96.68,
+					"width": 4.09,
+					"depth": 20.5,
+					"height": 7.0,
+					"floors": 2,
+					"floor_height": 3.5,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "tiles",
+					"roof_rgb": [
+						141,
+						109,
+						87
+					],
+					"style": "new",
+					"paint_age": 0.69,
+					"seed": 52631,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							74.29,
+							-1284.74
+						],
+						[
+							74.77,
+							-1288.81
+						],
+						[
+							95.13,
+							-1286.41
+						],
+						[
+							94.65,
+							-1282.35
+						]
+					],
+					"next": "le_loi-right-1861"
+				},
+				{
+					"id": "le_loi-right-1861",
+					"side": "right",
+					"s": 186.09,
+					"front": [
+						75.0,
+						-1290.73
+					],
+					"yaw": -96.85,
+					"width": 3.91,
+					"depth": 20.5,
+					"height": 7.1,
+					"floors": 2,
+					"floor_height": 3.55,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "tiles",
+					"roof_rgb": [
+						141,
+						109,
+						87
+					],
+					"style": "old",
+					"paint_age": 0.5,
+					"seed": 94524,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							74.77,
+							-1288.81
+						],
+						[
+							75.23,
+							-1292.69
+						],
+						[
+							95.59,
+							-1290.3
+						],
+						[
+							95.13,
+							-1286.41
+						]
+					],
+					"previous": "le_loi-right-1820"
+				},
+				{
+					"id": "le_loi-right-1940",
+					"side": "right",
+					"s": 194.0,
+					"front": [
+						75.87,
+						-1298.67
+					],
+					"yaw": -96.0,
+					"width": 3.81,
+					"depth": 19.5,
+					"height": 13.1,
+					"floors": 4,
+					"floor_height": 3.26,
+					"kind": "hotel",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						218,
+						255,
+						210
+					],
+					"style": "new",
+					"paint_age": 0.29,
+					"seed": 52090,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							75.67,
+							-1296.77
+						],
+						[
+							76.07,
+							-1300.57
+						],
+						[
+							95.47,
+							-1298.53
+						],
+						[
+							95.07,
+							-1294.74
+						]
+					],
+					"sign": {
+						"text": "KHÁCH SẠN",
+						"bg": "#F2C33C",
+						"fg": "#C4362C"
+					},
+					"next": "le_loi-right-1978"
+				},
+				{
+					"id": "le_loi-right-1978",
+					"side": "right",
+					"s": 197.81,
+					"front": [
+						76.29,
+						-1302.65
+					],
+					"yaw": -96.0,
+					"width": 4.19,
+					"depth": 20.0,
+					"height": 12.7,
+					"floors": 4,
+					"floor_height": 3.17,
+					"kind": "hotel",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						174,
+						166,
+						155
+					],
+					"style": "old",
+					"paint_age": 0.61,
+					"seed": 75080,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							76.07,
+							-1300.57
+						],
+						[
+							76.51,
+							-1304.73
+						],
+						[
+							96.4,
+							-1302.64
+						],
+						[
+							95.96,
+							-1298.48
+						]
+					],
+					"sign": {
+						"text": "KHÁCH SẠN",
+						"bg": "#1F5FA8",
+						"fg": "#FFFFFF"
+					},
+					"previous": "le_loi-right-1940"
+				},
+				{
+					"id": "le_loi-right-2040",
+					"side": "right",
+					"s": 204.0,
+					"front": [
+						76.97,
+						-1309.09
+					],
+					"yaw": -96.0,
+					"width": 4.77,
+					"depth": 20.5,
+					"height": 7.1,
+					"floors": 2,
+					"floor_height": 3.55,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						174,
+						166,
+						155
+					],
+					"style": "new",
+					"paint_age": 0.37,
+					"seed": 26212,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							76.72,
+							-1306.72
+						],
+						[
+							77.22,
+							-1311.47
+						],
+						[
+							97.61,
+							-1309.32
+						],
+						[
+							97.11,
+							-1304.58
+						]
+					],
+					"sign": {
+						"text": "KHÁCH SẠN",
+						"bg": "#2E7D4F",
+						"fg": "#FFFFFF"
+					},
+					"next": "le_loi-right-2088"
+				},
+				{
+					"id": "le_loi-right-2088",
+					"side": "right",
+					"s": 208.77,
+					"front": [
+						77.47,
+						-1313.89
+					],
+					"yaw": -96.0,
+					"width": 4.87,
+					"depth": 21.0,
+					"height": 7.4,
+					"floors": 2,
+					"floor_height": 3.7,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						131,
+						134,
+						108
+					],
+					"style": "old",
+					"paint_age": 0.67,
+					"seed": 51659,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							77.22,
+							-1311.47
+						],
+						[
+							77.73,
+							-1316.31
+						],
+						[
+							98.61,
+							-1314.12
+						],
+						[
+							98.1,
+							-1309.27
+						]
+					],
+					"sign": {
+						"text": "KHÁCH SẠN",
+						"bg": "#2E7D4F",
+						"fg": "#FFFFFF"
+					},
+					"previous": "le_loi-right-2040",
+					"next": "le_loi-right-2136"
+				},
+				{
+					"id": "le_loi-right-2136",
+					"side": "right",
+					"s": 213.64,
+					"front": [
+						77.93,
+						-1318.26
+					],
+					"yaw": -95.98,
+					"width": 3.91,
+					"depth": 19.5,
+					"height": 7.5,
+					"floors": 2,
+					"floor_height": 3.77,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						131,
+						134,
+						108
+					],
+					"style": "old",
+					"paint_age": 0.67,
+					"seed": 96941,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							77.73,
+							-1316.31
+						],
+						[
+							78.13,
+							-1320.18
+						],
+						[
+							97.52,
+							-1318.09
+						],
+						[
+							97.12,
+							-1314.28
+						]
+					],
+					"previous": "le_loi-right-2088",
+					"next": "le_loi-right-2176"
+				},
+				{
+					"id": "le_loi-right-2176",
+					"side": "right",
+					"s": 217.55,
+					"front": [
+						78.39,
+						-1322.53
+					],
+					"yaw": -96.12,
+					"width": 4.74,
+					"depth": 22.0,
+					"height": 7.5,
+					"floors": 2,
+					"floor_height": 3.75,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						182,
+						169,
+						139
+					],
+					"style": "new",
+					"paint_age": 0.65,
+					"seed": 63914,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							78.13,
+							-1320.18
+						],
+						[
+							78.64,
+							-1324.9
+						],
+						[
+							100.52,
+							-1322.6
+						],
+						[
+							100.01,
+							-1317.82
+						]
+					],
+					"previous": "le_loi-right-2136",
+					"next": "le_loi-right-2223"
+				},
+				{
+					"id": "le_loi-right-2223",
+					"side": "right",
+					"s": 222.29,
+					"front": [
+						78.83,
+						-1326.75
+					],
+					"yaw": -96.0,
+					"width": 3.71,
+					"depth": 22.5,
+					"height": 8.9,
+					"floors": 3,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						233,
+						213,
+						196
+					],
+					"style": "old",
+					"paint_age": 0.26,
+					"seed": 69222,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							78.64,
+							-1324.9
+						],
+						[
+							79.03,
+							-1328.6
+						],
+						[
+							101.4,
+							-1326.25
+						],
+						[
+							101.02,
+							-1322.55
+						]
+					],
+					"previous": "le_loi-right-2176"
+				},
+				{
+					"id": "le_loi-right-2320",
+					"side": "right",
+					"s": 232.0,
+					"front": [
+						79.94,
+						-1337.13
+					],
+					"yaw": -96.24,
+					"width": 5.24,
+					"depth": 21.5,
+					"height": 7.0,
+					"floors": 2,
+					"floor_height": 3.48,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "tiles",
+					"roof_rgb": [
+						254,
+						231,
+						186
+					],
+					"style": "new",
+					"paint_age": 0.56,
+					"seed": 13484,
+					"source": "raster",
+					"gone_by_2023": true,
+					"outline": [
+						[
+							79.66,
+							-1334.53
+						],
+						[
+							80.23,
+							-1339.73
+						],
+						[
+							101.6,
+							-1337.4
+						],
+						[
+							101.03,
+							-1332.22
+						]
+					],
+					"next": "le_loi-right-2372"
+				},
+				{
+					"id": "le_loi-right-2372",
+					"side": "right",
+					"s": 237.24,
+					"front": [
+						80.46,
+						-1341.82
+					],
+					"yaw": -96.21,
+					"width": 4.18,
+					"depth": 22.25,
+					"height": 9.0,
+					"floors": 3,
+					"floor_height": 3.01,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						248,
+						255,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.23,
+					"seed": 28501,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							80.23,
+							-1339.73
+						],
+						[
+							80.68,
+							-1343.91
+						],
+						[
+							102.81,
+							-1341.54
+						],
+						[
+							102.35,
+							-1337.31
+						]
+					],
+					"previous": "le_loi-right-2320",
+					"next": "le_loi-right-2414"
+				},
+				{
+					"id": "le_loi-right-2414",
+					"side": "right",
+					"s": 241.42,
+					"front": [
+						80.91,
+						-1346.03
+					],
+					"yaw": -96.17,
+					"width": 4.29,
+					"depth": 22.5,
+					"height": 10.3,
+					"floors": 3,
+					"floor_height": 3.43,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						248,
+						255,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.41,
+					"seed": 49279,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							80.68,
+							-1343.91
+						],
+						[
+							81.14,
+							-1348.15
+						],
+						[
+							103.51,
+							-1345.71
+						],
+						[
+							103.05,
+							-1341.51
+						]
+					],
+					"previous": "le_loi-right-2372",
+					"next": "le_loi-right-2457"
+				},
+				{
+					"id": "le_loi-right-2457",
+					"side": "right",
+					"s": 245.71,
+					"front": [
+						81.38,
+						-1350.3
+					],
+					"yaw": -96.17,
+					"width": 4.29,
+					"depth": 19.75,
+					"height": 10.1,
+					"floors": 3,
+					"floor_height": 3.35,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						248,
+						255,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.61,
+					"seed": 43018,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							81.14,
+							-1348.15
+						],
+						[
+							81.61,
+							-1352.44
+						],
+						[
+							101.24,
+							-1350.34
+						],
+						[
+							100.77,
+							-1346.01
+						]
+					],
+					"previous": "le_loi-right-2414"
+				},
+				{
+					"id": "le_loi-right-2540",
+					"side": "right",
+					"s": 254.0,
+					"front": [
+						82.32,
+						-1359.01
+					],
+					"yaw": -96.12,
+					"width": 5.22,
+					"depth": 18.0,
+					"height": 9.4,
+					"floors": 3,
+					"floor_height": 3.14,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						255,
+						255,
+						255
+					],
+					"style": "new",
+					"paint_age": 0.24,
+					"seed": 31062,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							82.03,
+							-1356.4
+						],
+						[
+							82.6,
+							-1361.6
+						],
+						[
+							100.49,
+							-1359.67
+						],
+						[
+							99.93,
+							-1354.44
+						]
+					],
+					"next": "le_loi-right-2592"
+				},
+				{
+					"id": "le_loi-right-2592",
+					"side": "right",
+					"s": 259.22,
+					"front": [
+						82.8,
+						-1363.51
+					],
+					"yaw": -96.24,
+					"width": 3.88,
+					"depth": 20.5,
+					"height": 6.8,
+					"floors": 2,
+					"floor_height": 3.41,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						255,
+						247
+					],
+					"style": "old",
+					"paint_age": 0.21,
+					"seed": 8391,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							82.6,
+							-1361.6
+						],
+						[
+							83.01,
+							-1365.44
+						],
+						[
+							103.39,
+							-1363.21
+						],
+						[
+							102.98,
+							-1359.4
+						]
+					],
+					"previous": "le_loi-right-2540",
+					"next": "le_loi-right-2631"
+				},
+				{
+					"id": "le_loi-right-2631",
+					"side": "right",
+					"s": 263.1,
+					"front": [
+						83.3,
+						-1368.03
+					],
+					"yaw": -96.26,
+					"width": 5.21,
+					"depth": 21.0,
+					"height": 6.4,
+					"floors": 2,
+					"floor_height": 3.2,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						255,
+						247
+					],
+					"style": "old",
+					"paint_age": 0.67,
+					"seed": 49671,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							83.01,
+							-1365.44
+						],
+						[
+							83.58,
+							-1370.64
+						],
+						[
+							104.46,
+							-1368.41
+						],
+						[
+							103.89,
+							-1363.15
+						]
+					],
+					"previous": "le_loi-right-2592",
+					"next": "le_loi-right-2683"
+				},
+				{
+					"id": "le_loi-right-2683",
+					"side": "right",
+					"s": 268.31,
+					"front": [
+						83.8,
+						-1372.69
+					],
+					"yaw": -96.1,
+					"width": 4.11,
+					"depth": 21.5,
+					"height": 6.2,
+					"floors": 2,
+					"floor_height": 3.12,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						255,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.7,
+					"seed": 61820,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							83.58,
+							-1370.64
+						],
+						[
+							84.02,
+							-1374.71
+						],
+						[
+							105.39,
+							-1372.37
+						],
+						[
+							104.96,
+							-1368.36
+						]
+					],
+					"previous": "le_loi-right-2631",
+					"next": "le_loi-right-2724"
+				},
+				{
+					"id": "le_loi-right-2724",
+					"side": "right",
+					"s": 272.42,
+					"front": [
+						84.25,
+						-1376.78
+					],
+					"yaw": -96.23,
+					"width": 4.17,
+					"depth": 20.0,
+					"height": 7.8,
+					"floors": 2,
+					"floor_height": 3.88,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						255,
+						255
+					],
+					"style": "new",
+					"paint_age": 0.31,
+					"seed": 28205,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							84.02,
+							-1374.71
+						],
+						[
+							84.47,
+							-1378.87
+						],
+						[
+							104.36,
+							-1376.74
+						],
+						[
+							103.9,
+							-1372.53
+						]
+					],
+					"previous": "le_loi-right-2683",
+					"next": "le_loi-right-2766"
+				},
+				{
+					"id": "le_loi-right-2766",
+					"side": "right",
+					"s": 276.59,
+					"front": [
+						84.71,
+						-1381.09
+					],
+					"yaw": -96.15,
+					"width": 4.46,
+					"depth": 20.5,
+					"height": 8.8,
+					"floors": 3,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						255,
+						255,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.38,
+					"seed": 27994,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							84.47,
+							-1378.87
+						],
+						[
+							84.95,
+							-1383.29
+						],
+						[
+							105.33,
+							-1381.06
+						],
+						[
+							104.86,
+							-1376.69
+						]
+					],
+					"previous": "le_loi-right-2724",
+					"next": "le_loi-right-2811"
+				},
+				{
+					"id": "le_loi-right-2811",
+					"side": "right",
+					"s": 281.05,
+					"front": [
+						85.2,
+						-1385.59
+					],
+					"yaw": -96.25,
+					"width": 4.63,
+					"depth": 21.0,
+					"height": 11.0,
+					"floors": 3,
+					"floor_height": 3.67,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						245,
+						254,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.42,
+					"seed": 91064,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							84.95,
+							-1383.29
+						],
+						[
+							85.45,
+							-1387.89
+						],
+						[
+							106.33,
+							-1385.6
+						],
+						[
+							105.83,
+							-1381.01
+						]
+					],
+					"previous": "le_loi-right-2766",
+					"next": "le_loi-right-2857"
+				},
+				{
+					"id": "le_loi-right-2857",
+					"side": "right",
+					"s": 285.68,
+					"front": [
+						85.66,
+						-1389.81
+					],
+					"yaw": -96.15,
+					"width": 3.83,
+					"depth": 19.5,
+					"height": 11.5,
+					"floors": 3,
+					"floor_height": 3.83,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "metal",
+					"roof_rgb": [
+						245,
+						254,
+						255
+					],
+					"style": "old",
+					"paint_age": 0.28,
+					"seed": 67623,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							85.45,
+							-1387.89
+						],
+						[
+							85.87,
+							-1391.72
+						],
+						[
+							105.26,
+							-1389.65
+						],
+						[
+							104.84,
+							-1385.76
+						]
+					],
+					"previous": "le_loi-right-2811",
+					"next": "le_loi-right-2895"
+				},
+				{
+					"id": "le_loi-right-2895",
+					"side": "right",
+					"s": 289.51,
+					"front": [
+						86.1,
+						-1393.84
+					],
+					"yaw": -96.22,
+					"width": 4.3,
+					"depth": 20.0,
+					"height": 10.9,
+					"floors": 3,
+					"floor_height": 3.63,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": false,
+					"roof": "flat",
+					"roof_rgb": [
+						173,
+						185,
+						154
+					],
+					"style": "old",
+					"paint_age": 0.49,
+					"seed": 47538,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							85.87,
+							-1391.72
+						],
+						[
+							86.33,
+							-1395.96
+						],
+						[
+							106.21,
+							-1393.78
+						],
+						[
+							105.75,
+							-1389.59
+						]
+					],
+					"previous": "le_loi-right-2857",
+					"next": "le_loi-right-2938"
+				},
+				{
+					"id": "le_loi-right-2938",
+					"side": "right",
+					"s": 293.8,
+					"front": [
+						86.66,
+						-1399.07
+					],
+					"yaw": -96.1,
+					"width": 6.2,
+					"depth": 20.5,
+					"height": 8.7,
+					"floors": 3,
+					"floor_height": 3.0,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "metal",
+					"roof_rgb": [
+						173,
+						185,
+						154
+					],
+					"style": "old",
+					"paint_age": 0.47,
+					"seed": 71598,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							86.33,
+							-1395.96
+						],
+						[
+							86.99,
+							-1402.13
+						],
+						[
+							107.37,
+							-1399.9
+						],
+						[
+							106.71,
+							-1393.73
+						]
+					],
+					"sign": {
+						"text": "CÀ PHÊ",
+						"bg": "#2E7D4F",
+						"fg": "#FFFFFF"
+					},
+					"previous": "le_loi-right-2895"
+				}
+			]
+		}
+	]
+}

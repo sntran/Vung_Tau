@@ -156,6 +156,8 @@ var town: TownField
 var inland_water: InlandWater
 ## Plan 0009, phase 3: the houses of World on the streets.
 var houses: StreetHouses
+## The houses of the test streets from the data of 2019 (--look=data).
+var data_lots: DataLots
 ## Report 0009, Q14: the land around the play area on the horizon.
 var mainland: MainlandFar
 ## The showcase builds its parts when the view is nearer than this to its area
@@ -321,6 +323,14 @@ func setup(folder := GeoData.ROOT) -> bool:
 		houses.queue_free()
 		houses = null
 	StartProfile.mark("setup(): the street houses")
+	if DataLots.wanted():
+		data_lots = DataLots.new()
+		data_lots.name = "DataLots"
+		add_child(data_lots)
+		if not data_lots.setup(self):
+			data_lots.queue_free()
+			data_lots = null
+		StartProfile.mark("setup(): the houses of the data")
 	town = TownField.new()
 	town.name = "Town"
 	add_child(town)
@@ -527,7 +537,9 @@ const START_ROAD_TYPES := ["primary", "secondary", "tertiary", "residential", "u
 
 ## A start of data/geo/starts.json: on the nearest point of its road (or of
 ## any street) to its landmark, facing the landmark; or on the middle of its
-## road (or of its OSM way), facing along the road. {} when the start or its parts are not there.
+## road (or of its OSM way), facing along the road; or, with "at" (game x, z),
+## on the point of its road nearest to "at", facing along the road. {} when
+## the start or its parts are not there.
 func start_point(start_id: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(GeoData.read_text("res://data/geo/starts.json"))
 	if not parsed is Dictionary:
@@ -541,7 +553,9 @@ func start_point(start_id: String) -> Dictionary:
 	var road_name: String = start.get("road", "")
 	var way := int(start.get("way", 0))
 	var target := Vector2.INF
-	if start.has("landmark"):
+	if start.has("at"):
+		target = Vector2(float(start.at[0]), float(start.at[1]))
+	elif start.has("landmark"):
 		var mark := data.landmark(start.landmark)
 		if mark.is_empty():
 			return {}
@@ -565,11 +579,17 @@ func start_point(start_id: String) -> Dictionary:
 			best = Vector3(p[0], p[1], p[2])
 			ahead = Vector3(q[0], q[1], q[2])
 			break
-		for p: Array in points:
+		for i in points.size():
+			var p: Array = points[i]
 			var d := target.distance_to(Vector2(p[0], p[2]))
 			if d < best_distance:
 				best_distance = d
 				best = Vector3(p[0], p[1], p[2])
+				if start.has("at"):
+					var q: Array = points[mini(i + 1, points.size() - 1)]
+					ahead = Vector3(q[0], q[1], q[2])
+	if start.has("at") and best != Vector3.INF:
+		target = Vector2.INF
 	if best == Vector3.INF:
 		return {}
 	var to := (target - Vector2(best.x, best.z)) if target != Vector2.INF else Vector2(ahead.x - best.x, ahead.z - best.z)
@@ -877,6 +897,10 @@ func add_task(task: Callable, description: String) -> void:
 			WorkerThreadPool.wait_for_task_completion(id)
 			return false
 		return true)
+	# The web build has no threads: --no-threads does the same on a computer.
+	if GameState.has_arg("no-threads"):
+		task.call()
+		return
 	_task_ids.append(WorkerThreadPool.add_task(task, false, description))
 
 

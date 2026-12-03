@@ -282,7 +282,11 @@ func _start_tasks() -> void:
 			return
 		_chunks[best] = {"state": 1}
 		_tasks += 1
-		_task_ids.append(WorkerThreadPool.add_task(_task.bind(best), false, "town chunk"))
+		# The web build has no threads: --no-threads does the same on a computer.
+		if GameState.has_arg("no-threads"):
+			_task.call(best)
+		else:
+			_task_ids.append(WorkerThreadPool.add_task(_task.bind(best), false, "town chunk"))
 
 
 func _exit_tree() -> void:
@@ -388,6 +392,9 @@ func _read_keep_out() -> void:
 	# Plan 0009, phase 3: the lots of the houses of World.
 	if world.houses:
 		for ring in world.houses.footprints:
+			rings.append(ring)
+	if world.data_lots:
+		for ring in world.data_lots.footprints:
 			rings.append(ring)
 	if world.showcase and world.showcase.is_built():
 		for entry: Dictionary in world.showcase.models:
