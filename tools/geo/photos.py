@@ -5,6 +5,7 @@
     python tools/geo/photos.py report            # the report and the map of the images by year (no network)
     python tools/geo/photos.py sheets            # the contact sheets of data/showcase/photo_points.json (CI)
     python tools/geo/photos.py detail ID [ID..]  # one picture of 1 024 px (2 048 px for a 360) of each image (CI)
+    python tools/geo/photos.py features          # the poles and the lamps that Mapillary found in the images (CI)
     python tools/geo/photos.py --check           # no network: the index, the sheets, and the credits agree
 
 The index: the ids of the coverage tiles (the layer "image" of "mly1_public",
@@ -59,6 +60,13 @@ CACHE = ROOT / "build" / "mapillary"
 AGENT = "vung-tau-photos/1"
 GRAPH = "https://graph.mapillary.com"
 TILES = "https://tiles.mapillary.com/maps/vtp/mly1_public/2/{z}/{x}/{y}"
+# The objects that Mapillary found in the images (map features, points), zoom 14.
+FEATURE_TILES = "https://tiles.mapillary.com/maps/vtp/mly_map_feature_point/2/{z}/{x}/{y}"
+FEATURES = ROOT / "data" / "geo" / "raw" / "mapillary_features.json"
+# The kinds of objects to keep: the poles of the wires, the lamps, and the traffic lights.
+FEATURE_KINDS = ("object--support--utility-pole", "object--support--pole", "object--street-light",
+                 "object--traffic-light--")
+FEATURE_COLUMNS = ["id", "value", "lon", "lat", "first_seen", "last_seen"]
 ZOOM = 14
 BATCH = 50
 FIELDS = "id,captured_at,computed_geometry,geometry,compass_angle,computed_compass_angle,camera_type,sequence,creator"
@@ -831,9 +839,70 @@ def check() -> int:
     return 1 if found else 0
 
 
+# ----- the map features -----
+
+
+def command_features() -> int:
+    """The poles, the lamps, and the traffic lights that Mapillary found in the
+    images of the play area (the layer "point" of the tiles of the map
+    features). A position is a value that Mapillary computed from many images:
+    look at the images before a value of the game comes from it. When the
+    tiles are not open to the token, the tool writes nothing and stops
+    without an error."""
+    bbox = json.loads(AREA.read_text(encoding="utf-8"))["bbox"]
+    secret = token()
+    rows: dict[str, list] = {}
+    tiles = tile_range(bbox)
+    for tx, ty in tiles:
+        url = FEATURE_TILES.format(z=ZOOM, x=tx, y=ty) + "?" + urllib.parse.urlencode({"access_token": secret})
+        try:
+            data = get(url, show=f"feature tile {ZOOM}/{tx}/{ty}")
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                continue
+            print(f"The map features are not open: tile {ZOOM}/{tx}/{ty}: HTTP {error.code}")
+            return 0
+        for layer, points in decode_tile(data).items():
+            for p in points:
+                value = str(p["properties"].get("value", ""))
+                if not value.startswith(FEATURE_KINDS):
+                    continue
+                lon, lat = tile_lonlat(tx, ty, p["x"], p["y"], p["extent"])
+                if not in_box(lon, lat, bbox):
+                    continue
+                fid = str(p["properties"].get("id", ""))
+                def day(key):
+                    v = p["properties"].get(key)
+                    if v is None:
+                        return None
+                    return dt.datetime.fromtimestamp(int(v) / 1000.0, tz=dt.timezone.utc).astimezone(VIETNAM) \
+                        .strftime("%Y-%m-%d")
+                rows[fid] = [fid, value, round(lon, 7), round(lat, 7), day("first_seen_at"), day("last_seen_at")]
+    head = {
+        "note": "Made by tools/geo/photos.py features. Do not change by hand. One row for each pole, lamp, and "
+                "traffic light that Mapillary found in its images of the play area (the map features, layer "
+                "\"point\" of mly_map_feature_point, zoom 14). lon, lat: the position that Mapillary computed "
+                "from the images. first_seen, last_seen: the dates of the first and the last image that show it "
+                "(the time of Vietnam). The data is CC BY-SA 4.0 (Mapillary).",
+        "license": LICENSE,
+        "updated": dt.date.today().isoformat(),
+        "bbox": bbox,
+        "columns": FEATURE_COLUMNS,
+    }
+    lines = [json.dumps(r, ensure_ascii=False) for r in sorted(rows.values(), key=lambda r: (r[1], r[0]))]
+    text = json.dumps(head, ensure_ascii=False, indent="\t")[:-2] + ',\n\t"features": [\n' + ",\n".join(lines) \
+        + "\n\t]\n}\n"
+    FEATURES.write_text(text, encoding="utf-8")
+    counts: dict[str, int] = {}
+    for r in rows.values():
+        counts[r[1]] = counts.get(r[1], 0) + 1
+    print(f"{len(rows)} map features in {len(tiles)} tiles: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", nargs="?", choices=["index", "report", "sheets", "detail"])
+    parser.add_argument("command", nargs="?", choices=["index", "report", "sheets", "detail", "features"])
     parser.add_argument("ids", nargs="*")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -847,6 +916,8 @@ def main() -> int:
         return command_sheets()
     if args.command == "detail":
         return command_detail(args.ids)
+    if args.command == "features":
+        return command_features()
     parser.print_help()
     return 2
 
