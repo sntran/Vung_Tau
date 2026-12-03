@@ -37,6 +37,12 @@ is `data/geo/area.json`.
 The workflow "City data" (`.github/workflows/city.yml`) runs `osm_2019.py`
 and `commons.py`, because the workspace cannot reach the ohsome API,
 Wikimedia Commons, and Wikidata. It commits their four files to this folder.
+It runs only by hand, and it needs two secrets of the repository:
+`OHSOME_API_KEY` (a free key of https://account.heigit.org: the ohsome API 1
+stopped on 30 November 2026, and the API 2 asks for a key) and
+`COMMONS_CONTACT` (a contact for the User-Agent: without it, Wikimedia
+answered 429 to each request). On 2026-12-03 these four files are not made
+yet.
 
 ## How to use the data
 

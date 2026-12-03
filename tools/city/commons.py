@@ -4,7 +4,8 @@
 Usage:
   python tools/city/commons.py          # CI only: the workflow "City data"
 
-The workspace cannot reach Wikimedia (2026-12-03); CI can. The tool writes
+The workspace cannot reach Wikimedia (2026-12-03); CI can. With no contact in
+the User-Agent (COMMONS_CONTACT), the API answered 429 to each request in CI. The tool writes
 an index only, with no photo: the page, the file URL, the license, the
 author, the date, and the place of each photo. tools/photos/photos.py copies
 a photo that a drawing uses.
@@ -23,9 +24,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -42,7 +45,12 @@ LANDMARKS = ROOT / "data" / "geo" / "build" / "landmarks.json"
 OUT_DIR = ROOT / "data" / "city"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
-AGENT = "city-reference-data/1.0 (open data index)"
+# Wikimedia asks for a User-Agent with a way to contact the user of the tool. Without it, the API answers
+# 429 (Too Many Requests). The workflow "City data" reads the contact from the secret COMMONS_CONTACT.
+CONTACT = os.environ.get("COMMONS_CONTACT", "").strip()
+AGENT = f"city-reference-data/1.0 ({CONTACT})" if CONTACT else "city-reference-data/1.0 (open data index)"
+# The time between two requests, in seconds.
+PAUSE_S = 1.0
 ROOT_CATEGORY = "Category:Vũng Tàu"
 CATEGORY_DEPTH = 3
 GRID_M = 1000.0
@@ -59,11 +67,18 @@ def log(text: str) -> None:
 def get(url: str, params: dict) -> dict:
     params = dict(params, format="json", formatversion="2")
     full = f"{url}?{urllib.parse.urlencode(params)}"
-    for attempt in range(5):
+    for attempt in range(6):
+        time.sleep(PAUSE_S)
         try:
             request = urllib.request.Request(full, headers={"User-Agent": AGENT})
             with urllib.request.urlopen(request, timeout=120) as response:
                 return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            wait = int(error.headers.get("Retry-After") or 0) or 10 * (attempt + 1)
+            log(f"attempt {attempt + 1}: {error}; wait {wait} s")
+            if error.code == 429 and attempt >= 2 and not CONTACT:
+                raise SystemExit("Wikimedia answers 429. Set COMMONS_CONTACT (a contact for the User-Agent).")
+            time.sleep(wait)
         except OSError as error:
             log(f"attempt {attempt + 1}: {error}")
             time.sleep(5 * (attempt + 1))
