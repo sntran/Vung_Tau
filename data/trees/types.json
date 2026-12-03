@@ -165,7 +165,8 @@
 			"rosettes_per_spray": 4,
 			"leaf_triangles": 2,
 			"near_scale": 0.6,
-			"impostor_shade": 0.75
+			"impostor_shade": 0.75,
+			"near_cards": 1.0
 		},
 		"casuarina": {
 			"generator": "casuarina",
@@ -250,7 +251,8 @@
 				0.0,
 				0.0,
 				0.0
-			]
+			],
+			"near_cards": 1.0
 		},
 		"frangipani": {
 			"generator": "frangipani",
@@ -379,7 +381,8 @@
 				"leaf_width": 0.6,
 				"leaf_triangles": 1
 			},
-			"near_scale": 0.6
+			"near_scale": 0.6,
+			"near_cards": 1.0
 		},
 		"tall_shade": {
 			"generator": "broadleaf",
@@ -423,7 +426,7 @@
 		"rain_tree": {
 			"generator": "flame",
 			"status": "check",
-			"source": "Samanea saman (me tây, the rain tree) of Lê Lợi: Son confirmed the kind on 3 December 2026 from the photos of Lê Lợi of 2014 on Wikimedia Commons. A wide dome crown, much wider than its height, on a short dark trunk with crooked limbs; leaves of two levels (bipinnate) with leaflets of 2 to 4 cm; pink flowers like brushes from about April to June; a few leaves fall in the dry season. A rain tree grows to 15 to 25 m with a crown of 25 to 30 m; the trees of a street are smaller.",
+			"source": "Samanea saman (me tây, the rain tree) of Lê Lợi: Son confirmed the kind on 3 December 2026 from the photos of Lê Lợi of 2014 on Wikimedia Commons. A wide dome crown, much wider than its height, on a short dark trunk with crooked limbs; leaves of two levels (bipinnate) with leaflets of 2 to 4 cm; pink flowers like brushes from about April to June; a few leaves fall in the dry season. A rain tree grows to 15 to 25 m with a crown of 25 to 30 m; the trees of a street are smaller. Son asked for a fuller crown, as in the photos of 2014: more and larger leaf groups with broader leaflets.",
 			"seeds": [
 				46,
 				47,
@@ -451,11 +454,11 @@
 					"bare_share": 0.15
 				}
 			},
-			"group_size": 2.8,
-			"limbs": 6,
-			"twigs_per_limb": 28,
-			"leaves_per_group": 8,
-			"leaflet_pairs": 5,
+			"group_size": 3.3,
+			"limbs": 7,
+			"twigs_per_limb": 40,
+			"leaves_per_group": 10,
+			"leaflet_pairs": 6,
 			"flowers": [
 				0.0,
 				0.0,
@@ -469,7 +472,9 @@
 				0.0,
 				0.0,
 				0.0
-			]
+			],
+			"leaflet_width": 2.2,
+			"near_cards": 1.0
 		},
 		"hill_a": {
 			"generator": "broadleaf",

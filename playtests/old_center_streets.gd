@@ -119,6 +119,7 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 			# What is in the view in the middle of the ride.
 			FrameWalk.new()._breakdown(d)
 			await _drawn_by_group(d, w)
+			_trees_by_form(d, w)
 	d.expect(reached, "the player rides %.0f m along Ba Cu" % RIDE)
 	if frames.size() < 10:
 		d.fail("the ride has too few frames: %d" % frames.size())
@@ -169,3 +170,27 @@ func _drawn_by_group(d: PlaytestDriver, w: VungTau) -> void:
 			d.step("drawn by %s (%d nodes): %d of %d triangles, %d of %d draw calls" % [key, groups[key].size(),
 					all - less, all, calls - less_calls, calls])
 	await d.wait_frames(3)
+
+
+## The trees that the field shows now, by form: the trees and their triangles
+## (the triangles of one pass; the shadow form only casts the shadows).
+func _trees_by_form(d: PlaytestDriver, w: VungTau) -> void:
+	var forms := {}
+	for child in w.trees.get_children():
+		if not child is MultiMeshInstance3D or not (child as MultiMeshInstance3D).visible:
+			continue
+		var instance := child as MultiMeshInstance3D
+		var form := str(instance.name).get_slice("_", 0)
+		var count := instance.multimesh.instance_count
+		var triangles := 0
+		var mesh := instance.multimesh.mesh
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+			triangles += ((indices as PackedInt32Array).size() if indices != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		if not forms.has(form):
+			forms[form] = [0, 0]
+		forms[form][0] += count
+		forms[form][1] += count * triangles
+	for form: String in forms:
+		d.step("trees of the form %s: %d trees, %d triangles" % [form, forms[form][0], forms[form][1]])

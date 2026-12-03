@@ -8,7 +8,8 @@ render_mode cull_disabled;
 #include "res://shaders/tree_common.gdshaderinc"
 
 uniform sampler2D cards : hint_default_transparent, filter_linear_mipmap, repeat_disable;
-// 1: the middle form. -1: the shadow of a near tree (it never fades).
+// 1: the middle form. 0: the near form of a type with near cards. -1: the
+// shadow of a near tree (it never fades).
 uniform int form = 1;
 
 varying vec4 card_data;
