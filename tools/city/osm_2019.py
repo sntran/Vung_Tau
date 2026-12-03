@@ -68,9 +68,7 @@ def ask(date: str, filter_text: str, box: dict) -> list[dict]:
     import pyarrow.parquet as pq
     import shapely
 
-    key = os.environ.get("OHSOME_API_KEY")
-    if not key:
-        raise SystemExit("Set OHSOME_API_KEY (a free key of https://account.heigit.org).")
+    key = os.environ["OHSOME_API_KEY"]
     body = json.dumps({"aoi": [box["west"], box["south"], box["east"], box["north"]], "filter": filter_text,
                        "time": f"{date}T00:00:00Z", "clip": False}).encode("utf-8")
     last = None
@@ -102,6 +100,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--date", default="2019-01-22")
     args = parser.parse_args()
+    if not os.environ.get("OHSOME_API_KEY"):
+        log("No OHSOME_API_KEY (a free key of https://account.heigit.org): I do not get the data of 2019.")
+        return 0
     box = json.loads(AREA.read_text(encoding="utf-8"))["bbox"]
     origin = json.loads(WORLD.read_text(encoding="utf-8"))["origin"]
     projection = Projection(float(origin["utm_e"]), float(origin["utm_n"]))

@@ -6,12 +6,13 @@ name: City data
 # Commons with the Wikidata facts of the known features
 # (tools/city/commons.py). It commits the files of data/city/ to the branch
 # that it runs on (by hand, or on a push that changes these tools). A push
-# with the workflow token does not start the test workflow. The secrets
-# OHSOME_API_KEY (a free key of https://account.heigit.org) and
-# COMMONS_CONTACT (a contact for the User-Agent that Wikimedia asks for) must
-# be set: see the two tools. The workflow runs only by hand.
+# with the workflow token does not start the test workflow.
+# The secret OHSOME_API_KEY (a free key of https://account.heigit.org) must
+# be set for the OSM data of 2019: see tools/city/osm_2019.py.
 on:
   workflow_dispatch:
+  push:
+    paths: ["tools/city/osm_2019.py", "tools/city/commons.py", ".github/workflows/city.yml"]
 
 permissions:
   contents: write
@@ -51,7 +52,7 @@ jobs:
 
       - name: Commit the city data
         run: |
-          for file in osm_2019.json osm_changes.json commons_photos.json wikidata.json; do
+          for file in osm_2019.json osm_changes.json commons_photos.json wikidata.json landmarks/photos.json; do
             if [ -f "data/city/$file" ]; then git add "data/city/$file"; fi
           done
           if git diff --cached --quiet; then
@@ -59,7 +60,7 @@ jobs:
             exit 0
           fi
           git -c user.name="Sơn Trần-Nguyễn" -c user.email=github@sntran.com -c commit.gpgsign=false \
-            commit -m "Update the OSM data of 2019 and the index of the Commons photos"
+            commit -m "Update the city data of the workflow City data"
           git -c user.name="Sơn Trần-Nguyễn" -c user.email=github@sntran.com -c commit.gpgsign=false \
             pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

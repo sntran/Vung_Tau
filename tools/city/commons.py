@@ -5,7 +5,8 @@ Usage:
   python tools/city/commons.py          # CI only: the workflow "City data"
 
 The workspace cannot reach Wikimedia (2026-12-03); CI can. With no contact in
-the User-Agent (COMMONS_CONTACT), the API answered 429 to each request in CI. The tool writes
+the User-Agent, the API answered 429 to each request in CI: the contact is
+the page of this repository. The tool writes
 an index only, with no photo: the page, the file URL, the license, the
 author, the date, and the place of each photo. tools/photos/photos.py copies
 a photo that a drawing uses.
@@ -17,7 +18,9 @@ a photo that a drawing uses.
   data/city/features.json): the height, the length, the width, the date of
   the start, the place, the Commons category, and the description.
 
-It writes data/city/commons_photos.json and data/city/wikidata.json.
+It writes data/city/commons_photos.json and data/city/wikidata.json, and
+puts the license, the author, and the date of each Commons photo of
+data/city/landmarks/photos.json in that file.
 """
 
 from __future__ import annotations
@@ -42,13 +45,14 @@ AREA = ROOT / "data" / "geo" / "area.json"
 WORLD = ROOT / "data" / "geo" / "build" / "world.json"
 FEATURES = ROOT / "data" / "city" / "features.json"
 LANDMARKS = ROOT / "data" / "geo" / "build" / "landmarks.json"
+LANDMARK_PHOTOS = ROOT / "data" / "city" / "landmarks" / "photos.json"
 OUT_DIR = ROOT / "data" / "city"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
-# Wikimedia asks for a User-Agent with a way to contact the user of the tool. Without it, the API answers
-# 429 (Too Many Requests). The workflow "City data" reads the contact from the secret COMMONS_CONTACT.
-CONTACT = os.environ.get("COMMONS_CONTACT", "").strip()
-AGENT = f"city-reference-data/1.0 ({CONTACT})" if CONTACT else "city-reference-data/1.0 (open data index)"
+# Wikimedia asks for a User-Agent with a way to contact the user of the tool. Without it, the API answered
+# 429 (Too Many Requests) in CI. The contact is the page of this repository; COMMONS_CONTACT can change it.
+CONTACT = os.environ.get("COMMONS_CONTACT", "").strip() or "https://github.com/sntran/Vung_Tau"
+AGENT = f"VungTauCityData/1.0 ({CONTACT})"
 # The time between two requests, in seconds.
 PAUSE_S = 1.0
 ROOT_CATEGORY = "Category:Vũng Tàu"
@@ -76,8 +80,6 @@ def get(url: str, params: dict) -> dict:
         except urllib.error.HTTPError as error:
             wait = int(error.headers.get("Retry-After") or 0) or 10 * (attempt + 1)
             log(f"attempt {attempt + 1}: {error}; wait {wait} s")
-            if error.code == 429 and attempt >= 2 and not CONTACT:
-                raise SystemExit("Wikimedia answers 429. Set COMMONS_CONTACT (a contact for the User-Agent).")
             time.sleep(wait)
         except OSError as error:
             log(f"attempt {attempt + 1}: {error}")
@@ -217,6 +219,27 @@ def main() -> int:
     origin = json.loads(WORLD.read_text(encoding="utf-8"))["origin"]
     projection = Projection(float(origin["utm_e"]), float(origin["utm_n"]))
     landmarks = json.loads(LANDMARKS.read_text(encoding="utf-8"))["landmarks"] if LANDMARKS.exists() else []
+
+    marks = json.loads(LANDMARK_PHOTOS.read_text(encoding="utf-8")) if LANDMARK_PHOTOS.exists() else []
+    mark_titles = {}
+    for item in marks:
+        url = item.get("url") or ""
+        if url.startswith("https://commons.wikimedia.org/wiki/File:"):
+            title = urllib.parse.unquote(url.rsplit("/wiki/", 1)[1]).replace("_", " ")
+            mark_titles[title] = item
+    if mark_titles:
+        for info in file_info(sorted(mark_titles)):
+            item = mark_titles.get(info["title"])
+            if item is None:
+                continue
+            if info["page"] is None:
+                item.update({"licence": "Check: no file of this name on Commons", "author": None, "date": None})
+                continue
+            item.update({"licence": info["license"], "licence_url": info["license_url"], "author": info["author"],
+                         "date": info["date"], "file_url": info["file_url"], "thumb_url": info["thumb_url"],
+                         "lat": info["lat"], "lon": info["lon"], "read": time.strftime("%Y-%m-%d")})
+        LANDMARK_PHOTOS.write_text(json.dumps(marks, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+        log(f"landmark photos: {len(mark_titles)} Commons files read")
 
     titles = geosearch(box)
     by_category = category_files(ROOT_CATEGORY, CATEGORY_DEPTH)
