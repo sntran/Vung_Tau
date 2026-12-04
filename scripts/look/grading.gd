@@ -10,14 +10,16 @@ extends RefCounted
 const PATH := "res://data/look/grading.json"
 ## far_saturation (report 0026, D-0026-23, audit 6): the saturation of the far
 ## forest and its haze is 1 + this value (the shaders terrain and canopy).
+## tint: the part of the color tint (tint_shadows and tint_highlights) in the frame.
 const NUMBERS: Array[String] = ["exposure", "saturation", "contrast", "sun_warmth", "sky_mix", "ambient_mix", "glow", "haze",
-		"sea_mix", "far_saturation"]
+		"sea_mix", "far_saturation", "tint"]
 
 ## The gloss of shaders/water.gdshader before the grading.
 const SEA_ROUGHNESS := 0.06
 const SEA_SPECULAR := 0.6
 
 static var _data: Dictionary = {}
+static var _tints: Dictionary = {}
 
 
 static func data() -> Dictionary:
@@ -41,12 +43,36 @@ static func at(minutes: float, renderer := "") -> Dictionary:
 	var extra_hours: Dictionary = _mix(extra.get("hours", []), hour)
 	for key in NUMBERS:
 		result[key] = float(result[key]) + float(extra.get(key, 0.0)) + float(extra_hours.get(key, 0.0))
-	for key: String in ["sun_color", "sky_top", "sky_horizon", "ambient_color", "haze_color", "sea_deep", "sea_shallow"]:
+	for key: String in ["sun_color", "sky_top", "sky_horizon", "ambient_color", "haze_color", "sea_deep", "sea_shallow",
+			"tint_highlights"]:
 		result[key] = Color(str(data().get(key, "#FFFFFF")))
+	result["tint_shadows"] = Color(str(data().get("tint_shadows", "#000000")))
 	# The gloss of the sea (report 0026, D-0026-06), with the part sea_mix of the hour.
 	result["sea_roughness"] = float(data().get("sea_roughness", SEA_ROUGHNESS))
 	result["sea_specular"] = float(data().get("sea_specular", SEA_SPECULAR))
 	return result
+
+
+## The color correction of a tint (the environment: adjustment_color_correction):
+## each channel goes from tint_shadows (black) to tint_highlights (white), with
+## the part tint. Null when the tint is 0. The texture of a part (in steps of
+## 0.05) is made one time.
+static func tint_texture(grade: Dictionary) -> Texture2D:
+	var part := snappedf(clampf(float(grade.get("tint", 0.0)), 0.0, 1.0), 0.05)
+	if part <= 0.0:
+		return null
+	var key := "%s %s %.2f" % [grade.tint_shadows.to_html(false), grade.tint_highlights.to_html(false), part]
+	if _tints.has(key):
+		return _tints[key]
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color.BLACK.lerp(grade.tint_shadows, part))
+	gradient.set_color(1, Color.WHITE.lerp(grade.tint_highlights, part))
+	var texture := GradientTexture1D.new()
+	texture.gradient = gradient
+	texture.width = 256
+	texture.use_hdr = false
+	_tints[key] = texture
+	return texture
 
 
 ## The values of a table of hours at an hour: a mix of the two hours around it.

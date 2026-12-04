@@ -26,7 +26,7 @@ extends RefCounted
 # HILL_MAX_SATURATION, HILL_MAX_VALUE), and the spread of the chroma of the
 # blocks (pink and teal roofs on the hill) is at most HILL_MAX times that of the
 # photo. D-0026-06:
-# at 12:00, the water in the box "water" is green grey, not cyan or the pale
+# at 12:00, the water in the box "water" is grey blue, not cyan or the pale
 # sky: its saturation is at most WATER_MAX_SATURATION and its value at most
 # WATER_MAX_VALUE (the water of the photos of 2014 to 2021: #5d91ab to
 # #a3b4b7, #6d7f92 in the photo of S1).
@@ -366,7 +366,7 @@ func _check_look(d: PlaytestDriver, shot: Dictionary, preset: String, time: Stri
 		var water := box_stats(frame, shot.water)
 		var color: Color = water.mean
 		d.step("%s, %s: the water at 12:00 is #%s (saturation %.2f)" % [shot.id, preset, color.to_html(false), color.s])
-		d.expect(color.s <= WATER_MAX_SATURATION, "%s, %s: the water at 12:00 is green grey, not cyan: saturation %.2f (at most %.2f)" % [
+		d.expect(color.s <= WATER_MAX_SATURATION, "%s, %s: the water at 12:00 is grey blue, not cyan: saturation %.2f (at most %.2f)" % [
 				shot.id, preset, color.s, WATER_MAX_SATURATION])
 		d.expect(color.v <= WATER_MAX_VALUE, "%s, %s: the water at 12:00 is not the pale sky: its value is %.2f (at most %.2f)" % [
 				shot.id, preset, color.v, WATER_MAX_VALUE])

@@ -73,9 +73,10 @@ const FOREST_COVER := 0.5
 const CALM_BAY_RADIUS := 1200.0
 const NIGHT_AMBIENT := Color("#2B3754")
 const TWILIGHT_AMBIENT := Color("#C8A48E")
-## The ambient light of the day: the light of a pale sky with haze (sky_colors()).
-## With the blue #BCD0E2, the trees in the shade were blue green.
-const DAY_AMBIENT := Color("#C6CFD8")
+## The ambient light of the day: a warm grey (the warm and sunny look of
+## data/look/grading.json). With the blue #BCD0E2, the trees in the shade were
+## blue green.
+const DAY_AMBIENT := Color("#CECDC8")
 const MARKER_HEIGHT := 30.0
 const MARKER_SPACING := 120.0
 const MARKER_STACK := 16.0
@@ -782,6 +783,7 @@ func update_time(minutes: int, day: int) -> void:
 		environment.adjustment_enabled = true
 		environment.adjustment_saturation = float(grade.saturation)
 		environment.adjustment_contrast = float(grade.contrast)
+		environment.adjustment_color_correction = Grading.tint_texture(grade)
 		sun.light_color = sun.light_color.lerp(grade.sun_color, clampf(float(grade.sun_warmth), 0.0, 1.0))
 		var mix := clampf(float(grade.sky_mix), 0.0, 1.0)
 		colors[0] = colors[0].lerp(grade.sky_top, mix)
@@ -800,7 +802,7 @@ func update_time(minutes: int, day: int) -> void:
 				if each:
 					each.set_shader_parameter("far_saturation", far_saturation)
 		environment.fog_light_color = environment.fog_light_color.lerp(grade.haze_color, mix)
-		# The sea is green grey, not cyan (report 0026, D-0026-06).
+		# The sea is a grey blue, not cyan (report 0026, D-0026-06).
 		if _sea_material:
 			var sea := clampf(float(grade.sea_mix), 0.0, 1.0)
 			_sea_material.set_shader_parameter("deep_color", SEA_DEEP.lerp(grade.sea_deep, sea))
@@ -826,16 +828,16 @@ func _apply_season(day: int) -> void:
 
 
 ## The colors of the sky (the top and the horizon) for the sun elevation in degrees.
-## The sky of the day is pale, with haze: the photos of the town of 2025 have a
-## mean sky of #DDE7F3 (saturation 0.08). The old color #4C8BD0 gave a mean sky
-## of #8FBCDD (saturation 0.35), much bluer than the town that we know.
+## The sky of the day is a soft blue, paler at the horizon (the warm and sunny
+## look). The old top #4C8BD0 was too strong a blue, and the pale #9FC0E2 of
+## the hazy photos of 2025 made the town grey.
 static func sky_colors(elevation: float) -> Array[Color]:
 	var keys := [
 		[-12.0, Color("#03070F"), Color("#0A1324")],
 		[-6.0, Color("#16234A"), Color("#4B4A6A")],
 		[-1.0, Color("#33528A"), Color("#E0875A")],
 		[6.0, Color("#4D7DBE"), Color("#F0B07C")],
-		[20.0, Color("#9FC0E2"), Color("#E2EAF2")],
+		[20.0, Color("#6FA4DC"), Color("#D8E5EE")],
 	]
 	if elevation <= keys[0][0]:
 		return [keys[0][1], keys[0][2]]
