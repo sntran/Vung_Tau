@@ -52,3 +52,20 @@ func test_a_walk_on_the_outline_leaves_its_box_out() -> void:
 	assert_true(TownField.is_left_out(building, _middle(building), [], paving_west), "paving on half of the outline")
 	var paving_edge := func(p: Vector2) -> bool: return p.x < 2.0
 	assert_false(TownField.is_left_out(building, _middle(building), [], paving_edge), "paving on 20 % of the outline")
+
+
+func test_on_low_the_range_is_longer_when_the_camera_is_high() -> void:
+	var before := TownField.range_end
+	TownField.set_preset("low")
+	assert_eq(TownField.range_end, 1000.0)
+	TownField._set_range_for_height(66.0)
+	assert_eq(TownField.range_end, 1500.0, "high on a hill")
+	TownField._set_range_for_height(35.0)
+	assert_eq(TownField.range_end, 1500.0, "the range does not change between the two heights")
+	TownField._set_range_for_height(5.0)
+	assert_eq(TownField.range_end, 1000.0, "on the street")
+	TownField.set_preset("medium")
+	TownField._set_range_for_height(66.0)
+	assert_eq(TownField.range_end, 3500.0, "the range of Medium does not change")
+	TownField.set_preset("high")
+	TownField.range_end = before

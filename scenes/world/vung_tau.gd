@@ -31,9 +31,11 @@ const FAR_TILE := 4
 ## The ground detail of each quality preset (D-0005-10): the distances (m) to
 ## which a near patch has a grid of 2 m and of 4 m (then 8 m), the distance of
 ## the mid chunks (a grid of 8 m), and the distances to which a far tile has a
-## grid of 16 m and of 32 m (then 64 m). Low uses the coarser grids sooner.
+## grid of 16 m and of 32 m (then 64 m). Low uses the coarser grids sooner,
+## and has a third far limit: past it, a far tile has a grid of 128 m. The far
+## ground was the largest part of the triangles on the streets of Ba Cu.
 const GROUND_DETAIL := {
-	"low": {"near": [50.0, 140.0], "mid": 400.0, "far": [700.0, 1500.0]},
+	"low": {"near": [50.0, 140.0], "mid": 400.0, "far": [400.0, 1000.0, 2500.0]},
 	"medium": {"near": [100.0, 250.0], "mid": 800.0, "far": [2000.0, 4000.0]},
 	"high": {"near": [150.0, 400.0], "mid": 1000.0, "far": [2500.0, 5000.0]},
 	"ultra": {"near": [150.0, 400.0], "mid": 1000.0, "far": [3000.0, 6000.0]},
@@ -1963,9 +1965,9 @@ func _make_far_ground() -> void:
 	for key: Vector2i in data.chunks:
 		var col0 := int(roundf((key.x * data.chunk_size - float(overview.x0)) / step))
 		var row0 := int(roundf((key.y * data.chunk_size - float(overview.z0)) / step))
-		# The far mesh with a grid of 1, 2, and 4 overview samples (16 m, 32 m, 64 m).
+		# The far mesh with a grid of 1, 2, 4, and 8 overview samples (16 m to 128 m).
 		var arrays := {}
-		for stride: int in [1, 2, 4]:
+		for stride: int in [1, 2, 4, 8]:
 			arrays[stride] = TerrainBuilder.arrays(overview.heights, overview.width, overview.height, col0, row0,
 					per / stride + 1, stride, step)
 		var tile := Vector2i(floori(float(key.x) / FAR_TILE), floori(float(key.y) / FAR_TILE))
@@ -1983,7 +1985,7 @@ func _make_far_ground() -> void:
 		_rebuild_far_tile(tile)
 
 
-## The grid of a far tile (in overview samples: 1, 2, or 4) for its distance from the view.
+## The grid of a far tile (in overview samples: 1, 2, 4, or 8) for its distance from the view.
 func _far_stride(tile: Vector2i) -> int:
 	var size := FAR_TILE * data.chunk_size
 	var dx := maxf(maxf(tile.x * size - _focus.x, _focus.x - (tile.x + 1) * size), 0.0)
@@ -1993,7 +1995,7 @@ func _far_stride(tile: Vector2i) -> int:
 	for level in limits.size():
 		if distance < float(limits[level]):
 			return 1 << level
-	return 4
+	return 1 << limits.size()
 
 
 ## Makes the far tiles again whose grid must change (one each frame).

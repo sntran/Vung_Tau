@@ -18,7 +18,12 @@ extends Node3D
 
 const FOLDER := "town"
 ## The distance (m) to which the boxes of a chunk show, for each preset (R10).
-const RANGES := {"low": 1500.0, "medium": 3500.0, "high": 5000.0, "ultra": 6000.0}
+const RANGES := {"low": 1000.0, "medium": 3500.0, "high": 5000.0, "ultra": 6000.0}
+## On Low, the range when the camera is high over the ground (on a hill): from
+## the top of Núi Lớn, the town is far below, and 1 km shows too little of it.
+const HIGH_RANGES := {"low": 1500.0}
+## The camera is high above HIGH_EYE.x m, and low again below HIGH_EYE.y m.
+const HIGH_EYE := Vector2(40.0, 30.0)
 ## A chunk is made when the view is this much nearer than its range.
 const MARGIN := 200.0
 ## Report 0009, D-0009-14: the boxes of the tall buildings (town/tall.json, 25 m
@@ -42,6 +47,8 @@ const COVER_SAMPLES := 64
 const TOP_CELL := 4.0
 
 static var range_end: float = RANGES.high
+static var _low_range: float = RANGES.high
+static var _high_range: float = RANGES.high
 
 var world: VungTau
 ## The count of buildings in each chunk (Vector2i -> int), from the index.
@@ -83,7 +90,17 @@ var _applied_range := -1.0
 
 ## Sets the range of the boxes for a quality preset (Quality.apply()).
 static func set_preset(preset: String) -> void:
-	range_end = float(RANGES.get(preset, RANGES.low))
+	_low_range = float(RANGES.get(preset, RANGES.low))
+	_high_range = float(HIGH_RANGES.get(preset, _low_range))
+	range_end = _low_range
+
+
+## Sets the range for the height of the camera (HIGH_RANGES).
+static func _set_range_for_height(y: float) -> void:
+	if range_end == _low_range and y > HIGH_EYE.x:
+		range_end = _high_range
+	elif range_end == _high_range and y < HIGH_EYE.y:
+		range_end = _low_range
 
 
 func setup(w: VungTau) -> bool:
@@ -186,6 +203,7 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		_focus = camera.global_position
+	_set_range_for_height(_focus.y)
 	if not _keep_out_ready and (world.showcase == null or world.showcase.is_built()):
 		_read_keep_out()
 	if _applied_range != range_end:
