@@ -1,5 +1,5 @@
 {
-	"note": "The tree types of plan 0020 (Real trees). tools/trees/build.py makes the forms of each type and variant from these values with Blender. Sizes in meters, angles in degrees, colors in sRGB. Each value has the status \"check\" until I confirm it. The game shows each type in the season of the game date: \"rainy\" is the look from June to October, \"dry\" the look of the driest time (March and April), and the game mixes them by the dryness of scripts/season.gd.",
+	"note": "The tree types of plan 0020 (Real trees). tools/trees/build.py makes the forms of each type and variant from these values with Blender. Sizes in meters, angles in degrees, colors in sRGB. Each value has the status \"check\" until I confirm it. The game shows each type in the season of the game date: \"rainy\" is the look from June to October, \"dry\" the look of the driest time (March and April), and the game mixes them by the dryness of scripts/season.gd. The leaf colors of the street types (not the hill types) are darker and more olive than the first values (value x 0.8, hue less 0.025): the street trees of the photos of the town of 2025 (docs/reference/mapillary) are a dark olive green (mean #4A5034), and the trees of the game were bright yellow green. The hill types keep their colors: the forest of Núi Lớn must show against the grass from far (geo_views).",
 	"version": 1,
 	"variants": 3,
 	"impostor": {
@@ -68,16 +68,16 @@
 			"dead_fronds": 3,
 			"nuts": 10,
 			"wood": "#6B5D4C",
-			"leaf": "#3F5E21",
-			"leaf_young": "#5E7A2B",
+			"leaf": "#3A4B1A",
+			"leaf_young": "#556222",
 			"dead": "#8F7448",
 			"flower": "#C9A23E",
 			"season": {
 				"rainy": {
-					"leaf": "#3F5E21"
+					"leaf": "#3A4B1A"
 				},
 				"dry": {
-					"leaf": "#4C6526",
+					"leaf": "#44511E",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -105,14 +105,14 @@
 			"leaf_radius": 0.85,
 			"stem_length": 2.0,
 			"wood": "#7A6B58",
-			"leaf": "#3F6A2C",
-			"leaf_young": "#5E8A37",
+			"leaf": "#3A5523",
+			"leaf_young": "#556E2C",
 			"season": {
 				"rainy": {
-					"leaf": "#3F6A2C"
+					"leaf": "#3A5523"
 				},
 				"dry": {
-					"leaf": "#56693A",
+					"leaf": "#4A542E",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -143,14 +143,14 @@
 			"leaders": 3,
 			"leaf_size": 0.65,
 			"wood": "#6F655A",
-			"leaf": "#3C6B1E",
-			"leaf_young": "#7E9E33",
+			"leaf": "#395618",
+			"leaf_young": "#727E29",
 			"season": {
 				"rainy": {
-					"leaf": "#3C6B1E"
+					"leaf": "#395618"
 				},
 				"dry": {
-					"leaf": "#4D6A24",
+					"leaf": "#46551D",
 					"red": "#A33A1C",
 					"orange": "#B8742A",
 					"red_share": 0.3,
@@ -184,14 +184,14 @@
 			"trunk_radius": 0.22,
 			"branches": 40,
 			"wood": "#61574C",
-			"leaf": "#53654A",
-			"leaf_young": "#66784F",
+			"leaf": "#46513B",
+			"leaf_young": "#57603F",
 			"season": {
 				"rainy": {
-					"leaf": "#53654A"
+					"leaf": "#46513B"
 				},
 				"dry": {
-					"leaf": "#626A4C",
+					"leaf": "#52553D",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -221,15 +221,15 @@
 			"crown_width": 14.0,
 			"crown_height": 4.0,
 			"wood": "#6E6A62",
-			"leaf": "#3D6B1A",
-			"leaf_young": "#5E8A2A",
+			"leaf": "#3B5615",
+			"leaf_young": "#576E22",
 			"flower": "#D7261E",
 			"season": {
 				"rainy": {
-					"leaf": "#3D6B1A"
+					"leaf": "#3B5615"
 				},
 				"dry": {
-					"leaf": "#6B7230",
+					"leaf": "#5B5926",
 					"red_share": 0.0,
 					"bare_share": 0.55
 				}
@@ -270,15 +270,15 @@
 			"trunk_radius": 0.16,
 			"forks": 4,
 			"wood": "#8A8378",
-			"leaf": "#46702A",
-			"leaf_young": "#6A9038",
+			"leaf": "#405A22",
+			"leaf_young": "#5F732D",
 			"flower": "#F4EFD9",
 			"season": {
 				"rainy": {
-					"leaf": "#46702A"
+					"leaf": "#405A22"
 				},
 				"dry": {
-					"leaf": "#5B6E2E",
+					"leaf": "#505825",
 					"red_share": 0.0,
 					"bare_share": 0.45
 				}
@@ -316,14 +316,14 @@
 			"trunk_radius": 0.25,
 			"tiers": 14,
 			"wood": "#6A5D51",
-			"leaf": "#3A6634",
-			"leaf_young": "#4E7F42",
+			"leaf": "#34522A",
+			"leaf_young": "#466635",
 			"season": {
 				"rainy": {
-					"leaf": "#3A6634"
+					"leaf": "#34522A"
 				},
 				"dry": {
-					"leaf": "#44663A",
+					"leaf": "#3C522E",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -356,14 +356,14 @@
 			"leaders": 4,
 			"leaf_size": 1.0,
 			"wood": "#6E6458",
-			"leaf": "#3A6626",
-			"leaf_young": "#5E8A34",
+			"leaf": "#36521E",
+			"leaf_young": "#566E2A",
 			"season": {
 				"rainy": {
-					"leaf": "#3A6626"
+					"leaf": "#36521E"
 				},
 				"dry": {
-					"leaf": "#4E6A2C",
+					"leaf": "#465523",
 					"red": "#9C7A2A",
 					"orange": "#A88C34",
 					"red_share": 0.12,
@@ -404,14 +404,14 @@
 			"leaders": 4,
 			"leaf_size": 1.1,
 			"wood": "#9A9284",
-			"leaf": "#3C6A28",
-			"leaf_young": "#628C36",
+			"leaf": "#385520",
+			"leaf_young": "#59702B",
 			"season": {
 				"rainy": {
-					"leaf": "#3C6A28"
+					"leaf": "#385520"
 				},
 				"dry": {
-					"leaf": "#566B2C",
+					"leaf": "#4C5623",
 					"red": "#B09A3A",
 					"orange": "#A88A30",
 					"red_share": 0.2,
@@ -441,15 +441,15 @@
 			"crown_width": 20.0,
 			"crown_height": 7.5,
 			"wood": "#4E463E",
-			"leaf": "#2F5A1E",
-			"leaf_young": "#4F7A2A",
+			"leaf": "#2D4818",
+			"leaf_young": "#496222",
 			"flower": "#D98AA8",
 			"season": {
 				"rainy": {
-					"leaf": "#2F5A1E"
+					"leaf": "#2D4818"
 				},
 				"dry": {
-					"leaf": "#4A6428",
+					"leaf": "#425020",
 					"red_share": 0.0,
 					"bare_share": 0.15
 				}

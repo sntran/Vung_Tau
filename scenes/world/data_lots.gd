@@ -146,7 +146,7 @@ func _read_piece(street: Dictionary) -> Dictionary:
 		side_lots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.s) < float(b.s))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(str(street.id) + side)
-		var paints := HousePalette.row(side_lots.size(), rng, "homes")
+		var paints := HousePalette.row(side_lots.size(), rng, "street")
 		for i in side_lots.size():
 			var lot: Dictionary = side_lots[i]
 			lot["base"] = _world.ground_height(float(lot.front[0]), float(lot.front[1]))

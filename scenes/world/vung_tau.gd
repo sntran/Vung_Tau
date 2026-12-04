@@ -73,7 +73,9 @@ const FOREST_COVER := 0.5
 const CALM_BAY_RADIUS := 1200.0
 const NIGHT_AMBIENT := Color("#2B3754")
 const TWILIGHT_AMBIENT := Color("#C8A48E")
-const DAY_AMBIENT := Color("#BCD0E2")
+## The ambient light of the day: the light of a pale sky with haze (sky_colors()).
+## With the blue #BCD0E2, the trees in the shade were blue green.
+const DAY_AMBIENT := Color("#C6CFD8")
 const MARKER_HEIGHT := 30.0
 const MARKER_SPACING := 120.0
 const MARKER_STACK := 16.0
@@ -824,13 +826,16 @@ func _apply_season(day: int) -> void:
 
 
 ## The colors of the sky (the top and the horizon) for the sun elevation in degrees.
+## The sky of the day is pale, with haze: the photos of the town of 2025 have a
+## mean sky of #DDE7F3 (saturation 0.08). The old color #4C8BD0 gave a mean sky
+## of #8FBCDD (saturation 0.35), much bluer than the town that we know.
 static func sky_colors(elevation: float) -> Array[Color]:
 	var keys := [
 		[-12.0, Color("#03070F"), Color("#0A1324")],
 		[-6.0, Color("#16234A"), Color("#4B4A6A")],
 		[-1.0, Color("#33528A"), Color("#E0875A")],
 		[6.0, Color("#4D7DBE"), Color("#F0B07C")],
-		[20.0, Color("#4C8BD0"), Color("#BCD6EA")],
+		[20.0, Color("#9FC0E2"), Color("#E2EAF2")],
 	]
 	if elevation <= keys[0][0]:
 		return [keys[0][1], keys[0][2]]
@@ -1866,8 +1871,9 @@ func _make_materials() -> void:
 				material.uv1_scale = Vector3(repeat, repeat, 1.0)
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			"sidewalk":
-				material.albedo_texture = _texture_or_color("concrete", "concrete")
-				material.albedo_color = Color("#C9B9A6")
+				# A flat color. The concrete texture (mean #6A6358) times
+				# #C9B9A6 gave a dark brown band (#544839) along the streets.
+				material.albedo_color = DataLots.SIDEWALK_COLOR
 			"lines":
 				material.albedo_color = Color("#E8E6DC")
 				material.roughness = 0.7

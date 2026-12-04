@@ -58,7 +58,7 @@
 				"sha256": "c63501845d4ab2785a15fc00cf844a7ab6132d71f29bbb7061a2908ecf4a2839",
 				"normal_sha256": "f796684366a8a30ff64cefbea5ab94052f74c4bc82c7ceb57a90597a10b73227"
 			},
-			"source_hash": "a8d05a28582caa2e5262622d11b0e6eaf6ba47d4834ee8c04d8736c80a52df2f"
+			"source_hash": "468f1a6218736d2b8569b09bff2d9e28a7a827ff3e715cbaf0af4871170ffde0"
 		},
 		"fan_palm": {
 			"generator": "fan_palm",
@@ -118,7 +118,7 @@
 				"sha256": "9696aae4b9cfe154df18f92332ef4df21a10a2e008d8558bb34b24ea876f805a",
 				"normal_sha256": "d317eff2363438fe8ad368d37425fdb0291a5acbb5da48b3261f3ab26a611afa"
 			},
-			"source_hash": "457c7df195ee98f683db60ac5bf95fdf7fa6cf6b8c35bb668d9dd73c2f6da668"
+			"source_hash": "ba9b468232d1427d22891cb84cd279ce645750759ebe7482a342c94658183949"
 		},
 		"bang": {
 			"generator": "bang",
@@ -178,7 +178,7 @@
 				"sha256": "9753ecedfa8436dd43f4eb54bef6c7b5c22c69714fd1eb59dc11e6075cc8feb1",
 				"normal_sha256": "23fa559c9f7a794e539e1dcf393c068b9870b991b68627c97ab95a70c8389a40"
 			},
-			"source_hash": "5c4dae6292719b16b85fdf03bcb4bbb572364f6a25ee74dde9b3258b02186394"
+			"source_hash": "e4d954153fb0597d6126390a04ac7a8fc61504006ffa6f77b4f2d0d8014fcf5e"
 		},
 		"casuarina": {
 			"generator": "casuarina",
@@ -238,7 +238,7 @@
 				"sha256": "b813c812619b89e7c832affc0c1d1c3ab669d40b0d2ad104a815608333e82160",
 				"normal_sha256": "b829d2a51bc5bb724071322566c5a43d606052d1aab39d6579c90ce400d81ccd"
 			},
-			"source_hash": "02e0d2bde2d7a2210a02861b4f2b9e07b8a84a176095662dc9fef3f4776b41f9"
+			"source_hash": "1e89389983dc49cc7c78e626eff5dbc90d6a60a57c90e27f80e6b3844384d2b8"
 		},
 		"flame": {
 			"generator": "flame",
@@ -298,7 +298,7 @@
 				"sha256": "cff825ef5dfb2b74717f93458f908695e0ecb5d59b76095c4d1b835884b7656b",
 				"normal_sha256": "66eeec4d318c3746ae0c2e620d3c862c9ff5edaa4a42374031d09f60e1e36c5a"
 			},
-			"source_hash": "f4d811439215b9ed89677724d15b690b35418e64f060996359f3c261d016f820"
+			"source_hash": "90acfa6b41ccac034bee098b8a51e2cd646e490a40303b756e647d7174ce4850"
 		},
 		"frangipani": {
 			"generator": "frangipani",
@@ -358,7 +358,7 @@
 				"sha256": "eb29d2506f6b55b6851ad0cb7faa25540b81d7366782a6516b85acecc4b7314a",
 				"normal_sha256": "6141c3bd23c19077402feeab59adca4857aa8c347f5cfc5e51639848bfe05e5b"
 			},
-			"source_hash": "428a99592fa52601654fc9263d6baeb07370189b4fcc10d28d03a1a2734afe0a"
+			"source_hash": "bedc3bb2fd1043d7b930d046c3325e8f702493afe9ce02abdb880c8dab7db357"
 		},
 		"araucaria": {
 			"generator": "araucaria",
@@ -418,7 +418,7 @@
 				"sha256": "d273c2ec6064ed7ef6ca70fc783c7f042c96739e46fb97961ac91c11e4e6e24a",
 				"normal_sha256": "e97c077d014310ae4a6637454e8b1c98d131591db50c3191042476bd5c12fb4a"
 			},
-			"source_hash": "1066c3400cfbf773afcd6c1f5859488984f098e8f6230ca3dcf12af0446a714a"
+			"source_hash": "52bdd302c41a84c6064660ea6b3f2ec7e836a35085433b400504f18e6115009d"
 		},
 		"shade": {
 			"generator": "broadleaf",
@@ -478,7 +478,7 @@
 				"sha256": "7f1f4864bcc8dfd6c4ccbde64d348c4dab65e2d312f1da61b45dd19917ee9190",
 				"normal_sha256": "9789bf40635d6fe6c5e9cfaa9ba82ad7e5ba4f79bf26cf5b8bfb9dd9030ac677"
 			},
-			"source_hash": "4e6e44ad92ae10795a7d51fe45281a56b8c80458bdd273edd2a8232db68f0890"
+			"source_hash": "0f0f2d0792d7e9b11763a1a91bfc242e9782ad98e23b6f4d7e5e63e8525cfaa5"
 		},
 		"tall_shade": {
 			"generator": "broadleaf",
@@ -538,7 +538,7 @@
 				"sha256": "d31ea600d59aed5b743e757780b3364eb7c22b920e7807f9d40504ca3dfe8965",
 				"normal_sha256": "90d73a0495d22e686deb052fd7769592d2a92bffe766263dd99b09f9a0df4cbd"
 			},
-			"source_hash": "6119b8905f2bdfdae70190a8d15442993626e006c4dfb44dd0bf53ef3cabb787"
+			"source_hash": "c6e66d4154ed3fee514b0654aa88ea4fe5c01e70b2112aa9095fbf1caf52d4ba"
 		},
 		"rain_tree": {
 			"generator": "flame",
@@ -598,7 +598,7 @@
 				"sha256": "88b99f5d691e275bb509d6dbfabcf64faf5567ebeee5849ea5cf3c548e516635",
 				"normal_sha256": "a1978bcbc103b03ac41cf501f6e4e32505f923bf1e6fb2d337a9218b5b040990"
 			},
-			"source_hash": "78ece5d87ee3b028d89db5fb476dddf15d24247a149ca1edd6db4f7a27bfc97a"
+			"source_hash": "e51e53778e5a551c9ab7da8623ca57b82853707bc29d65a3d3f56180ea08b2b6"
 		},
 		"hill_a": {
 			"generator": "broadleaf",
@@ -658,7 +658,7 @@
 				"sha256": "8ed05187382e6b26bb7806c5ed64d8766922d983047bfb1014dda5131cbfe0c8",
 				"normal_sha256": "0c07919c54784c9c0df0d2029e48fc26ef38ccfee5ecd55cafc10f5e9ee98634"
 			},
-			"source_hash": "29a9318738809fb70297fa183fdc6bd8b768b50390f6d93104cfb95216a1d7c9"
+			"source_hash": "e3898b467051c8b448594f168262baeba672b171fa25b34ba4214f38af87576f"
 		},
 		"hill_b": {
 			"generator": "broadleaf",
@@ -718,7 +718,7 @@
 				"sha256": "df791c25ead9f4211dd50684912e9cf03c08dccf364e33d4125c5a4848810353",
 				"normal_sha256": "354e728927fb7e33fe3b7ab96cba73cdd4472ad7dcf76cd7f1dc2f5dc5cdb69d"
 			},
-			"source_hash": "9252d78562a4bf4ab69665a8d938da4c4763298b349a04b716ab8e83ac2b95ca"
+			"source_hash": "2d418557b8f93b41871a4dbfec4acf1b48fe74b2e661034ef5f9be696b42cfd7"
 		},
 		"hill_c": {
 			"generator": "broadleaf",
@@ -778,7 +778,7 @@
 				"sha256": "1eec7bd56fa58411261bdaa573e17cdfb0b880a281fe43a29cceb0527323beda",
 				"normal_sha256": "dd938a4507dff158396443b3b4936267a64dfa7387955fc641778f1881961877"
 			},
-			"source_hash": "a61b9385c031bf968e16c08442bcaeb1019e23dd5e39811402ed6c2378b28179"
+			"source_hash": "6279c2e15230bb4ceb03e16b66bd2725d4ebcc2229bc34b437716bf515fa4cf5"
 		},
 		"teak": {
 			"generator": "broadleaf",
@@ -838,7 +838,7 @@
 				"sha256": "640ee4f81ae4a1a9a7f8100739b9a7f1622d58bf6bc33bfff39ba6bd49690031",
 				"normal_sha256": "d85f476b77265291be15881d4c5a1a08ac82a67a5cb2547e49cea9b899bd2db8"
 			},
-			"source_hash": "0993fb08bb9f68089f627daaf29165e66bf8a4d3657e0798e5c7089541e894b7"
+			"source_hash": "9bbb1de2f0a1db2bb3cc5eeb0ddb9cc82a6efab76831cc1739f10ad8df5b1461"
 		},
 		"scrub": {
 			"generator": "scrub",
@@ -898,7 +898,7 @@
 				"sha256": "df4c351c5a2cc9403bd3a4c7852e1a9ac7f0cd49d4eb5f835e68152e7f56d404",
 				"normal_sha256": "422df3b6cb2a7d441f49df29e7223457dd283cce7c0e4af3007da344a4c98779"
 			},
-			"source_hash": "4f5f4279235c1ec9a018f83cc903adbaeb0c7644718864128f0d25c155d0e556"
+			"source_hash": "252e1c2c06a9eeb7e1fcc309582796cf6f52cba6d1f8322c51d8ff321560475f"
 		}
 	},
 	"note": "Made by tools/trees/build.py from data/trees/types.json (plan 0020). Do not change by hand.",

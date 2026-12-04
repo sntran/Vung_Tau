@@ -1,5 +1,5 @@
 {
-	"note": "Plan 0026, R13: the beauty pass of the Vũng Tàu world, for each hour of the day (January). scripts/look/grading.gd gives the values between two hours, and VungTau.update_time() applies them after the light of the sun and the sky. exposure multiplies the exposure of the light code; saturation and contrast are the color adjustment; sun_warmth mixes the sun color to sun_color (the golden hour: warm, not orange); sky_mix mixes the top and the horizon of the sky to sky_top and sky_horizon; ambient_mix mixes the ambient light to ambient_color (the shade of the golden hour takes the blue of the sky: on the presets with no SDFGI, the warm ambient light of the twilight made the whole frame orange); glow is the bloom; haze is the fog density with haze_color. The part of a renderer (mobile: Low on a phone and the Mobile renderer of the workspace; forward_plus: the computer presets) adds its values to the values of the hour, and the values of its own hours (a value that an hour does not give is 0; out of its hours, 0). The golden hour of January is 16:30 to 17:45 (sunset at about 17:50). All values are builder values from the photos of section 3; I approve them with the shots of PT-72. sea_mix mixes the colors of the sea (shaders/water.gdshader: deep_color and shallow_color) to sea_deep and sea_shallow: the water of Bãi Trước is green grey, not cyan (report 0026, D-0026-06; four photos of 2014 to 2021, the mean of the water #677985). sea_roughness and sea_specular are the gloss of the water with the part sea_mix: a glossy water (0.06 and 0.6) is the color of the sky at a low angle.",
+	"note": "Plan 0026, R13: the beauty pass of the Vũng Tàu world, for each hour of the day (January). scripts/look/grading.gd gives the values between two hours, and VungTau.update_time() applies them after the light of the sun and the sky. exposure multiplies the exposure of the light code; saturation and contrast are the color adjustment; sun_warmth mixes the sun color to sun_color (the golden hour: warm, not orange); sky_mix mixes the top and the horizon of the sky to sky_top and sky_horizon; ambient_mix mixes the ambient light to ambient_color (the shade of the golden hour takes the blue of the sky: on the presets with no SDFGI, the warm ambient light of the twilight made the whole frame orange); glow is the bloom; haze is the fog density with haze_color. The part of a renderer (mobile: Low on a phone and the Mobile renderer of the workspace; forward_plus: the computer presets) adds its values to the values of the hour, and the values of its own hours (a value that an hour does not give is 0; out of its hours, 0). The golden hour of January is 16:30 to 17:45 (sunset at about 17:50). All values are builder values from the photos of section 3; I approve them with the shots of PT-72. sea_mix mixes the colors of the sea (shaders/water.gdshader: deep_color and shallow_color) to sea_deep and sea_shallow: the water of Bãi Trước is green grey, not cyan (report 0026, D-0026-06; four photos of 2014 to 2021, the mean of the water #677985). sea_roughness and sea_specular are the gloss of the water with the part sea_mix: a glossy water (0.06 and 0.6) is the color of the sky at a low angle. The saturation of the day (8:00 to 15:30) is 1.06, not 1.12: the photos of the town of 2025 (docs/reference/mapillary) have less color than the shots of the game. A saturation of 1.0 made the forest of Núi Lớn too grey from Núi Nhỏ (geo_views: 57 % of the points show a crown color, 60 % or more is necessary).",
 	"hours": [
 		{
 			"hour": 0.0,
@@ -43,7 +43,7 @@
 		{
 			"hour": 8.0,
 			"exposure": 1.0,
-			"saturation": 1.12,
+			"saturation": 1.06,
 			"contrast": 1.04,
 			"sun_warmth": 0.0,
 			"sky_mix": 0.0,
@@ -56,7 +56,7 @@
 		{
 			"hour": 12.0,
 			"exposure": 0.96,
-			"saturation": 1.12,
+			"saturation": 1.06,
 			"contrast": 1.06,
 			"sun_warmth": 0.0,
 			"sky_mix": 0.0,
@@ -69,7 +69,7 @@
 		{
 			"hour": 15.5,
 			"exposure": 0.98,
-			"saturation": 1.12,
+			"saturation": 1.06,
 			"contrast": 1.05,
 			"sun_warmth": 0.1,
 			"sky_mix": 0.1,
@@ -205,10 +205,12 @@
 				},
 				{
 					"hour": 8.0,
+					"saturation": 0.06,
 					"far_saturation": -0.35
 				},
 				{
 					"hour": 15.5,
+					"saturation": 0.06,
 					"far_saturation": -0.35
 				},
 				{
@@ -216,7 +218,7 @@
 					"far_saturation": 0.0
 				}
 			],
-			"note": "The computer presets (Forward+): 0.12 less saturation and 0.04 less exposure all day. far_saturation: with SDFGI the far forest of S1 at 12:00 had a saturation of 0.44 (the photo 0.26) and 0.25 at 17:10, so from 8:00 to 15:30 it takes 0.35 from the saturation of the far forest and its haze (report 0026, D-0026-23, audit 6)."
+			"note": "The computer presets (Forward+): 0.12 less saturation and 0.04 less exposure all day. far_saturation: with SDFGI the far forest of S1 at 12:00 had a saturation of 0.44 (the photo 0.26) and 0.25 at 17:10, so from 8:00 to 15:30 it takes 0.35 from the saturation of the far forest and its haze (report 0026, D-0026-23, audit 6). From 8:00 to 15:30 it gives back 0.06 of the saturation, so the day of Forward+ stays at 1.0 with the lower saturation of the day (1.06)."
 		}
 	},
 	"sea_deep": "#314a42",

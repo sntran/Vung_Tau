@@ -456,6 +456,11 @@ void fragment() {
 	vec3 haze_color = mix(far_haze_color, mix(vec3(luminance(far_haze_color)), far_haze_color, far_saturation), forest * far);
 	EMISSION = haze_color * haze_part * far_haze_light * forest_haze;
 	ROUGHNESS = mix(roughness, 0.6, under);
+	// The crowns of the forest have less shine than the open ground. With
+	// the default specular (0.5), the domes took the color of the pale sky of
+	// the day, and the forest of Núi Lớn from Núi Nhỏ did not show against the
+	// grass (PT-33, geo_views).
+	SPECULAR = mix(0.5, 0.42, forest);
 	// The domes of the crowns of the far forest (report 0026, D-0026-23).
 	NORMAL = normalize((VIEW_MATRIX * vec4(shaded_normal, 0.0)).xyz);
 }

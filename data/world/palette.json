@@ -1,5 +1,5 @@
 {
-	"note": "The colors of the houses (plan 0004, R10a to R10c, and the report 0004, D-0004-09). \"walls\" are the muted wall colors measured from aerial photos of Vũng Tàu: about 70 % of the walls. \"bold_walls\" are the strong colors of the other walls: mint, teal, pastel yellow, salmon, sky blue, and two-color fronts. A bold wall is at most 1 house in 3 in a hẻm of homes, and at most 1 in 2 on a street near the beach. Two neighbor houses do not have the same color. The colors with the source \"builder\" are first values that the owner checks.",
+	"note": "The colors of the houses (plan 0004, R10a to R10c, and the report 0004, D-0004-09). \"walls\" are the muted wall colors measured from aerial photos of Vũng Tàu: about 70 % of the walls. \"bold_walls\" are the strong colors of the other walls: mint, teal, pastel yellow, salmon, sky blue, and two-color fronts. A bold wall is at most 1 house in 3 in a hẻm of homes, at most 1 in 2 on a street near the beach, and at most about 1 in 7 on the shop streets of the old center (bold_max_street: the photos of the town of 2025 show mostly white, cream, and grey fronts). Two neighbor houses do not have the same color. The colors with the source \"builder\" are first values that the owner checks.",
 	"walls": [
 		{
 			"color": "#D4D5D6",
@@ -69,6 +69,7 @@
 	"bold_share": 0.3,
 	"bold_max_homes": 0.3333,
 	"bold_max_beach": 0.5,
+	"bold_max_street": 0.15,
 	"bold_walls": [
 		{
 			"color": "#CE9E74",
