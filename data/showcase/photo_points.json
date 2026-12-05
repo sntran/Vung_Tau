@@ -481,6 +481,132 @@
 				2014,
 				2026
 			]
+		},
+		{
+			"id": "park_ba_cu_le_lai",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"ba_cu_le_lai\" of data/world/parked_rows.json on Ba Cu: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				353.2,
+				-714.7
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_ba_cu_cho_phuong_1",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"ba_cu_cho_phuong_1\" of data/world/parked_rows.json on Ba Cu: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				246.4,
+				-650.3
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_tran_hung_dao_cho",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"tran_hung_dao_cho\" of data/world/parked_rows.json on Trần Hưng Đạo: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				115.3,
+				-650.6
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_le_lai",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"le_lai\" of data/world/parked_rows.json on Lê Lai: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				441.2,
+				-720.6
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_ly_thuong_kiet",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"ly_thuong_kiet\" of data/world/parked_rows.json on Lý Thường Kiệt: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				420.6,
+				-255.4
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_truong_cong_dinh_nga_nam",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"truong_cong_dinh_nga_nam\" of data/world/parked_rows.json on Trương Công Định: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				1214.1,
+				-1307.5
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_thuy_van_bai_sau",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"thuy_van_bai_sau\" of data/world/parked_rows.json on Thùy Vân: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				2317.0,
+				17.2
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
 		}
 	],
 	"rule1_years": {
