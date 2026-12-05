@@ -275,6 +275,9 @@ def run(args: argparse.Namespace) -> int:
             raise FetchError(f"no model {sorted(missing)} in orders.json")
     else:
         chosen = models
+    # A model with "maker" is made by a tool of this game (tools/bikes/build.py),
+    # not by World: --check checks its files, but this tool does not get them.
+    chosen = [m for m in chosen if not m.get("maker")]
 
     if args.check:
         problems = wf.check(models, lock, assets)

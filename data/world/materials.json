@@ -351,6 +351,11 @@
 		"part": {
 			"keep": true,
 			"note": "The parts of a building or a sculpture of World (the materials part_01, part_02, ...) have their own maps (World plans 0009 and 0010). The game keeps them as they are (plan 0026, D4, R12)."
+		},
+		"cream": {
+			"color": "#E8E1C8",
+			"roughness": 0.4,
+			"metallic": 0.0
 		}
 	},
 	"roles": {
@@ -367,6 +372,7 @@
 		"collision": "hidden",
 		"concrete": "concrete",
 		"copper": "copper",
+		"cream": "cream",
 		"dark": "dark",
 		"eps": "eps",
 		"eyebrows": "person_eyebrows",

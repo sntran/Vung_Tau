@@ -19,6 +19,42 @@
 			"catalog": "V1"
 		},
 		{
+			"id": "cub_50",
+			"order": {
+				"blueprint": "game",
+				"options": {
+					"name": "cub_50"
+				}
+			},
+			"levels": [
+				"near",
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0009, R13: the parked motorbikes of the town, with the scooter of World. tools/bikes/build.py makes the files (World has no motorbike with gears).",
+			"catalog": null,
+			"maker": "tools/bikes/build.py"
+		},
+		{
+			"id": "dream_100",
+			"order": {
+				"blueprint": "game",
+				"options": {
+					"name": "dream_100"
+				}
+			},
+			"levels": [
+				"near",
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0009, R13: the parked motorbikes of the town, with the scooter of World. tools/bikes/build.py makes the files (World has no motorbike with gears).",
+			"catalog": null,
+			"maker": "tools/bikes/build.py"
+		},
+		{
 			"id": "ceiling_fan",
 			"order": {
 				"blueprint": "catalog",

@@ -2,7 +2,7 @@
 	"models": {
 		"bui_cay_tron": {
 			"glb": "2751af3e7ac9dae2425027c55f4277ad56c6110dd7b43c91da669aacdf156694",
-			"materials": "322f29ab8d5f64e732cfe4d308b795dccc9c3ce9e1ac28e100dc2122e4390dce",
+			"materials": "98e7ea8873032a05695b6b5f2eb8ceaa9c9a77bd5d9bbdd56bd48beda927de31",
 			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
 			"version": 1,
 			"size": 1.7721,
@@ -15,7 +15,7 @@
 		},
 		"cay_hoa_tim_bon_hoa": {
 			"glb": "99ca21c1120840a914d94247d140e02ee9cf7e0cb4ea61f3b1a47e63de6ab10f",
-			"materials": "322f29ab8d5f64e732cfe4d308b795dccc9c3ce9e1ac28e100dc2122e4390dce",
+			"materials": "98e7ea8873032a05695b6b5f2eb8ceaa9c9a77bd5d9bbdd56bd48beda927de31",
 			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
 			"version": 1,
 			"size": 0.4284,
@@ -26,9 +26,35 @@
 				"cay_hoa_tim_bon_hoa_impostor_normal.png": "f7acee014078fed75fd0fd40b7cb38110983ce8dd91cb8ad3443f7e790b550c2"
 			}
 		},
+		"cub_50": {
+			"glb": "a2caebcc7a22e7596da5dbaf4f1920c2cdbee4aa59aedbddeb63fdd5c2edf27f",
+			"materials": "98e7ea8873032a05695b6b5f2eb8ceaa9c9a77bd5d9bbdd56bd48beda927de31",
+			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
+			"version": 1,
+			"size": 1.9693,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"cub_50_impostor.png": "0d67abe2d179ea9043000bca910b1591b7b0830660ba60e1211be3676ed6a3c7",
+				"cub_50_impostor_normal.png": "b16d3c95f9828029e110d4d31facd2f265b16009c42e166982fc82c196cb9c36"
+			}
+		},
+		"dream_100": {
+			"glb": "8224c8208a0440a82eb2d9fb9112278fa57b10a259054018001cdfc32041c939",
+			"materials": "98e7ea8873032a05695b6b5f2eb8ceaa9c9a77bd5d9bbdd56bd48beda927de31",
+			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
+			"version": 1,
+			"size": 2.1372,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"dream_100_impostor.png": "df7e7398ec5d7264d46ff66d26f6ab7cfafd6730e600352ab502c52df9959548",
+				"dream_100_impostor_normal.png": "1c7bc48620300748e30f98e7e28716c77ec6f593df5e7945d4e2632ea543d9b2"
+			}
+		},
 		"scooter_tay_ga_1": {
 			"glb": "c7aaded4ef4a664bdd297404a2fc0e1f708223ef82073ae43fe982693e9fc0ff",
-			"materials": "322f29ab8d5f64e732cfe4d308b795dccc9c3ce9e1ac28e100dc2122e4390dce",
+			"materials": "98e7ea8873032a05695b6b5f2eb8ceaa9c9a77bd5d9bbdd56bd48beda927de31",
 			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
 			"version": 1,
 			"size": 2.0002,

@@ -456,14 +456,15 @@ func _build_ground() -> void:
 ## A parked scooter of World in front of a gate of the row at +Z: on its
 ## center stand, at an angle to the wall, with the front wheel turned (R9a).
 func _add_scooter(body: StaticBody3D, wall: Vector3, rng: RandomNumberGenerator) -> void:
-	var scooter := WorldModel.make(Parked.MODEL, Parked.pick_color(rng))
+	var model_id := Parked.pick_model(rng)
+	var scooter := WorldModel.make(model_id, Parked.pick_color(rng, model_id))
 	if scooter == null:
 		return
 	# The hẻm is 2.8 m wide: a scooter stands parallel to the wall (plan 0023, Q9).
 	var angle := Parked.pick_angle(rng, Parked.PARALLEL_ANGLE)
 	scooter.transform = Parked.transform(wall, Vector3.RIGHT, Vector3.FORWARD, angle)
 	scooter.name = "Scooter"
-	scooter.set_pose(Parked.pose(rng))
+	scooter.set_pose(Parked.pose(rng, model_id))
 	add_child(scooter)
 	# The body of the scooter, 0.45 m wide: the handlebars (0.68 m) are above the hips.
 	var shape := Greybox.solid_shape(body, Vector3(0.45, 1.1, 1.8), scooter.position + Vector3(0, 0.55, 0))

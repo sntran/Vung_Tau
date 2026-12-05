@@ -349,6 +349,8 @@ func setup(folder := GeoData.ROOT) -> bool:
 	if not houses.setup(self):
 		houses.queue_free()
 		houses = null
+	elif parked:
+		parked.add_houses(self, houses)
 	StartProfile.mark("setup(): the street houses")
 	town = TownField.new()
 	town.name = "Town"

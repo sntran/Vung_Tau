@@ -320,6 +320,42 @@
 			}
 		]
 	},
+	"motorbikes": {
+		"note": "The paint colors of the old motorbikes with gears (cub_50 and dream_100, tools/bikes/build.py): dark green, dark red, black, dark blue, and red. The weights are the share of each color. The source \"builder\" means a first value that I check.",
+		"status": "check",
+		"colors": [
+			{
+				"color": "#2E4A3A",
+				"weight": 0.25,
+				"name": "dark green",
+				"source": "builder"
+			},
+			{
+				"color": "#4A1A20",
+				"weight": 0.25,
+				"name": "dark red",
+				"source": "builder"
+			},
+			{
+				"color": "#1E1F22",
+				"weight": 0.2,
+				"name": "black",
+				"source": "builder"
+			},
+			{
+				"color": "#24345A",
+				"weight": 0.15,
+				"name": "dark blue",
+				"source": "builder"
+			},
+			{
+				"color": "#9E2427",
+				"weight": 0.15,
+				"name": "red",
+				"source": "builder"
+			}
+		]
+	},
 	"far_fronts": {
 		"note": "Report 0009, D-0009-15: the color of a wall of the far boxes of the town (tools/geo/geodata/town.py) is the mean of its front from far: the paint, with the dark of its openings. A storey over the ground floor has the share upper_openings of dark: the window of the house kit of plan 0004 (tube_house.gd: 0.5 times the width of the house, from 0.9 m to 2.4 m, in a storey of 3.2 m) is 23 %, and the shade of the balconies about 5 %. The ground floor (one storey of storey_m) has the share ground_openings: the open front of a shop is 2.6 m high across the front (81 % of the storey), and about half of the ground floors of the town are shops. dark is the glass and the room behind it, and the inside of an open shop, seen from far (builder, check). foot_shade: a wall of a far box from the street has this share of the light at its foot and the full light at its top: the shade of the street, which the far boxes do not cast (a far level has no shadow). The value is the shade of the far roofs of the ground shader of plan 0005 (terrain.gdshader, 0.46), set against the photos of report 0005, D-0005-09 (PT-33).",
 		"dark": "#2E2B28",

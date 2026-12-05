@@ -5,9 +5,18 @@ extends RefCounted
 ## A parked scooter stands on its center stand (Q7: World has no side stand
 ## yet), at 10° to 30° from the line of the curb, with its front wheel
 ## turned. The paint colors come from data/world/palette.json ("scooters").
+##
+## A row of parked motorbikes has three models (plan 0009, R13): the scooter
+## of World (MODEL, also the scooter that the player rides), and the two old
+## motorbikes with gears of tools/bikes/build.py, with the paint colors of
+## "motorbikes".
 
 const PALETTE := "res://data/world/palette.json"
 const MODEL := "scooter_tay_ga_1"
+## The models of a row and their shares (pick_model()).
+const MODELS := {"scooter_tay_ga_1": 0.4, "cub_50": 0.3, "dream_100": 0.3}
+## The palette of each model (the key in palette.json).
+const PALETTES := {"scooter_tay_ga_1": "scooters", "cub_50": "motorbikes", "dream_100": "motorbikes"}
 ## The angle to the line of the curb, in degrees (R9a).
 const MIN_ANGLE := 10.0
 const MAX_ANGLE := 30.0
@@ -17,54 +26,73 @@ const PARALLEL_ANGLE := Vector2(0.0, 5.0)
 const MIN_STEER := 12.0
 const MAX_STEER := 30.0
 
-static var _colors: Array[Color] = []
-static var _weights: Array[float] = []
-static var _stand_angle := -1.0
+## The paint colors and their weights of each palette: {"colors": [Color], "weights": [float]}.
+static var _palettes: Dictionary = {}
+## The stand angle of each model (stand_angle()).
+static var _stand_angles: Dictionary = {}
 
 
-## The paint colors and their weights.
-static func colors() -> Array[Color]:
-	_load()
-	return _colors
+## The paint colors of the scooter of World (MODEL).
+static func colors(model_id := MODEL) -> Array[Color]:
+	return _palette(model_id).colors
 
 
-static func _load() -> void:
-	if not _colors.is_empty():
-		return
+static func _palette(model_id: String) -> Dictionary:
+	var key: String = PALETTES.get(model_id, "scooters")
+	if _palettes.has(key):
+		return _palettes[key]
+	var colors_of: Array[Color] = []
+	var weights: Array[float] = []
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PALETTE))
-	if not parsed is Dictionary:
-		push_error("Parked: cannot read %s." % PALETTE)
-		_colors.append(WorldMaterials.DEFAULT_PAINT)
-		_weights.append(1.0)
-		return
-	for entry: Dictionary in parsed.get("scooters", {}).get("colors", []):
-		_colors.append(Color(str(entry.color)))
-		_weights.append(float(entry.get("weight", 1.0)))
+	if parsed is Dictionary:
+		for entry: Dictionary in parsed.get(key, {}).get("colors", []):
+			colors_of.append(Color(str(entry.color)))
+			weights.append(float(entry.get("weight", 1.0)))
+	if colors_of.is_empty():
+		push_error("Parked: no colors \"%s\" in %s." % [key, PALETTE])
+		colors_of.append(WorldMaterials.DEFAULT_PAINT)
+		weights.append(1.0)
+	_palettes[key] = {"colors": colors_of, "weights": weights}
+	return _palettes[key]
 
 
-## A paint color by its weight.
-static func pick_color(rng: RandomNumberGenerator) -> Color:
-	_load()
+## A model of a row by its share (MODELS).
+static func pick_model(rng: RandomNumberGenerator) -> String:
 	var total := 0.0
-	for w in _weights:
+	for model_id: String in MODELS:
+		total += float(MODELS[model_id])
+	var at := rng.randf() * total
+	for model_id: String in MODELS:
+		at -= float(MODELS[model_id])
+		if at <= 0.0:
+			return model_id
+	return MODEL
+
+
+## A paint color of a model by its weight.
+static func pick_color(rng: RandomNumberGenerator, model_id := MODEL) -> Color:
+	var palette := _palette(model_id)
+	var weights: Array[float] = palette.weights
+	var total := 0.0
+	for w in weights:
 		total += w
 	var at := rng.randf() * total
-	for i in _colors.size():
-		at -= _weights[i]
+	for i in weights.size():
+		at -= weights[i]
 		if at <= 0.0:
-			return _colors[i]
-	return _colors[-1]
+			return palette.colors[i]
+	return palette.colors[-1]
 
 
-## The angle of the center stand where its foot is on the ground (y = 0): a
-## real stand stops on the ground before its limit.
-static func stand_angle() -> float:
-	if _stand_angle >= 0.0:
-		return _stand_angle
-	var model := WorldModel.make(MODEL)
+## The angle of the center stand of a model where its foot is on the ground
+## (y = 0): a real stand stops on the ground before its limit.
+static func stand_angle(model_id := MODEL) -> float:
+	if _stand_angles.has(model_id):
+		return _stand_angles[model_id]
+	var model := WorldModel.make(model_id)
 	if model == null or model.joint("stand") == null:
-		_stand_angle = 0.0
-		return _stand_angle
+		_stand_angles[model_id] = 0.0
+		return 0.0
 	var best := 0.0
 	var a := 0.0
 	while a <= 92.0:
@@ -74,8 +102,8 @@ static func stand_angle() -> float:
 		best = a
 		a += 1.0
 	model.free()
-	_stand_angle = best
-	return _stand_angle
+	_stand_angles[model_id] = best
+	return best
 
 
 static func _lowest(model: WorldModel, node: Node3D) -> float:
@@ -89,9 +117,9 @@ static func _lowest(model: WorldModel, node: Node3D) -> float:
 
 
 ## The pose of a parked scooter: the stand down, the front wheel turned.
-static func pose(rng: RandomNumberGenerator) -> Dictionary:
+static func pose(rng: RandomNumberGenerator, model_id := MODEL) -> Dictionary:
 	var steer := rng.randf_range(MIN_STEER, MAX_STEER) * (1.0 if rng.randf() < 0.5 else -1.0)
-	return {"stand": stand_angle(), "fork": steer}
+	return {"stand": stand_angle(model_id), "fork": steer}
 
 
 ## An angle to the line of the curb, in degrees: 10° to 30° on a street (R9a).

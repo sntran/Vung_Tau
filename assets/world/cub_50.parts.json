@@ -1,0 +1,59 @@
+{
+ "name": "cub_50",
+ "parts": [
+  {
+   "count": 1,
+   "kind": "frame",
+   "name": "frame_underbone",
+   "params": {},
+   "sources": [
+    "An underbone frame of pressed steel."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "body",
+   "name": "leg_shield_cub",
+   "params": {},
+   "sources": [
+    "A leg shield of cream plastic."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "engine",
+   "name": "engine_50",
+   "params": {},
+   "sources": [
+    "A 50 cc engine, air cooled, the cylinder to the front."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "fork",
+   "name": "fork_leading_link",
+   "params": {},
+   "sources": [
+    "A leading link fork."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "wheel",
+   "name": "wheel_17",
+   "params": {},
+   "sources": [
+    "Wire wheels, 17 in, drum brakes."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "seat",
+   "name": "seat_single",
+   "params": {},
+   "sources": [
+    "A seat for one person, with a rack behind it."
+   ]
+  }
+ ]
+}
