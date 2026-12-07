@@ -149,11 +149,13 @@ const PASS_HORIZON := 3.0
 const PASS_BESIDE := 1.0
 ## PT-91: the line of a vehicle that goes around me is this far past the band
 ## of the two bodies and PASS_GAP (m), and it changes when I move more than
-## PASS_LINE_STEP across its lane. It goes back to its own line when it is
-## PASS_PAST m past my body.
+## PASS_LINE_STEP across its lane. It goes back to its own line when its back
+## is PASS_PAST m past the front of my body; when its own line goes across my
+## line, also my speed for CUT_S s more (_keeps_pass_line()).
 const PASS_LINE_GAP := 0.4
 const PASS_LINE_STEP := 0.3
 const PASS_PAST := 1.0
+const CUT_S := 1.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
@@ -661,6 +663,8 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 		var s_at := routes.along_near(v.edge, at, s, far + STEP_REACH)
 		var ahead := s_at - s
 		if ahead <= -(VEHICLE_REACH + reach):
+			if other[2] == PLAYER_ID and _keeps_pass_line(v, routes.side_at(v.edge, at, s_at), radius, -ahead - VEHICLE_REACH - reach):
+				pass_line = v.pass_line
 			continue
 		var side := routes.side_at(v.edge, at, s_at)
 		var in_line := absf(side - line) <= VEHICLE_RADIUS + radius + PASS_GAP
@@ -668,7 +672,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 			var way := _my_way(v, pos, s, s_at, ahead - VEHICLE_REACH - reach, side, radius, delta)
 			if not way[1]:
 				passing = minf(passing, way[0])
-				pass_line = _pass_line(v, side, radius, ahead, reach, half)
+				pass_line = _pass_line(v, side, radius, half)
 			elif ahead - reach - VEHICLE_REACH > 0.0:
 				# I go into its way: it stops behind me. When its box is at my
 				# body along the lane, it goes on, out of my way.
@@ -726,15 +730,13 @@ func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side:
 
 ## PT-91: the line of a vehicle that goes around me (m from the middle of
 ## its lane), or INF when it has its own line. When I am in its line (the
-## band of the two bodies and PASS_GAP) and it is not past me, its line goes
+## band of the two bodies and PASS_GAP) and its back is not past me, its line goes
 ## to my side where it already is, PASS_LINE_GAP past the band, or to my
 ## other side when that side has no room. The rule follow then takes it to
 ## that line while it is still up to LOOK m from me, so that it is parallel
 ## to my body when it is at my side. A turn near me (dodge) took the corner
 ## of its box into my scooter (CI: -0.29 m against the stream).
-func _pass_line(v: _Vehicle, side: float, radius: float, ahead: float, reach: float, half: float) -> float:
-	if ahead <= -(VEHICLE_REACH + reach + PASS_PAST):
-		return INF
+func _pass_line(v: _Vehicle, side: float, radius: float, half: float) -> float:
 	var band := VEHICLE_RADIUS + radius + PASS_GAP
 	var line := v.spread * half
 	var now := line if v.pass_line == INF else v.pass_line
@@ -750,6 +752,23 @@ func _pass_line(v: _Vehicle, side: float, radius: float, ahead: float, reach: fl
 		return INF
 	var to := side - band - PASS_LINE_GAP if low else side + band + PASS_LINE_GAP
 	return clampf(to, -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
+
+
+## PT-91: true when a vehicle that went around me keeps its line to go around
+## me ("past": m from the front of my body to its back). It goes back to its
+## own line PASS_PAST m past my body; when its own line goes across my line
+## (in the band of the two bodies and PASS_GAP, or on my other side), my speed
+## for CUT_S s more. In CI run 531 a vehicle went back to its own line at once
+## when its back was past the front of my scooter: it went across my line at
+## an angle, slower than me along the lane, and I rode into it.
+func _keeps_pass_line(v: _Vehicle, side: float, radius: float, past: float) -> bool:
+	if v.pass_line == INF:
+		return false
+	var line := v.spread * routes.half_of(v.edge)
+	var band := VEHICLE_RADIUS + radius + PASS_GAP
+	var across := absf(side - line) <= band or signf(line - side) != signf(v.pass_line - side)
+	var clear := PASS_PAST + (Vector2(_player_vel.x, _player_vel.z).length() * CUT_S if across else 0.0)
+	return past < clear
 
 
 ## Gives the vehicle its line to go around me (or its own line again) when it

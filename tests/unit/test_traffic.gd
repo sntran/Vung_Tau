@@ -717,6 +717,47 @@ func test_i_ride_in_the_stream_and_no_vehicle_touches_me() -> void:
 	t.close()
 
 
+func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() -> void:
+	# PT-91 (CI run 531): I ride in the stream at 25 km/h in the middle of my
+	# lane, in frames of 0.27 s. A vehicle that went around me came back to
+	# its own line, across my line, at once when its back was past the front
+	# of my scooter. It went across at an angle, slower than me along the
+	# lane, and I rode into it. Now it comes into my line only when it is my
+	# speed for CUT_S s ahead of the front of my scooter.
+	var cut_s := Traffic.CUT_S
+	var t := _traffic(600.0, "town", _road(true, 6.5), _busy_table())
+	var speed := 25.0 / 3.6
+	var band := Traffic.BODY_SIZE.x / 2.0 + Player.RIDE_RADIUS
+	var least := [INF, ""]
+	var came := 0
+	for ride in 4:
+		var me := Vector2(-150.0, 6.5)
+		var beside := {}
+		var in_band := {}
+		while me.x < 150.0:
+			me.x += speed * 0.27
+			t.set_player(Vector3(me.x, 0.0, me.y), Vector3(speed, 0.0, 0.0), true)
+			t.update(Vector3(me.x, 1.6, me.y), Vector3(1.0, 0.0, 0.0), 0.27)
+			for v: Dictionary in t.vehicles():
+				var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+				if (v.vel as Vector2).x <= 0.0 or absf(at.x - me.x) > 25.0:
+					continue
+				# From the front of my scooter to the back of its box (m).
+				var gap := at.x - Traffic.BODY_SIZE.z / 2.0 - (me.x + Player.RIDE_LENGTH / 2.0)
+				var now_in := absf(at.y - me.y) < band
+				if gap < 0.0:
+					beside[v.id] = true
+				elif now_in and not in_band.get(v.id, true) and beside.has(v.id):
+					came += 1
+					if gap < float(least[0]):
+						least = [gap, "vehicle %d at %s, velocity %s, me at %s" % [v.id, at, v.vel, me]]
+				in_band[v.id] = now_in
+	gut.p("%d vehicles came back to my line after they went around me; the least gap ahead of my scooter %.2f m (%s)" % [came, least[0], least[1]])
+	assert_gt(came, 3, "the vehicles that went around me come back to my line")
+	assert_gte(float(least[0]), speed * cut_s, "a vehicle comes back to my line at least %.1f m ahead of my scooter: %.2f m (%s)" % [speed * cut_s, least[0], least[1]])
+	t.close()
+
+
 ## The gap between the capsule of my scooter (Player.RIDE_RADIUS, along
 ## "forward", Player.RIDE_LENGTH long) and the box of a vehicle
 ## (Traffic.BODY_SIZE along its velocity), as PT-91 measures it. "least" gets
