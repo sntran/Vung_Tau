@@ -42,6 +42,21 @@ const LEVEL_ENDS := {"low": Vector2(0.0, 40.0), "medium": Vector2(15.0, 50.0), "
 		"ultra": Vector2(40.0, 110.0)}
 ## The end of the cards (D4: the boids are within 250 m of the player).
 const CARD_END := 250.0
+## The triangles of a vehicle with no meshes: the card of the vehicle, the
+## card of its rider, and its patch.
+const CARD_TRIANGLES := 6
+## D11, PT-69: on Low the vehicles with meshes have the level "low": each
+## mesh of the far level with fewer triangles (_simpler(): at least LOW_SHARE
+## of them; ImporterMesh.generate_lods() with LOW_MERGE_DEG and
+## LOW_SPLIT_DEG), made when the view is built. The streets of the data leave
+## about 13 000 triangles of the budget of Low (300 000; 286 872 at most in CI
+## with no traffic, on the ride of old_center_streets). The five meshes of the
+## far level took 31 600 triangles. A vehicle with its rider and its patch at
+## the level "low" has at most LOW_MESH_TRIANGLES.
+const LOW_SHARE := 0.2
+const LOW_MERGE_DEG := 25.0
+const LOW_SPLIT_DEG := 60.0
+const LOW_MESH_TRIANGLES := 1900
 ## The presets on which the vehicles with meshes cast shadows.
 const SHADOW_PRESETS: Array[String] = ["medium", "high", "ultra"]
 ## The card of a rider is nearer to the camera than the card of its vehicle by
@@ -72,6 +87,8 @@ var _mesh_vehicles: Array[int] = []
 var _wheel_at: Dictionary = {}
 var _counts := {}
 var _pending: Array = []
+## mesh_triangles() of each preset.
+var _mesh_triangles := {}
 
 
 ## One MultiMesh of the view, and its buffer.
@@ -82,6 +99,8 @@ class _Part:
 	var stride := 12
 	var colors := false
 	var count := 0
+	## The most instances: MESH_COUNT of the presets for a part with meshes.
+	var capacity := 0
 	var triangles := 0
 	var surfaces := 0
 	## "mesh", "card", or "patch": a part with meshes casts the shadows of the preset.
@@ -157,10 +176,14 @@ func wheel_radius(kind: int) -> float:
 ## Puts the vehicles of a frame in the MultiMeshes. Each vehicle: "kind" and
 ## "rider" (indices of vehicle_ids and rider_ids), "paint" (Color), "at" (its
 ## ground point and its heading, +Z to the front, in the frame of the view),
-## and "wheel" (the turn of its wheels, degrees).
-func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
+## and "wheel" (the turn of its wheels, degrees). "most_triangles" is the
+## budget of the triangles of the traffic (-1: no budget), and "most_meshes"
+## the most vehicles with meshes (-1: MESH_COUNT of the preset).
+func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles := -1, most_meshes := -1) -> void:
 	var ends: Vector2 = LEVEL_ENDS.get(preset, LEVEL_ENDS.low)
-	var most: int = MESH_COUNT.get(preset, MESH_COUNT.low)
+	var most := meshes_within(preset, most_triangles, vehicles.size())
+	if most_meshes >= 0:
+		most = mini(most, most_meshes)
 	_set_shadows(SHADOW_PRESETS.has(preset))
 	for part in _parts:
 		part.count = 0
@@ -179,6 +202,7 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
 	var mid_end_sq := ends.x * ends.x
 	var lift_patch := Vector3(0.0, 0.03, 0.0)
 	var rider_count := _riders.size()
+	var far_level := _far_level(preset)
 	for i in vehicles.size():
 		var v: Dictionary = vehicles[i]
 		var at: Transform3D = v.at
@@ -189,7 +213,9 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
 		var rider: Dictionary = _riders[int(v.rider) % rider_count]
 		var lifted := Transform3D(at.basis, at.origin + at.basis.y * float(kind.lift))
 		if with_mesh.has(i):
-			var level := "mid" if d_sq < mid_end_sq and kind.parts.has("mid") else "far"
+			var level := "mid" if d_sq < mid_end_sq and kind.parts.has("mid") else far_level
+			if not kind.parts.has(level):
+				level = "far"
 			var parts: Dictionary = kind.parts[level]
 			if parts.paint != null:
 				_put(parts.paint, at, v.paint)
@@ -237,6 +263,55 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
 		part.multimesh.buffer = part.buffer
 		part.multimesh.visible_instance_count = part.count
 		part.node.custom_aabb = box
+
+
+## D11, PT-69: the most vehicles with meshes on a preset, when "count"
+## vehicles show and the traffic has a budget of "most_triangles" (-1: no
+## budget). Each vehicle has at least its cards (CARD_TRIANGLES), and each
+## vehicle with meshes adds mesh_triangles() to that.
+func meshes_within(preset: String, most_triangles: int, count: int) -> int:
+	var most: int = MESH_COUNT.get(preset, MESH_COUNT.low)
+	if most_triangles < 0 or not built:
+		return most
+	return mini(most, maxi(0, (most_triangles - count * CARD_TRIANGLES) / maxi(1, mesh_triangles(preset))))
+
+
+## The most triangles that the meshes of one vehicle and its rider add to its
+## cards on a preset (the largest kind and the largest rider, at the mid level
+## when the preset has it, and the patch on a preset with no shadows).
+func mesh_triangles(preset: String) -> int:
+	if _mesh_triangles.has(preset):
+		return _mesh_triangles[preset]
+	var level := "mid" if float((LEVEL_ENDS.get(preset, LEVEL_ENDS.low) as Vector2).x) > 0.0 else _far_level(preset)
+	var vehicle := 0
+	for kind: Dictionary in _kinds:
+		var parts: Dictionary = kind.parts.get(level, kind.parts.far)
+		var sum := 0
+		for part: Variant in [parts.paint, parts.rest]:
+			if part != null:
+				sum += (part as _Part).triangles
+		for wheel: String in parts.wheels:
+			sum += (parts.wheels[wheel].part as _Part).triangles
+		vehicle = maxi(vehicle, sum)
+	var rider := 0
+	for r: Dictionary in _riders:
+		rider = maxi(rider, (r.parts.get(level, r.parts.get("far")) as _Part).triangles)
+	var patch := 0 if SHADOW_PRESETS.has(preset) else 2
+	_mesh_triangles[preset] = vehicle + rider + patch - CARD_TRIANGLES
+	return _mesh_triangles[preset]
+
+
+## The most vehicles with meshes of all the presets.
+static func _most_meshes() -> int:
+	var most := 0
+	for preset: String in MESH_COUNT:
+		most = maxi(most, int(MESH_COUNT[preset]))
+	return most
+
+
+## The level of the vehicles with meshes past the mid level: "low" on Low.
+static func _far_level(preset: String) -> String:
+	return "low" if preset == "low" else "far"
 
 
 ## The counts of the last frame: "meshes", "cards", "mid", "far",
@@ -297,7 +372,7 @@ static func _nearest(vehicles: Array, eye: Vector3, most: int, end: float) -> Ar
 
 
 func _put(part: _Part, t: Transform3D, c: Color) -> void:
-	if part.count >= capacity:
+	if part.count >= part.capacity:
 		return
 	var o := part.count * part.stride
 	# PT-94: the buffer leaves the part while it changes (one reference: no
@@ -339,11 +414,14 @@ func _new_part(mesh: Mesh, colors: bool, group: String) -> _Part:
 	part.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	part.multimesh.use_colors = colors
 	part.multimesh.mesh = mesh
-	part.multimesh.instance_count = capacity
+	# PT-94 (D11): only the vehicles with meshes have a part with meshes. The
+	# game gives all the buffer of a part to the renderer at each frame.
+	part.capacity = mini(capacity, _most_meshes()) if group == "mesh" else capacity
+	part.multimesh.instance_count = part.capacity
 	part.multimesh.visible_instance_count = 0
 	part.colors = colors
 	part.stride = 16 if colors else 12
-	part.buffer.resize(capacity * part.stride)
+	part.buffer.resize(part.capacity * part.stride)
 	part.group = group
 	part.surfaces = mesh.get_surface_count()
 	for s in mesh.get_surface_count():
@@ -394,6 +472,8 @@ func _make_kind(id: String) -> Dictionary:
 		if kind.parts.size() == 1:
 			kind.seat_top = baked.seat_top
 	model.free()
+	if kind.parts.has("far"):
+		kind.parts["low"] = _low_parts(kind.parts.far)
 	if kind.parts.is_empty():
 		push_error("TrafficView: the model \"%s\" has no mid or far level." % id)
 		return {}
@@ -423,9 +503,53 @@ func _make_rider(id: String) -> Dictionary:
 	if not rider.parts.has("far"):
 		push_error("TrafficView: the rider \"%s\" has no far level." % id)
 		return {}
+	rider.parts["low"] = _new_part(_simpler((rider.parts.far as _Part).multimesh.mesh), false, "mesh")
 	if not WorldRow.impostor_values(id).is_empty():
 		rider.card = _new_part(_card(id), true, "card")
 	return rider
+
+
+## The parts of the level "low" of a kind: each part of its far level with
+## fewer triangles.
+func _low_parts(far: Dictionary) -> Dictionary:
+	var parts := {"paint": null, "rest": null, "wheels": {}}
+	for key: String in ["paint", "rest"]:
+		var part: Variant = far[key]
+		if part != null:
+			parts[key] = _new_part(_simpler((part as _Part).multimesh.mesh), (part as _Part).colors, "mesh")
+	for wheel: String in far.wheels:
+		var w: Dictionary = far.wheels[wheel]
+		parts.wheels[wheel] = {"part": _new_part(_simpler((w.part as _Part).multimesh.mesh), false, "mesh"),
+				"pivot": w.pivot, "axis": w.axis}
+	return parts
+
+
+## A mesh of one surface with fewer triangles: of the levels that
+## ImporterMesh.generate_lods() makes, the one with the fewest triangles that
+## still has LOW_SHARE of them. The mesh itself when no level has that.
+static func _simpler(mesh: Mesh) -> Mesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var index: Variant = arrays[Mesh.ARRAY_INDEX]
+	if index == null or (index as PackedInt32Array).size() < 30:
+		return mesh
+	var count := (index as PackedInt32Array).size()
+	var source := ImporterMesh.new()
+	source.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	source.generate_lods(LOW_MERGE_DEG, LOW_SPLIT_DEG, [])
+	var best := PackedInt32Array()
+	for k in source.get_surface_lod_count(0):
+		var fewer := source.get_surface_lod_indices(0, k)
+		if fewer.size() >= count * LOW_SHARE and fewer.size() < count and (best.is_empty() or fewer.size() < best.size()):
+			best = fewer
+	if best.is_empty():
+		return mesh
+	# The levels are on the points of the surface after generate_lods().
+	var out_arrays := source.get_surface_arrays(0)
+	out_arrays[Mesh.ARRAY_INDEX] = best
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+	out.surface_set_material(0, mesh.surface_get_material(0))
+	return out
 
 
 static func _card(id: String) -> QuadMesh:

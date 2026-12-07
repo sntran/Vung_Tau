@@ -332,17 +332,25 @@ func _least_gap(w: VungTau, player: Player) -> Dictionary:
 	return best
 
 
-## The vehicle nearest to my scooter: "id at distance".
+## The vehicle nearest to my scooter: its id, its distance, its place along
+## and across my scooter (+ ahead, + to my right), its velocity, and my speed.
 static func _nearest(w: VungTau, player: Player) -> String:
 	var me := player.ride_middle()
 	var best := INF
-	var id := -1
+	var near := {}
 	for v: Dictionary in w.traffic.vehicles():
 		var gap := Vector2(me.x, me.z).distance_to(Vector2(v.pos.x, v.pos.z))
 		if gap < best:
 			best = gap
-			id = v.id
-	return "at (%.1f, %.1f), the nearest vehicle %d at %.1f m" % [me.x, me.z, id, best]
+			near = v
+	if near.is_empty():
+		return "at (%.1f, %.1f), no vehicle" % [me.x, me.z]
+	var f := player.ride.forward()
+	var along := Vector2(f.x, f.z).normalized()
+	var rel := Vector2((near.pos as Vector3).x - me.x, (near.pos as Vector3).z - me.z)
+	return "at (%.1f, %.1f), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s)" % [
+			me.x, me.z, near.id, best, rel.dot(along), rel.dot(Vector2(-along.y, along.x)), near.vel,
+			Vector2(player.velocity.x, player.velocity.z).length()]
 
 
 ## Plan 0018, R9: the frames of the ride (no limit is set there yet).

@@ -109,6 +109,9 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 			"frame_ms": (now - last[0]) / 1000.0,
 			"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			"triangles": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			# Plan 0032 (D11): the triangles of the traffic (of the frame before:
+			# the counts of the renderer are of the last frame that it drew).
+			"traffic": int(w.traffic.view.cost().triangles) if w.traffic != null and w.traffic.view != null else 0,
 		})
 		last[0] = now
 		if data_look:
@@ -141,6 +144,15 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 		medians[key] = values[n / 2]
 		most[key] = values[n - 1]
 		d.step("%s: median %.1f, p95 %.1f, max %.1f (%d frames)" % [key, values[n / 2], values[mini(n - 1, n * 95 / 100)], values[n - 1], n])
+	var top: Dictionary = frames[0]
+	for f in frames:
+		if int(f.triangles) > int(top.triangles):
+			top = f
+	var traffic_most := 0
+	for f in frames:
+		traffic_most = maxi(traffic_most, int(f.traffic))
+	d.step("the frame with the most triangles: %d, of them about %d of the traffic; the traffic at most %d triangles" % [
+			top.triangles, top.traffic, traffic_most])
 	if data_look:
 		d.expect(most.draw_calls <= LIMITS.draw_calls and most.triangles <= LIMITS.triangles,
 				"each frame of the ride keeps the budget of Low: at most %d of %d draw calls and %d of %d triangles" % [

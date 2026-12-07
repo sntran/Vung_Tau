@@ -147,6 +147,13 @@ const PASS_SPEED := 3.0
 ## PASS_HORIZON s), and PASS_BESIDE s more: the time its body is at my side.
 const PASS_HORIZON := 3.0
 const PASS_BESIDE := 1.0
+## PT-91: the line of a vehicle that goes around me is this far past the band
+## of the two bodies and PASS_GAP (m), and it changes when I move more than
+## PASS_LINE_STEP across its lane. It goes back to its own line when it is
+## PASS_PAST m past my body.
+const PASS_LINE_GAP := 0.4
+const PASS_LINE_STEP := 0.3
+const PASS_PAST := 1.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
@@ -157,6 +164,18 @@ const ABOVE_GROUND := 2.5
 ## MOST_STEP_S s at MAX_SPEED: the longest step of a boid of TownSim).
 const STEP_REACH := 5.0
 const MOST_STEP_S := 0.4
+## D11, PT-69: on Low a frame has at most LOW_TRIANGLES triangles. The
+## traffic takes for its meshes only what the last frame left of that budget,
+## less BUDGET_MARGIN (the rest of a frame can change from one frame to the
+## next), and the other vehicles are cards. The meshes come back one at a
+## time, one each MESH_RISE_S s, so that a vehicle does not change from a
+## mesh to a card and back at each frame. With the meshes of the five nearest
+## vehicles (about 31 000 triangles), a frame of the ride of
+## old_center_streets had 300 406 triangles in CI; the streets alone had
+## 286 872 at most.
+const LOW_TRIANGLES := 300000
+const BUDGET_MARGIN := 10000
+const MESH_RISE_S := 0.5
 ## The id of my boid.
 const PLAYER_ID := -1
 const TICK := TownSim.TICK_MS / 1000.0
@@ -195,6 +214,9 @@ class _Vehicle:
 	## PT-91: the highest speed to go around me (PASS_SPEED, INF: none). Not
 	## in stop_speed: a vehicle that goes around me does not wait.
 	var pass_speed := INF
+	## PT-91: its line across its lane while it goes around me (m from the
+	## middle of its lane), or INF: its own line (spread).
+	var pass_line := INF
 	## D9: the highest speed to stop behind what it cannot pass (INF: none),
 	## and the highest speed of its boid now.
 	var stop_speed := INF
@@ -226,6 +248,14 @@ var cost_usec := {}
 var update_usec := 0
 ## The quality preset (low, medium, high, ultra).
 var preset := "low"
+## The triangles of the last frame that the renderer drew (all the frame). A
+## unit test gives its own.
+var frame_triangles := func() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+## The budget of the triangles of the traffic in the last frame (-1: none).
+var triangle_budget := -1
+var _mesh_most := -1
+var _mesh_rise_left := 0.0
 var web := false
 ## The vehicles that went (at an exit or far from me).
 var removed := 0
@@ -361,7 +391,7 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 		# PT-90, R11: the next frame with the traffic is a jump: the lanes fill
 		# at once, and the vehicles do not all come from the edge of reach().
 		_eye = Vector3.INF
-		_show(eye)
+		_show(eye, Vector3.ZERO, delta)
 		if sounds:
 			sounds.silence()
 		return
@@ -386,7 +416,7 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	# them, and show from the next frame. A vehicle that went is not in _cars,
 	# and _show() does not show it.
 	c = _cost("spawn", c)
-	_show(eye, forward)
+	_show(eye, forward, delta)
 	if sounds:
 		sounds.update(_heard, eye)
 	c = _cost("show", c)
@@ -453,6 +483,8 @@ func _upkeep(center: Vector2, delta: float) -> void:
 	var has_player := _player != Vector3.INF
 	var leave := _reach + LEAVE - RADIUS
 	var leave_sq := leave * leave
+	# _look() is at most this far (m).
+	var far_look := LOOK + Vector2(_player_vel.x, _player_vel.z).length() * PASS_HORIZON
 	_waiting_list.clear()
 	for k in _ids.size():
 		var id: int = _ids[k]
@@ -467,13 +499,18 @@ func _upkeep(center: Vector2, delta: float) -> void:
 		if v.gone or pos.distance_squared_to(center) > leave_sq:
 			_remove(v)
 			continue
-		if has_player and pos.distance_squared_to(player) < LOOK * LOOK:
-			_react(v, pos, player, delta)
-		elif v.stop_speed != INF or v.wait > 0.0 or v.pass_speed != INF:
+		var look := LOOK
+		var near := has_player and pos.distance_squared_to(player) < far_look * far_look
+		if near:
+			look = _look(v)
+		if near and pos.distance_squared_to(player) < look * look:
+			_react(v, pos, player, delta, look)
+		elif v.stop_speed != INF or v.wait > 0.0 or v.pass_speed != INF or v.pass_line != INF:
 			v.wait = 0.0
 			v.stop_speed = INF
 			v.pass_speed = INF
 			_set_limit(v)
+			_set_pass_line(v, INF)
 
 
 ## PT-94 (D11): the part of a step of a vehicle that the rules of boids do not
@@ -553,6 +590,7 @@ func _on_next(v: _Vehicle, pos: Vector2, s: float) -> bool:
 func _enter(v: _Vehicle, b: BoidsBoid, edge: int, pos: Vector2, near_player: bool) -> void:
 	v.turned = _turns(v.edge, edge)
 	v.edge = edge
+	v.pass_line = INF
 	v.next = routes.pick_next(edge, rng.randf())
 	v.s = routes.along(edge, pos)
 	v.speed = _speed_of(v)
@@ -589,7 +627,7 @@ func _speed_of(v: _Vehicle) -> float:
 func _rules(v: _Vehicle) -> Array:
 	var length := routes.length(v.edge)
 	var to := v.s + FOLLOW_M
-	var line := routes.line(v.edge, v.spread * routes.half_of(v.edge), v.s, to)
+	var line := routes.line(v.edge, v.spread * routes.half_of(v.edge) if v.pass_line == INF else v.pass_line, v.s, to)
 	v.follow_end = to if to < length else INF
 	if v.next >= 0 and to > length:
 		line = routes.join(line, routes.line(v.next, v.spread * routes.half_of(v.next), 0.0, to - length))
@@ -604,21 +642,23 @@ func _rules(v: _Vehicle) -> Array:
 ## With room at the side in its half of the road, it goes around (dodge);
 ## with no room, it stops behind. It sounds its horn one time when I am in
 ## its way (HORN_RANGE).
-func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
+func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LOOK) -> void:
 	var half := routes.half_of(v.edge)
 	var line := v.spread * half
 	var s := routes.along_near(v.edge, pos, v.s, STEP_REACH)
 	var stop := INF
 	var passing := INF
 	var me_ahead := INF
+	var pass_line := INF
 	var my_radius := RIDING_RADIUS if _riding else PLAYER_RADIUS
 	for other: Array in _waiting_near(player, my_radius):
 		var at: Vector2 = other[0]
 		var radius: float = other[1]
 		var reach: float = other[3]
-		if at.distance_squared_to(pos) > LOOK * LOOK or other[2] == v.id:
+		var far := look if other[2] == PLAYER_ID else LOOK
+		if at.distance_squared_to(pos) > far * far or other[2] == v.id:
 			continue
-		var s_at := routes.along_near(v.edge, at, s, LOOK + STEP_REACH)
+		var s_at := routes.along_near(v.edge, at, s, far + STEP_REACH)
 		var ahead := s_at - s
 		if ahead <= -(VEHICLE_REACH + reach):
 			continue
@@ -628,6 +668,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 			var way := _my_way(v, pos, s, s_at, ahead - VEHICLE_REACH - reach, side, radius, delta)
 			if not way[1]:
 				passing = minf(passing, way[0])
+				pass_line = _pass_line(v, side, radius, ahead, reach, half)
 			elif ahead - reach - VEHICLE_REACH > 0.0:
 				# I go into its way: it stops behind me. When its box is at my
 				# body along the lane, it goes on, out of my way.
@@ -644,6 +685,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 	v.stop_speed = sqrt(2.0 * BRAKING * maxf(stop, 0.0)) if stop != INF else INF
 	v.pass_speed = passing
 	_set_limit(v)
+	_set_pass_line(v, pass_line if stop == INF else INF)
 	if me_ahead < HORN_RANGE:
 		v.wait += delta
 		if v.wait >= HORN_WAIT and not v.honked:
@@ -680,6 +722,53 @@ func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side:
 	var into := absf(across) > absf(along) and ((across > 0.0 and side < hi) or (across < 0.0 and side > lo))
 	var gap_then := gap - closing * delta
 	return [maxf(along, 0.0) + sqrt(PASS_SPEED * PASS_SPEED + 2.0 * BRAKING * maxf(gap_then, 0.0)), into]
+
+
+## PT-91: the line of a vehicle that goes around me (m from the middle of
+## its lane), or INF when it has its own line. When I am in its line (the
+## band of the two bodies and PASS_GAP) and it is not past me, its line goes
+## to my side where it already is, PASS_LINE_GAP past the band, or to my
+## other side when that side has no room. The rule follow then takes it to
+## that line while it is still up to LOOK m from me, so that it is parallel
+## to my body when it is at my side. A turn near me (dodge) took the corner
+## of its box into my scooter (CI: -0.29 m against the stream).
+func _pass_line(v: _Vehicle, side: float, radius: float, ahead: float, reach: float, half: float) -> float:
+	if ahead <= -(VEHICLE_REACH + reach + PASS_PAST):
+		return INF
+	var band := VEHICLE_RADIUS + radius + PASS_GAP
+	var line := v.spread * half
+	var now := line if v.pass_line == INF else v.pass_line
+	if absf(side - line) > band and absf(side - now) > band:
+		return INF
+	var need := 2.0 * VEHICLE_RADIUS + PASS_GAP
+	var low_room := side - radius + half
+	var high_room := half - side - radius
+	var low := now < side
+	if (low and low_room < need) or (not low and high_room < need):
+		low = not low
+	if (low and low_room < need) or (not low and high_room < need):
+		return INF
+	var to := side - band - PASS_LINE_GAP if low else side + band + PASS_LINE_GAP
+	return clampf(to, -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
+
+
+## Gives the vehicle its line to go around me (or its own line again) when it
+## changes by more than PASS_LINE_STEP.
+func _set_pass_line(v: _Vehicle, line: float) -> void:
+	if line == v.pass_line or (line != INF and v.pass_line != INF and absf(line - v.pass_line) < PASS_LINE_STEP):
+		return
+	v.pass_line = line
+	sim.update(v.id, {"rules": _rules(v)})
+
+
+## D9, PT-91: how far ahead a vehicle looks for me (m): LOOK, and more when
+## I come toward it, by my speed toward it for PASS_HORIZON s. Against the
+## stream we come together at about 10 m/s: with LOOK alone, a vehicle came
+## to its line to go around me too late, and its box was still turning when
+## it was at my side.
+func _look(v: _Vehicle) -> float:
+	var to := v.vel.normalized() if v.vel.length() > 0.1 else Vector2.ZERO
+	return LOOK + maxf(-Vector2(_player_vel.x, _player_vel.z).dot(to), 0.0) * PASS_HORIZON
 
 
 ## True when I go slower than HORN_SLOW in the direction of the vehicle.
@@ -889,7 +978,7 @@ func _update_player_boid() -> void:
 
 # --- The view and the bodies -------------------------------------------------
 
-func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
+func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 	_list.clear()
 	_heard.clear()
 	var near: Array = []
@@ -941,8 +1030,30 @@ func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
 		if d < BODY_RANGE:
 			near.append([d, at])
 	if view != null and view.built:
-		view.show_vehicles(_list, eye, preset)
+		var meshes := _meshes_now(delta)
+		view.show_vehicles(_list, eye, preset, triangle_budget, meshes)
 	_set_bodies(near)
+
+
+## D11, PT-69: the budget of the triangles of the traffic (triangle_budget),
+## and the most vehicles with meshes in this frame.
+func _meshes_now(delta: float) -> int:
+	triangle_budget = -1
+	if preset == "low":
+		var rest := int(frame_triangles.call()) - int(view.cost().triangles)
+		triangle_budget = maxi(0, LOW_TRIANGLES - BUDGET_MARGIN - rest)
+	var most := view.meshes_within(preset, triangle_budget, _list.size())
+	if triangle_budget < 0 or _mesh_most < 0 or most < _mesh_most:
+		_mesh_most = most
+		_mesh_rise_left = MESH_RISE_S
+	elif most > _mesh_most:
+		_mesh_rise_left -= delta
+		if _mesh_rise_left <= 0.0:
+			_mesh_most += 1
+			_mesh_rise_left = MESH_RISE_S
+	else:
+		_mesh_rise_left = MESH_RISE_S
+	return _mesh_most
 
 
 func _set_bodies(near: Array) -> void:

@@ -597,3 +597,17 @@ The first measure (`0dec8282`) gave 15.7 % (1 264 ms in 31 frames, 8.1 s) and 3.
 
 What is left: the two pages fail R16 (the heaps at the end of the ride are more than 1 000 MB) and R18 (the longest frame of the pack models), with the traffic and without it. The page without the traffic has the larger heaps, so the traffic is not the cause. I did not find the cause. The houses of the data along Ba Cu (`look=data`) come in on this ride; the start page `bai_truoc&ride` of plan 0031 has no `look=data`, and it has 767 MB at the end of its ride (`0dec8282`). R18 fails there too, as in plan 0031.
 
+## Plan 0032: the measure again on `93bc0754` (the walkers, the sounds, and the switch of R8 to R11). No old Godot process (2026-12-07)
+
+`node tools/web/check.js https://feat-0032-streets-alive-vung-tau.fifo.workers.dev OUT --pt85` (all the pages of PT-85). The page `bai_truoc_ride` has no `look=data`, thus no traffic.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `ba_cu_traffic` | 52.2 s | 57.7 s | 312 m | 231 ms / 805 ms | 210, 49.0 s, 2 747 ms, 60 | 5.6 % | **808 ms** / 334 ms (481 ms) | **1 446 MB** (2 859 MB) | FAIL (R16, R18) |
+| `ba_cu_no_traffic` | 50.8 s | 55.5 s | 305 m | 221 ms / 959 ms | 203, 45.6 s, 11 ms, 0 | 0 % | **938 ms** / 468 ms (471 ms) | **1 545 MB** (2 815 MB) | FAIL (R16, R18) |
+| `bai_truoc_ride` | 39.5 s | 48.2 s | 303 m | 197 ms / 587 ms | (no traffic) | | **475 ms** / **592 ms** (447 ms) | 766 MB (2 025 MB) | FAIL (R18) |
+
+D11 on the web: the frames each second are 4.3 with the traffic and 4.5 without it: 96 % (PT-85 asks for at least 90 %). The line of the times with the traffic: "117.8 MB · first frame 47.0 s · ride 55.0 s · 2 fps · page 1209 MB · longest frame 657 ms · traffic 3 % · 4 fps without it".
+
+What is left is as in the measure before: R16 and R18 fail with the traffic and without it, and R18 fails on `bai_truoc_ride` too (516 ms in part A3 of this work, on `feat/0009-lots-from-data`).
+

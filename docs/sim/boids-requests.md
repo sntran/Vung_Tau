@@ -162,3 +162,13 @@ Plan 0032 moves the traffic of Vũng Tàu with the rules of boids (commit `e0f78
 **What I made.** In `Traffic._my_way()`: the way of a vehicle across its lane is from its line to its place now, and the two bodies and a gap more. When I am in that way, or come into it before its body is past me (my velocity across the lane), it slows down (braking of 4 m/s²) to 3 m/s more than my speed along its lane at my body. The speed holds for all the frame, so it is the speed at the gap at the end of the frame. When I walk across its lane toward it, it stops behind me; when its box is already at my body along the lane, it goes on, out of my way (the unit tests `test_a_vehicle_that_goes_around_me_slows_down` and `test_i_cross_the_street_on_foot_and_no_vehicle_touches_me`).
 
 **Request.** An option of `dodge` (or a rule "yield"): the highest speed near a body of a group (the player, the people), and a stop for a body whose path crosses the path of the boid within the horizon.
+
+## 17. Go around a body early, parallel to it
+
+**What is missing.** `dodge` turns a boid away from a body when the two come together within its horizon. The turn comes late and it is sharp. A long boid (item 6) then comes to the side of the body with its heading at an angle, and the corner of its box goes into the body.
+
+**Why a user needs it.** A vehicle that has a person or a stopped vehicle in its line moves to the side of the lane far before it, and it is parallel to the body when it is at its side. In PT-91 (CI, frames of 0.27 s) I rode my scooter against the stream: the vehicles saw me 20 m ahead, we came together at about 10 m/s, and a vehicle turned out of my way at 39° when it was at my side. Its box touched my scooter (-0.29 m in CI; -0.24 m in the unit test `test_i_ride_against_the_stream_and_no_vehicle_touches_me`).
+
+**What I made.** In `Traffic._pass_line()`: when I am in the line of a vehicle (the band of the two bodies and a gap) and it is not past me, the path of its rule `follow` moves to my side where it already is, 0.4 m past the band (or to my other side when that side has no room). It goes back to its own line 1 m past my body. A vehicle looks for me 20 m ahead, and more when I come toward it: my speed toward it for 3 s (`Traffic._look()`). In the unit tests the least gap between a box and my scooter is now 0.58 m against the stream, 0.65 m when I stop, and 0.63 m when I ride in the stream.
+
+**Request.** An option of `follow` (or of `dodge`): a side offset of the path while a body is in the band of the path ahead, from a distance that grows with the speed at which the two come together, and back to the path a distance past the body.

@@ -59,6 +59,35 @@ func test_the_traffic_keeps_the_budget_of_low() -> void:
 	assert_eq(cost.shadow_casters, 0, "on Low the traffic casts no shadow (a patch in its place)")
 
 
+func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level_low() -> void:
+	# D11, PT-69: the streets of the data leave about 13 000 triangles of the
+	# budget of Low (286 872 in CI with no traffic). On Low the vehicles with
+	# meshes have the level "low" (the far level with fewer triangles).
+	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES, TrafficView.LOW_MESH_TRIANGLES,
+			"a vehicle with its rider on Low")
+	assert_gt(view.mesh_triangles("medium"), view.mesh_triangles("low"), "the other presets keep their levels")
+	view.show_vehicles(_line(60), Vector3.ZERO, "low")
+	assert_eq(int(view.counts().meshes), TrafficView.MESH_COUNT.low)
+	assert_lte(int(view.cost().triangles), TrafficView.MESH_COUNT.low * TrafficView.LOW_MESH_TRIANGLES + 55 * TrafficView.CARD_TRIANGLES,
+			"the traffic of Low: %s" % view.cost())
+
+
+func test_with_a_budget_of_triangles_only_the_nearest_vehicles_that_fit_have_meshes() -> void:
+	# D11, PT-69 (old_center_streets in CI: 300 406 triangles with the five
+	# meshes of Low): with a budget of triangles, the nearest vehicles have
+	# meshes while their triangles and the cards of the others fit in it.
+	var one := view.mesh_triangles("low")
+	assert_gt(one, 0, "a vehicle with meshes has triangles")
+	for budget: int in [0, one - 1, one + 400, 3 * one + 400, 100000]:
+		view.show_vehicles(_line(30), Vector3.ZERO, "low", budget)
+		var counts := view.counts()
+		var expected := mini(TrafficView.MESH_COUNT.low, maxi(0, (budget - 30 * TrafficView.CARD_TRIANGLES) / one))
+		assert_eq(int(counts.meshes), expected, "a budget of %d triangles: %s" % [budget, counts])
+		assert_eq(int(counts.meshes) + int(counts.cards), 30, "each vehicle shows")
+		if budget >= 30 * TrafficView.CARD_TRIANGLES:
+			assert_lte(int(view.cost().triangles), budget, "a budget of %d triangles: %s" % [budget, view.cost()])
+
+
 func test_a_vehicle_past_the_end_of_the_cards_is_not_drawn() -> void:
 	var far := _line(1)
 	far[0].at = Transform3D(Basis(), Vector3(TrafficView.CARD_END + 5.0, 0.0, 0.0))
