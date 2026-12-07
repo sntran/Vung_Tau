@@ -551,7 +551,7 @@
 					"height": 11.75,
 					"radius": 9.64,
 					"impostor_size": 19.861,
-					"sha256": "193fb001cce7d9e5af6c0f1aa5249131ba74d354c7dae5cbd5a3278db664e0c6"
+					"sha256": "95413bf44b5c217b2ba2f29bc722c49c62e7b28357d0e7489955fe4f83a1a7ef"
 				},
 				{
 					"file": "rain_tree_2.glb",
@@ -561,7 +561,7 @@
 					"height": 10.76,
 					"radius": 9.81,
 					"impostor_size": 20.206,
-					"sha256": "1ba2a21005e1e806e583f4161fce05bca723b951fcb471969da9805feaefcda4"
+					"sha256": "d1f1a19457ff05144823a2b3142286d4d36ec3904dfda5f93930f7c48c8f1252"
 				},
 				{
 					"file": "rain_tree_3.glb",
@@ -571,7 +571,7 @@
 					"height": 10.95,
 					"radius": 9.63,
 					"impostor_size": 19.845,
-					"sha256": "f9a69744306f50ca628069e0f4767a31f9d24858d322ca73786f62aef4f6b9c1"
+					"sha256": "1eae2bcc2b40ab6e17216db0ff107eed67a67ebe730ba463fe4315f9c9ac9152"
 				}
 			],
 			"templates": 3,
@@ -598,7 +598,7 @@
 				"sha256": "88b99f5d691e275bb509d6dbfabcf64faf5567ebeee5849ea5cf3c548e516635",
 				"normal_sha256": "a1978bcbc103b03ac41cf501f6e4e32505f923bf1e6fb2d337a9218b5b040990"
 			},
-			"source_hash": "e51e53778e5a551c9ab7da8623ca57b82853707bc29d65a3d3f56180ea08b2b6"
+			"source_hash": "3a26b8c177c302b4273282995a07b17d702be09e958de5d31428b8c7483a4ec7"
 		},
 		"hill_a": {
 			"generator": "broadleaf",

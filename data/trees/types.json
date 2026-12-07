@@ -474,7 +474,8 @@
 				0.0
 			],
 			"leaflet_width": 2.2,
-			"near_cards": 1.0
+			"near_cards": 1.0,
+			"card_scale": 0.85
 		},
 		"hill_a": {
 			"generator": "broadleaf",
