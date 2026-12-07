@@ -1,18 +1,18 @@
 extends RefCounted
 # traffic_ride. PT-91 (plan 0032, R7, D9): I am in the traffic of Ba Cu at
-# 17:00, with the houses of the data (--look=data). Run 1 (--ride): I ride
-# with the joystick (real input) RIDE m along Ba Cu from Lê Lợi, on the line
-# of the right lane, at RIDE_KMH: no bump. Then I stop on that line for
-# STOP_S s: the vehicles go around me, at most WAIT_MOST wait behind me at
-# the end, and a horn sounds with its caption. Then I ride WRONG m on the line
-# of the other lane, against the stream (from the time when a vehicle of
-# that lane comes toward me): no bump, and the vehicles go around me. Run 2:
-# I cross Ba Cu on foot at a steady walk, from the time when a vehicle comes
-# toward the crossing: no vehicle touches me. In each frame the run measures
-# the gap between my body and the box of each vehicle (Traffic.BODY_SIZE). It
-# writes the frames of the ride (plan 0018, R9).
+# 17:00, with the houses of the data (--look=data). Run 1 (--ride, from the
+# start ba_cu): I ride with the joystick (real input) RIDE m along Ba Cu from
+# Lê Lợi, on the line of the right lane, at RIDE_KMH: no bump. Then I stop on
+# that line for STOP_S s: the vehicles go around me, at most WAIT_MOST wait
+# behind me at the end, and a horn sounds with its caption. Then I ride WRONG
+# m on the line of the other lane, against the stream (from the time when a
+# vehicle of that lane comes toward me): no bump, and the vehicles go around
+# me. Run 2: I cross Ba Cu on foot at a steady walk, from the time when a
+# vehicle comes toward the crossing: no vehicle touches me. In each frame the
+# run measures the gap between my body and the box of each vehicle
+# (Traffic.BODY_SIZE). It writes the frames of the ride (plan 0018, R9).
 # sizes: 1280x720
-# phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data --ride
+# phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --look=data --ride
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
 
 ## The junction of Lê Lợi and Ba Cu.
@@ -48,6 +48,10 @@ func run(d: PlaytestDriver) -> void:
 	if not d.expect(PlaytestDriver._length(route) >= RIDE + 60.0, "Ba Cu is %.0f m long from Lê Lợi" % PlaytestDriver._length(route)):
 		return
 	var width := float(w.road_at(PlaytestDriver.route_point(route, 40.0)).get("width", 26.0))
+	# Run 1 starts on the scooter of the start ba_cu (Ba Cu is 26 m wide in
+	# the data: the scooter of the start is 12 m to the side of the start).
+	if d.phase == 1 and not d.expect(d.state().riding, "run 1 starts on the scooter of the start (--ride)"):
+		return
 	if d.state().riding:
 		await _ride(d, w, route, width)
 	else:

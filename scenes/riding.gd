@@ -55,9 +55,14 @@ func setup() -> void:
 	engine = _player("ScooterEngine", Tones.scooter_engine(), -8.0)
 	start_sound = _player("ScooterStart", Tones.scooter_start(), -4.0)
 	bump_sound = _player("ScooterBump", Tones.scooter_bump(), -2.0)
-	# R8: --ride (the URL parameter ride on the web) starts on the scooter of the start.
+	# R8: --ride (the URL parameter ride on the web) starts on the scooter of
+	# the start. On a wide road it is far from the start point (Ba Cu is 26 m
+	# wide in the data: its scooter is 12 m to the side); with no start, the
+	# nearest scooter.
 	if GameState.has_arg("ride"):
-		var near := scooters.nearest(_main.player.global_position, START_RANGE + 2.0)
+		var near := int(_start_scooters.get(GameState.arg_value("start"), -1))
+		if near < 0 or not scooters.is_there(scooters.parked[near]):
+			near = scooters.nearest(_main.player.global_position, START_RANGE + 2.0)
 		if near >= 0:
 			ride(near)
 
@@ -69,6 +74,11 @@ func _player(node_name: String, stream: AudioStream, volume_db: float) -> AudioS
 	sound.volume_db = volume_db
 	_main.get_node("Sounds").add_child(sound)
 	return sound
+
+
+## R8: the scooter of each start: the id of the start, and its index in
+## scooters.parked.
+var _start_scooters := {}
 
 
 ## R8: a parked scooter near each start point: START_AHEAD in front of it, on
@@ -95,7 +105,8 @@ func _add_start_scooters(world: VungTau) -> void:
 		var point := at + front * START_AHEAD + right * side
 		point.y = world.ground_height(point.x, point.z)
 		var xform := Transform3D(Basis.looking_at(-front, Vector3.UP), point)
-		scooters.park(xform, Parked.pick_color(rng))
+		if not scooters.park(xform, Parked.pick_color(rng)).is_empty():
+			_start_scooters[str(record.id)] = scooters.parked.size() - 1
 
 
 ## The direction of the segment of the road nearest to the point, or ZERO.

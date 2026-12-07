@@ -172,6 +172,8 @@ async function openPage(base, query, label, ctx, pageOptions = {}) {
     const moved = before && after ? Math.hypot(after.x - before.x, after.z - before.z) : 0;
     r.firstMoveM = Math.round(moved * 100) / 100;
     expect(moved > 0.5, `a touch on the joystick moves the ${after && after.riding ? 'scooter' : 'player'}: ${r.firstMoveM} m`);
+    // Plan 0018, R8: with ride, the page starts on the scooter of the start.
+    if (/[?&]ride(&|$)/.test(query)) expect(after && after.riding, 'the page starts on the scooter of the start (ride)');
     // R11: the line of the times shows at the top after the first move (a build of a branch).
     r.timesLine = await page.evaluate(() => window.vungTau.timesLine || '').catch(() => '');
     r.parts = await page.evaluate(() => window.vungTau.marks || {}).catch(() => ({}));
