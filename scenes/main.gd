@@ -137,6 +137,10 @@ var _touches: Dictionary = {}
 var _stick_id: Variant = null
 ## The pending walk target: {spot} or {npc}.
 var _pending: Dictionary = {}
+## The count of the taps on the world and the pick of the last one (pick()).
+## The play-test driver compares the pick with its own (report 0009, D-0009-33).
+var world_taps := 0
+var last_world_tap: Dictionary = {}
 ## The time to the next chat line of each person with "chat" or "calls".
 var _chat_left: Dictionary = {}
 ## The next chat of each person who chats, and the day of these values.
@@ -559,6 +563,8 @@ func pick(screen_pos: Vector2) -> Dictionary:
 ## person, or a point on the ground (plan 0002, D6).
 func tap_world(screen_pos: Vector2) -> void:
 	var hit := pick(screen_pos)
+	world_taps += 1
+	last_world_tap = hit
 	if hit.kind in ["spot", "npc"] and try_action("%s.%s" % [hit.kind, hit.id]):
 		return
 	if not GameState.settings.tap_walk:

@@ -515,6 +515,8 @@ func _describe(node: Variant) -> String:
 	var n := node as Node
 	if n.has_meta("test_id"):
 		return "\"%s\"" % n.get_meta("test_id")
+	if n.get_parent() != null:
+		return "%s (%s) of %s" % [n.name, n.get_class(), n.get_parent().name]
 	return "%s (%s)" % [n.name, n.get_class()]
 
 
@@ -543,7 +545,24 @@ func try_tap_id(test_id: String) -> String:
 	var where: Dictionary = await _tap_point(test_id)
 	if where.error != "":
 		return where.error
+	var m: Node = main()
+	var taps: int = m.world_taps
+	# A control can go away with the tap (a button that closes its page).
+	var in_world: bool = where.node is Node3D
+	var target_id: int = (where.node as Object).get_instance_id() if is_instance_valid(where.node) else 0
 	await tap(to_screen(where.point))
+	# Report 0009, D-0009-33: the game picks in the frame after the tap. When it
+	# picks another object than the driver did, the log shows what and where.
+	if in_world and m.world_taps == taps:
+		step("tap %s: the game had no tap on the world" % test_id)
+	elif in_world:
+		var hit: Dictionary = m.last_world_tap
+		var picked: Variant = hit.get("node")
+		var picked_id := (picked as Object).get_instance_id() if is_instance_valid(picked) else 0
+		if picked_id != target_id:
+			step("tap %s: the game picked %s (%s) at %s, not the point of the driver %s" % [test_id,
+					hit.get("kind", ""), _describe(picked if is_instance_valid(picked) else null),
+					hit.get("position"), where.point])
 	return ""
 
 
@@ -566,6 +585,7 @@ func _tap_point(test_id: String) -> Dictionary:
 			if not is_instance_valid(where.node):
 				return {"error": "%s is gone" % test_id, "point": Vector2.ZERO}
 			if other == "":
+				step("tap %s: %s, so the tap goes to %s" % [test_id, cover, point])
 				where.point = point
 				cover = ""
 				break
@@ -918,7 +938,13 @@ func talk_to(npc_id: String) -> String:
 	await bring_into_view("npc." + npc_id)
 	if not await tap_id("npc." + npc_id):
 		return ""
-	return await wait_line(npc_id, 30.0)
+	var line: String = await wait_line(npc_id, 30.0)
+	if line == "":
+		# Report 0009, D-0009-33: the state of the talk and of the walk.
+		var m: Node = main()
+		step("no line of %s: the talk %s, the walk target %s, the player at %s, walking %s" % [npc_id, m.talk,
+				m._pending, m.player.global_position, m.player.walking])
+	return line
 
 
 ## Answers with a reply of the phrasebook: "mode" is "play", "say", or
