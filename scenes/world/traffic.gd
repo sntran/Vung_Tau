@@ -70,6 +70,14 @@ const TURN_SPEED := 4.5
 ## in a turn, nearer, so that it does not cut the corner.
 const AHEAD := 6.0
 const TURN_AHEAD := 3.0
+## D11: the path of the rule follow is the part of the lanes of a vehicle
+## ahead of it, at most FOLLOW_M long, and a new part comes FOLLOW_AGAIN m
+## before its end. The rule looks for the nearest point on each part of its
+## path at each step: with the whole lane and its next lane (42 points on
+## average) it took half of the time of a step (the web build makes the steps
+## on the main thread).
+const FOLLOW_M := 50.0
+const FOLLOW_AGAIN := 20.0
 const TURN_DEG := 30.0
 ## A vehicle can go to its next lane this far before the end of its lane (m).
 const CORNER := 15.0
@@ -126,6 +134,9 @@ const TICK := TownSim.TICK_MS / 1000.0
 
 class _Vehicle:
 	var id := 0
+	## The end of the path of its rule follow on its lane (s, m), or INF when
+	## the path goes on into its next lane (FOLLOW_M).
+	var follow_end := INF
 	var kind := 0
 	var rider := 0
 	var paint := Color.WHITE
@@ -440,7 +451,7 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		var brake := near_player or (routes.ends_at_junction(v.edge) and end) \
 				or (routes.starts_at_junction(v.edge) and s < NEAR_JUNCTION)
 		var slow := (end and v.next >= 0 and _turns(v.edge, v.next)) or (v.turned and s < NEAR_JUNCTION)
-		if brake != v.brake or slow != v.slow:
+		if brake != v.brake or slow != v.slow or s > v.follow_end - FOLLOW_AGAIN:
 			v.brake = brake
 			v.slow = slow
 			v.limit = _max_speed(v)
@@ -501,9 +512,12 @@ func _speed_of(v: _Vehicle) -> float:
 ## The rules of D5, with the line of the vehicle from its place on its lane
 ## to the end of its next lane.
 func _rules(v: _Vehicle) -> Array:
-	var line := routes.line(v.edge, v.spread * routes.half_of(v.edge), v.s)
-	if v.next >= 0:
-		line = routes.join(line, routes.line(v.next, v.spread * routes.half_of(v.next)))
+	var length := routes.length(v.edge)
+	var to := v.s + FOLLOW_M
+	var line := routes.line(v.edge, v.spread * routes.half_of(v.edge), v.s, to)
+	v.follow_end = to if to < length else INF
+	if v.next >= 0 and to > length:
+		line = routes.join(line, routes.line(v.next, v.spread * routes.half_of(v.next), 0.0, to - length))
 	# The library takes a path as an Array of Vector2 only.
 	return [[&"follow", 1.0, {"path": Array(line), "ahead": TURN_AHEAD if v.slow else AHEAD}],
 			[&"cruise", 0.5, {"speed": _cruise_speed(v)}],

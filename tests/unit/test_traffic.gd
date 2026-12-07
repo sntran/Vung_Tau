@@ -372,3 +372,34 @@ func test_the_view_has_no_far_vehicle_behind_the_eye() -> void:
 		checked += 1
 	assert_eq(checked, 30)
 	t.close()
+
+
+## D11 (the web build steps the boids on the main thread): the path of the
+## rule follow of a vehicle is only the part of its lanes near it, FOLLOW_M
+## of its lanes (and the corner of a junction): the rule looks for the nearest point on each part of its path
+## at each step. The vehicles stay on their lanes (the tests above).
+func test_the_path_of_a_vehicle_is_the_part_of_its_lanes_near_it() -> void:
+	var t := _traffic(17.0 * 60.0)
+	var eye := _ba_cu()
+	# A lambda takes the local numbers by value: the counts are in a Dictionary.
+	var seen := {"longest": 0.0, "far": 0.0, "paths": 0}
+	_run(t, eye, 20.0, func(_f: int) -> void:
+		t.sim.finish()
+		for id: Variant in t._cars:
+			var b: BoidsBoid = t.sim.boid(id)
+			for rule: Dictionary in b.rules:
+				if rule.base != &"follow":
+					continue
+				var path: Array = rule.opts.path
+				var length := 0.0
+				for i in path.size() - 1:
+					length += (path[i] as Vector2).distance_to(path[i + 1])
+				seen.longest = maxf(seen.longest, length)
+				# The vehicle is near its path: on it or behind its first point.
+				seen.far = maxf(seen.far, b.pos.distance_to(path[0]) - length)
+				seen.paths += 1)
+	assert_gt(seen.paths, 0)
+	# At a junction the two lanes meet at their corner (TrafficRoutes.join()).
+	assert_lte(seen.longest, Traffic.FOLLOW_M + TrafficRoutes.CORNER_M, "the longest path of follow: %.1f m" % seen.longest)
+	assert_lte(seen.far, 0.0, "no vehicle is past the end of its path: %.1f m" % seen.far)
+	t.close()

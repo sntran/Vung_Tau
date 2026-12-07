@@ -67,6 +67,9 @@ var moves := true
 ## game that change at a step. It must not change the game: the main thread
 ## reads the game while the thread steps.
 var after_step := Callable()
+## True: begin_advance() makes the steps in a thread. False (the web build
+## has no threads; a unit test can set it): at once, on the main thread.
+var use_thread := OS.has_feature("threads")
 ## The game time of the simulation, in seconds.
 var time := 0.0
 ## The steps of all the boids.
@@ -389,7 +392,7 @@ func advance(dt: float) -> int:
 func begin_advance(dt: float) -> void:
 	_settle()
 	_snap_valid = false
-	if not OS.has_feature("threads"):
+	if not use_thread:
 		_made += _advance(dt)
 		return
 	if _thread == null:

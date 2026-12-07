@@ -226,9 +226,9 @@ func side_at(edge: int, pos: Vector2, s: float) -> float:
 	return (pos - at).dot(Vector2(-d.y, d.x))
 
 
-## The points of the lane from the distance "from" to its end, moved to the
-## right by "offset" (m; to the left when less than 0).
-func line(edge: int, offset: float, from := 0.0) -> PackedVector2Array:
+## The points of the lane from the distance "from" to the distance "to" (its
+## end by default), moved to the right by "offset" (m; to the left when less than 0).
+func line(edge: int, offset: float, from := 0.0, to := INF) -> PackedVector2Array:
 	var e := edges[edge]
 	var points: PackedVector2Array = e.points
 	var dist: PackedFloat32Array = e.dist
@@ -238,7 +238,11 @@ func line(edge: int, offset: float, from := 0.0) -> PackedVector2Array:
 	for k in points.size():
 		if dist[k] <= from and from > 0.0:
 			continue
+		if dist[k] >= to:
+			break
 		out.append(_moved(edge, points[k], mini(k, points.size() - 2), offset, k))
+	if to < length(edge) and to > from:
+		out.append(_moved(edge, point_at(edge, to), _segment(edge, to), offset))
 	if out.size() == 1:
 		out.append(out[0] + tangent_at(edge, from) * 0.1)
 	return out
