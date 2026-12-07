@@ -155,6 +155,24 @@ jobs:
             libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 mesa-vulkan-drivers libvulkan1 \
             libxcursor1 libxinerama1 libxrandr2 libxi6 libfontconfig1
 
+      # Report 0009, section 11: the Vulkan driver (lavapipe) of Mesa 26.0.8,
+      # the driver of the play tests until 2026-11-28. With Mesa 26.2.4 (Ubuntu
+      # 26.04 updates, from 2026-12-03), the indirect light of High (SDFGI and
+      # SSIL) is much darker: the same commit of feat/0031-web-load that passed
+      # with 26.0.8 failed look_review High (21 % colorful, 25 % to 40 % from
+      # the photos), showcase_shots S5 on High (36 % of the lawn is green, at
+      # least 80 %), and the coconut R6 of tree_gallery_high (8.1 %, at most
+      # 8 %): run 496, attempt 2. Low did not change. Only the Vulkan driver changes: the OpenGL packages (the
+      # compatibility renderer of frame_walk and touch_controls) stay at the
+      # version of Ubuntu, and those play tests pass with it.
+      - name: Install the Vulkan driver of Mesa 26.0.8
+        run: |
+          curl -fsSL --retry 4 -o /tmp/mesa-vulkan-drivers.deb \
+            https://launchpad.net/ubuntu/+archive/primary/+files/mesa-vulkan-drivers_26.0.8-1ubuntu0.3_amd64.deb
+          echo "27db5fa34d50d208b58cc94317b573065329740bb98d0e12b7947b06a9d02a4e  /tmp/mesa-vulkan-drivers.deb" | sha256sum -c -
+          sudo apt-get install -y --no-install-recommends --allow-downgrades /tmp/mesa-vulkan-drivers.deb
+          dpkg -s mesa-vulkan-drivers | grep '^Version: 26.0.8-1ubuntu0.3$'
+
       - name: Cache Godot
         uses: actions/cache@v4
         with:
