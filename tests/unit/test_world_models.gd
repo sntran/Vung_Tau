@@ -284,3 +284,63 @@ func test_the_far_level_of_a_person_is_one_surface_with_the_colors_of_its_parts(
 	assert_almost_eq(got.g, want.g, 0.02, "the green of the first point")
 	assert_almost_eq(got.b, want.b, 0.02, "the blue of the first point")
 	source.free()
+
+
+# Report 0009, D-0009-30: a row of motorbikes with merge_mid draws the mid
+# level of a model with a few surfaces in each cell: the paint, and the other
+# opaque surfaces of all its parts by kind (metal or not), with the color of
+# each surface at its points. Each pose of the joints that the copies of the
+# cell do not share snaps to WorldRow.MID_POSE_STEP. The near level stays.
+func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
+	var row := WorldRow.new()
+	row.merge_mid = true
+	for i in 4:
+		row.add("cub_50", Transform3D(Basis(), Vector3(i * 1.0, 0, 0)), Color("#B0302A"),
+				{"stand": Parked.stand_angle("cub_50"), "fork": 20.0 if i % 2 == 0 else -18.0})
+	row.build()
+	var cell: Dictionary = row.cells[0]
+	var source := WorldModel.scene("cub_50", "mid").instantiate() as Node3D
+	var mid_triangles := 0
+	var mid_surfaces := 0
+	for node in source.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			mid_surfaces += 1
+			mid_triangles += mesh.surface_get_array_index_len(i) / 3
+	var surfaces := 0
+	var by_pose := {}
+	for node: MultiMeshInstance3D in cell.mid:
+		var mesh := node.multimesh.mesh
+		surfaces += mesh.get_surface_count()
+		var triangles := 0
+		for i in mesh.get_surface_count():
+			triangles += mesh.surface_get_array_index_len(i) / 3
+		by_pose[node.multimesh.instance_count] = by_pose.get(node.multimesh.instance_count, 0) + triangles
+	assert_gt(mid_surfaces, 20, "the mid level of World has a surface for each material of each part")
+	assert_lte(surfaces, 2 * 5, "at most 5 surfaces for each of the two poses of the fork")
+	assert_eq(by_pose.size(), 1, "each pose has the same copies in its two MultiMeshes")
+	assert_eq(by_pose.values()[0], 2 * mid_triangles, "each pose has all the triangles of the mid level")
+	assert_gt(cell.near.size(), 4, "the near level keeps a MultiMesh for each part")
+	source.free()
+	row.free()
+
+
+# Report 0009, D-0009-30: a parked row has the merged mid level, and on Low
+# the near level to 6 m and the mid level to 25 m (ParkedRows.LOW_RANGES): the
+# motorbikes of the streets of the old center made 100 000 triangles of a
+# frame of the ride on Ba Cu. The other presets keep the ranges of World.
+func test_a_parked_row_has_short_ranges_on_low() -> void:
+	var row := ParkedRows.new_row("Parked_test")
+	assert_true(row.merge_mid, "the mid level of each motorbike is merged")
+	row.add("cub_50", Transform3D(), Color("#B0302A"), {"stand": Parked.stand_angle("cub_50"), "fork": 20.0})
+	row.build()
+	WorldModel.set_ranges("low")
+	row.apply_ranges()
+	var cell: Dictionary = row.cells[0]
+	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near level ends at 6 m")
+	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 25.0, "on Low the mid level ends at 25 m")
+	WorldModel.set_ranges("high")
+	row.apply_ranges()
+	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")
+	WorldModel.set_ranges("low")
+	row.free()

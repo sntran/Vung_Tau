@@ -122,7 +122,9 @@ static func _check_levels(d: PlaytestDriver, w: VungTau, row: WorldRow) -> void:
 		d.expect(shown == [expected], "at %.0f m the cell shows the %s level: %s" % [distance, expected, shown])
 		await _look(d, w, center, out, distance)
 		await d.screenshot("row_%dm" % int(distance))
-	var r := WorldModel.ranges
+	# The ends of the levels of this row (report 0009, D-0009-30: a parked row
+	# has ranges of its own on Low).
+	var r: Vector3 = row.custom_ranges.get(WorldModel.preset, WorldModel.ranges)
 	for end: float in [r.x, r.y]:
 		var means: Array[Color] = []
 		for distance: float in [end - 0.25, end + 0.25]:

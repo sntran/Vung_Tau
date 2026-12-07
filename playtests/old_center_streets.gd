@@ -32,6 +32,9 @@ const SPOTS := [
 ]
 ## The most time of a frame of the ride over the median (ms) in run 4.
 const HITCH_MS := 400.0
+## Report 0009, D-0009-30: the budget of Low (PT-69) holds on the streets with
+## the houses of the data, at each place of run 2 and at each frame of the ride of run 4.
+const LIMITS := {"draw_calls": 600, "triangles": 300000}
 
 
 func run(d: PlaytestDriver) -> void:
@@ -73,6 +76,11 @@ func _spot(d: PlaytestDriver, w: VungTau, spot: Array, data_look: bool) -> void:
 	await d.wait_seconds(1.0)
 	await d.screenshot(str(spot[0]))
 	d.expect_not_flat(str(spot[0]))
+	if data_look:
+		var draw_calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		var triangles := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		d.expect(draw_calls <= LIMITS.draw_calls and triangles <= LIMITS.triangles, "%s: the budget of Low holds (%d of %d draw calls, %d of %d triangles)" % [
+				spot[0], draw_calls, LIMITS.draw_calls, triangles, LIMITS.triangles])
 
 
 ## Rides along Ba Cu from Lê Lợi, with a screenshot at each quarter of the ride.
@@ -125,12 +133,18 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 		d.fail("the ride has too few frames: %d" % frames.size())
 		return
 	var medians := {}
+	var most := {}
 	for key in ["frame_ms", "draw_calls", "triangles"]:
 		var values: Array = frames.map(func(f: Dictionary) -> float: return float(f[key]))
 		values.sort()
 		var n := values.size()
 		medians[key] = values[n / 2]
+		most[key] = values[n - 1]
 		d.step("%s: median %.1f, p95 %.1f, max %.1f (%d frames)" % [key, values[n / 2], values[mini(n - 1, n * 95 / 100)], values[n - 1], n])
+	if data_look:
+		d.expect(most.draw_calls <= LIMITS.draw_calls and most.triangles <= LIMITS.triangles,
+				"each frame of the ride keeps the budget of Low: at most %d of %d draw calls and %d of %d triangles" % [
+				most.draw_calls, LIMITS.draw_calls, most.triangles, LIMITS.triangles])
 	if data_look:
 		d.expect(in_lot[0] == 0, "the player is never in a lot: %d frames" % in_lot[0])
 		d.step("the sides of pieces built in the ride: %d, the slowest %.0f ms (at most %.0f ms in a frame)" % [

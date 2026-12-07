@@ -13,6 +13,9 @@ extends Node3D
 ## ranges.y, then the impostor (or the far level) to ranges.z.
 
 const CELL := 6.0
+## Report 0009, D-0009-30: a joint of the merged mid level (merge_mid) that the
+## copies of a cell do not share snaps to this step (degrees).
+const MID_POSE_STEP := 25.0
 const IMPOSTORS := "res://assets/world/impostors.json"
 const SHADER := "res://shaders/world_impostor.gdshader"
 const ROW_LEVELS: Array[String] = ["near", "mid"]
@@ -35,6 +38,12 @@ var material_set := ""
 var custom_ranges: Dictionary = {}
 ## Plan 0031, D14: false when the cells cast no shadow (also a cell made again).
 var shadow := true
+## Report 0009, D-0009-30: true when the mid level of each model of a cell is
+## one mesh for each pose (merged_mid()): the parts of the model in a few
+## surfaces, not a MultiMesh for each part with a surface for each material. A
+## row of the motorbikes of plan 0009 (R13) had 36 draw calls for each model
+## in a cell at the mid level.
+var merge_mid := false
 var _items: Array[Dictionary] = []
 ## The cells: {"near": [MultiMeshInstance3D], "mid": [...], "mid_whole": [...], "impostor": [...]}.
 var cells: Array[Dictionary] = []
@@ -192,6 +201,20 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 		template.set_pose(item.pose)
 		var local_at := Transform3D(item.at.basis, item.at.origin - center)
 		var levels := ROW_LEVELS.duplicate()
+		if merge_mid and template.level("near") != null and template.level("mid") != null:
+			levels.erase("mid")
+			var pose := _mid_pose(item, items)
+			var pose_key := "%s/%s/%s" % [item.id, material_set, JSON.stringify(pose)]
+			for kind: String in ["paint", "rest"]:
+				var mesh: Mesh = merged_mid(item.id, material_set, pose)[0 if kind == "paint" else 1]
+				if mesh == null:
+					continue
+				var batch_key := "mid/merged/%s/%s" % [kind, pose_key]
+				if not batches.has(batch_key):
+					batches[batch_key] = {"level": "mid", "mesh": mesh, "transforms": [], "colors": [], "items": [], "whole": false}
+				batches[batch_key].transforms.append(local_at)
+				batches[batch_key].colors.append(item.paint if kind == "paint" else Color.WHITE)
+				batches[batch_key].items.append(item)
 		if impostor_values(item.id).is_empty() or far_only.has(item.id):
 			levels.append("far")
 		for level: String in levels:
@@ -259,6 +282,153 @@ static func _rest_pose(template: WorldModel) -> Dictionary:
 	for joint_name: String in template.joints:
 		pose[joint_name] = 0.0
 	return pose
+
+
+## Report 0009, D-0009-30: the pose of the merged mid level of an item: a
+## joint that each copy of the model in the cell has at the same value keeps
+## it (the stand of a motorbike), and the other joints snap to MID_POSE_STEP
+## (the turn of the front wheel).
+static func _mid_pose(item: Dictionary, items: Array) -> Dictionary:
+	var pose := {}
+	for joint: String in item.pose:
+		var value := float(item.pose[joint])
+		var shared := true
+		for other: Dictionary in items:
+			if other.id == item.id and not is_equal_approx(float(other.pose.get(joint, value)), value):
+				shared = false
+				break
+		pose[joint] = value if shared else snappedf(value, MID_POSE_STEP)
+	return pose
+
+
+## Report 0009, D-0009-30: the mid level of a model in a pose as two meshes in
+## the space of the model, [the paint, the rest] (null when a mesh has no
+## surface). The paint mesh has the painted surfaces of all the parts in one
+## surface (the paint of each copy is its instance color). The rest mesh has
+## the other opaque surfaces in one surface for each kind (metal or not), with
+## the color of each surface at its points, as the far level of a person
+## (WorldModel._merged_mesh()), the surfaces with alpha blending in one surface
+## (the glass and the lights, with the alpha at the points), and each other
+## transparent surface as it is.
+static func merged_mid(model_id: String, set_name: String, pose: Dictionary) -> Array:
+	var key := "merged_mid/%s/%s/%s" % [model_id, set_name, JSON.stringify(pose)]
+	if _meshes.has(key):
+		return _meshes[key]
+	var template := _template(model_id, set_name)
+	var out := [null, null]
+	if template == null or template.level("mid") == null:
+		_meshes[key] = out
+		return out
+	template.set_pose(_rest_pose(template))
+	template.set_pose(pose)
+	# group -> {"vertices", "normals", "colors", "indices", "material", "metallic", "roughness", "count"}
+	var groups := {}
+	var kept: Array = []  # [arrays, material]
+	for node in template.level("mid").find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var at := template._global_of(mi)
+		for i in mi.mesh.get_surface_count():
+			var material := mi.get_active_material(i)
+			var arrays := mi.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var moved := PackedVector3Array()
+			moved.resize(points.size())
+			for k in points.size():
+				moved[k] = at * points[k]
+			var normals := PackedVector3Array()
+			var n: Variant = arrays[Mesh.ARRAY_NORMAL]
+			if n != null:
+				var basis := at.basis.inverse().transposed()
+				normals.resize((n as PackedVector3Array).size())
+				for k in normals.size():
+					normals[k] = (basis * (n as PackedVector3Array)[k]).normalized()
+			var standard := material as StandardMaterial3D
+			var glass := standard != null and standard.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+			if standard == null or (standard.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not glass) \
+					or mi.mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+				var copy := arrays.duplicate()
+				copy[Mesh.ARRAY_VERTEX] = moved
+				copy[Mesh.ARRAY_NORMAL] = normals if not normals.is_empty() else null
+				copy[Mesh.ARRAY_TANGENT] = null
+				kept.append([copy, material])
+				continue
+			var painted := standard.resource_name != "" and WorldMaterials.shared().is_paint(standard.resource_name, set_name)
+			var group := "glass" if glass else ("paint" if painted else ("metal" if standard.metallic >= 0.5 else "matte"))
+			if not groups.has(group):
+				groups[group] = {"vertices": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray(),
+						"indices": PackedInt32Array(), "material": standard, "metallic": 0.0, "roughness": 0.0, "count": 0,
+						"cull": BaseMaterial3D.CULL_BACK}
+			var g: Dictionary = groups[group]
+			# A packed array out of a dictionary is a copy: each one goes back after the change.
+			var vertices: PackedVector3Array = g.vertices
+			var group_normals: PackedVector3Array = g.normals
+			var colors: PackedColorArray = g.colors
+			var indices: PackedInt32Array = g.indices
+			var start := vertices.size()
+			vertices.append_array(moved)
+			if normals.size() == moved.size():
+				group_normals.append_array(normals)
+			var base := standard.albedo_color.srgb_to_linear()
+			var c: Variant = arrays[Mesh.ARRAY_COLOR]
+			for k in moved.size():
+				var color := Color.WHITE if painted else base
+				if c != null and standard.vertex_color_use_as_albedo:
+					var v: Color = (c as PackedColorArray)[k]
+					color *= v.srgb_to_linear() if standard.vertex_color_is_srgb else v
+				colors.append(Color(color.r, color.g, color.b, standard.albedo_color.a if glass else 1.0).linear_to_srgb())
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			if index == null:
+				for k in moved.size():
+					indices.append(start + k)
+			else:
+				for k: int in index:
+					indices.append(start + k)
+			g.vertices = vertices
+			g.normals = group_normals
+			g.colors = colors
+			g.indices = indices
+			g.metallic += standard.metallic * moved.size()
+			g.roughness += standard.roughness * moved.size()
+			g.count += moved.size()
+			if standard.cull_mode == BaseMaterial3D.CULL_DISABLED:
+				g.cull = BaseMaterial3D.CULL_DISABLED
+	for group: String in groups:
+		var g: Dictionary = groups[group]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g.vertices
+		if (g.normals as PackedVector3Array).size() == (g.vertices as PackedVector3Array).size():
+			arrays[Mesh.ARRAY_NORMAL] = g.normals
+		arrays[Mesh.ARRAY_COLOR] = g.colors
+		arrays[Mesh.ARRAY_INDEX] = g.indices
+		var index := 0 if group == "paint" else 1
+		if out[index] == null:
+			out[index] = ArrayMesh.new()
+		var mesh: ArrayMesh = out[index]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var material: StandardMaterial3D
+		if group == "paint":
+			material = row_paint_material(g.material as StandardMaterial3D)
+		else:
+			material = StandardMaterial3D.new()
+			material.resource_name = "merged_mid_" + group
+			material.vertex_color_use_as_albedo = true
+			material.vertex_color_is_srgb = true
+			material.metallic = g.metallic / maxf(float(g.count), 1.0)
+			material.roughness = g.roughness / maxf(float(g.count), 1.0)
+			material.cull_mode = g.cull
+			if group == "glass":
+				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	for entry: Array in kept:
+		if out[1] == null:
+			out[1] = ArrayMesh.new()
+		var mesh: ArrayMesh = out[1]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, entry[0])
+		mesh.surface_set_material(mesh.get_surface_count() - 1, entry[1])
+	template.set_pose(_rest_pose(template))
+	_meshes[key] = out
+	return out
 
 
 static func _template(model_id: String, set_name := "") -> WorldModel:

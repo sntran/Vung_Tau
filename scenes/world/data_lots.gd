@@ -34,6 +34,12 @@ const CHECK_TIME := 0.25
 ## The time of the build of the houses in a frame (ms): the game does the next
 ## step of a side only before this time.
 const STEP_MS := 4.0
+## Report 0009, D-0009-30: on Low the boxes come nearer, and the merged houses
+## and their small parts end nearer (ranges_for()). With the ranges of the
+## other presets the houses drew up to 116 000 triangles of a frame of the ride
+## on Ba Cu, and the frame was over the budget of Low (PT-69: 300 000).
+const LOW_NEAR_RANGE := 55.0
+const LOW_SMALL_RANGE := 30.0
 ## The size of a tile of the far boxes and of the sidewalks (m).
 const FAR_TILE := 256.0
 ## The sidewalks show to this distance of the middle of their tile (m).
@@ -94,6 +100,14 @@ func _exit_tree() -> void:
 
 
 ## True when the argument --look=data asks for the houses of the data.
+## The ranges of a quality preset: (the start of the far boxes, the end of the
+## merged houses, the end of the small parts), in meters.
+static func ranges_for(preset: String) -> Vector3:
+	if preset == "low":
+		return Vector3(LOW_NEAR_RANGE, LOW_NEAR_RANGE + (MERGED_RANGE - NEAR_RANGE), LOW_SMALL_RANGE)
+	return Vector3(NEAR_RANGE, MERGED_RANGE, SMALL_RANGE)
+
+
 static func wanted() -> bool:
 	return GameState.arg_value("look") == "data"
 
@@ -286,7 +300,7 @@ func _step() -> void:
 	# Then the merged meshes, one in each step.
 	var node := (_job.merge as HouseMerge).commit_next(group)
 	if node != null:
-		node.visibility_range_end = MERGED_RANGE
+		node.visibility_range_end = ranges_for(WorldModel.preset).y
 		node.visibility_range_end_margin = 5.0
 		_job.work_usec += Time.get_ticks_usec() - started
 		return
@@ -316,7 +330,7 @@ func _free_side(piece: Dictionary, side: String) -> void:
 func _set_range(node: Node) -> void:
 	for child in node.get_children():
 		if child is GeometryInstance3D:
-			(child as GeometryInstance3D).visibility_range_end = SMALL_RANGE
+			(child as GeometryInstance3D).visibility_range_end = ranges_for(WorldModel.preset).z
 			(child as GeometryInstance3D).visibility_range_end_margin = 5.0
 			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_set_range(child)
@@ -413,8 +427,9 @@ func _commit_far_boxes(tiles: Dictionary) -> void:
 	material.roughness = 0.92
 	# Nearer than NEAR_RANGE the houses show, and the boxes go (each pixel).
 	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	material.distance_fade_min_distance = NEAR_RANGE - 4.0
-	material.distance_fade_max_distance = NEAR_RANGE + 4.0
+	var near_range := ranges_for(WorldModel.preset).x
+	material.distance_fade_min_distance = near_range - 4.0
+	material.distance_fade_max_distance = near_range + 4.0
 	for key: Vector2i in tiles:
 		var tool: SurfaceTool = tiles[key]
 		tool.generate_normals()
