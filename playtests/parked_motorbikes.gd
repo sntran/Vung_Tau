@@ -5,12 +5,15 @@ extends RefCounted
 # of World and the two old motorbikes with gears of tools/bikes/build.py.
 # Checks: each row of data/world/parked_rows.json is there with its count;
 # each model is in the rows; some street houses have motorbikes in front. The
-# camera looks at some rows from the road for a screenshot of each.
+# camera looks at some rows from the road for a screenshot of each. A view on
+# High takes about 40 s under lavapipe, so the views are in two runs (in CI one
+# run of seven views took more than 300 s: report 0009, section 11).
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
+# phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
 
-## The rows of the screenshots.
-const SHOTS := ["ba_cu_le_lai", "tran_hung_dao_cho", "nam_ky_khoi_nghia_cho", "truong_cong_dinh_nga_nam", "cho_xom_luoi"]
+## The rows of the screenshots of each run (run 1 also looks at the houses, run 2 also takes the near look).
+const SHOTS := [["ba_cu_le_lai", "tran_hung_dao_cho", "nam_ky_khoi_nghia_cho"], ["truong_cong_dinh_nga_nam", "cho_xom_luoi"]]
 
 
 func run(d: PlaytestDriver) -> void:
@@ -19,6 +22,13 @@ func run(d: PlaytestDriver) -> void:
 		return
 	await d.wait_ground()
 	d.hold_clock()
+	if d.phase == 2:
+		await _views(d, w, SHOTS[1])
+		# A near look at the first row: the three models side by side.
+		if w.parked.rows.has(SHOTS[0][0]):
+			await _shot(d, w, w.parked.rows[SHOTS[0][0]].points, 6, "near", 2.5, 1.5)
+		d.fly_end()
+		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ParkedRows.PATH))
 	var counts := {}
 	for entry: Dictionary in parsed.rows:
@@ -38,14 +48,16 @@ func run(d: PlaytestDriver) -> void:
 				"some street houses have motorbikes in front: %d" % (houses.get("points", []) as Array).size())
 		if not houses.is_empty() and (houses.points as Array).size() > 2:
 			await _shot(d, w, houses.points, (houses.points as Array).size() / 2, "houses")
-	for row_id: String in SHOTS:
+	await _views(d, w, SHOTS[0])
+	d.fly_end()
+
+
+## A screenshot of each row of the list, from the road.
+func _views(d: PlaytestDriver, w: VungTau, rows: Array) -> void:
+	for row_id: String in rows:
 		if w.parked.rows.has(row_id):
 			var points: Array = w.parked.rows[row_id].points
 			await _shot(d, w, points, points.size() / 4, row_id)
-	# A near look at the first row: the three models side by side.
-	if w.parked.rows.has(SHOTS[0]):
-		await _shot(d, w, w.parked.rows[SHOTS[0]].points, 6, "near", 2.5, 1.5)
-	d.fly_end()
 
 
 ## The camera on the road side of a motorbike of a row, "out" m out and "back"
