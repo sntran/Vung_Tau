@@ -504,3 +504,41 @@ Phase 1b and phase 2 are ready for my look at the views of PT-68. D-0009-27 and 
     - The people of World (its plan 0021): the walk, a stroll, and a clip to stand (`idle`), with the feet on the ground. Each walk gives its numbers in the extras of its animation and in `parts.json`: `speed` (m/s), `stride` (m), `cadence`, and `contacts` (the times of the heel and the toe-off of each foot); a routine gives `beats` and `bpm`. The game must move a walker at the speed of its clip, or play the clip faster or slower by the ratio of the speeds, and use `idle` for a person who stands. In my audit the new walk still has three faults of the look (the feet 36 cm apart, the arms that swing only to the front with open hands, the trunk 7° to the front), so the update of the people waits for their correction in World. My decision (2026-11-26): World corrects the three faults, and makes its three changes of the size (one list of times for a clip, the clip to stand at 12 keys each second, and people as a set with one atlas).
     - The size of a person (World, R7 of its plan 0021): the pictures are 74 % of a person at mid (1 000 KB of 1 350 KB). A set of 6 people with one atlas is 58 % smaller at mid (8.2 MB to 3.5 MB) and 13 % smaller at far. This is the measure for D9 of plan 0031.
     - Changed (2026-11-26, World #102 `e22e001`; my audit): World corrected the walk. I measured the clip `walk` of `traveler.mid.glb`: the ankles 9.7 cm apart (before 36 cm), the arm from 10.8° to the back to 17.8° to the front (before 5° and 26°), the trunk 2.5° to the front (before 7.3°), and the hands relaxed. The dark pieces on the trousers are gone. The shape check of World: 46 models, 0 levels worse. The traveler of the catalog has only the clip `walk`; an order of a person asks for `stroll` and `idle`. A clip can have one key for a channel that does not move. World `docs/requests.md` ("Many people") says how to order people as a set with one atlas: a set of 12 people is 16.6 MB alone and 6.4 MB with the atlas at mid, and 3.5 MB and 3.0 MB at far. The people of World are ready for the game: the update of the lock, the speed of each walker from its clip, the clip `idle`, and the order as a set are work for a plan of Vũng Tàu.
+
+## 11. The branch `feat/0009-lots-from-data` at `73d0a24` (2026-12-06)
+
+I looked at the branch before it goes into `main`. It has all the work that `main` does not have: the houses on the lots (plan 0009), the scooter (plan 0018), the web load (plan 0031), and 25 new commits: the reference data of the town (`data/city/`), the houses of 12 streets of the old center from the data of 2019 (`look=data`), the rain trees of Lê Lợi, the electric poles, the wires, and the street lamps, the old motorbikes in the parked rows, and the warm colors of the day.
+
+![Ba Cu and Nguyễn Văn Trỗi](0009/audit-2026-12-06/old_center.jpg)
+
+With `look=data` the streets look like a town of Vietnam: rows of tube houses with their signs, poles and wires, parked motorbikes, trees. This is the largest step of the look so far.
+
+### 11.1 Runs
+
+- The unit tests and the import pass in my workspace. `old_center_streets` passes (4 runs).
+- **CI is red.** The last five test runs of the branch failed (506 to 510). Run 510 has 11 play tests that fail. The head of `feat/0031-web-load` (`56deb01`, run 496) is green, so the 25 new commits made them.
+
+| Play test | What CI says | Kind |
+|---|---|---|
+| `street_houses` (two sizes) | 698 to 801 draw calls on Low (the limit is 600) | The budget |
+| `showcase_budget` | S3 on Low: 578 draw calls (at most 560) | The budget |
+| `geo_chunks` | The first frame at 36.5 s (at most 26 s) | The time of the start |
+| `parked_motorbikes` | A run takes more than 300 s | The time of a run |
+| `world_models` | The phases have no room for the 57 models | The test did not grow with the models |
+| `look_review` | High: 21 % of the building pixels from above are colorful (25 % to 40 %) | The new colors |
+| `showcase_shots` | S5: 30 % of the raised lawn is green (at least 80 %) | The new colors |
+| `tree_gallery` | flame: 4 % of the crown has a leaf color (at least 5 %) | The new trees |
+| `tree_gallery_high` | coconut: the color changes by 8.7 % from near to middle (at most 8 %) | The new trees |
+| `reply_modes` 2400 × 1080 | A person does not speak in 30 s of game time | The same failure as D-0031-06; it is back |
+
+### 11.2 Findings
+
+- **D-0009-30: The streets of the old center are over the budget of Low (high).** With the houses of the data, the poles, and the wires, a frame of the ride on Ba Cu has 461 to 516 draw calls and 261 000 to 358 000 triangles in my run (the limits: 600 and 300 000), and takes 334 ms in my workspace (3 frames each second; the showcase has about 15). The traffic of plan 0032 comes on top of this.
+- **D-0009-31: The start is slower (medium).** The first frame came at 36.5 s in CI (26 s before). Plan 0031 worked to make the start shorter.
+- **D-0009-32: Some checks follow the old look (medium).** I changed the colors and the trees on purpose. A check whose limit comes from a photo stays, and the game changes. A check whose limit came from the look of before changes to the new look, with the pictures before and after in the report of the builder. The builder says for each of the four checks which kind it is.
+- **D-0009-33: `reply_modes` fails again at 2400 × 1080 (medium).** The correction of D-0031-06 did not hold.
+
+### 11.3 What comes next
+
+The branch goes into `main` when CI is green on it. Then plan 0032 (the traffic and the walkers) starts from `main`.
+

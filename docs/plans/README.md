@@ -49,6 +49,7 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0029 | [Small Vũng Tàu: the illustrated map](0029-small-vung-tau.md) | Draft |
 | 0030 | [The phone looks and works like a real phone](0030-the-phone.md) | Approved |
 | 0031 | [The web build loads in steps](0031-web-load.md) | In progress. Steps 1, 2, and 4 and D11 to D15 are built (report 0031, audit 2). CI is not green (D-0031-06). Q6, the threads, and the start of the game wait for my decisions. |
+| 0032 | [The streets are alive: traffic and walkers with boids](0032-streets-alive.md) | Draft (2026-12-06). First `feat/0009-lots-from-data` goes into `main` (report 0009, section 11). |
 
 ## Proposed order of the next plans
 
