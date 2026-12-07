@@ -33,6 +33,9 @@ const TICK_MS := 100
 ## to 4 x 4, and it took 40 % more time). A boid goes to its new cell after
 ## each step and each update of its position.
 const CELL := 10.0
+## The numbers of each boid in packed_snapshot(): pos (x, y), vel (x, y),
+## last_pos (x, y), and step_time.
+const PACKED := 7
 
 
 ## The clock and the place of a boid.
@@ -205,6 +208,27 @@ func snapshot() -> Array:
 	for r: Record in _list:
 		out.append(_entry(r))
 	return out
+
+
+## snapshot() with no dictionaries: the ids of the boids in "ids" and their
+## numbers (PACKED for each boid, in the same order) in "values". Both are
+## cleared first.
+func packed_snapshot(ids: Array, values: PackedFloat64Array) -> void:
+	_settle()
+	ids.clear()
+	values.resize(_list.size() * PACKED)
+	var k := 0
+	for r: Record in _list:
+		var b := r.boid
+		ids.append(b.id)
+		values[k] = b.pos.x
+		values[k + 1] = b.pos.y
+		values[k + 2] = b.vel.x
+		values[k + 3] = b.vel.y
+		values[k + 4] = r.last_pos.x
+		values[k + 5] = r.last_pos.y
+		values[k + 6] = r.step_time
+		k += PACKED
 
 
 func _entry(r: Record) -> Dictionary:

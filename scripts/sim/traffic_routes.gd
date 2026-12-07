@@ -1,0 +1,272 @@
+class_name TrafficRoutes
+extends RefCounted
+## The routes of the traffic in the game (plan 0032, D6): the lanes and the
+## nodes of data/geo/build/routes.json (tools/geo/build.py,
+## geodata/routes.py). A lane is a line on the ground in the direction of its
+## traffic, a quarter of the width of a two-way road to the right of its
+## middle (the middle of a one-way road). "half" is the half width that the
+## vehicles of a lane can use. At the end of a lane, a vehicle takes one of
+## its next lanes by its chance; an exit has no next lane.
+##
+## The positions are on the ground: x and z of the game in a Vector2 (as
+## TownSim). "s" is a distance along a lane from its start (m).
+
+const PATH := "res://data/geo/build/routes.json"
+## The distance between two samples of a lane (samples_in()), m.
+const SAMPLE_M := 10.0
+## The size of a cell of the search of the samples, m.
+const CELL := 50.0
+
+## Each lane: "name", "type", "hem", "oneway", "half", "from", "to",
+## "length", "points" (PackedVector2Array), "heights" (PackedFloat32Array),
+## "dist" (the distance of each point from the start), "next"
+## (PackedInt32Array) and "chances" (PackedFloat32Array, the sum of each
+## chance up to this one).
+var edges: Array[Dictionary] = []
+## Each node: "pos" (Vector2), "exit", "junction".
+var nodes: Array[Dictionary] = []
+var _samples := PackedFloat32Array()
+var _cells := {}
+
+
+## The routes of the file, or null when the file is not there.
+static func load_file(path := PATH) -> TrafficRoutes:
+	if not GeoData.has_file(path):
+		return null
+	var record: Variant = JSON.parse_string(GeoData.read_text(path))
+	if not record is Dictionary:
+		push_error("TrafficRoutes: %s is not a JSON object" % path)
+		return null
+	return from_record(record)
+
+
+static func from_record(record: Dictionary) -> TrafficRoutes:
+	var r := TrafficRoutes.new()
+	for n: Dictionary in record.get("nodes", []):
+		r.nodes.append({"pos": Vector2(float(n.pos[0]), float(n.pos[1])), "exit": bool(n.get("exit", false)),
+				"junction": bool(n.get("junction", false))})
+	for e: Dictionary in record.get("edges", []):
+		var points := PackedVector2Array()
+		var heights := PackedFloat32Array()
+		var dist := PackedFloat32Array()
+		var total := 0.0
+		for p: Array in e.points:
+			var at := Vector2(float(p[0]), float(p[2]))
+			if not points.is_empty():
+				total += points[points.size() - 1].distance_to(at)
+			points.append(at)
+			heights.append(float(p[1]))
+			dist.append(total)
+		var next := PackedInt32Array()
+		var chances := PackedFloat32Array()
+		var sum := 0.0
+		for pair: Array in e.get("next", []):
+			next.append(int(pair[0]))
+			sum += float(pair[1])
+			chances.append(sum)
+		r.edges.append({"name": str(e.get("name", "")), "type": str(e.get("type", "")), "hem": bool(e.get("hem", false)),
+				"oneway": bool(e.get("oneway", false)), "half": float(e.get("half", 1.0)), "from": int(e.from), "to": int(e.to),
+				"length": total, "points": points, "heights": heights, "dist": dist, "next": next, "chances": chances})
+	r._make_samples()
+	return r
+
+
+func length(edge: int) -> float:
+	return edges[edge].length
+
+
+func name_of(edge: int) -> String:
+	return edges[edge].name
+
+
+func half_of(edge: int) -> float:
+	return edges[edge].half
+
+
+## The chance of each next lane of a lane (in the order of next_of()).
+func chances_of(edge: int) -> Array[float]:
+	var out: Array[float] = []
+	var before := 0.0
+	for c: float in edges[edge].chances:
+		out.append(c - before)
+		before = c
+	return out
+
+
+func next_of(edge: int) -> PackedInt32Array:
+	return edges[edge].next
+
+
+## The next lane for a random number r from 0 to 1, or -1 at an exit.
+func pick_next(edge: int, r: float) -> int:
+	var next: PackedInt32Array = edges[edge].next
+	var chances: PackedFloat32Array = edges[edge].chances
+	if next.is_empty():
+		return -1
+	for k in next.size():
+		if r < chances[k]:
+			return next[k]
+	return next[next.size() - 1]
+
+
+func ends_at_exit(edge: int) -> bool:
+	return nodes[edges[edge].to].exit
+
+
+func ends_at_junction(edge: int) -> bool:
+	return nodes[edges[edge].to].junction
+
+
+func starts_at_junction(edge: int) -> bool:
+	return nodes[edges[edge].from].junction
+
+
+## The point of the lane at the distance s from its start (its ends past them).
+func point_at(edge: int, s: float) -> Vector2:
+	var k := _segment(edge, s)
+	var e := edges[edge]
+	var points: PackedVector2Array = e.points
+	if points.size() < 2:
+		return points[0]
+	var dist: PackedFloat32Array = e.dist
+	var span := dist[k + 1] - dist[k]
+	var t := clampf((s - dist[k]) / span, 0.0, 1.0) if span > 0.0 else 0.0
+	return points[k].lerp(points[k + 1], t)
+
+
+## The height of the road at the distance s along the lane.
+func height_at(edge: int, s: float) -> float:
+	var k := _segment(edge, s)
+	var e := edges[edge]
+	var heights: PackedFloat32Array = e.heights
+	if heights.size() < 2:
+		return heights[0]
+	var dist: PackedFloat32Array = e.dist
+	var span := dist[k + 1] - dist[k]
+	var t := clampf((s - dist[k]) / span, 0.0, 1.0) if span > 0.0 else 0.0
+	return lerpf(heights[k], heights[k + 1], t)
+
+
+## The direction of the lane at the distance s (a vector of length 1).
+func tangent_at(edge: int, s: float) -> Vector2:
+	var k := _segment(edge, s)
+	var points: PackedVector2Array = edges[edge].points
+	if points.size() < 2:
+		return Vector2.RIGHT
+	var d := points[k + 1] - points[k]
+	return d.normalized() if d.length_squared() > 0.0 else Vector2.RIGHT
+
+
+## The distance along the lane of its point nearest to pos.
+func along(edge: int, pos: Vector2) -> float:
+	var e := edges[edge]
+	var points: PackedVector2Array = e.points
+	var dist: PackedFloat32Array = e.dist
+	var best := INF
+	var best_s := 0.0
+	for k in points.size() - 1:
+		var a := points[k]
+		var b := points[k + 1]
+		var ab := b - a
+		var n := ab.length_squared()
+		var t := clampf((pos - a).dot(ab) / n, 0.0, 1.0) if n > 0.0 else 0.0
+		var d := pos.distance_squared_to(a + ab * t)
+		if d < best:
+			best = d
+			best_s = dist[k] + t * sqrt(n)
+	return best_s
+
+
+## The distance of pos to the right of the lane at its nearest point (less
+## than 0 on the left).
+func side(edge: int, pos: Vector2) -> float:
+	var s := along(edge, pos)
+	var at := point_at(edge, s)
+	var d := tangent_at(edge, s)
+	return (pos - at).dot(Vector2(-d.y, d.x))
+
+
+## The points of the lane from the distance "from" to its end, moved to the
+## right by "offset" (m; to the left when less than 0).
+func line(edge: int, offset: float, from := 0.0) -> PackedVector2Array:
+	var e := edges[edge]
+	var points: PackedVector2Array = e.points
+	var dist: PackedFloat32Array = e.dist
+	var out := PackedVector2Array()
+	if from > 0.0:
+		out.append(_moved(edge, point_at(edge, from), _segment(edge, from), offset))
+	for k in points.size():
+		if dist[k] <= from and from > 0.0:
+			continue
+		out.append(_moved(edge, points[k], mini(k, points.size() - 2), offset, k))
+	if out.size() == 1:
+		out.append(out[0] + tangent_at(edge, from) * 0.1)
+	return out
+
+
+## A point moved to the right of the lane at segment k by offset; at a point
+## between two segments (k > 0 and the point is the point k), the mean of the
+## directions of the two.
+func _moved(edge: int, at: Vector2, k: int, offset: float, point := -1) -> Vector2:
+	if offset == 0.0:
+		return at
+	var points: PackedVector2Array = edges[edge].points
+	if points.size() < 2:
+		return at
+	var d := (points[k + 1] - points[k]).normalized()
+	if point > 0 and point < points.size() - 1:
+		var before := (points[point] - points[point - 1]).normalized()
+		var after := (points[point + 1] - points[point]).normalized()
+		if (before + after).length_squared() > 0.0001:
+			d = (before + after).normalized()
+	return at + Vector2(-d.y, d.x) * offset
+
+
+## The samples of the lanes (each SAMPLE_M) with a distance from center from
+## r_min to r_max: [lane, s] each.
+func samples_in(center: Vector2, r_min: float, r_max: float) -> Array:
+	var out: Array = []
+	var lo := Vector2i(floori((center.x - r_max) / CELL), floori((center.y - r_max) / CELL))
+	var hi := Vector2i(floori((center.x + r_max) / CELL), floori((center.y + r_max) / CELL))
+	var min_sq := r_min * r_min
+	var max_sq := r_max * r_max
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			var cell: Variant = _cells.get(Vector2i(cx, cz))
+			if cell == null:
+				continue
+			for i: int in cell:
+				var at := Vector2(_samples[i * 4], _samples[i * 4 + 1])
+				var d := at.distance_squared_to(center)
+				if d >= min_sq and d <= max_sq:
+					out.append([int(_samples[i * 4 + 2]), _samples[i * 4 + 3]])
+	return out
+
+
+## The index of the segment of the lane that has the distance s.
+func _segment(edge: int, s: float) -> int:
+	var dist: PackedFloat32Array = edges[edge].dist
+	var n := dist.size()
+	if n < 2:
+		return 0
+	var k := dist.bsearch(s, true) - 1
+	return clampi(k, 0, n - 2)
+
+
+func _make_samples() -> void:
+	_samples.clear()
+	_cells.clear()
+	for e in edges.size():
+		var total: float = edges[e].length
+		var s := SAMPLE_M / 2.0
+		while s < total:
+			var at := point_at(e, s)
+			var i := _samples.size() / 4
+			_samples.append_array(PackedFloat32Array([at.x, at.y, float(e), s]))
+			var key := Vector2i(floori(at.x / CELL), floori(at.y / CELL))
+			if not _cells.has(key):
+				_cells[key] = PackedInt32Array()
+			var cell: PackedInt32Array = _cells[key]
+			cell.append(i)
+			_cells[key] = cell
+			s += SAMPLE_M

@@ -28,6 +28,30 @@ func test_the_snapshot_has_the_boids_in_the_order_in_which_they_came() -> void:
 	assert_null(sim.lookup(&"x"), "no boid x")
 
 
+## R7 reads the snapshot packed (docs/sim/test.md, 3.2: most of the time of
+## the main thread was the snapshot of dictionaries).
+func test_the_packed_snapshot_has_the_numbers_of_the_snapshot() -> void:
+	var sim := TownSim.with_boids(3)
+	for i in 4:
+		sim.add({"id": i, "pos": Vector2(i * 5.0, 0.0), "vel": Vector2(2.0, 0.0), "group": &"vehicle",
+				"rules": [[&"cruise", 1.0, {"speed": 3.0}]]})
+	sim.advance(0.35)
+	var entries := sim.snapshot()
+	var ids: Array = []
+	var values := PackedFloat64Array()
+	sim.packed_snapshot(ids, values)
+	assert_eq(ids, [0, 1, 2, 3])
+	assert_eq(values.size(), 4 * TownSim.PACKED)
+	for k in entries.size():
+		var e: Dictionary = entries[k]
+		var v := values.slice(k * TownSim.PACKED, (k + 1) * TownSim.PACKED)
+		assert_almost_eq(Vector2(v[0], v[1]).distance_to(e.pos), 0.0, 0.0001)
+		assert_almost_eq(Vector2(v[2], v[3]).distance_to(e.vel), 0.0, 0.0001)
+		assert_almost_eq(Vector2(v[4], v[5]).distance_to(e.last_pos), 0.0, 0.0001)
+		assert_almost_eq(v[6], float(e.step_time), 0.0001)
+	sim.close()
+
+
 func test_the_fixed_backend_keeps_each_boid_where_the_game_puts_it() -> void:
 	var sim := _fixed_world()
 	assert_eq(sim.advance(2.0), 0, "the fixed backend makes no step")

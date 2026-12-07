@@ -58,6 +58,10 @@ const SEAT_POINT := Vector2(0.0, -0.33)
 var vehicle_ids: Array[String] = []
 var rider_ids: Array[String] = []
 var capacity := 0
+## True when all the parts are there (setup(), or begin() and build_step()).
+var built := false
+## True when a model has no files.
+var failed := false
 
 var _kinds: Array[Dictionary] = []
 var _riders: Array[Dictionary] = []
@@ -67,6 +71,7 @@ var _shadows := false
 var _mesh_vehicles: Array[int] = []
 var _wheel_at: Dictionary = {}
 var _counts := {}
+var _pending: Array = []
 
 
 ## One MultiMesh of the view, and its buffer.
@@ -83,27 +88,54 @@ class _Part:
 	var group := "mesh"
 
 
-## Makes the parts. False when a model has no files.
+## Makes the parts at once. False when a model has no files.
 func setup(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, most := 150) -> bool:
+	begin(vehicles, riders, most)
+	while not built and not failed:
+		build_step()
+	return built
+
+
+## Starts to make the parts: build_step() makes one model each call (about
+## 40 ms on a computer), so that the game can make them in some frames.
+func begin(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, most := 150) -> void:
 	vehicle_ids = vehicles.duplicate()
 	rider_ids = riders.duplicate()
 	capacity = most
-	var seat_top := 0.0
-	for k in vehicle_ids.size():
-		var kind := _make_kind(vehicle_ids[k])
-		if kind.is_empty():
-			return false
-		if k == 0:
-			seat_top = kind.seat_top
-		kind.lift = kind.seat_top - seat_top
-		_kinds.append(kind)
+	built = false
+	failed = false
+	_pending.clear()
+	for id: String in vehicle_ids:
+		_pending.append(["kind", id])
 	for id: String in rider_ids:
-		var rider := _make_rider(id)
-		if rider.is_empty():
-			return false
-		_riders.append(rider)
-	_patch = _new_part(_patch_mesh(), true, "patch")
-	return true
+		_pending.append(["rider", id])
+	_pending.append(["patch", ""])
+
+
+## Makes the next model of begin(). True when all the parts are there.
+func build_step() -> bool:
+	if built or failed or _pending.is_empty():
+		return built
+	var item: Array = _pending.pop_front()
+	match item[0]:
+		"kind":
+			var kind := _make_kind(item[1])
+			if kind.is_empty():
+				failed = true
+				return false
+			# The lift of the rider: the seat of this kind over the seat of the scooter of World (the first kind).
+			kind.lift = kind.seat_top - (_kinds[0].seat_top if not _kinds.is_empty() else kind.seat_top)
+			_kinds.append(kind)
+		"rider":
+			var rider := _make_rider(item[1])
+			if rider.is_empty():
+				failed = true
+				return false
+			_riders.append(rider)
+		"patch":
+			_patch = _new_part(_patch_mesh(), true, "patch")
+	built = _pending.is_empty()
+	return built
 
 
 ## The box of the mesh of a rider at a level, in the frame of its vehicle.
