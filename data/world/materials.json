@@ -195,6 +195,13 @@
 			"metallic": 0.0,
 			"note": "The hair keeps the texture and the transparency of the GLB, with the hair color of the order."
 		},
+		"person_helmet": {
+			"vertex_mean": true,
+			"color": "#FFFFFF",
+			"roughness": 0.35,
+			"metallic": 0.0,
+			"note": "The half helmet of a rider (World, people/human.ex at the commit of the lock): the color of the order (the material of the GLB), roughness 0.35, metallic 0."
+		},
 		"person_hole": {
 			"color": "#1A1010",
 			"roughness": 1.0,
@@ -386,6 +393,7 @@
 		"ground": "ground",
 		"hair": "person_hair",
 		"hair_edge": "person_hair",
+		"helmet": "person_helmet",
 		"hole": "person_hole",
 		"iron": "iron",
 		"leaf": "leaf",

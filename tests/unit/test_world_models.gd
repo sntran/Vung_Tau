@@ -45,6 +45,9 @@ func test_each_model_loads_with_the_axes_of_gltf() -> void:
 			continue
 		var receipt := model.receipt()
 		var size: Array = receipt.get("size", [0.0, 0.0, 0.0])
+		var options: Dictionary = WorldModel.order(model_id).get("order", {}).get("options", {})
+		# A traveler in a scene ("ride": on a vehicle) is in a pose too.
+		var posed := str(options.get("pose", "stand")) not in ["stand", "rest"] or options.has("scene")
 		for level in WorldModel.levels_of(model_id):
 			var box := model.level_aabb(level)
 			assert_almost_eq(box.position.y, 0.0, 0.01, "%s %s: the lowest point is at y = 0" % [model_id, level])
@@ -53,8 +56,7 @@ func test_each_model_loads_with_the_axes_of_gltf() -> void:
 				# person is 1 cm to 2 cm shorter at the soles (plan 0023, builder
 				# notes): a model with no near level in the game has 2 %.
 				var part := 0.01 if level == "near" else 0.02
-				var options: Dictionary = WorldModel.order(model_id).get("order", {}).get("options", {})
-				if str(options.get("pose", "stand")) in ["stand", "rest"]:
+				if not posed:
 					assert_almost_eq(box.size.y, float(size[2]), float(size[2]) * part,
 							"%s %s: the height is the height of the receipt (%s)" % [model_id, level, size])
 				else:
@@ -64,7 +66,9 @@ func test_each_model_loads_with_the_axes_of_gltf() -> void:
 					assert_between(box.size.y, float(size[2]) * (1.0 - part), MAX_PERSON_HEIGHT,
 							"%s %s: the height is between the height of the pose (%s) and %.1f m" % [
 								model_id, level, size, MAX_PERSON_HEIGHT])
-		if receipt.get("kind", "") == "vehicle":
+		# The person of a traveler alone ("part": "person", plan 0032, R6) has
+		# the receipt of the vehicle, but not its joints.
+		if receipt.get("kind", "") == "vehicle" and str(options.get("part", "")) != "person":
 			var steer := model.joints_with_role("steer")
 			assert_false(steer.is_empty(), "%s: the vehicle steers" % model_id)
 			if not steer.is_empty():

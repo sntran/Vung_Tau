@@ -1,0 +1,636 @@
+class_name TrafficView
+extends Node3D
+## The vehicles of the traffic (plan 0032, D8, R6): the three two-wheelers of
+## the game, each with a rider of World, in a few MultiMeshes.
+##
+## setup() makes the parts one time. For each kind of vehicle and each level
+## (mid, far): the body in two meshes ("paint", white times the paint color
+## of each vehicle, and "rest", the colors of the materials in the points) and
+## each wheel in a mesh of its own, in the frame of its joint, so that it
+## turns about its axle. For each rider and each level: one mesh in the
+## colors of its materials, in the pose of its skeleton (the pose "ride":
+## _binds() and _posed() pose the points of the skin, and a MultiMesh has no
+## skeleton). Then a card (the impostor of World) for each kind
+## and each rider, and a dark patch for the ground. Each part is one
+## MultiMesh: the parts of one kind and level are one MultiMesh for all the
+## vehicles of that kind (D8: "one MultiMesh for each kind and level").
+##
+## show_vehicles() puts the vehicles of a frame in the MultiMeshes. The
+## nearest MESH_COUNT vehicles of the preset have meshes (the mid level to
+## LEVEL_ENDS.x, then the far level), and the others have cards to CARD_END:
+## a crowd of meshes is over the budget of Low (D11: a vehicle with its rider
+## is about 6 000 triangles at the far level and 15 000 at the mid level). On
+## Low the traffic casts no shadow (a shadow pass doubles the draw calls), so
+## each vehicle has a patch; on the other presets the vehicles with meshes
+## cast shadows, and only the cards have a patch.
+##
+## The riders sit at the seat of the scooter of World (the order of each
+## rider: the scene "ride" of the blueprint traveler, the person alone). The
+## seats of the motorbikes of the game are a little higher or lower: each kind
+## lifts its rider by the height of its seat over the seat of the scooter
+## (seat_lift()).
+
+const VEHICLES: Array[String] = ["scooter_tay_ga_1", "cub_50", "dream_100"]
+const RIDERS: Array[String] = ["rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6"]
+const LEVELS: Array[String] = ["mid", "far"]
+const WHEELS: Array[String] = ["front_wheel", "rear_wheel"]
+## The most vehicles with meshes (the nearest) of each preset.
+const MESH_COUNT := {"low": 5, "medium": 8, "high": 12, "ultra": 16}
+## The end of the mid level (x) and of the far level (y) of each preset, m.
+## Low has no mid level.
+const LEVEL_ENDS := {"low": Vector2(0.0, 40.0), "medium": Vector2(15.0, 50.0), "high": Vector2(30.0, 80.0),
+		"ultra": Vector2(40.0, 110.0)}
+## The end of the cards (D4: the boids are within 250 m of the player).
+const CARD_END := 250.0
+## The presets on which the vehicles with meshes cast shadows.
+const SHADOW_PRESETS: Array[String] = ["medium", "high", "ultra"]
+## The card of a rider is nearer to the camera than the card of its vehicle by
+## this distance, so the two cards do not cut each other (m).
+const RIDER_CARD_AHEAD := 0.45
+## The patch on the ground: its width and its length (m), and its darkness.
+const PATCH_SIZE := Vector2(1.0, 2.2)
+const PATCH_ALPHA := 0.45
+## The seat of the scooter of World: the point under the hips of a rider, in
+## x and z of the frame of the model (+Z to the front).
+const SEAT_POINT := Vector2(0.0, -0.33)
+
+## The ids of the kinds and the riders of setup().
+var vehicle_ids: Array[String] = []
+var rider_ids: Array[String] = []
+var capacity := 0
+
+var _kinds: Array[Dictionary] = []
+var _riders: Array[Dictionary] = []
+var _patch: _Part
+var _parts: Array[_Part] = []
+var _shadows := false
+var _mesh_vehicles: Array[int] = []
+var _wheel_at: Dictionary = {}
+var _counts := {}
+
+
+## One MultiMesh of the view, and its buffer.
+class _Part:
+	var node: MultiMeshInstance3D
+	var multimesh: MultiMesh
+	var buffer := PackedFloat32Array()
+	var stride := 12
+	var colors := false
+	var count := 0
+	var triangles := 0
+	var surfaces := 0
+	## "mesh", "card", or "patch": a part with meshes casts the shadows of the preset.
+	var group := "mesh"
+
+
+## Makes the parts. False when a model has no files.
+func setup(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, most := 150) -> bool:
+	vehicle_ids = vehicles.duplicate()
+	rider_ids = riders.duplicate()
+	capacity = most
+	var seat_top := 0.0
+	for k in vehicle_ids.size():
+		var kind := _make_kind(vehicle_ids[k])
+		if kind.is_empty():
+			return false
+		if k == 0:
+			seat_top = kind.seat_top
+		kind.lift = kind.seat_top - seat_top
+		_kinds.append(kind)
+	for id: String in rider_ids:
+		var rider := _make_rider(id)
+		if rider.is_empty():
+			return false
+		_riders.append(rider)
+	_patch = _new_part(_patch_mesh(), true, "patch")
+	return true
+
+
+## The box of the mesh of a rider at a level, in the frame of its vehicle.
+func rider_box(rider: int, level := "far") -> AABB:
+	var part: _Part = _riders[rider].parts[level]
+	return part.multimesh.mesh.get_aabb()
+
+
+## The lift of the rider of a kind over the seat of the scooter of World (m).
+func seat_lift(kind: int) -> float:
+	return _kinds[kind].lift
+
+
+## The radius of the front wheel of a kind (m): the turn of the wheel is the way over the radius.
+func wheel_radius(kind: int) -> float:
+	return _kinds[kind].radius
+
+
+## Puts the vehicles of a frame in the MultiMeshes. Each vehicle: "kind" and
+## "rider" (indices of vehicle_ids and rider_ids), "paint" (Color), "at" (its
+## ground point and its heading, +Z to the front, in the frame of the view),
+## and "wheel" (the turn of its wheels, degrees).
+func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
+	var ends: Vector2 = LEVEL_ENDS.get(preset, LEVEL_ENDS.low)
+	var most: int = MESH_COUNT.get(preset, MESH_COUNT.low)
+	_set_shadows(SHADOW_PRESETS.has(preset))
+	for part in _parts:
+		part.count = 0
+	_mesh_vehicles = _nearest(vehicles, eye, mini(most, vehicles.size()), ends.y)
+	_wheel_at.clear()
+	var counts := {"meshes": 0, "cards": 0, "mid": 0, "far": 0, "rider_meshes": 0, "rider_cards": 0, "patches": 0}
+	var card_end_sq := CARD_END * CARD_END
+	var mid_end_sq := ends.x * ends.x
+	for i in vehicles.size():
+		var v: Dictionary = vehicles[i]
+		var at: Transform3D = v.at
+		var d_sq := eye.distance_squared_to(at.origin)
+		if d_sq > card_end_sq:
+			continue
+		var kind: Dictionary = _kinds[int(v.kind)]
+		var rider: Dictionary = _riders[int(v.rider) % _riders.size()]
+		var paint: Color = v.paint
+		var lifted := Transform3D(at.basis, at.origin + at.basis.y * float(kind.lift))
+		if _mesh_vehicles.has(i):
+			var level := "mid" if d_sq < mid_end_sq and kind.parts.has("mid") else "far"
+			var parts: Dictionary = kind.parts[level]
+			if parts.paint != null:
+				_put(parts.paint, at, paint)
+			if parts.rest != null:
+				_put(parts.rest, at, Color.WHITE)
+			var turn := deg_to_rad(float(v.get("wheel", 0.0)))
+			var wheels := {}
+			for wheel: String in WHEELS:
+				if not parts.wheels.has(wheel):
+					continue
+				var w: Dictionary = parts.wheels[wheel]
+				var t: Transform3D = at * (w.pivot as Transform3D) * Transform3D(Basis(w.axis as Vector3, turn), Vector3.ZERO)
+				_put(w.part, t, Color.WHITE)
+				wheels[wheel.trim_suffix("_wheel")] = t
+			_wheel_at[i] = wheels
+			var rider_part: _Part = rider.parts.get(level, rider.parts.get("far"))
+			_put(rider_part, lifted, Color.WHITE)
+			counts.meshes += 1
+			counts[level] += 1
+			counts.rider_meshes += 1
+			if not _shadows:
+				_put(_patch, _patch_at(at), Color.WHITE)
+				counts.patches += 1
+			continue
+		if kind.card != null:
+			_put(kind.card, at, paint)
+		if rider.card != null:
+			var to_eye := eye - at.origin
+			to_eye.y = 0.0
+			var ahead := to_eye.normalized() * RIDER_CARD_AHEAD if to_eye.length_squared() > 0.0001 else Vector3.ZERO
+			_put(rider.card, Transform3D(at.basis, lifted.origin + at.basis.y * float(rider.low) + ahead), Color.WHITE)
+			counts.rider_cards += 1
+		counts.cards += 1
+		_put(_patch, _patch_at(at), Color.WHITE)
+		counts.patches += 1
+	_counts = counts
+	var box := AABB(eye - Vector3(CARD_END, 60.0, CARD_END), Vector3(2.0 * CARD_END, 120.0, 2.0 * CARD_END))
+	for part in _parts:
+		part.node.visible = part.count > 0
+		if part.count == 0:
+			continue
+		part.multimesh.buffer = part.buffer
+		part.multimesh.visible_instance_count = part.count
+		part.node.custom_aabb = box
+
+
+## The counts of the last frame: "meshes", "cards", "mid", "far",
+## "rider_meshes", "rider_cards", and "patches".
+func counts() -> Dictionary:
+	return _counts
+
+
+## The cost of the last frame: "draw_calls" (each surface of each MultiMesh
+## that shows, and again for its shadow), "triangles", and "shadow_casters".
+func cost() -> Dictionary:
+	var calls := 0
+	var triangles := 0
+	var casters := 0
+	for part in _parts:
+		if part.count == 0:
+			continue
+		calls += part.surfaces
+		triangles += part.triangles * part.count
+		if part.node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			casters += 1
+			calls += part.surfaces
+	return {"draw_calls": calls, "triangles": triangles, "shadow_casters": casters}
+
+
+## The indices of the vehicles with meshes in the last frame, in their order.
+func mesh_vehicles() -> Array[int]:
+	var out := _mesh_vehicles.duplicate()
+	out.sort()
+	return out
+
+
+## The transform of a wheel ("front" or "rear") of a vehicle with meshes in the last frame.
+func wheel_transform(index: int, wheel: String) -> Transform3D:
+	return _wheel_at.get(index, {}).get(wheel, Transform3D())
+
+
+## The indices of the nearest "most" vehicles within "end" m, nearest first.
+static func _nearest(vehicles: Array, eye: Vector3, most: int, end: float) -> Array[int]:
+	var best: Array[int] = []
+	var best_d: Array[float] = []
+	if most <= 0:
+		return best
+	var end_sq := end * end
+	for i in vehicles.size():
+		var d := eye.distance_squared_to((vehicles[i].at as Transform3D).origin)
+		if d > end_sq or (best.size() == most and d >= best_d[most - 1]):
+			continue
+		var k := best.size()
+		while k > 0 and best_d[k - 1] > d:
+			k -= 1
+		best.insert(k, i)
+		best_d.insert(k, d)
+		if best.size() > most:
+			best.resize(most)
+			best_d.resize(most)
+	return best
+
+
+func _put(part: _Part, t: Transform3D, c: Color) -> void:
+	if part.count >= capacity:
+		return
+	var o := part.count * part.stride
+	part.buffer[o] = t.basis.x.x
+	part.buffer[o + 1] = t.basis.y.x
+	part.buffer[o + 2] = t.basis.z.x
+	part.buffer[o + 3] = t.origin.x
+	part.buffer[o + 4] = t.basis.x.y
+	part.buffer[o + 5] = t.basis.y.y
+	part.buffer[o + 6] = t.basis.z.y
+	part.buffer[o + 7] = t.origin.y
+	part.buffer[o + 8] = t.basis.x.z
+	part.buffer[o + 9] = t.basis.y.z
+	part.buffer[o + 10] = t.basis.z.z
+	part.buffer[o + 11] = t.origin.z
+	if part.colors:
+		part.buffer[o + 12] = c.r
+		part.buffer[o + 13] = c.g
+		part.buffer[o + 14] = c.b
+		part.buffer[o + 15] = c.a
+	part.count += 1
+
+
+static func _patch_at(at: Transform3D) -> Transform3D:
+	return Transform3D(at.basis, at.origin + Vector3(0.0, 0.03, 0.0))
+
+
+func _set_shadows(on: bool) -> void:
+	_shadows = on
+	for part in _parts:
+		var cast := on and part.group == "mesh"
+		part.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _new_part(mesh: Mesh, colors: bool, group: String) -> _Part:
+	var part := _Part.new()
+	part.multimesh = MultiMesh.new()
+	part.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	part.multimesh.use_colors = colors
+	part.multimesh.mesh = mesh
+	part.multimesh.instance_count = capacity
+	part.multimesh.visible_instance_count = 0
+	part.colors = colors
+	part.stride = 16 if colors else 12
+	part.buffer.resize(capacity * part.stride)
+	part.group = group
+	part.surfaces = mesh.get_surface_count()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var index: Variant = arrays[Mesh.ARRAY_INDEX]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		part.triangles += (index as PackedInt32Array).size() / 3 if index != null else points.size() / 3
+	part.node = MultiMeshInstance3D.new()
+	part.node.name = "%s_%d" % [group, _parts.size()]
+	part.node.multimesh = part.multimesh
+	part.node.visible = false
+	part.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(part.node)
+	_parts.append(part)
+	return part
+
+
+## The ranges that load the mid and the far level of a model, not the near one.
+static func _no_near() -> Dictionary:
+	var out := {}
+	for preset: String in WorldModel.RANGES:
+		out[preset] = Vector3(0.0, 1.0, 2.0)
+	return out
+
+
+func _make_kind(id: String) -> Dictionary:
+	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", _no_near())
+	if model == null:
+		return {}
+	var kind := {"id": id, "parts": {}, "card": null, "radius": 0.3, "seat_top": 0.0, "lift": 0.0}
+	for level: String in LEVELS:
+		if model.level(level) == null:
+			continue
+		var baked := _bake(model, level, WHEELS, false)
+		var parts := {"paint": null, "rest": null, "wheels": {}}
+		if baked.groups.has("paint"):
+			parts.paint = _new_part(baked.groups.paint, true, "mesh")
+		if baked.groups.has("rest"):
+			parts.rest = _new_part(baked.groups.rest, false, "mesh")
+		for wheel: String in WHEELS:
+			if baked.apart.has(wheel):
+				var w: Dictionary = baked.apart[wheel]
+				parts.wheels[wheel] = {"part": _new_part(w.mesh, false, "mesh"), "pivot": w.pivot, "axis": w.axis}
+				if wheel == "front_wheel":
+					kind.radius = w.radius
+		kind.parts[level] = parts
+		# The seat of the most detailed level.
+		if kind.parts.size() == 1:
+			kind.seat_top = baked.seat_top
+	model.free()
+	if kind.parts.is_empty():
+		push_error("TrafficView: the model \"%s\" has no mid or far level." % id)
+		return {}
+	if not WorldRow.impostor_values(id).is_empty():
+		kind.card = _new_part(_card(id), true, "card")
+	return kind
+
+
+func _make_rider(id: String) -> Dictionary:
+	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", _no_near())
+	if model == null:
+		return {}
+	var rider := {"id": id, "parts": {}, "card": null, "low": 0.0}
+	for level: String in LEVELS:
+		var node := model.level(level)
+		if node == null:
+			continue
+		var baked := _bake(model, level, [], true)
+		if baked.groups.has("rest"):
+			var mesh: ArrayMesh = baked.groups.rest
+			rider.parts[level] = _new_part(mesh, false, "mesh")
+			# The feet of the rider over the ground, in the frame of the vehicle:
+			# the bottom of the card of the rider (impostors.py puts the lowest
+			# point of the pose at the bottom of the picture).
+			rider.low = mesh.get_aabb().position.y
+	model.free()
+	if not rider.parts.has("far"):
+		push_error("TrafficView: the rider \"%s\" has no far level." % id)
+		return {}
+	if not WorldRow.impostor_values(id).is_empty():
+		rider.card = _new_part(_card(id), true, "card")
+	return rider
+
+
+static func _card(id: String) -> QuadMesh:
+	var size := float(WorldRow.impostor_values(id).size)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	quad.center_offset = Vector3(0.0, size / 2.0, 0.0)
+	quad.material = WorldRow.impostor_material(id)
+	return quad
+
+
+static func _patch_mesh() -> PlaneMesh:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.0, 0.0, 0.0, PATCH_ALPHA))
+	gradient.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	texture.width = 64
+	texture.height = 64
+	var material := StandardMaterial3D.new()
+	material.resource_name = "traffic_patch"
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture = texture
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	var plane := PlaneMesh.new()
+	plane.size = PATCH_SIZE
+	plane.material = material
+	return plane
+
+
+## The meshes of a level of a model, in the frame of the model (+Z to the
+## front, the ground at y = 0): {"groups": {"paint", "rest"} (ArrayMesh),
+## "apart": {joint: {"mesh", "pivot", "axis", "radius"}} for the meshes under
+## each joint of "apart" (in the frame of the joint), and "seat_top"}. A
+## person ("person" true) is in the frame of its vehicle: the lift of
+## WorldModel goes, and its transparent surfaces (the lashes) go.
+static func _bake(model: WorldModel, level_name: String, apart: Array, person: bool) -> Dictionary:
+	var level := model.level(level_name)
+	var unlift := Transform3D(Basis(), Vector3(0.0, -level.position.y, 0.0)) if person else Transform3D()
+	var groups := {}
+	var joints := {}
+	var seat_top := -INF
+	for name: String in apart:
+		var joint := level.find_child(name, true, false) as Node3D
+		if joint != null:
+			joints[name] = {"node": joint, "at": _in_model(model, joint),
+					"axis": (model.joints.get(name, {}).get("axis", Vector3.RIGHT) as Vector3).normalized(), "radius": 0.0}
+	for node in level.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var owner_joint := ""
+		var up: Node = mi
+		while up != null and up != level:
+			if joints.has(String(up.name)):
+				owner_joint = String(up.name)
+				break
+			up = up.get_parent()
+		var at: Transform3D = unlift * _in_model(model, mi)
+		if owner_joint != "":
+			at = (joints[owner_joint].at as Transform3D).affine_inverse() * at
+		var mesh: Mesh = mi.mesh
+		var binds: Array[Transform3D] = _binds(model, mi) if person else ([] as Array[Transform3D])
+		var is_seat := String(mi.name) == "seat"
+		for s in mesh.get_surface_count():
+			var material := mi.get_active_material(s) as StandardMaterial3D
+			if material == null or mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			if person and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			var painted := not person and owner_joint == "" and material.resource_name != "" \
+					and WorldMaterials.shared().is_paint(material.resource_name, "")
+			var key := owner_joint if owner_joint != "" else ("paint" if painted else "rest")
+			if not groups.has(key):
+				groups[key] = {"vertices": PackedVector3Array(), "normals": PackedVector3Array(),
+						"colors": PackedColorArray(), "indices": PackedInt32Array(), "material": material,
+						"metallic": 0.0, "roughness": 0.0, "count": 0}
+			var arrays := mesh.surface_get_arrays(s)
+			if not binds.is_empty():
+				arrays = _posed(arrays, binds)
+			var top := _add_surface(groups[key], arrays, at, material, painted, owner_joint == "" and is_seat)
+			seat_top = maxf(seat_top, top)
+			if owner_joint != "":
+				joints[owner_joint].radius = maxf(float(joints[owner_joint].radius),
+						_radius(mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX], at, joints[owner_joint].axis))
+	var out := {"groups": {}, "apart": {}, "seat_top": seat_top if seat_top > -INF else 0.0}
+	for key: String in groups:
+		var mesh := _group_mesh(groups[key], key == "paint", person)
+		if joints.has(key):
+			out.apart[key] = {"mesh": mesh, "pivot": joints[key].at, "axis": joints[key].axis, "radius": joints[key].radius}
+		else:
+			out.groups[key] = mesh
+	return out
+
+
+## The transform of each bone of the skin of a mesh in the pose of its
+## skeleton, in the frame of the mesh: the pose of a point is the sum of
+## these transforms of the point, each times its weight. [] when the mesh
+## has no skin. (bake_mesh_from_current_skeleton_pose() of Godot needs a skin
+## that the rendering server keeps, and the headless runs have none.)
+static func _binds(model: WorldModel, mi: MeshInstance3D) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var skeleton := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+	if skeleton == null or mi.skin == null:
+		return out
+	var to_mesh := _in_model(model, mi).affine_inverse() * _in_model(model, skeleton)
+	for b in mi.skin.get_bind_count():
+		var bone := mi.skin.get_bind_bone(b)
+		if bone < 0:
+			bone = skeleton.find_bone(mi.skin.get_bind_name(b))
+		var pose := skeleton.get_bone_global_pose(bone) if bone >= 0 else Transform3D()
+		out.append(to_mesh * pose * mi.skin.get_bind_pose(b))
+	return out
+
+
+## The arrays of a surface of a skinned mesh with its points and its normals
+## in the pose of the binds (_binds()).
+static func _posed(arrays: Array, binds: Array[Transform3D]) -> Array:
+	var bones: Variant = arrays[Mesh.ARRAY_BONES]
+	var weights: Variant = arrays[Mesh.ARRAY_WEIGHTS]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if bones == null or weights == null or points.is_empty():
+		return arrays
+	var b: PackedInt32Array = bones
+	var w: PackedFloat32Array = weights
+	var per := b.size() / points.size()
+	var n: Variant = arrays[Mesh.ARRAY_NORMAL]
+	var normals: PackedVector3Array = n if n != null else PackedVector3Array()
+	var posed := PackedVector3Array()
+	var posed_normals := PackedVector3Array()
+	posed.resize(points.size())
+	posed_normals.resize(normals.size())
+	for k in points.size():
+		var p := Vector3.ZERO
+		var q := Vector3.ZERO
+		for j in per:
+			var weight := w[k * per + j]
+			if weight <= 0.0:
+				continue
+			var t := binds[b[k * per + j]]
+			p += (t * points[k]) * weight
+			if not normals.is_empty():
+				q += (t.basis * normals[k]) * weight
+		posed[k] = p
+		if not normals.is_empty():
+			posed_normals[k] = q.normalized()
+	var out := arrays.duplicate()
+	out[Mesh.ARRAY_VERTEX] = posed
+	if not normals.is_empty():
+		out[Mesh.ARRAY_NORMAL] = posed_normals
+	return out
+
+
+## The transform of a node of a model in the frame of the model.
+static func _in_model(model: WorldModel, node: Node3D) -> Transform3D:
+	if node.is_inside_tree():
+		return model.global_transform.affine_inverse() * node.global_transform
+	return model._global_of(node)
+
+
+## Adds a surface to a group. Returns the top of the seat (_seat_top()) when
+## "seat" is true, else -INF.
+static func _add_surface(g: Dictionary, arrays: Array, at: Transform3D, material: StandardMaterial3D, painted: bool,
+		seat: bool) -> float:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var vertices: PackedVector3Array = g.vertices
+	var normals: PackedVector3Array = g.normals
+	var colors: PackedColorArray = g.colors
+	var indices: PackedInt32Array = g.indices
+	var start := vertices.size()
+	var normal_basis := at.basis.inverse().transposed()
+	var n: Variant = arrays[Mesh.ARRAY_NORMAL]
+	var c: Variant = arrays[Mesh.ARRAY_COLOR]
+	var base := Color.WHITE if painted else material.albedo_color.srgb_to_linear()
+	if not painted and material.albedo_texture != null:
+		base *= WorldModel._map_mean(material.albedo_texture)
+	for k in points.size():
+		var p := at * points[k]
+		vertices.append(p)
+		if n != null:
+			normals.append((normal_basis * (n as PackedVector3Array)[k]).normalized())
+		var color := base
+		if c != null and material.vertex_color_use_as_albedo:
+			var v: Color = (c as PackedColorArray)[k]
+			color *= v.srgb_to_linear() if material.vertex_color_is_srgb else v
+		colors.append(Color(color.r, color.g, color.b, 1.0).linear_to_srgb())
+	var index: Variant = arrays[Mesh.ARRAY_INDEX]
+	if index == null:
+		for k in points.size():
+			indices.append(start + k)
+	else:
+		for k: int in index:
+			indices.append(start + k)
+	var top := _seat_top(vertices, indices.slice(indices.size() - (points.size() if index == null \
+			else (index as PackedInt32Array).size()))) if seat else -INF
+	g.vertices = vertices
+	g.normals = normals
+	g.colors = colors
+	g.indices = indices
+	g.metallic += material.metallic * points.size()
+	g.roughness += material.roughness * points.size()
+	g.count += points.size()
+	return top
+
+
+## The top of a seat: the highest point where a vertical line through
+## SEAT_POINT meets a triangle. -INF when the line meets no triangle.
+static func _seat_top(vertices: PackedVector3Array, triangles: PackedInt32Array) -> float:
+	var from := Vector3(SEAT_POINT.x, 10.0, SEAT_POINT.y)
+	var top := -INF
+	for t in range(0, triangles.size() - 2, 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN,
+				vertices[triangles[t]], vertices[triangles[t + 1]], vertices[triangles[t + 2]])
+		if hit != null:
+			top = maxf(top, (hit as Vector3).y)
+	return top
+
+
+## The distance of the farthest point of a mesh from the axle of its joint.
+static func _radius(points: PackedVector3Array, at: Transform3D, axis: Vector3) -> float:
+	var r := 0.0
+	for p in points:
+		var q := at * p
+		r = maxf(r, (q - axis * q.dot(axis)).length())
+	return r
+
+
+static func _group_mesh(g: Dictionary, paint: bool, person: bool) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = g.vertices
+	if (g.normals as PackedVector3Array).size() == (g.vertices as PackedVector3Array).size():
+		arrays[Mesh.ARRAY_NORMAL] = g.normals
+	arrays[Mesh.ARRAY_COLOR] = g.colors
+	arrays[Mesh.ARRAY_INDEX] = g.indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material: StandardMaterial3D
+	if paint:
+		material = WorldRow.row_paint_material(g.material as StandardMaterial3D)
+	else:
+		material = StandardMaterial3D.new()
+		material.resource_name = "traffic_rider" if person else "traffic_rest"
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.metallic = float(g.metallic) / maxf(float(g.count), 1.0)
+		material.roughness = 0.9 if person else float(g.roughness) / maxf(float(g.count), 1.0)
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(0, material)
+	return mesh
