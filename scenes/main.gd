@@ -296,6 +296,7 @@ func _start_vung_tau() -> void:
 	world_name = "vung_tau"
 	if world.traffic:
 		world.traffic.honked.connect(_on_honked)
+		_apply_traffic()
 	for node: Node in [$World/Hem, $World/Sun, $World/Environment]:
 		node.queue_free()
 	StartProfile.mark("the removal of the test street, its sun, and its environment")
@@ -621,6 +622,11 @@ func _on_arrived() -> void:
 
 # --- The traffic (plan 0032) -----------------------------------------------
 
+## R9: the caption of the engines of the traffic shows at most one time in this
+## time (s), as the caption of my engine (Riding.ENGINE_CAPTION_S).
+const TRAFFIC_CAPTION_S := Riding.ENGINE_CAPTION_S
+var _traffic_caption_left := 0.0
+
 ## D9: the traffic sees me, on foot or on the scooter. Off the ground (a play
 ## test flies the camera), I am not in the street.
 func _update_traffic() -> void:
@@ -632,6 +638,14 @@ func _update_traffic() -> void:
 		vung_tau.traffic.clear_player()
 		return
 	vung_tau.traffic.set_player(at, player.velocity, riding)
+	# R9: the caption of the engines near me on foot (on the scooter, the
+	# caption of my engine shows: Riding).
+	_traffic_caption_left -= get_process_delta_time()
+	var sounds := vung_tau.traffic.sounds
+	if not riding and sounds != null and _traffic_caption_left <= 0.0 \
+			and sounds.nearest_m <= float(Content.sound("traffic").get("range_m", 8.0)):
+		subtitles.show_caption(Content.sound("traffic").get("caption", ""))
+		_traffic_caption_left = TRAFFIC_CAPTION_S
 
 
 ## Plan 0032, R8: the walkers of the showcase see my body, on foot or on the
@@ -1357,6 +1371,19 @@ func _apply_settings() -> void:
 	subtitles.apply_settings(float(GameState.settings.subtitle_size), float(GameState.settings.subtitle_box))
 	Quality.apply(GameState.settings.quality, environment, sun, get_viewport())
 	_apply_window_mode()
+	_apply_traffic()
+
+
+## Plan 0032, R11: the switch of the Settings app goes to the traffic. The
+## argument --traffic (on the web, the URL: traffic=off|some|town) comes
+## first: PT-85 measures with it.
+func _apply_traffic() -> void:
+	if vung_tau == null or vung_tau.traffic == null:
+		return
+	var level := GameState.arg_value("traffic")
+	if not Traffic.LEVELS.has(level):
+		level = Traffic.level_for(str(GameState.settings.get("traffic", "")), OS.has_feature("web"))
+	vung_tau.traffic.level = level
 
 
 ## The fullscreen setting of a desktop window (plan 0004, R1). Phones and the

@@ -149,6 +149,8 @@
 	},
 	"settings_fullscreen": "Fullscreen",
 	"settings_mouse": "Mouse speed: {value}",
+	"settings_traffic": "Traffic: {value}",
+	"traffic_levels": {"off": "Off", "some": "Some", "town": "As the town"},
 	"scooter_ride": {
 		"vi": "Lên xe",
 		"en": "Ride"

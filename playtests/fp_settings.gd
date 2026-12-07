@@ -22,7 +22,8 @@ func run(d: PlaytestDriver) -> void:
 
 
 ## The settings of plan 0004. Run 2 changes them.
-const NEW_SETTINGS := ["quality", "mouse_sensitivity", "fullscreen"]
+## Plan 0032, R11: the switch of the traffic.
+const NEW_SETTINGS := ["quality", "mouse_sensitivity", "fullscreen", "traffic"]
 
 
 func _expected_path(d: PlaytestDriver) -> String:
@@ -88,6 +89,7 @@ func _change_new(d: PlaytestDriver) -> void:
 	await d.open_app("settings")
 	var before: Dictionary = d.state().settings
 	await d.tap_phone_id("settings.quality")
+	await d.tap_phone_id("settings.traffic")
 	await _tap_slider(d, "settings.mouse_sensitivity", 0.8)
 	await d.tap_phone_id("settings.fullscreen")
 	await d.wait_frames(10)
@@ -96,7 +98,7 @@ func _change_new(d: PlaytestDriver) -> void:
 	await d.wait_frames(10)
 	d.expect(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED, "the fullscreen setting off makes a window again")
 	var after: Dictionary = d.state().settings
-	for key: String in ["quality", "mouse_sensitivity"]:
+	for key: String in ["quality", "mouse_sensitivity", "traffic"]:
 		d.expect(after[key] != before[key], "the setting %s changed: %s" % [key, after[key]])
 	var file := FileAccess.open(_expected_path(d), FileAccess.WRITE)
 	file.store_string(JSON.stringify(after))

@@ -3,6 +3,10 @@ extends RefCounted
 ## Short sounds made in code. The game has no recorded sound in plan 0001.
 
 const MIX_RATE := 22050
+## Plan 0032, R9: the horn (horn()).
+const HORN_BEEP_S := 0.15
+const HORN_GAP_S := 0.08
+const HORN_TONES := Vector2(420.0, 525.0)
 
 
 ## Makes a sound from tones. Each tone is [frequency, seconds, wave, volume, delay].
@@ -197,6 +201,26 @@ static func scooter_bump() -> AudioStreamWAV:
 	for i in count:
 		var t := float(i) / MIX_RATE
 		samples[i] = 0.9 * sin(TAU * 75.0 * t) * exp(-14.0 * t) + 0.4 * rng.randf_range(-1.0, 1.0) * exp(-60.0 * t)
+	return _sound(samples)
+
+
+## Plan 0032, D9, R9: the horn of a scooter, two short beeps ("bíp bíp"). A
+## horn of a scooter has two tones together; each beep is HORN_BEEP_S long,
+## with HORN_GAP_S between the two.
+static func horn() -> AudioStreamWAV:
+	var count := int((2.0 * HORN_BEEP_S + HORN_GAP_S) * MIX_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	for i in count:
+		var t := float(i) / MIX_RATE
+		var in_beep := fmod(t, HORN_BEEP_S + HORN_GAP_S)
+		if in_beep >= HORN_BEEP_S:
+			continue
+		# No click at the start and at the end of a beep.
+		var edge := minf(1.0, minf(in_beep, HORN_BEEP_S - in_beep) / 0.01)
+		var low := 1.0 if fmod(t * HORN_TONES.x, 1.0) < 0.5 else -1.0
+		var high := 1.0 if fmod(t * HORN_TONES.y, 1.0) < 0.5 else -1.0
+		samples[i] = (low + high) * 0.35 * edge
 	return _sound(samples)
 
 

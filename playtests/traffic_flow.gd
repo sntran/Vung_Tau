@@ -18,6 +18,8 @@ const SPOT := Vector2(280, -672)
 const ALONG := 40.0
 ## The junction of Lê Lợi and Ba Cu: the start of Ba Cu from this point.
 const JUNCTION := Vector2(23, -503)
+## R11: the time after each tap of the switch (s).
+const SWITCH_S := 5.0
 const WATCH_S := 60.0
 const SAMPLE_S := 0.25
 const BUSY_LEAST := 20
@@ -68,6 +70,8 @@ func run(d: PlaytestDriver) -> void:
 	await _along(d, w, at, along, right, width, night)
 	await _vehicle_at_5_m(d, w, night)
 	await _junction(d, w)
+	if not night:
+		await _switch(d, w)
 
 
 ## Counts each SAMPLE_S seconds for WATCH_S seconds of the clock. (A wait
@@ -289,3 +293,30 @@ static func _on_road(data: GeoData, x: float, z: float) -> bool:
 					if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= float(road.width) / 2.0 + 0.5:
 						return true
 	return false
+
+
+## R11: the switch "Traffic" of the Settings app: off (no vehicle), some (half
+## of the vehicles of the hour: Traffic.LEVELS), and as the town. For each
+## value: the vehicles after SWITCH_S s, and the vehicles of the hour within
+## Traffic.RADIUS of me (Traffic.demand(), with the switch).
+func _switch(d: PlaytestDriver, w: VungTau) -> void:
+	var before := w.traffic.vehicles().size()
+	var eye: Vector3 = d.main().player.eye_position()
+	var counts := {}
+	var hour := {}
+	await d.open_app("settings")
+	for level: String in ["off", "some", "town"]:
+		await d.tap_phone_id("settings.traffic")
+		await d.wait_frames(3)
+		d.expect(GameState.settings.traffic == level and w.traffic.level == level,
+				"the switch is %s: the setting %s, the traffic %s" % [level, GameState.settings.traffic, w.traffic.level])
+		await d.wait_seconds(SWITCH_S)
+		counts[level] = w.traffic.vehicles().size()
+		hour[level] = w.traffic.demand(eye)
+	await d.tap_phone_id("phone.home")
+	d.step("the switch: %d vehicles before; off %d (the vehicles of the hour %.1f), some %d (%.1f), town %d (%.1f); the most %d" % [
+			before, counts.off, hour.off, counts.some, hour.some, counts.town, hour.town, w.traffic.most()])
+	d.expect(int(counts.off) == 0 and float(hour.off) == 0.0, "with the switch off, no vehicle: %d" % counts.off)
+	d.expect(int(counts.some) > 0 and absf(float(hour.some) - float(hour.town) / 2.0) < 0.01 * float(hour.town),
+			"some has vehicles (%d), and half of the vehicles of the hour of the town: %.1f of %.1f" % [counts.some, hour.some, hour.town])
+	d.expect(int(counts.town) > 0, "as the town has vehicles: %d" % counts.town)

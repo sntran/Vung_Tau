@@ -21,6 +21,10 @@ const DEFAULT_SETTINGS := {
 	"quality": "",
 	"mouse_sensitivity": 1.0,
 	"fullscreen": false,
+	# Plan 0032, R11: the switch of the traffic (Traffic.LEVELS). An empty
+	# value means the first start: "some" on the web, "town" on a computer
+	# (Traffic.level_for()).
+	"traffic": "",
 }
 
 const MOUSE_SENSITIVITY_RANGE := Vector2(0.25, 2.0)
@@ -99,6 +103,8 @@ static func from_json(text: String) -> Dictionary:
 	settings.subtitle_box = clampf(settings.subtitle_box, 0.0, 1.0)
 	if not Quality.PRESETS.has(settings.quality):
 		settings.quality = DEFAULT_SETTINGS.quality
+	if not Traffic.LEVELS.has(settings.traffic):
+		settings.traffic = DEFAULT_SETTINGS.traffic
 	settings.mouse_sensitivity = clampf(settings.mouse_sensitivity, MOUSE_SENSITIVITY_RANGE.x,
 			MOUSE_SENSITIVITY_RANGE.y)
 	var met: Array[String] = []

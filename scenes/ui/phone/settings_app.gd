@@ -25,6 +25,9 @@ var _sound: CheckButton
 var _subtitles: TextButton
 var _center: TextButton
 var _quality: TextButton
+## Plan 0032, R11: the switch of the traffic (Traffic.LEVELS).
+var _traffic: TextButton
+var _traffic_level := "town"
 var _fullscreen: CheckButton
 var _mouse: HSlider
 var _mouse_label: Label
@@ -49,6 +52,9 @@ func _init() -> void:
 	_quality = PhoneUi.button("settings.quality", "")
 	_quality.pressed.connect(_next_preset)
 	_column.add_child(_quality)
+	_traffic = PhoneUi.button("settings.traffic", "")
+	_traffic.pressed.connect(_next_traffic)
+	_column.add_child(_traffic)
 	_fullscreen = _toggle("settings.fullscreen")
 	_sound = _toggle("settings.sound")
 	_subtitles = PhoneUi.button("settings.subtitles", "")
@@ -128,6 +134,7 @@ func refresh(state: Dictionary) -> void:
 	_fullscreen.button_pressed = bool(settings.fullscreen)
 	_mouse.value = float(settings.mouse_sensitivity)
 	_preset = Quality.valid(settings.quality)
+	_traffic_level = Traffic.level_for(str(settings.get("traffic", "")), OS.has_feature("web"))
 	_credits.set_texts(Content.ui_text("credits"))
 	_sound.button_pressed = bool(state.get("sound", true))
 	_sensitivity.value = float(settings.look_sensitivity)
@@ -155,11 +162,19 @@ func current() -> Dictionary:
 		"quality": _preset,
 		"mouse_sensitivity": snappedf(_mouse.value, 0.01),
 		"fullscreen": _fullscreen.button_pressed,
+		"traffic": _traffic_level,
 	}
 
 
 func _next_preset() -> void:
 	_preset = Quality.NAMES[(Quality.NAMES.find(_preset) + 1) % Quality.NAMES.size()]
+	_on_changed()
+
+
+## R11: off, some, as the town, off ...
+func _next_traffic() -> void:
+	var levels: Array = Traffic.LEVELS.keys()
+	_traffic_level = levels[(levels.find(_traffic_level) + 1) % levels.size()]
 	_on_changed()
 
 
@@ -178,6 +193,8 @@ func _update_labels() -> void:
 	_quality.set_texts(Content.format(Content.ui_text("settings_quality"),
 			{"value": Content.ui_dict("quality_presets").get(_preset, _preset)}))
 	_mouse_label.text = Content.format(Content.ui_text("settings_mouse"), {"value": "%.2f" % _mouse.value})
+	_traffic.set_texts(Content.format(Content.ui_text("settings_traffic"),
+			{"value": Content.ui_dict("traffic_levels").get(_traffic_level, _traffic_level)}))
 	_subtitles.set_texts(Content.format(Content.ui_text("settings_subtitles"),
 			{"value": Content.ui_dict("subtitle_languages").get(_language, _language)}))
 

@@ -4,11 +4,13 @@ extends RefCounted
 # start ba_cu): I ride with the joystick (real input) RIDE m along Ba Cu from
 # Lê Lợi, on the line of the right lane, at RIDE_KMH: no bump. Then I stop on
 # that line for STOP_S s: the vehicles go around me, at most WAIT_MOST wait
-# behind me at the end, and a horn sounds with its caption. Then I ride WRONG
+# behind me at the end, and a horn sounds at the vehicle (R9) with its
+# caption. Then I ride WRONG
 # m on the line of the other lane, against the stream (from the time when a
 # vehicle of that lane comes toward me): no bump, and the vehicles go around
 # me. Run 2: I cross Ba Cu on foot at a steady walk, from the time when a
-# vehicle comes toward the crossing: no vehicle touches me. In each frame the
+# vehicle comes toward the crossing: no vehicle touches me, the engines of the
+# vehicles near me sound (R9, D12), and their caption shows. In each frame the
 # run measures the gap between my body and the box of each vehicle
 # (Traffic.BODY_SIZE). It writes the frames of the ride (plan 0018, R9).
 # sizes: 1280x720
@@ -105,7 +107,13 @@ func _stop(d: PlaytestDriver, w: VungTau, player: Player, touch: Dictionary) -> 
 	var along := Vector3(forward.x, 0.0, forward.z).normalized()
 	var right := Vector3(-along.z, 0.0, along.x)
 	var horns: Array = []
-	var on_horn := func(at: Vector3) -> void: horns.append(at)
+	# R9: the horn plays at the vehicle (TrafficSounds.honk() comes first).
+	var horn_at: Array = []
+	var on_horn := func(at: Vector3) -> void:
+		horns.append(at)
+		var sounds := w.traffic.sounds
+		if sounds != null and sounds.horn.playing and sounds.horn.global_position.distance_to(at) < 1.0:
+			horn_at.append(at)
 	w.traffic.honked.connect(on_horn)
 	var captions := {}
 	var passed := {}
@@ -142,6 +150,7 @@ func _stop(d: PlaytestDriver, w: VungTau, player: Player, touch: Dictionary) -> 
 	d.expect(passed.size() >= 1, "the vehicles go around me when I stop in my lane: %d" % passed.size())
 	d.expect(waiting <= WAIT_MOST, "at most %d vehicles wait behind me at the end of the stop: %d" % [WAIT_MOST, waiting])
 	d.expect(not horns.is_empty(), "a vehicle sounds its horn when I stop in its lane (D9)")
+	d.expect(horn_at.size() == horns.size(), "R9: the horn plays at the vehicle: %d of %d" % [horn_at.size(), horns.size()])
 	d.expect(captions.has(str(Content.sound("horn").get("caption", ""))), "the caption of the horn shows: %s" % [captions.keys()])
 	d.expect(touch_stop.count == 0, "no vehicle touches me while I stop: the least gap %.2f m %s" % [touch_stop.least, touch_stop.where])
 	touch.least = minf(touch.least, touch_stop.least)
@@ -227,12 +236,29 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 		return
 	var touch := {"least": INF, "where": [], "count": 0}
 	var near := {}
+	# R9: the frames with a vehicle within TrafficSounds.RANGE of my ear, and
+	# of them the frames with no engine that plays; the captions.
+	var sound := {"frames": 0, "silent": 0, "engines": 0}
+	var captions := {}
 	var hook := func() -> void:
 		_touch(w, player, touch)
 		var me := player.global_position
+		var ear := player.eye_position()
+		var heard := false
 		for v: Dictionary in w.traffic.vehicles():
 			if Vector2(me.x, me.z).distance_to(Vector2(v.pos.x, v.pos.z)) < NEAR_M:
 				near[v.id] = true
+			heard = heard or ear.distance_to(v.pos) <= TrafficSounds.RANGE
+		if heard and w.traffic.sounds != null:
+			var playing := 0
+			for engine: AudioStreamPlayer3D in w.traffic.sounds.engines:
+				playing += 1 if engine.playing else 0
+			sound.frames += 1
+			sound.silent += 1 if playing == 0 else 0
+			sound.engines = maxi(int(sound.engines), playing)
+		var caption := d.subtitle()
+		if not caption.is_empty():
+			captions[" ".join(caption.lines)] = true
 	var tree := d.main().get_tree()
 	tree.process_frame.connect(hook)
 	var started := Time.get_ticks_msec()
@@ -245,6 +271,10 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 	d.expect(ok, "I cross Ba Cu on foot")
 	d.expect(near.size() >= 1, "I cross in the traffic: vehicles come within %.0f m of me: %d" % [NEAR_M, near.size()])
 	d.expect(touch.count == 0, "no vehicle touches me when I cross on foot: the least gap %.2f m %s" % [touch.least, touch.where])
+	d.step("R9: %d frames with a vehicle within %.0f m of my ear, %d of them with no engine that plays; at most %d engines at one time; the captions %s" % [
+			sound.frames, TrafficSounds.RANGE, sound.silent, sound.engines, captions.keys()])
+	d.expect(int(sound.frames) > 0 and int(sound.silent) == 0, "R9: the engines of the vehicles near me sound: %d of %d frames with no engine" % [sound.silent, sound.frames])
+	d.expect(captions.has(str(Content.sound("traffic").get("caption", ""))), "R9: the caption of the engines shows on foot: %s" % [captions.keys()])
 
 
 ## The route moved by "by" to its right (m).

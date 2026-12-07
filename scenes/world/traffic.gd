@@ -210,6 +210,8 @@ var routes: TrafficRoutes
 var table: Dictionary
 var sim: TownSim
 var view: TrafficView
+## R9, D12: the engines of the nearest vehicles and the horn (null: no sound).
+var sounds: TrafficSounds
 ## The minute of the day (GameState).
 var minute := 600.0
 ## R11: "off", "some", or "town".
@@ -263,10 +265,13 @@ var _step_player := Vector2.INF
 var _bodies: Array[AnimatableBody3D] = []
 var _body_count := 0
 var _list: Array = []
+## The vehicles that I can hear in this frame: [id, place, speed] each (R9).
+var _heard: Array = []
 
 
 ## The routes, the table of data/traffic.json, and the options: "seed",
-## "view" (false: no TrafficView, for a unit test), and "web".
+## "view" (false: no TrafficView, for a unit test), "sounds" (false: no
+## TrafficSounds), and "web".
 func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 	if r == null or r.edges.is_empty():
 		return false
@@ -285,7 +290,19 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 		view.name = "TrafficView"
 		add_child(view)
 		view.begin(TrafficView.VEHICLES, TrafficView.RIDERS, WEB_MOST if web else int(MOST.ultra))
+	if bool(options.get("sounds", true)):
+		sounds = TrafficSounds.new()
+		add_child(sounds)
+		honked.connect(sounds.honk)
 	return true
+
+
+## R11: the level of the switch of the Settings app ("" or a bad value: "some"
+## on the web, "town" on a computer).
+static func level_for(setting: String, on_web: bool) -> String:
+	if LEVELS.has(setting):
+		return setting
+	return "some" if on_web else "town"
 
 
 ## The most vehicles now.
@@ -345,6 +362,8 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 		# at once, and the vehicles do not all come from the edge of reach().
 		_eye = Vector3.INF
 		_show(eye)
+		if sounds:
+			sounds.silence()
 		return
 	var center := Vector2(eye.x, eye.z)
 	sim.packed_snapshot(_ids, _values)
@@ -368,6 +387,8 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	# and _show() does not show it.
 	c = _cost("spawn", c)
 	_show(eye, forward)
+	if sounds:
+		sounds.update(_heard, eye)
 	c = _cost("show", c)
 	# The steps see me where I am now.
 	_step_player = Vector2(_player.x, _player.z) if _player != Vector3.INF else Vector2.INF
@@ -870,6 +891,7 @@ func _update_player_boid() -> void:
 
 func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
 	_list.clear()
+	_heard.clear()
 	var near: Array = []
 	var now := sim.time
 	var look := Vector2(forward.x, forward.z)
@@ -899,6 +921,8 @@ func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
 		var y := lerpf(v.y_last, v.y_now, alpha)
 		var origin := Vector3(p.x, y, p.y)
 		var d := eye.distance_to(origin)
+		if d <= TrafficSounds.RANGE:
+			_heard.append([v.id, origin, v.vel.length()])
 		var to := Vector2(p.x - eye.x, p.y - eye.z)
 		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
 			v.render = origin
