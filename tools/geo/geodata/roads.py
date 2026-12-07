@@ -36,6 +36,7 @@ class Road:
     points: np.ndarray = None  # map (x, y) of the line, with more points than the nodes
     source: str = "osm"
     heights: list[float] = field(default_factory=list)
+    oneway_reverse: bool = False  # oneway=-1: the traffic goes against the order of the points
 
     @property
     def length(self) -> float:
@@ -152,7 +153,8 @@ def make_roads(ways, projection, table: dict) -> list[Road]:
             sidewalk=sidewalk_side(way.tags, kind, table), oneway=is_oneway(way.tags),
             lanes=int(lanes) if lanes.isdigit() else 0, bridge=way.tags.get("bridge", "no") != "no",
             tunnel=way.tags.get("tunnel", "no") != "no", refs=list(way.refs),
-            node_points=np.column_stack([x, y]), points=np.column_stack([x, y]), source=way.source))
+            node_points=np.column_stack([x, y]), points=np.column_stack([x, y]), source=way.source,
+            oneway_reverse=way.tags.get("oneway") == "-1"))
     return roads
 
 

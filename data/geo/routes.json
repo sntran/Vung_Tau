@@ -1,0 +1,25 @@
+{
+  "note": "Plan 0032, D6 and R4: the streets of the traffic and the chances of a turn. tools/geo/build.py makes data/geo/build/routes.json from this file (geodata/routes.py). The box of each group is in game x, z: x from, x to, z from, z to. The first group has the streets and the box of tools/city/lots.py (STREETS and AREA). The weights have the status Check (plan 0032, Q1).",
+  "status": "Check",
+  "groups": [
+    {
+      "about": "The streets of the old center with the houses of the data (tools/city/lots.py).",
+      "box": [-300.0, 1000.0, -1750.0, 260.0],
+      "streets": ["Lê Lợi", "Ba Cu", "Trần Hưng Đạo", "Thống Nhất", "Lê Lai", "Lê Quý Đôn", "Nguyễn Văn Trỗi",
+                  "Lý Thường Kiệt", "Lý Tự Trọng", "Đồ Chiểu", "Trưng Nhị", "Hoàng Diệu", "Phạm Ngũ Lão", "Nguyễn Du"]
+    },
+    {
+      "about": "Quang Trung, Hạ Long, and Trương Công Định at Bãi Trước.",
+      "box": [-700.0, 400.0, -700.0, 650.0],
+      "streets": ["Quang Trung", "Hạ Long", "Trương Công Định"]
+    }
+  ],
+  "kinds": {"primary": 4.0, "secondary": 3.0, "tertiary": 2.0, "unclassified": 1.0, "residential": 1.0,
+            "living_street": 0.5, "alley": 0.5},
+  "hem": 0.5,
+  "side_m": 80.0,
+  "connect_m": 200.0,
+  "straight_deg": 30.0,
+  "straight": 3.0,
+  "same_name": 2.0
+}

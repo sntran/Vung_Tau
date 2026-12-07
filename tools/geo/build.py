@@ -29,7 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
-from geodata import roadworks as roadworks_module, sea as sea_module, seafloor, trees as trees_module  # noqa: E402
+from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
+from geodata import trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -520,6 +521,13 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         for b in beach_records]}, None)
     paved = paved_paths(roads, parks)
     write_json(out / "roads.json", {"roads": [road_record(r, r.id in paved) for r in roads]}, None)
+    # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
+    routes_config = geo / "routes.json"
+    if routes_config.exists():
+        route_record = routes_module.make(load_json(routes_config), roads)
+        write_json(out / "routes.json", route_record, None)
+        log(f"routes: {len(route_record['edges'])} lanes, {len(route_record['nodes'])} nodes, "
+            f"{sum(n['exit'] for n in route_record['nodes'])} exits")
     # Plan 0009, phase 3: the houses of World on the streets of data/geo/streets.json.
     house_numbers = write_houses(out, raw, geo, projection, grid, on_water)
     if house_numbers is not None:
@@ -627,6 +635,8 @@ def road_record(road, paved: bool = False) -> dict:
         record["bridge"] = True
     if road.tunnel:
         record["tunnel"] = True
+    if road.oneway_reverse:
+        record["oneway_reverse"] = True
     if road.source != "osm":
         record["source"] = road.source
     return record
