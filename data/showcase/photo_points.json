@@ -351,6 +351,262 @@
 					"2026-02-17"
 				]
 			]
+		},
+		{
+			"id": "town_bus_le_hong_phong",
+			"for": [
+				"PT-68 bus_le_hong_phong"
+			],
+			"about": "Report 0009, D-0009-18: the bus view of plan 0010 on Lê Hồng Phong (10.3540, 107.0905), looking west (279.6 degrees) along the street: an open street photo for the view of PT-68. No image of 2017 to 2021 is there (2026-11-22), so all the years: a photo of another year shows the street, not its houses of 2019.",
+			"at": [
+				1794.9,
+				-1153.2
+			],
+			"radius_m": 80,
+			"look": [
+				280
+			],
+			"max": 12,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "tcd_000",
+			"for": [
+				"Plan 0009, phase 3",
+				"PT-79 street_houses"
+			],
+			"about": "Trương Công Định, 0 m from Quang Trung at Cảng vụ toward chợ Xóm Lưới: the fronts of the street on both sides, for the look of the tube houses of the first street (the lots of Q12 have the status Check, and their source is these photos).",
+			"at": [
+				83.1,
+				206.2
+			],
+			"radius_m": 30,
+			"look": [
+				123,
+				303
+			],
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "tcd_050",
+			"for": [
+				"Plan 0009, phase 3",
+				"PT-79 street_houses"
+			],
+			"about": "Trương Công Định, 50 m from Quang Trung at Cảng vụ toward chợ Xóm Lưới: the fronts of the street on both sides, for the look of the tube houses of the first street (the lots of Q12 have the status Check, and their source is these photos).",
+			"at": [
+				130.1,
+				215.2
+			],
+			"radius_m": 30,
+			"look": [
+				80,
+				260
+			],
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "tcd_100",
+			"for": [
+				"Plan 0009, phase 3",
+				"PT-79 street_houses"
+			],
+			"about": "Trương Công Định, 100 m from Quang Trung at Cảng vụ toward chợ Xóm Lưới: the fronts of the street on both sides, for the look of the tube houses of the first street (the lots of Q12 have the status Check, and their source is these photos).",
+			"at": [
+				177.6,
+				201.5
+			],
+			"radius_m": 30,
+			"look": [
+				61,
+				241
+			],
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "tcd_150",
+			"for": [
+				"Plan 0009, phase 3",
+				"PT-79 street_houses"
+			],
+			"about": "Trương Công Định, 150 m from Quang Trung at Cảng vụ toward chợ Xóm Lưới: the fronts of the street on both sides, for the look of the tube houses of the first street (the lots of Q12 have the status Check, and their source is these photos).",
+			"at": [
+				221.4,
+				177.3
+			],
+			"radius_m": 30,
+			"look": [
+				61,
+				241
+			],
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "tcd_200",
+			"for": [
+				"Plan 0009, phase 3",
+				"PT-79 street_houses"
+			],
+			"about": "Trương Công Định, 200 m from Quang Trung at Cảng vụ toward chợ Xóm Lưới: the fronts of the street on both sides, for the look of the tube houses of the first street (the lots of Q12 have the status Check, and their source is these photos).",
+			"at": [
+				264.4,
+				151.8
+			],
+			"radius_m": 30,
+			"look": [
+				59,
+				239
+			],
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_ba_cu_le_lai",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"ba_cu_le_lai\" of data/world/parked_rows.json on Ba Cu: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				353.2,
+				-714.7
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_ba_cu_cho_phuong_1",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"ba_cu_cho_phuong_1\" of data/world/parked_rows.json on Ba Cu: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				246.4,
+				-650.3
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_tran_hung_dao_cho",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"tran_hung_dao_cho\" of data/world/parked_rows.json on Trần Hưng Đạo: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				115.3,
+				-650.6
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_le_lai",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"le_lai\" of data/world/parked_rows.json on Lê Lai: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				441.2,
+				-720.6
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_ly_thuong_kiet",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"ly_thuong_kiet\" of data/world/parked_rows.json on Lý Thường Kiệt: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				420.6,
+				-255.4
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_truong_cong_dinh_nga_nam",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"truong_cong_dinh_nga_nam\" of data/world/parked_rows.json on Trương Công Định: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				1214.1,
+				-1307.5
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
+		},
+		{
+			"id": "park_thuy_van_bai_sau",
+			"for": [
+				"Plan 0009, R13"
+			],
+			"about": "Plan 0009, R13: the row of parked motorbikes \"thuy_van_bai_sau\" of data/world/parked_rows.json on Thùy Vân: the fronts of the street and the motorbikes on the sidewalk, for the look of the street around the row.",
+			"at": [
+				2317.0,
+				17.2
+			],
+			"radius_m": 60,
+			"look": "any",
+			"max": 8,
+			"years": [
+				2014,
+				2026
+			]
 		}
 	],
 	"rule1_years": {

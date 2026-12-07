@@ -2,10 +2,18 @@ class_name ParkedRows
 extends Node3D
 ## The rows of parked scooters of the Vũng Tàu world (plan 0023, R9a, R8):
 ## data/world/parked_rows.json. Each row is a WorldRow: the near and the mid
-## level of the scooter of World, then its impostor, by the ranges of the
-## quality preset.
+## level of each model (Parked.MODELS), then its impostor, by the ranges of
+## the quality preset.
 
 const PATH := "res://data/world/parked_rows.json"
+## The part of the street houses with motorbikes in front (add_houses()).
+const HOUSE_SHARE := 0.6
+## Report 0009, D-0009-30: the ranges of a row on Low (the end of the near, the
+## mid, and the far level, m). The motorbikes of the streets of the old center
+## made about 100 000 triangles of a frame of the ride on Ba Cu with the ranges
+## of World (15, 40, 150): a motorbike has about 24 000 triangles at the near
+## level and 7 500 at the mid level.
+const LOW_RANGES := Vector3(6.0, 25.0, 150.0)
 
 ## The rows by id: {"node": WorldRow, "from", "to", "points": the ground point of each scooter}.
 var rows: Dictionary = {}
@@ -21,6 +29,17 @@ func setup(world: VungTau, path := PATH) -> bool:
 	return true
 
 
+## A row of parked motorbikes (not in a tree yet): the mid level of each
+## model in a few surfaces (WorldRow.merge_mid), and the ranges of LOW_RANGES
+## on Low (report 0009, D-0009-30).
+static func new_row(row_name: String) -> WorldRow:
+	var row := WorldRow.new()
+	row.name = row_name
+	row.merge_mid = true
+	row.custom_ranges = {"low": LOW_RANGES}
+	return row
+
+
 func _add_row(world: VungTau, entry: Dictionary) -> void:
 	var road := {}
 	if entry.has("at"):
@@ -31,8 +50,7 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 		push_error("ParkedRows: the row \"%s\" has no road \"%s\" near \"%s\"." % [entry.id, entry.road, entry.get("near", entry.get("at"))])
 		return
 	var line: Array[Vector3] = road.line
-	var row := WorldRow.new()
-	row.name = "Parked_" + str(entry.id)
+	var row := new_row("Parked_" + str(entry.id))
 	add_child(row)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(entry.get("seed", 1))
@@ -65,11 +83,41 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 			var forward := along if side > 0.0 else -along
 			var xform := Parked.transform(wall, forward, -right, angle)
 			xform.origin.y = world.ground_height(xform.origin.x, xform.origin.z)
-			row.add(Parked.MODEL, xform, Parked.pick_color(rng), Parked.pose(rng))
+			var model_id := Parked.pick_model(rng)
+			row.add(model_id, xform, Parked.pick_color(rng, model_id), Parked.pose(rng, model_id))
 			points.append(xform.origin)
 			placed += 1
 	row.build()
 	rows[entry.id] = {"node": row, "from": float(entry.get("from", 0)), "to": float(entry.get("to", 24)), "points": points}
+
+
+## Plan 0009, R13: the motorbikes in front of the street houses (StreetHouses):
+## HOUSE_SHARE of the houses has one or two, by the id of the lot, at the front
+## of the house, on the side of the street.
+func add_houses(world: VungTau, street_houses: StreetHouses) -> void:
+	var row := new_row("Parked_houses")
+	add_child(row)
+	var points: Array[Vector3] = []
+	for house: Dictionary in street_houses.houses:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(house.id) + "motorbikes")
+		if rng.randf() >= HOUSE_SHARE:
+			continue
+		var front := Vector3(float(house.front[0]), 0.0, float(house.front[1]))
+		var out := (front - Vector3(float(house.x), 0.0, float(house.z))).normalized()
+		var along := out.cross(Vector3.UP).normalized()
+		var count := 2 if rng.randf() < 0.4 and float(house.width) >= 3.6 else 1
+		for i in count:
+			var offset := 0.0 if count == 1 else (i - 0.5) * 1.1
+			var wall := front + along * (offset - 0.35)
+			wall.y = world.ground_height(wall.x, wall.z)
+			var xform := Parked.transform(wall, along, out, Parked.pick_angle(rng))
+			xform.origin.y = world.ground_height(xform.origin.x, xform.origin.z)
+			var model_id := Parked.pick_model(rng)
+			row.add(model_id, xform, Parked.pick_color(rng, model_id), Parked.pose(rng, model_id))
+			points.append(xform.origin)
+	row.build()
+	rows["houses"] = {"node": row, "from": 0.0, "to": 24.0, "points": points}
 
 
 ## The length of a parked scooter along the curb, for an angle.

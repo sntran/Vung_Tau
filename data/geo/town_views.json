@@ -1,0 +1,224 @@
+{
+	"note": "Plan 0009, PT-68 town_views and PT-69 town_budget: the four views of the town (R6). The eye is a point in degrees (lat, lon) at eye_height over the ground; heading in degrees from the north to the east; pitch in degrees up; fov the vertical field of view of the game for the frame of the photo. A view with a photo has the place and the direction of that photo (the camera place of the file, else the place that the photo shows). tools/town/sheets.py puts each view next to its photo.",
+	"views": [
+		{
+			"id": "nui_nho_top",
+			"name": "The top of Núi Nhỏ, at the lighthouse",
+			"eye": [
+				10.3346,
+				107.0775
+			],
+			"eye_height": 16.0,
+			"heading": 53.1,
+			"pitch": -12.9,
+			"fov": 53.1,
+			"min_boxes": 200,
+			"eye_note": "The gallery of the lighthouse (the photo is from it; the ground at its foot has trees round it).",
+			"photos": [
+				{
+					"url": "https://commons.wikimedia.org/wiki/File:View_of_Vung_Tau_from_Vung_Tau_lighthouse_(August_3,_2018)_(43913500872).jpg",
+					"image": "https://commons.wikimedia.org/wiki/File:View_of_Vung_Tau_from_Vung_Tau_lighthouse_(August_3,_2018)_(43913500872).jpg",
+					"date": "2018-08-03",
+					"license": "CC BY-SA 2.0",
+					"author": "Damian Vo",
+					"open": true,
+					"file": "town_nui_nho_top_2018.jpg",
+					"shows": "The town from the gallery of the lighthouse on Núi Nhỏ, looking north-east: roofs below, Bàu Sen lake, the twin towers, the coast of Bãi Sau, and the hills of Long Hải far away.",
+					"title": "View of Vung Tau from Vung Tau lighthouse (August 3, 2018) (43913500872).jpg",
+					"place": "the lighthouse (the geotag of the file is in the town, 1 km north: not used)",
+					"direction": "north-east, 53 degrees (the near twin towers and Bàu Sen)"
+				}
+			],
+			"edge": true,
+			"compare": {
+				"game": [
+					0.05,
+					0.33,
+					0.95,
+					0.62
+				],
+				"photo": [
+					0.22,
+					0.3,
+					0.98,
+					0.55
+				],
+				"max_value_gap": 0.08,
+				"max_white_gap": 0.1,
+				"how": "Report 0009, D-0009-15: the town between the trees of the hill and the sea, in the frame and in the photo. The limits are builder values: the mean value within 0.08 of the photo, and at most 10 points more of near white pixels."
+			},
+			"lakes": [
+				"Hồ Bàu Sen"
+			],
+			"how": "Report 0009, D-0009-18: from the photo (4:3; a phone of 26 mm in 35 mm: 67.3 by 53.1 degrees). The near twin towers (85 m and 87 m of the 2.5D data, about 1 km away, bearings 68.7 and 71.7 degrees) are at x 0.73 of the photo: the heading is 53.1 degrees. With it, Bàu Sen (bearing 47 degrees) is 6 degrees left of the middle, as in the photo. The pair of 90 m and 91 m 2.4 km away (bearing 33 degrees) is the small pair far left in the photo. The horizon is at y 0.27: the pitch is -12.9 degrees.",
+			"towers": {
+				"photo": [
+					[
+						0.705,
+						0.37,
+						0.725,
+						0.44
+					],
+					[
+						0.755,
+						0.37,
+						0.775,
+						0.44
+					],
+					[
+						0.59,
+						0.34,
+						0.615,
+						0.38
+					],
+					[
+						0.555,
+						0.3,
+						0.57,
+						0.345
+					],
+					[
+						0.89,
+						0.36,
+						0.905,
+						0.39
+					],
+					[
+						0.62,
+						0.32,
+						0.635,
+						0.35
+					]
+				],
+				"within_m": 3000,
+				"max_saturation_gap": 0.08,
+				"max_value_gap": 0.15,
+				"how": "Report 0009, D-0009-24: the lit fronts of six towers of the photo (the twin towers, and four towers left and right of them; the boxes are fractions of the photo), against the buildings of 25 m or more in the frame nearer than 3 km. The limits are builder values."
+			},
+			"hills": [
+				{
+					"name": "the hills of Long Hải",
+					"lat": 10.4106,
+					"lon": 107.2589,
+					"how": "Report 0009, Q14: the right of the photo has the hills of Long Hải on the horizon; the top of 326 m of the Copernicus DEM (data/geo/raw/mainland.tif), at a bearing of about 67 degrees from the lighthouse."
+				}
+			]
+		},
+		{
+			"id": "nui_lon_top",
+			"name": "The cable car of Núi Lớn, over Bạch Dinh",
+			"eye_height": 30.0,
+			"fov": 44.4,
+			"min_boxes": 50,
+			"eye_note": "Report 0009, D-0009-18: the photo is from the cable car over Bạch Dinh, so the eye is on the line of the cable car of OpenStreetMap (way 236681315), 241 m west of Bạch Dinh, at 66.2 m over the mean sea level.",
+			"photos": [
+				{
+					"url": "https://commons.wikimedia.org/wiki/File:Nh%C3%ACn_to%C3%A0n_c%E1%BA%A3nh_TP.V%C5%A8NG_T%C3%80U_t%E1%BB%AB_C%C3%A1p_treo_V%C5%A9ng_T%C3%A0u.jpg",
+					"image": "https://commons.wikimedia.org/wiki/File:Nh%C3%ACn_to%C3%A0n_c%E1%BA%A3nh_TP.V%C5%A8NG_T%C3%80U_t%E1%BB%AB_C%C3%A1p_treo_V%C5%A9ng_T%C3%A0u.jpg",
+					"date": "2023-08-25",
+					"license": "CC BY-SA 4.0",
+					"author": "Luci nguyễn",
+					"open": true,
+					"file": "town_nui_lon_2023.jpg",
+					"shows": "From the cable car on the south-west side of Núi Lớn, looking south-east: Bạch Dinh below, Trần Phú road, the bay of Bãi Trước with boats, and Núi Nhỏ at the end of the bay.",
+					"title": "Nhìn toàn cảnh TP.VŨNG TÀU từ Cáp treo Vũng Tàu.jpg",
+					"place": "the cable car on the south-west flank of Núi Lớn, over Bạch Dinh (no coordinates in the file)",
+					"direction": "south-east, 140 to 150 degrees"
+				}
+			],
+			"photos_other": [
+				{
+					"title": "Phường 6, Vũng Tàu, Ba Ria - Vung Tau, Vietnam - panoramio.jpg",
+					"page": "https://commons.wikimedia.org/wiki/File:Ph%C6%B0%E1%BB%9Dng_6,_V%C5%A9ng_T%C3%A0u,_Ba_Ria_-_Vung_Tau,_Vietnam_-_panoramio.jpg",
+					"license": "CC BY 3.0",
+					"author": "Trần Minh Quang",
+					"date": "2011-09-03",
+					"direction": "east"
+				}
+			],
+			"eye": [
+				10.352417,
+				107.067239
+			],
+			"eye_y": 66.2,
+			"heading": 153.6,
+			"pitch": -6.5,
+			"how": "From the photo (16:9; a phone: 71.9 by 44.4 degrees): Bạch Dinh is at x 0.33, y 0.57, the lighthouse on Núi Nhỏ at x 0.46, and the horizon at y 0.36. On the line of the cable car, the point where the lighthouse is 10.5 degrees right of Bạch Dinh is the eye; the heading puts the lighthouse at x 0.46 (153.6 degrees), the horizon gives the pitch (-6.5 degrees), and Bạch Dinh 9.8 degrees under the horizon gives the height (its roof about 8 m over its base)."
+		},
+		{
+			"id": "hai_dang_road",
+			"name": "The Hải Đăng road",
+			"eye": [
+				10.336993,
+				107.074204
+			],
+			"eye_height": 3.0,
+			"heading": 33.0,
+			"pitch": 6.6,
+			"fov": 53.1,
+			"min_boxes": 200,
+			"eye_note": "The point of the Hải Đăng road nearest to the geotag of the photo (12 m from it: the geotag is on a lot beside the road, where a building stands), 1 m over the highest tree of the canopy map within 8 m (as PT-33): the photo is from the railing, over the tree tops of the slope below the road.",
+			"photos": [
+				{
+					"url": "https://www.flickr.com/photos/han_chu/15594420532/",
+					"image": "https://live.staticflickr.com/3947/15594420532_58d40cd848_o.jpg",
+					"date": "2014-06-01",
+					"license": "CC BY 2.0",
+					"author": "Han Minh Chu",
+					"open": true,
+					"file": "town_hai_dang_road_2014.jpg",
+					"shows": "The whole town from the Hải Đăng road over the trees, looking north to north-north-east: far hills on the left and the water of Bãi Sau on the far right.",
+					"title": "Hometown (Flickr 15594420532)",
+					"place": "the geotag of the file, on the lower Hải Đăng road",
+					"direction": "north to north-north-east"
+				}
+			],
+			"over_trees": true,
+			"how": "Report 0009, D-0009-18: from the photo (Nokia Lumia 1020 in the file, 4:3 at 26 mm in 35 mm: 67.3 by 53.1 degrees). The pair of towers at x 0.645 is the pair of 90 m and 91 m (bearing 44 degrees): the heading is 33 degrees, so Núi Lớn (341 degrees) is out of the frame and the water of Bãi Sau is on the right, as in the photo. The horizon is at y 0.615: the pitch is +6.6 degrees.",
+			"hills": [
+				{
+					"name": "Núi Dinh",
+					"lat": 10.5572,
+					"lon": 107.1331,
+					"how": "Report 0009, Q14: the left of the photo has Núi Dinh on the horizon; the top of 515 m of the Copernicus DEM (data/geo/raw/mainland.tif), at a bearing of about 14 degrees from the road."
+				}
+			]
+		},
+		{
+			"id": "bus_le_hong_phong",
+			"name": "The bus view of plan 0010: Lê Hồng Phong near Ngã Năm, toward Núi Lớn",
+			"eye": [
+				10.3540843,
+				107.0904931
+			],
+			"eye_height": 2.6,
+			"heading": 252.2,
+			"pitch": 0.0,
+			"fov": 50.0,
+			"min_boxes": 6,
+			"photo": null,
+			"min_boxes_note": "Report 0009, D-0009-18: a view from a street shows the houses of the street: the boxes behind them do not show (17 at 12:00).",
+			"eye_note": "Report 0009, D-0009-18: the street photo of Mapillary: its direction (252.2 degrees, computed), and its place (10.3541546, 107.090463, computed) moved 8.6 m to the line of the street there (Bình Giã of OpenStreetMap; the computed place of an image can be some meters off); at 2.6 m over the street, a window of the bus of plan 0010 (the photo is from a car). The index has no field of view: the view keeps 50 degrees.",
+			"photos": [
+				{
+					"url": "https://www.mapillary.com/app/?pKey=1021584743138012",
+					"mapillary": "1021584743138012",
+					"date": "2025-01-31",
+					"license": "CC BY-SA 4.0",
+					"author": "sg_front_1, Mapillary",
+					"open": true,
+					"file": "town_bus_le_hong_phong_2025.jpg",
+					"title": "Lê Hồng Phong, Mapillary 1021584743138012",
+					"shows": "Lê Hồng Phong to the west-south-west: the street with its trees, the shops, and the houses of three to five storeys. From 2025, not 2019: the street, not its houses of 2019. The copy is the tile of the contact sheet docs/reference/mapillary/sheet_town_bus_le_hong_phong_1.jpg (tools/geo/privacy.py blurred it).",
+					"place": "10.3541546, 107.090463 (the computed place of Mapillary)",
+					"direction": "252 degrees"
+				}
+			],
+			"near_boxes": {
+				"within_m": 40,
+				"min": 2,
+				"how": "Report 0009, D-0009-22: the photo has a row of shops at the sidewalk on each side of the street. The boxes of the raster (the groups of the 2.5D raster of 2019 with no outline at a street) stand there now, so at least 2 boxes nearer than 40 m show. They hide the far boxes: in all 7 show, not the 11 over the open ground of audit 4 (min_boxes was 10, a builder value)."
+			}
+		}
+	]
+}

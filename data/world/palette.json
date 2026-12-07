@@ -1,5 +1,5 @@
 {
-	"note": "The colors of the houses (plan 0004, R10a to R10c, and the report 0004, D-0004-09). \"walls\" are the muted wall colors measured from aerial photos of Vũng Tàu: about 70 % of the walls. \"bold_walls\" are the strong colors of the other walls: mint, teal, pastel yellow, salmon, sky blue, and two-color fronts. A bold wall is at most 1 house in 3 in a hẻm of homes, and at most 1 in 2 on a street near the beach. Two neighbor houses do not have the same color. The colors with the source \"builder\" are first values that the owner checks.",
+	"note": "The colors of the houses (plan 0004, R10a to R10c, and the report 0004, D-0004-09). \"walls\" are the muted wall colors measured from aerial photos of Vũng Tàu: about 70 % of the walls. \"bold_walls\" are the strong colors of the other walls: mint, teal, pastel yellow, salmon, sky blue, and two-color fronts. A bold wall is at most 1 house in 3 in a hẻm of homes, at most 1 in 2 on a street near the beach, and at most about 1 in 7 on the shop streets of the old center (bold_max_street: the photos of the town of 2025 show mostly white, cream, and grey fronts). Two neighbor houses do not have the same color. The colors with the source \"builder\" are first values that the owner checks.",
 	"walls": [
 		{
 			"color": "#D4D5D6",
@@ -69,6 +69,7 @@
 	"bold_share": 0.3,
 	"bold_max_homes": 0.3333,
 	"bold_max_beach": 0.5,
+	"bold_max_street": 0.15,
 	"bold_walls": [
 		{
 			"color": "#CE9E74",
@@ -317,6 +318,66 @@
 				"name": "cream",
 				"source": "builder"
 			}
+		]
+	},
+	"motorbikes": {
+		"note": "The paint colors of the old motorbikes with gears (cub_50 and dream_100, tools/bikes/build.py): dark green, dark red, black, dark blue, and red. The weights are the share of each color. The source \"builder\" means a first value that I check.",
+		"status": "check",
+		"colors": [
+			{
+				"color": "#2E4A3A",
+				"weight": 0.25,
+				"name": "dark green",
+				"source": "builder"
+			},
+			{
+				"color": "#4A1A20",
+				"weight": 0.25,
+				"name": "dark red",
+				"source": "builder"
+			},
+			{
+				"color": "#1E1F22",
+				"weight": 0.2,
+				"name": "black",
+				"source": "builder"
+			},
+			{
+				"color": "#24345A",
+				"weight": 0.15,
+				"name": "dark blue",
+				"source": "builder"
+			},
+			{
+				"color": "#9E2427",
+				"weight": 0.15,
+				"name": "red",
+				"source": "builder"
+			}
+		]
+	},
+	"far_fronts": {
+		"note": "Report 0009, D-0009-15: the color of a wall of the far boxes of the town (tools/geo/geodata/town.py) is the mean of its front from far: the paint, with the dark of its openings. A storey over the ground floor has the share upper_openings of dark: the window of the house kit of plan 0004 (tube_house.gd: 0.5 times the width of the house, from 0.9 m to 2.4 m, in a storey of 3.2 m) is 23 %, and the shade of the balconies about 5 %. The ground floor (one storey of storey_m) has the share ground_openings: the open front of a shop is 2.6 m high across the front (81 % of the storey), and about half of the ground floors of the town are shops. dark is the glass and the room behind it, and the inside of an open shop, seen from far (builder, check). foot_shade: a wall of a far box from the street has this share of the light at its foot and the full light at its top: the shade of the street, which the far boxes do not cast (a far level has no shadow). The value is the shade of the far roofs of the ground shader of plan 0005 (terrain.gdshader, 0.46), set against the photos of report 0005, D-0005-09 (PT-33).",
+		"dark": "#2E2B28",
+		"upper_openings": 0.28,
+		"ground_openings": 0.4,
+		"storey_m": 3.2,
+		"source": "builder, from the house kit of plan 0004; check against the photos of PT-68",
+		"foot_shade": 0.46
+	},
+	"far_roofs": {
+		"note": "Report 0009, D-0009-15: the roof colors of the palette are measured from aerial photos, so they have the light of the sun in them already, and the game lights them again: a far box multiplies its roof color by light (the sRGB values). The value comes from the photo of the view nui_nho_top of PT-68: the town there has the mean value 0.61. With 1.0, the town of the game was 0.75 and 35 % near white; with 0.6 (the upper factor of the far roofs of the ground shader, terrain.gdshader), 0.67 and 18 %; with 0.42, about the value of the photo. PT-33 also found the land of the views from the hills too bright with 0.6 (report 0009, audit 4).",
+		"light": 0.42,
+		"source": "builder, from the photo of the view nui_nho_top of PT-68"
+	},
+	"towers": {
+		"note": "Report 0009, D-0009-24: the colors of the buildings of 25 m or more (town.TALL_M). The towers in the photos are white, cream, grey, or glass, not the bold colors of the tube houses. Each color is the median of a lit face in a photo from far, so it has the windows in it: a tower takes it as its far color, with no dark of the openings (far_fronts).",
+		"colors": [
+			{"name": "white", "color": "#D8D9D6", "weight": 0.3, "source": "town_nui_nho_top_2018.jpg (a tower left of the twin towers); town_nui_lon_2023.jpg (two towers north of Bãi Trước: #D5D4D9, #D6D7D7)"},
+			{"name": "cream", "color": "#EBE4DD", "weight": 0.3, "source": "town_nui_nho_top_2018.jpg (the twin towers: #EBE4DD, #E8E2DD)"},
+			{"name": "grey", "color": "#B1AFAB", "weight": 0.2, "source": "town_nui_nho_top_2018.jpg (a tower at the middle: #B1AFAB, #A9A7A5)"},
+			{"name": "grey_blue", "color": "#ADBACA", "weight": 0.1, "source": "town_nui_lon_2023.jpg (a tower north of Bãi Trước)"},
+			{"name": "glass", "color": "#6B838D", "weight": 0.1, "source": "sen_bien_2024.jpg (the glass of the tower of Cao ốc Sen Biển)"}
 		]
 	}
 }

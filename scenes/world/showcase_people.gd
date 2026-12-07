@@ -19,6 +19,9 @@ const STEP_ASIDE := 0.8
 ## A walker does not move nearer than this to the player (m, foot to foot): the
 ## two bodies and a margin.
 const KEEP_GAP := 0.6
+## The longest move of a walker in one step (m): less than KEEP_GAP, so that no
+## step goes past the player (report 0031, D-0031-06).
+const STEP_M := 0.2
 
 ## Each walker: {"model", "body", "line" (PackedVector3Array), "length", "at" (m along the line),
 ## "speed", "sign", "side" (m to the right of the middle of the way), "now" (the side now),
@@ -72,11 +75,19 @@ var _world: VungTau
 var _showcase: Showcase
 var _hours: Array = []
 var _shown := -1.0
+## D18: the time of a step of the setup (µs; -1: no steps), and its end.
+var _step_us := -1
+var _step_end := 0
 
 
-func setup(world: VungTau, showcase: Showcase, path := PATH) -> bool:
+func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
 	_world = world
 	_showcase = showcase
+	# Plan 0031, D18: with step_ms, the setup makes the people in steps of that
+	# time, one frame each (the web, when the pack of the people comes late);
+	# with no step it makes them all at once (a coroutine that does not wait).
+	_step_us = int(step_ms * 1000.0)
+	_step_end = Time.get_ticks_usec() + _step_us
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
 		push_error("ShowcasePeople: cannot read %s." % path)
@@ -84,10 +95,41 @@ func setup(world: VungTau, showcase: Showcase, path := PATH) -> bool:
 	_hours = parsed.get("hours", [])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(parsed.get("seed", 1))
-	_add_walkers(world, showcase, parsed.get("walkers", {}), rng)
-	_add_sitters(world, showcase, parsed.get("sitters", {}), rng)
-	_add_swimmers(parsed.get("swimmers", {}), rng)
+	await _add_walkers(world, showcase, parsed.get("walkers", {}), rng)
+	await _add_sitters(world, showcase, parsed.get("sitters", {}), rng)
+	await _add_swimmers(parsed.get("swimmers", {}), rng)
+	_step_us = -1
 	return true
+
+
+## D18: the end of a step of the setup: the next frame, when the step took its time.
+func _pause() -> void:
+	if _step_us <= 0 or Time.get_ticks_usec() < _step_end or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	_step_end = Time.get_ticks_usec() + _step_us
+
+
+## Plan 0031, D18: the scenes of the people of the file, as [id, level]: each
+## level with a file of each model of the walkers, the sitters, and the
+## swimmers, and the swim ring.
+static func scenes_of(path := PATH) -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var out: Array = []
+	if not parsed is Dictionary:
+		return out
+	var ids: Array[String] = []
+	for group: String in ["walkers", "sitters", "swimmers"]:
+		var cfg: Dictionary = parsed.get(group, {})
+		for id: Variant in cfg.get("models", []):
+			if not ids.has(str(id)):
+				ids.append(str(id))
+		if cfg.has("ring_model") and not ids.has(str(cfg.ring_model)):
+			ids.append(str(cfg.ring_model))
+	for id in ids:
+		for level: String in WorldModel.levels_of(id):
+			out.append([id, level])
+	return out
 
 
 ## The part of the people that is there at the clock time (0 to 1).
@@ -110,6 +152,14 @@ func shown_count() -> int:
 	for s: Dictionary in sitters:
 		n += 1 if (s.model as Node3D).visible else 0
 	return n
+
+
+## D18: the people of the hour again after a setup in steps (an update during
+## the steps showed only the people that were there then).
+func redo_time(minutes: int) -> void:
+	_shown = -1.0
+	_swim_shown = -1.0
+	update_time(minutes)
 
 
 func update_time(minutes: int) -> void:
@@ -168,6 +218,7 @@ func _add_swimmers(cfg: Dictionary, rng: RandomNumberGenerator) -> void:
 		var side := Vector3.ZERO if depth == child else Vector3(RING_SIDE * (1.0 if rng.randf() < 0.5 else -1.0), 0.0, 0.0)
 		swimmers.append({"model": model, "ring": ring, "side": side, "base": _along(line, total * (i + rng.randf()) / int(cfg.count)),
 				"depth": rng.randf_range(float(depth[0]), float(depth[1])), "turn": rng.randf_range(-70.0, 70.0)})
+		await _pause()
 	# The first swimmers of the list are in the sea when only some are there: a
 	# mixed order, so that they are not all at one end of the line.
 	for i in range(swimmers.size() - 1, 0, -1):
@@ -292,52 +343,62 @@ func _show(people: Array[Dictionary], share: float) -> void:
 
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
+	var player := camera.global_position if camera else Vector3.INF
 	for w: Dictionary in walkers:
 		var model: WorldModel = w.model
 		if not model.visible or bool(w.get("held", false)):
 			continue
-		# The player in front of the walker: the walker stops and steps aside,
-		# away from the player, in the width of its way.
-		var stop := false
-		var aside := float(w.side)
-		var player := Vector3.INF
-		if camera:
-			player = camera.global_position
-			var to_player := player - model.global_position
-			to_player.y = 0.0
-			var forward := model.global_transform.basis.z
-			forward.y = 0.0
-			forward = forward.normalized()
-			var ahead := to_player.dot(forward)
-			var right := forward.cross(Vector3.UP)
-			stop = ahead > 0.0 and ahead < STOP_GAP and absf(to_player.dot(right)) < LANE
-			if stop:
-				aside = -float(w.room) if to_player.dot(right) > 0.0 else float(w.room)
-		var before := {"at": w.at, "now": w.now, "sign": w.sign}
-		if stop:
-			w.now = move_toward(float(w.now), aside, STEP_ASIDE * delta)
-		else:
-			w.now = move_toward(float(w.now), float(w.side), STEP_ASIDE * 0.5 * delta)
-			var at := float(w.at) + float(w.speed) * float(w.sign) * delta
-			if at < 0.0 or at > float(w.length):
-				w.sign = -float(w.sign)
-				at = clampf(at, 0.0, float(w.length))
-			w.at = at
-		var place := _walker_transform(w)
-		# Never into the player: the walker waits where it is.
-		var near := player != Vector3.INF and Vector2(place.origin.x - player.x, place.origin.z - player.z).length() < KEEP_GAP \
-				and Vector2(place.origin.x - player.x, place.origin.z - player.z).length() \
-				< Vector2(model.global_position.x - player.x, model.global_position.z - player.z).length()
-		if near:
-			w.at = before.at
-			w.now = before.now
-			w.sign = before.sign
-		else:
-			model.transform = place
-		var waits := stop or near
+		# Report 0031, D-0031-06: in a long frame of game time a walker moves in
+		# steps of at most STEP_M, and each step checks the gap to the player.
+		var steps := maxi(1, ceili(maxf(float(w.speed), STEP_ASIDE) * delta / STEP_M))
+		var waits := false
+		for i in steps:
+			waits = _step_walker(w, delta / steps, player)
 		if waits != bool(w.stopped):
 			w.stopped = waits
 			model.set_animation_active(not waits)
+
+
+## One step of a walker. Returns true when the walker waits for the player.
+func _step_walker(w: Dictionary, delta: float, player: Vector3) -> bool:
+	var model: WorldModel = w.model
+	# The player in front of the walker: the walker stops and steps aside,
+	# away from the player, in the width of its way.
+	var stop := false
+	var aside := float(w.side)
+	if player != Vector3.INF:
+		var to_player := player - model.global_position
+		to_player.y = 0.0
+		var forward := model.global_transform.basis.z
+		forward.y = 0.0
+		forward = forward.normalized()
+		var ahead := to_player.dot(forward)
+		var right := forward.cross(Vector3.UP)
+		stop = ahead > 0.0 and ahead < STOP_GAP and absf(to_player.dot(right)) < LANE
+		if stop:
+			aside = -float(w.room) if to_player.dot(right) > 0.0 else float(w.room)
+	var before := {"at": w.at, "now": w.now, "sign": w.sign}
+	if stop:
+		w.now = move_toward(float(w.now), aside, STEP_ASIDE * delta)
+	else:
+		w.now = move_toward(float(w.now), float(w.side), STEP_ASIDE * 0.5 * delta)
+		var at := float(w.at) + float(w.speed) * float(w.sign) * delta
+		if at < 0.0 or at > float(w.length):
+			w.sign = -float(w.sign)
+			at = clampf(at, 0.0, float(w.length))
+		w.at = at
+	var place := _walker_transform(w)
+	# Never into the player: the walker waits where it is.
+	var near := player != Vector3.INF and Vector2(place.origin.x - player.x, place.origin.z - player.z).length() < KEEP_GAP \
+			and Vector2(place.origin.x - player.x, place.origin.z - player.z).length() \
+			< Vector2(model.global_position.x - player.x, model.global_position.z - player.z).length()
+	if near:
+		w.at = before.at
+		w.now = before.now
+		w.sign = before.sign
+	else:
+		model.transform = place
+	return stop or near
 
 
 ## Report 0026, D-0026-28 and D-0026-38 (PT-73): the worst case of the budget
@@ -430,7 +491,7 @@ func _walker_transform(w: Dictionary) -> Transform3D:
 				dir = Vector3.BACK
 			# People keep to the right of the way.
 			p += dir.normalized().cross(Vector3.UP) * float(w.get("now", 0.0))
-			p.y = _world.ground_height(p.x, p.z) + 0.03
+			p.y = (_world.ground_height(p.x, p.z) if _world != null else 0.0) + 0.03
 			return Transform3D(Basis.looking_at(-dir.normalized(), Vector3.UP), p)
 		along += length
 	return (w.model as WorldModel).transform
@@ -511,6 +572,7 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 				"shot": str(spot[3]) if not spot.is_empty() else "", "held": false}
 		_place_walker(w)
 		walkers.append(w)
+		await _pause()
 
 
 ## The body of a walker: it moves with the model, and it stops the player.
@@ -609,6 +671,7 @@ func _add_sitters(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 		shape.position = seats[i].origin + Vector3(0, BODY_HEIGHT * 0.375, 0)
 		body.add_child(shape)
 		sitters.append({"model": model, "shape": shape})
+		await _pause()
 
 
 ## The models of the list whose files are in assets/world (a model whose order

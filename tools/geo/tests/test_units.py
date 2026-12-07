@@ -322,6 +322,91 @@ def test_small_island_keeps_its_height():
     assert grid.heights[50, 50] == pytest.approx(12.0), "the island keeps its height"
 
 
+def _sloped_town():
+    """A slope of 5 %, with a building of 8 m every 24 m (cells of 2 m)."""
+    n = 151
+    cols = np.indices((n, n))[1]
+    ground = (cols * 2.0 * 0.05).astype(np.float32) + 5.0
+    heights = ground.copy()
+    for r0 in range(10, n - 10, 12):
+        for c0 in range(10, n - 10, 12):
+            heights[r0:r0 + 5, c0:c0 + 5] += 8.0
+    return ground, heights
+
+
+def test_the_filter_of_the_buildings_keeps_the_slope_with_no_square_terraces():
+    """Report 0009, D-0009-20: the opening cut the slope into flat squares, with
+    steps between the squares. The ground of the town keeps its slope, and a
+    building goes with no rest (a cone over each building put the places of
+    PT-71 in pits)."""
+    ground, heights = _sloped_town()
+    town = np.ones(heights.shape, dtype=bool)
+    grid = terrain.Grid(0.0, 0.0, 2.0, heights.copy())
+    terrain.remove_buildings(grid, town)
+    inner = (slice(30, 120), slice(30, 120))
+    assert np.abs(grid.heights[inner] - ground[inner]).max() < 0.15
+    # No flat runs: along a row, the steps of the slope (0.1 m a cell) stay.
+    steps = np.diff(grid.heights[inner], axis=1)
+    assert (np.abs(steps) < 0.005).mean() < 0.05
+    assert np.all(grid.heights <= heights + 1e-4), "the filter never raises the ground"
+
+
+def test_the_round_window_takes_away_a_block_as_the_square_did():
+    """Report 0009, PT-71: a round block of 66 m (a round window of 60 m fits
+    in it, and kept it as a plateau) goes, as with the square window of plans
+    0005 to 0026 (the round window has the area of the square)."""
+    n = 151
+    rows, cols = np.indices((n, n))
+    heights = np.full((n, n), 5.0, dtype=np.float32)
+    heights[(rows - 75) ** 2 + (cols - 75) ** 2 <= 16.5 ** 2] += 3.0
+    town = np.ones((n, n), dtype=bool)
+    grid = terrain.Grid(0.0, 0.0, 2.0, heights.copy())
+    terrain.remove_buildings(grid, town)
+    assert grid.heights[75, 75] == pytest.approx(5.0, abs=0.01)
+
+
+def test_the_filter_of_the_buildings_keeps_the_edge_of_a_bank():
+    """Report 0009, D-0009-20: a wide terrace with a bank of 2 m down to the
+    sand keeps its edge (a cone cut the edge, and the walk of Bãi Trước came
+    0.77 m lower: PT-77). A house on the terrace goes with no rest."""
+    n = 151
+    cols = np.indices((n, n))[1]
+    ground = np.where(cols < 75, 3.0, np.where(cols < 77, 2.0, 1.0)).astype(np.float32)
+    heights = ground.copy()
+    heights[20:25, 30:35] += 8.0
+    grid = terrain.Grid(0.0, 0.0, 2.0, heights.copy())
+    terrain.remove_buildings(grid, np.ones(heights.shape, dtype=bool))
+    assert np.abs(grid.heights[:, 60:90] - ground[:, 60:90]).max() < 0.01, "the bank keeps its edge"
+    assert grid.heights[22, 32] == pytest.approx(3.0, abs=0.01), "the house goes"
+
+
+def test_the_filter_of_the_buildings_does_not_change_the_bare_earth():
+    """Report 0009, D-0009-20: GEDTM30 and DeltaDTM have no buildings, so no opening where they are used."""
+    _ground, heights = _sloped_town()
+    town = np.ones(heights.shape, dtype=bool)
+    bare = np.ones(heights.shape, dtype=np.float32)
+    grid = terrain.Grid(0.0, 0.0, 2.0, heights.copy())
+    terrain.remove_buildings(grid, town, None, bare)
+    assert np.allclose(grid.heights, heights)
+
+
+def test_the_filter_takes_the_whole_building_out_where_the_bare_earth_blends_in():
+    """Report 0009, PT-71: where the weight of the bare earth is 0.5 (its edge
+    of 60 m), the filter of the blend took away half of the building of the
+    surface model, so a quarter of it stayed (the Grand Cảnh Nam stood in a
+    pit). The filter works on Copernicus (under), then the bare earth blends in."""
+    n = 101
+    flat = np.full((n, n), 5.0, dtype=np.float32)
+    surface = flat.copy()
+    surface[45:56, 45:56] += 10.0
+    bare_model = np.full((n, n), 4.0, dtype=np.float32)
+    weight = np.full((n, n), 0.5, dtype=np.float32)
+    blend = bare_model * weight + surface * (1.0 - weight)
+    grid = terrain.Grid(0.0, 0.0, 2.0, blend.copy())
+    terrain.remove_buildings(grid, np.ones((n, n), dtype=bool), None, weight, surface)
+    assert grid.heights[50, 50] == pytest.approx(4.5, abs=0.01), "the blend of the bare earth and the ground"
+
+
 def test_outside_of_a_sharp_bend_is_flat():
     # A road with a bend of 90 degrees on a slope. The cells at the outside of
     # the bend are beside neither segment, and the road must be flat there too.
@@ -687,6 +772,18 @@ def test_the_ground_under_steps_keeps_its_ends():
     assert np.max(np.abs(np.diff(out))) <= 0.5 * 0.5 + 1e-9
 
 
+def test_each_map_of_the_build_has_a_keep_import():
+    """Report 0009, D-0009-10: a PNG in data/geo/build/ with no import file is a
+    texture for Godot, and Godot writes a new import file in the working copy.
+    Each map there keeps its bytes (importer="keep")."""
+    from pathlib import Path
+    build = Path(__file__).resolve().parents[3] / "data" / "geo" / "build"
+    missing = [p.name for p in sorted(build.glob("*.png"))
+               if not Path(str(p) + ".import").exists()
+               or 'importer="keep"' not in Path(str(p) + ".import").read_text(encoding="utf-8")]
+    assert not missing, f"no import file with importer=\"keep\": {missing}"
+
+
 def test_a_road_comes_to_the_height_of_a_junction_with_a_ramp():
     """Report 0026, Q14: a road that takes the height of a more important road
     at a junction comes to it over JUNCTION_BLEND_M, not with a step."""
@@ -775,3 +872,52 @@ def test_a_sample_with_a_mask_takes_only_the_set_cells():
     assert grid.sample(np.array([2.8]), np.array([1.0]), mask=mask)[0] == pytest.approx(41.13)
     # A point with no set cell takes the bilinear height.
     assert grid.sample(np.array([5.0]), np.array([1.0]), mask=mask)[0] == pytest.approx(35.5)
+
+
+def test_the_town_profile_counts_the_land_away_from_the_sea():
+    """Report 0009, D-0009-20: the bank at the coastline is not a step of the town."""
+    from geodata import groundreport
+    n = 101
+    cols = np.indices((n, n))[1]
+    land = cols >= 30
+    after = np.where(land, 3.0 + cols * 0.02, -1.0).astype(np.float32)
+    before = np.where(land, 3.0 + (cols // 10) * 0.2, -1.0).astype(np.float32)
+    grid = terrain.Grid(0.0, -200.0, 2.0, after.copy())
+    profile = groundreport.town_profile(grid, before, {"north_m": 100.0, "length_m": 190.0}, (100.0, 0.0), land)
+    assert profile["step_after"] < 0.05, "no step of the sea bank"
+    assert 0.05 < profile["step_before"] < 1.0, "the terraces count, the bank does not"
+    assert profile["flat_after"] < 0.05 < profile["flat_before"]
+
+
+def test_no_tree_stands_on_the_edge_of_the_sand():
+    """Report 0009, PT-53: a tree of a rule stood on the edge of the outline of
+    Bãi Trước (0.00 m from it). The build tested "in the beach" (the edge is
+    out), the game "in the outline" (the edge is in). A tree keeps BEACH_GAP_M
+    from the sand."""
+    from geodata import trees
+    land = shapely.Polygon([(-100, -100), (100, -100), (100, 100), (-100, 100)])
+    beach = shapely.Polygon([(0, -50), (50, -50), (50, 50), (0, 50)])
+    place = trees._Place(land, [beach], [], 3.0)
+    assert not place.free(np.array([0.0, 10.0]), 1.0), "on the edge of the sand"
+    assert not place.free(np.array([-0.5, 20.0]), 1.0), "less than BEACH_GAP_M from the sand"
+    assert place.free(np.array([-trees.BEACH_GAP_M - 0.1, 30.0]), 1.0)
+
+
+def test_the_showcase_keeps_the_filter_of_phase_1b():
+    """Report 0009, D-0009-20: the parts, models, and checks of the showcase of
+    plan 0026 were made on the ground of phase 1b (the square window, also on
+    the bare earth). In the area of the showcase (old: 1) the ground is that
+    ground; outside it (old: 0) the new filter."""
+    n = 101
+    rows, cols = np.indices((n, n))
+    surface = (5.0 + 3.0 * np.exp(-(((rows - 50) * 2.0) ** 2 + ((cols - 50) * 2.0) ** 2) / (2 * 12.0 ** 2))
+               ).astype(np.float32)
+    town = np.ones((n, n), dtype=bool)
+    bare = np.full((n, n), 1.0, dtype=np.float32)
+    before = terrain.square_opening(terrain.Grid(0.0, 0.0, 2.0, surface.copy()), town)
+    inside = terrain.Grid(0.0, 0.0, 2.0, surface.copy())
+    terrain.remove_buildings(inside, town, None, bare, surface, np.ones((n, n), dtype=np.float32))
+    assert np.allclose(inside.heights, before, atol=1e-4)
+    outside = terrain.Grid(0.0, 0.0, 2.0, surface.copy())
+    terrain.remove_buildings(outside, town, None, bare, surface, np.zeros((n, n), dtype=np.float32))
+    assert np.allclose(outside.heights, surface, atol=1e-4), "no filter on the bare earth"

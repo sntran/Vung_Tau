@@ -33,6 +33,12 @@ const BOAT_FAR_END := 400.0
 ## boat is there. The value of the preset at the start; a change of the preset
 ## later does not change it.
 const BOAT_FAR_ENDS := {"low": 250.0}
+## The distance (m) to which the pier, the groynes, and the stakes show, for a
+## preset that has one (else to the end of the view). On Low, the stakes and
+## the groynes far along the coast were many triangles of a few pixels. Each
+## pier part, each groyne, and each row of stakes is one mesh, so each one
+## leaves the view at its own distance. The value of the preset at the start.
+const FIXED_RANGES := {"low": 800.0}
 
 var ships: Array = []
 var boats: Array = []
@@ -52,9 +58,9 @@ var _time := 0.0
 
 
 func setup(path: String) -> bool:
-	if not FileAccess.file_exists(path):
+	if not GeoData.has_file(path):
 		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	if not parsed is Dictionary:
 		return false
 	ships = parsed.get("cargo_ships", [])
@@ -85,7 +91,7 @@ func setup(path: String) -> bool:
 		var basket_batch := MeshBatch.new()
 		_add_basket(basket_batch, baskets[i])
 		_add_afloat(basket_batch, material, "Thung_%d" % i, float(baskets[i].get("floor_m", SEA_FLOOR)))
-	var fixed := MeshBatch.new()
+	var fixed_end := float(FIXED_RANGES.get(WorldModel.preset, 0.0))
 	var body := StaticBody3D.new()
 	body.name = "Collision"
 	body.collision_layer = Layers.FLOOR
@@ -93,20 +99,39 @@ func setup(path: String) -> bool:
 	add_child(body)
 	var pier: Dictionary = parsed.get("ferry_pier", {})
 	for part: Dictionary in pier.get("parts", []):
-		_add_pier(fixed, body, part.points, float(pier.get("width_m", 6.0)), float(pier.get("deck_m", 2.8)))
+		var pier_batch := MeshBatch.new()
+		_add_pier(pier_batch, body, part.points, float(pier.get("width_m", 6.0)), float(pier.get("deck_m", 2.8)))
+		_commit_part(pier_batch, material, "Pier_%d" % pier_parts, fixed_end)
 		pier_parts += 1
 	var groynes: Dictionary = parsed.get("groynes", {})
 	for line: Dictionary in groynes.get("lines", []):
-		_add_groyne(fixed, body, line.points, float(groynes.get("width_m", 4.0)), float(groynes.get("height_m", 1.6)),
-				hash(line.osm))
+		var groyne_batch := MeshBatch.new()
+		_add_groyne(groyne_batch, body, line.points, float(groynes.get("width_m", 4.0)),
+				float(groynes.get("height_m", 1.6)), hash(line.osm))
+		_commit_part(groyne_batch, material, "Groyne_%d" % groyne_count, fixed_end)
 		groyne_count += 1
 	var stakes: Dictionary = parsed.get("fishing_stakes", {})
-	for row: Dictionary in stakes.get("rows", []):
-		for stake: Array in row.stakes:
-			_add_stake(fixed, stake, float(stakes.get("height_m", 1.8)))
+	var rows: Array = stakes.get("rows", [])
+	for i in rows.size():
+		var stake_batch := MeshBatch.new()
+		for stake: Array in rows[i].stakes:
+			_add_stake(stake_batch, stake, float(stakes.get("height_m", 1.8)))
 			stake_count += 1
-	fixed.commit(self, {"hull": material}, "Fixed")
+		_commit_part(stake_batch, material, "Stakes_%d" % i, fixed_end)
 	return true
+
+
+## Adds the mesh of a fixed part (a pier part, a groyne, or a row of stakes),
+## which shows to the distance end (0: to the end of the view).
+func _commit_part(batch: MeshBatch, material: Material, name_text: String, end: float) -> void:
+	var meshes := batch.commit(self, {"hull": material}, name_text)
+	if end <= 0.0:
+		return
+	for node: Variant in meshes.values():
+		var g := node as GeometryInstance3D
+		g.visibility_range_end = end
+		g.visibility_range_end_margin = 50.0
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 
 func _add_afloat(batch: MeshBatch, material: Material, name_text: String, bottom: float) -> Node3D:

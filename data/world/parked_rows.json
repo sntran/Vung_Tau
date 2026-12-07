@@ -1,5 +1,5 @@
 {
-	"note": "The rows of parked scooters of the Vũng Tàu world (plan 0023, R9a, PT-57). A row stands on the sidewalk of the road \"road\" near the landmark \"near\" (or near the point \"at\", x and z of the game): \"count\" scooters on the sides of the road, from the nearest point of the road to the landmark. \"sidewalk\" is the width from the edge of the road to the line of the shop fronts, in meters. \"from\" and \"to\" are the hours of the row (0 to 24: all day). The houses and the shops of plan 0009 add the rows in front of each house.",
+	"note": "The rows of parked scooters of the Vũng Tàu world (plan 0023, R9a, PT-57). A row stands on the sidewalk of the road \"road\" near the landmark \"near\" (or near the point \"at\", x and z of the game): \"count\" scooters on the sides of the road, from the nearest point of the road to the landmark. \"sidewalk\" is the width from the edge of the road to the line of the shop fronts, in meters. \"from\" and \"to\" are the hours of the row (0 to 24: all day). The street houses of plan 0009 add the motorbikes in front of the houses (ParkedRows.add_houses()).",
 	"status": "check",
 	"rows": [
 		{
@@ -34,6 +34,196 @@
 			"from": 7,
 			"to": 24,
 			"note": "Plan 0026, R11: the scooters of the customers of the bars and the hotels of Quang Trung 4 to 26, on the sidewalk of the side of the town (6.5 m, the World survey of Quang Trung). The count and the hours are builder values."
+		},
+		{
+			"id": "ba_cu_cho_phuong_1",
+			"road": "Ba Cu",
+			"at": [
+				246.4,
+				-650.3
+			],
+			"count": 36,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 4.0,
+			"gap": 0.3,
+			"seed": 3101,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "ba_cu_le_lai",
+			"road": "Ba Cu",
+			"at": [
+				353.2,
+				-714.7
+			],
+			"count": 40,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 4.0,
+			"gap": 0.3,
+			"seed": 3102,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "nam_ky_khoi_nghia_cho",
+			"road": "Nam Kỳ Khởi Nghĩa",
+			"at": [
+				1244.3,
+				-582.5
+			],
+			"count": 30,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 3.0,
+			"gap": 0.3,
+			"seed": 3103,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "tran_hung_dao_cho",
+			"road": "Trần Hưng Đạo",
+			"at": [
+				115.3,
+				-650.6
+			],
+			"count": 30,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 3.0,
+			"gap": 0.3,
+			"seed": 3104,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "le_lai",
+			"road": "Lê Lai",
+			"at": [
+				441.2,
+				-720.6
+			],
+			"count": 24,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 3.0,
+			"gap": 0.3,
+			"seed": 3105,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "ly_thuong_kiet",
+			"road": "Lý Thường Kiệt",
+			"at": [
+				420.6,
+				-255.4
+			],
+			"count": 20,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 2.0,
+			"gap": 0.3,
+			"seed": 3106,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "tran_hung_dao_tuong",
+			"road": "Trần Hưng Đạo",
+			"at": [
+				377.4,
+				94.1
+			],
+			"count": 24,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 3.0,
+			"gap": 0.3,
+			"seed": 3107,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "truong_cong_dinh_nga_nam",
+			"road": "Trương Công Định",
+			"at": [
+				1214.1,
+				-1307.5
+			],
+			"count": 30,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 3.5,
+			"gap": 0.3,
+			"seed": 3108,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "xo_viet_nghe_tinh_cho",
+			"road": "Xô Viết Nghệ Tĩnh",
+			"at": [
+				1383.7,
+				-517.8
+			],
+			"count": 36,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 3.0,
+			"gap": 0.3,
+			"seed": 3109,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
+		},
+		{
+			"id": "thuy_van_bai_sau",
+			"road": "Thùy Vân",
+			"at": [
+				2317.0,
+				17.2
+			],
+			"count": 30,
+			"sides": [
+				1,
+				-1
+			],
+			"sidewalk": 4.0,
+			"gap": 0.3,
+			"seed": 3110,
+			"from": 0,
+			"to": 24,
+			"note": "Plan 0009, R13: a row of the old center, with the three models of Parked.MODELS. The count is a builder value."
 		}
 	]
 }

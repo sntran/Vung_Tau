@@ -1,5 +1,5 @@
 {
-	"note": "Plan 0026, R13: the beauty pass of the Vũng Tàu world, for each hour of the day (January). scripts/look/grading.gd gives the values between two hours, and VungTau.update_time() applies them after the light of the sun and the sky. exposure multiplies the exposure of the light code; saturation and contrast are the color adjustment; sun_warmth mixes the sun color to sun_color (the golden hour: warm, not orange); sky_mix mixes the top and the horizon of the sky to sky_top and sky_horizon; ambient_mix mixes the ambient light to ambient_color (the shade of the golden hour takes the blue of the sky: on the presets with no SDFGI, the warm ambient light of the twilight made the whole frame orange); glow is the bloom; haze is the fog density with haze_color. The part of a renderer (mobile: Low on a phone and the Mobile renderer of the workspace; forward_plus: the computer presets) adds its values to the values of the hour, and the values of its own hours (a value that an hour does not give is 0; out of its hours, 0). The golden hour of January is 16:30 to 17:45 (sunset at about 17:50). All values are builder values from the photos of section 3; I approve them with the shots of PT-72. sea_mix mixes the colors of the sea (shaders/water.gdshader: deep_color and shallow_color) to sea_deep and sea_shallow: the water of Bãi Trước is green grey, not cyan (report 0026, D-0026-06; four photos of 2014 to 2021, the mean of the water #677985). sea_roughness and sea_specular are the gloss of the water with the part sea_mix: a glossy water (0.06 and 0.6) is the color of the sky at a low angle.",
+	"note": "Plan 0026, R13: the beauty pass of the Vũng Tàu world, for each hour of the day (January). scripts/look/grading.gd gives the values between two hours, and VungTau.update_time() applies them after the light of the sun and the sky. exposure multiplies the exposure of the light code; saturation and contrast are the color adjustment; sun_warmth mixes the sun color to sun_color (the golden hour: warm, not orange); sky_mix mixes the top and the horizon of the sky to sky_top and sky_horizon; ambient_mix mixes the ambient light to ambient_color (the shade of the golden hour takes the blue of the sky: on the presets with no SDFGI, the warm ambient light of the twilight made the whole frame orange); glow is the bloom; haze is the fog density with haze_color. The part of a renderer (mobile: Low on a phone and the Mobile renderer of the workspace; forward_plus: the computer presets) adds its values to the values of the hour, and the values of its own hours (a value that an hour does not give is 0; out of its hours, 0). The golden hour of January is 16:30 to 17:45 (sunset at about 17:50). All values are builder values from the photos of section 3; I approve them with the shots of PT-72. sea_mix mixes the colors of the sea (shaders/water.gdshader: deep_color and shallow_color) to sea_deep and sea_shallow: the water of Vũng Tàu is a grey blue, not cyan and not green (report 0026, D-0026-06; in the photos of docs/reference/photos the water has a hue of 193 to 208 degrees: #5c90a9 and #7cafd6 on sunny days, #b1bfc5 in haze). sea_roughness and sea_specular are the gloss of the water with the part sea_mix: a glossy water (0.06 and 0.6) is the color of the sky at a low angle. The look of the day is warm and sunny (I chose it from two looks, 2026-12-04): a saturation of 1.12 in the morning and the afternoon and 1.08 at noon, a little more contrast, and less haze (3e-05). tint is the part of the color tint of the frame: each channel goes from tint_shadows (black) to tint_highlights (white), so the white of the frame is a warm white. It is 0.4 from 6:30 to 17:45 and 0 at night.",
 	"hours": [
 		{
 			"hour": 0.0,
@@ -12,7 +12,8 @@
 			"glow": 0.25,
 			"haze": 4e-05,
 			"sea_mix": 0.4,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.0
 		},
 		{
 			"hour": 5.5,
@@ -25,7 +26,8 @@
 			"glow": 0.2,
 			"haze": 6e-05,
 			"sea_mix": 0.4,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.0
 		},
 		{
 			"hour": 6.5,
@@ -38,46 +40,50 @@
 			"glow": 0.1,
 			"haze": 8e-05,
 			"sea_mix": 0.6,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 8.0,
 			"exposure": 1.0,
 			"saturation": 1.12,
-			"contrast": 1.04,
+			"contrast": 1.08,
 			"sun_warmth": 0.0,
 			"sky_mix": 0.0,
 			"ambient_mix": 0.0,
 			"glow": 0.0,
-			"haze": 5e-05,
+			"haze": 3e-05,
 			"sea_mix": 1.0,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 12.0,
 			"exposure": 0.96,
-			"saturation": 1.12,
-			"contrast": 1.06,
+			"saturation": 1.08,
+			"contrast": 1.07,
 			"sun_warmth": 0.0,
 			"sky_mix": 0.0,
 			"ambient_mix": 0.0,
 			"glow": 0.0,
-			"haze": 5e-05,
+			"haze": 3e-05,
 			"sea_mix": 1.0,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 15.5,
 			"exposure": 0.98,
 			"saturation": 1.12,
-			"contrast": 1.05,
+			"contrast": 1.09,
 			"sun_warmth": 0.1,
 			"sky_mix": 0.1,
 			"ambient_mix": 0.1,
 			"glow": 0.0,
-			"haze": 5e-05,
+			"haze": 3e-05,
 			"sea_mix": 1.0,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 16.5,
@@ -90,7 +96,8 @@
 			"glow": 0.08,
 			"haze": 7e-05,
 			"sea_mix": 0.85,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 17.2,
@@ -103,7 +110,8 @@
 			"glow": 0.12,
 			"haze": 9e-05,
 			"sea_mix": 0.7,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 17.75,
@@ -116,7 +124,8 @@
 			"glow": 0.18,
 			"haze": 0.0001,
 			"sea_mix": 0.6,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.4
 		},
 		{
 			"hour": 18.5,
@@ -129,7 +138,8 @@
 			"glow": 0.25,
 			"haze": 8e-05,
 			"sea_mix": 0.5,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.2
 		},
 		{
 			"hour": 20.0,
@@ -142,7 +152,8 @@
 			"glow": 0.25,
 			"haze": 4e-05,
 			"sea_mix": 0.4,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.0
 		},
 		{
 			"hour": 24.0,
@@ -155,7 +166,8 @@
 			"glow": 0.25,
 			"haze": 4e-05,
 			"sea_mix": 0.4,
-			"far_saturation": 0.0
+			"far_saturation": 0.0,
+			"tint": 0.0
 		}
 	],
 	"sun_color": "#FFBC78",
@@ -205,10 +217,12 @@
 				},
 				{
 					"hour": 8.0,
+					"saturation": 0.06,
 					"far_saturation": -0.35
 				},
 				{
 					"hour": 15.5,
+					"saturation": 0.06,
 					"far_saturation": -0.35
 				},
 				{
@@ -216,11 +230,13 @@
 					"far_saturation": 0.0
 				}
 			],
-			"note": "The computer presets (Forward+): 0.12 less saturation and 0.04 less exposure all day. far_saturation: with SDFGI the far forest of S1 at 12:00 had a saturation of 0.44 (the photo 0.26) and 0.25 at 17:10, so from 8:00 to 15:30 it takes 0.35 from the saturation of the far forest and its haze (report 0026, D-0026-23, audit 6)."
+			"note": "The computer presets (Forward+): 0.12 less saturation and 0.04 less exposure all day. far_saturation: with SDFGI the far forest of S1 at 12:00 had a saturation of 0.44 (the photo 0.26) and 0.25 at 17:10, so from 8:00 to 15:30 it takes 0.35 from the saturation of the far forest and its haze (report 0026, D-0026-23, audit 6). From 8:00 to 15:30 it gives back 0.06 of the saturation (a day of 1.02 to 1.06)."
 		}
 	},
-	"sea_deep": "#314a42",
-	"sea_shallow": "#687c68",
+	"sea_deep": "#3A5766",
+	"sea_shallow": "#63838F",
 	"sea_roughness": 0.35,
-	"sea_specular": 0.25
+	"sea_specular": 0.25,
+	"tint_highlights": "#FFF9F2",
+	"tint_shadows": "#060302"
 }

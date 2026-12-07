@@ -1,0 +1,59 @@
+{
+ "name": "dream_100",
+ "parts": [
+  {
+   "count": 1,
+   "kind": "frame",
+   "name": "frame_underbone",
+   "params": {},
+   "sources": [
+    "An underbone frame of pressed steel."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "body",
+   "name": "leg_shield_dream",
+   "params": {},
+   "sources": [
+    "A big leg shield of cream plastic, up to the handlebar cover."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "engine",
+   "name": "engine_100",
+   "params": {},
+   "sources": [
+    "A 100 cc engine, air cooled, the cylinder to the front."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "fork",
+   "name": "fork_telescopic",
+   "params": {},
+   "sources": [
+    "A telescopic fork."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "wheel",
+   "name": "wheel_17",
+   "params": {},
+   "sources": [
+    "Wire wheels, 17 in, drum brakes."
+   ]
+  },
+  {
+   "count": 1,
+   "kind": "seat",
+   "name": "seat_long",
+   "params": {},
+   "sources": [
+    "A long flat seat for two persons, with a chrome grab rail."
+   ]
+  }
+ ]
+}

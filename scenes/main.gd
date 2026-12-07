@@ -35,6 +35,12 @@ const HOME_DISTANCE := 5.0
 ## The subtitles stay out of it (R13).
 const STICK_ZONE := Vector2(340, 260)
 const SUBTITLE_MARGIN := 16.0
+## Plan 0018, D13: the name of a road shows this long (s of the clock).
+const ROAD_NAME_S := 3.0
+## The name changes only while the player moves faster than this (m/s).
+const ROAD_NAME_MOVING := 0.3
+## Plan 0018, D12: the hint of the first rides (Riding.HINT_RIDES) shows this long (s).
+const RIDE_HINT_S := 6.0
 
 ## The test ID of the focus ("spot.pho", "npc.batu"), or "".
 var focus_id := ""
@@ -57,12 +63,22 @@ var lens_line := ""
 var new_card := false
 ## "hem" (plans 0001 to 0003), or "vung_tau" (plan 0005) with --world=vung_tau.
 var world_name := "hem"
+## Plan 0009, R16: the time (ms) when the ground of the start was ready, on the web.
+var _web_settled_ms := -1
 ## The real ground of Vũng Tàu, or null in the hẻm world.
 var vung_tau: VungTau = null
 ## The time from the start of the engine to the end of the draw of the first
 ## frame (ms), or -1 (report 0026, D-0026-12: PT-37 checks the start of the
 ## Vũng Tàu world).
 var first_frame_ms := -1
+## Plan 0031, D17: the chunks of the boxes of the town at the first frame (PT-37).
+var first_frame_town_chunks := -1
+## Plan 0031, D17: the stairs of the known places farther than their range
+## (KnownPlaces.NEAR_END) from the start that are built at the first frame (PT-37).
+var first_frame_far_stairs := -1
+## Plan 0018, R1: the longest wait for the ground of the start before the clock runs.
+const CLOCK_WAIT_S := 60.0
+var _clock_wait := 0.0
 ## The time of the build of the Vũng Tàu world, from the load of its scene to
 ## its first chunks (ms), or -1.
 var world_build_ms := -1
@@ -76,6 +92,32 @@ var debug_overlay: Label
 @onready var joystick: Joystick = $UI/Root/Joystick
 @onready var center_dot: CenterDot = $UI/Root/CenterDot
 @onready var action_button: Button = $UI/Root/ActionButton
+## True while the action button is at its place for the scooter (D-0018-02).
+var _action_on_scooter := false
+## Plan 0018, D12 and D13: the hint of the first rides and the name of the road.
+var _hint_note: ScreenNote
+var _road_note: ScreenNote
+## The name of the last road that the player was on ("" for a road with no name).
+var _road_name_last := "-"
+## The directions of the stick that the rider used while the hint shows.
+var _hint_used := {}
+## Plan 0031, R1: the time when the player can move, for the page, and the
+## time to the next state for the page.
+var _web_can_move_ms := -1
+## Plan 0031, R18 and R19: the frames after "can move" (real time), and the
+## time of the last frame (-1 while the player cannot move).
+var frames_after_move := FrameStats.new()
+var _move_frame_usec := -1
+var _profile_done := false
+## Plan 0031, D11: the line of the times of the start (the Settings app shows the last line).
+var load_times_text := ""
+var _times_note: ScreenNote
+var _times_shown := false
+var _times_left := 0.0
+var _times_update := 0.0
+var _web_state_left := 0.0
+## The kind of the last input: "touch", "keys", or "gamepad" (D12).
+var last_input := "keys"
 @onready var ting_player: AudioStreamPlayer = $Sounds/Ting
 var subtitles: Subtitles
 var phone: Phone
@@ -84,12 +126,21 @@ var phone_voice: AudioStreamPlayer
 var clack_player: AudioStreamPlayer3D
 ## Mouse look, keys, and the gamepad on a computer (plan 0004).
 var desktop: DesktopControls
+## Plan 0018: the scooters (get on, get off, the sounds).
+var riding: Riding
+## Plan 0018, D7: true when the last input was a touch. Then the joystick shows
+## at its rest place; an input of the mouse or the keyboard hides it.
+var touch_mode := DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 
 ## The touches and the mouse press: id -> {start, last, time, zone, active}.
 var _touches: Dictionary = {}
 var _stick_id: Variant = null
 ## The pending walk target: {spot} or {npc}.
 var _pending: Dictionary = {}
+## The count of the taps on the world and the pick of the last one (pick()).
+## The play-test driver compares the pick with its own (report 0009, D-0009-33).
+var world_taps := 0
+var last_world_tap: Dictionary = {}
 ## The time to the next chat line of each person with "chat" or "calls".
 var _chat_left: Dictionary = {}
 ## The next chat of each person who chats, and the day of these values.
@@ -107,6 +158,17 @@ var _stopped := false
 func _ready() -> void:
 	add_to_group("main")
 	ui_root.theme = UiTheme.make()
+	if DisplayServer.is_touchscreen_available():
+		last_input = "touch"
+	_road_note = ScreenNote.new()
+	_road_note.name = "RoadName"
+	ui_root.add_child(_road_note)
+	_hint_note = ScreenNote.new()
+	_hint_note.name = "RideHint"
+	ui_root.add_child(_hint_note)
+	_times_note = ScreenNote.new()
+	_times_note.name = "LoadTimes"
+	ui_root.add_child(_times_note)
 	ting_player.stream = Tones.ting()
 	action_button.set_meta("test_id", "action")
 	action_button.theme_type_variation = "PrimaryButton"
@@ -138,7 +200,25 @@ func _ready() -> void:
 	AudioServer.set_bus_mute(0, not GameState.sound)
 	RenderingServer.frame_post_draw.connect(func() -> void:
 		if first_frame_ms < 0:
-			first_frame_ms = Time.get_ticks_msec(), CONNECT_ONE_SHOT)
+			first_frame_ms = Time.get_ticks_msec()
+			StartProfile.mark("the first frame: the draw")
+			StartProfile.note_render("at the first frame")
+			if vung_tau != null and vung_tau.town != null:
+				first_frame_town_chunks = vung_tau.town.made_chunks()
+			if vung_tau != null and vung_tau.places != null:
+				first_frame_far_stairs = vung_tau.places.stairs_farther_than(player.global_position, KnownPlaces.NEAR_END)
+			# Plan 0009, R16: the page knows the first frame of the world.
+			if OS.has_feature("web"):
+				# The object keeps what the game gave before (the packs of plan 0031, D5).
+				JavaScriptBridge.eval("window.vungTau = window.vungTau || {}; window.vungTau.world = '%s'; window.vungTau.firstFrameMs = %d; window.vungTau.mark && window.vungTau.mark('firstFrame')" % [world_name, first_frame_ms], true)
+			# Plan 0031, D5: the test of a second pack, after the first frame.
+			if GameState.has_arg("packtest"):
+				add_child.call_deferred(WebPackTest.new()), CONNECT_ONE_SHOT)
+	# Plan 0031, D5: the packs of the web build that come while the game runs.
+	# Plan 0031, D14: a play test on a computer can keep the pack "models" out (--packs-sim).
+	if OS.has_feature("web") or GameState.has_arg("packs-sim"):
+		add_child(WebPacks.new(player))
+	StartProfile.mark("the start of the main scene")
 	if GameState.arg_value("world") == "vung_tau":
 		_start_vung_tau()
 	if vung_tau == null:
@@ -150,11 +230,16 @@ func _ready() -> void:
 		hem.helper.add_child(clack_player)
 		clack_player.position = Vector3(0.3, 1.0, 0.15)
 		hem.clacked.connect(_on_clacked)
+		# Report 0009, D-0009-26: a cart does not come where the player stands.
+		hem.player_at = func() -> Vector3: return player.global_position
 		for npc: Dictionary in Content.npc_list():
 			for field: String in ["chat", "calls"]:
 				if npc.has(field):
 					_chat_left[npc.id] = randf_range(2.0, 6.0)
 		player.place(GameState.player_pos, GameState.yaw, GameState.pitch)
+	riding = Riding.new(self)
+	add_child(riding)
+	riding.setup()
 	_apply_settings()
 	_layout()
 	_apply_time(GameState.minutes)
@@ -163,6 +248,26 @@ func _ready() -> void:
 		check_messages("start")
 	check_messages()
 	_update_dot()
+	StartProfile.mark("the rest of the main scene")
+	# D17: the first frame in its parts: the scripts and the physics, then the draw.
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		if first_frame_ms < 0:
+			StartProfile.mark("the first frame: the scripts and the physics")
+			StartProfile.note_render("before the first draw"), CONNECT_ONE_SHOT)
+
+
+## Plan 0031, D17: the last part of the profile of the start, when the player
+## can move. --start-profile prints the parts; the web page gets them.
+func _end_profile() -> void:
+	if _profile_done or first_frame_ms < 0 or not GameState.clock_running or (player.is_riding() and player.ride_hold):
+		return
+	_profile_done = true
+	StartProfile.mark("until the player can move")
+	StartProfile.note_render("when the player can move")
+	if GameState.has_arg("start-profile"):
+		print("[start profile]\n" + StartProfile.text() + "\n" + StartProfile.render_text())
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.vungTau.profile = %s" % StartProfile.json(), true)
 
 
 ## Plan 0005: the real ground in place of the hẻm. The hẻm world, its sun,
@@ -171,23 +276,34 @@ func _start_vung_tau() -> void:
 	var begin := Time.get_ticks_msec()
 	var world: VungTau = load("res://scenes/world/vung_tau.tscn").instantiate()
 	$World.add_child(world)
+	StartProfile.mark("the scene of the world")
 	if not world.setup():
 		world.queue_free()
+		# Plan 0031, D17: the test street did not build for the Vũng Tàu world.
+		hem.build()
 		return
 	vung_tau = world
 	world_name = "vung_tau"
 	for node: Node in [$World/Hem, $World/Sun, $World/Environment]:
 		node.queue_free()
+	StartProfile.mark("the removal of the test street, its sun, and its environment")
 	$World.remove_child($World/Hem)
 	hem = null
 	sun = world.sun
 	environment = world.environment
 	player.use_navigation = false
 	player.walk_limit = world.can_stand
-	player.camera.far = 6000.0
-	var start := world.spawn()
+	# The land of the mainland on the horizon is 15 km to 32 km away (report 0009, Q14).
+	player.camera.far = 40000.0
+	var start := world.spawn(GameState.arg_value("start"))
 	# The parts of the showcase build in the first frames (report 0026, D-0026-12).
-	world.prepare_at(start.position, 64.0, false)
+	# Plan 0031, D17: on the web (and with --web-start, R20), before the first
+	# frame only the boxes of the
+	# town near the start (all the boxes in the range took 17 s there). On a
+	# computer all of them (2.6 s): after the first frame the tasks of the town
+	# waited for the compile of the pipelines, and the first wait of PT-33 took
+	# more than 30 s in CI (report 0031, D-0031-06).
+	world.prepare_at(start.position, 64.0, false, 64.0 if GameState.web_start() else INF)
 	player.place(start.position, start.yaw)
 	world_build_ms = Time.get_ticks_msec() - begin
 
@@ -209,10 +325,40 @@ func stop_sounds() -> void:
 
 
 func _process(delta: float) -> void:
+	# Plan 0018, R1: the clock runs from the first frame of the world, and in
+	# the Vũng Tàu world when the ground of the start is ready (or after
+	# CLOCK_WAIT_S of frames, so that a world that never settles does not stop it).
+	# Plan 0031, D19: the start within VungTau.START_M, not the whole world.
+	if not GameState.clock_running and first_frame_ms >= 0:
+		_clock_wait += delta
+		if vung_tau == null or vung_tau.start_ready(player.global_position) or _clock_wait > CLOCK_WAIT_S:
+			GameState.clock_running = true
+	# Plan 0009, R16: the page knows when the ground of the start is ready.
+	if _web_settled_ms < 0 and vung_tau != null and OS.has_feature("web") and first_frame_ms >= 0 and vung_tau.is_settled():
+		_web_settled_ms = Time.get_ticks_msec()
+		JavaScriptBridge.eval("window.vungTau.settledMs = %d" % _web_settled_ms, true)
+	if OS.has_feature("web") and first_frame_ms >= 0:
+		_update_web_state(delta)
+	# Plan 0031, D12: the world builds the start with the time of each frame until the player can move.
+	if vung_tau != null:
+		vung_tau.starting = not GameState.clock_running or (player.is_riding() and player.ride_hold)
+	WebPacks.playing = vung_tau == null or not vung_tau.starting
+	# Plan 0031, R19: the frames after "can move" (the time between two frames).
+	if vung_tau != null and not vung_tau.starting:
+		var now := Time.get_ticks_usec()
+		if _move_frame_usec >= 0:
+			frames_after_move.add((now - _move_frame_usec) / 1000.0)
+		_move_frame_usec = now
+	else:
+		_move_frame_usec = -1
+	_end_profile()
 	_layout()
+	_update_rest_stick()
 	_read_keys()
 	_read_gyro(delta)
 	_update_focus()
+	_update_road_name(delta)
+	_update_ride_hint(delta)
 	_update_speech(delta)
 	_update_talk(delta)
 	_update_chats(delta)
@@ -243,9 +389,18 @@ func _read_keys() -> void:
 		keys.x += 1.0
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 		keys.x -= 1.0
+	var from_keys := keys != Vector2.ZERO
 	keys += desktop.move_stick()
 	var was_moving := player.move_input.length() > 0.0
-	player.move_input = keys.limit_length(1.0)
+	if player.is_riding():
+		# Plan 0018, D8: on a scooter the right trigger is the throttle and the left trigger the brake.
+		keys.y += desktop.triggers()
+		# D10, D11: W is the full stick up and D the full stick to the side,
+		# also together (each part from -1 to 1).
+		player.move_input = keys.clamp(Vector2(-1, -1), Vector2(1, 1))
+	else:
+		player.move_input = keys.limit_length(1.0)
+	player.move_from_keys = from_keys
 	if was_moving and keys == Vector2.ZERO:
 		_save_position()
 
@@ -264,6 +419,22 @@ func center_view() -> void:
 	player.gyro_yaw = 0.0
 	player.gyro_pitch = 0.0
 	player.target_pitch = 0.0
+
+
+## Plan 0018, D7: the kind of the last input. A touch shows the joystick at its
+## rest place; a key, a click of a real mouse, or a gamepad button hides it.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		touch_mode = true
+		last_input = "touch"
+	elif (event is InputEventKey and event.pressed) or event is InputEventJoypadButton:
+		touch_mode = false
+		last_input = "keys" if event is InputEventKey else "gamepad"
+	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5:
+		last_input = "gamepad"
+	elif event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
+		touch_mode = false
+		last_input = "keys"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -325,6 +496,7 @@ func _move(id: Variant, pos: Vector2, relative: Vector2) -> void:
 		var offset: Vector2 = (pos - t.start) / Joystick.RADIUS
 		joystick.set_knob(offset)
 		player.move_input = Vector2(offset.x, -offset.y).limit_length(1.0)
+		player.move_from_keys = false
 	else:
 		var sensitivity := float(GameState.settings.look_sensitivity) * LOOK_DEG_PER_PIXEL
 		var invert := -1.0 if GameState.settings.invert_y else 1.0
@@ -391,6 +563,8 @@ func pick(screen_pos: Vector2) -> Dictionary:
 ## person, or a point on the ground (plan 0002, D6).
 func tap_world(screen_pos: Vector2) -> void:
 	var hit := pick(screen_pos)
+	world_taps += 1
+	last_world_tap = hit
 	if hit.kind in ["spot", "npc"] and try_action("%s.%s" % [hit.kind, hit.id]):
 		return
 	if not GameState.settings.tap_walk:
@@ -428,13 +602,20 @@ func _on_arrived() -> void:
 
 ## Finds the focus: the touchable object nearest to the center dot, at 3 m or less.
 func _update_focus() -> void:
+	# Plan 0018, D7: while the player rides, the action button is "Get off".
+	if player.is_riding():
+		focus_id = "ride"
+		focus_verb = Riding.verb("scooter_get_off")
+		center_dot.set_active(false)
+		action_button.visible = true
+		action_button.text = focus_verb
+		_place_action_button(true)
+		return
+	_place_action_button(false)
 	var best := ""
 	var best_angle := FOCUS_ANGLE
 	if hem == null:
-		focus_id = ""
-		focus_verb = ""
-		center_dot.set_active(false)
-		action_button.visible = false
+		_focus_scooter("")
 		return
 	var eye := player.eye_position()
 	var forward := player.view_forward()
@@ -457,9 +638,20 @@ func _update_focus() -> void:
 		if angle < best_angle:
 			best_angle = angle
 			best = "npc." + npc_id
+	_focus_scooter(best)
+
+
+## The focus, or a parked scooter that the player looks at within 2 m when
+## nothing else has the focus (plan 0018, R4: the action "Ride").
+func _focus_scooter(best: String) -> void:
 	focus_id = best
 	focus_verb = _verb_for(best)
-	center_dot.set_active(best != "")
+	if best == "" and riding != null:
+		var scooter := riding.looked_at()
+		if scooter >= 0:
+			focus_id = "scooter.%d" % scooter
+			focus_verb = Riding.verb("scooter_ride")
+	center_dot.set_active(focus_id != "")
 	action_button.visible = focus_verb != ""
 	action_button.text = focus_verb
 
@@ -492,6 +684,14 @@ func _on_action() -> void:
 	if focus_id == "":
 		return
 	_stop_walk()
+	# Plan 0018: get off, or get on the scooter in the focus.
+	if focus_id == "ride":
+		riding.get_off()
+		return
+	if focus_id.begins_with("scooter."):
+		riding.ride(int(focus_id.get_slice(".", 1)))
+		_update_focus()
+		return
 	if try_action(focus_id):
 		return
 	var parts := focus_id.split(".")
@@ -1013,7 +1213,7 @@ func phone_state() -> Dictionary:
 		"clock":
 			return {"minutes": GameState.minutes, "day": GameState.day, "at_home": is_at_home()}
 		"settings":
-			return {"settings": GameState.settings, "sound": GameState.sound}
+			return {"settings": GameState.settings, "sound": GameState.sound, "load_times": load_times_text}
 	return {}
 
 
@@ -1061,7 +1261,10 @@ func lens_card() -> Dictionary:
 		var npc_id := parts[1]
 		var shown: String = Content.speaker(npc_id).name if GameState.has_met(npc_id) else Content.string("someone")
 		return {"kind": "person", "name": shown}
-	var spot := Content.spot(parts[1])
+	# A parked scooter ("scooter.N", plan 0018, R4) is not a spot.
+	var spot := Content.spot(parts[1]) if parts[0] == "spot" else {}
+	if spot.is_empty():
+		return {}
 	var rule := Content.rule_for(spot, "lens", GameState.minutes)
 	var params := _spot_params(spot)
 	return {"kind": "spot", "id": spot.id, "line": rule.get("line", ""), "name": spot.name, "en": spot.en,
@@ -1165,12 +1368,126 @@ func _layout() -> void:
 	var view := ui_root.get_viewport_rect().size
 	var center := view / 2.0
 	center_dot.position = center - center_dot.size / 2.0
-	action_button.size = ACTION_SIZE
-	action_button.position = Vector2(center.x - ACTION_SIZE.x / 2.0, center.y + 80.0)
+	_place_action_button(player != null and player.is_riding(), true)
+	_layout_notes(view)
 	joystick.position = Vector2.ZERO
 	joystick.size = view
 	phone.layout(view)
 	_layout_subtitles(view)
+
+
+## The place of the action button: below the center dot, or on the scooter
+## (plan 0018, D7) at the right, above the phone button, out of the middle
+## third of the view, which shows the road ahead (report 0018, D-0018-02).
+## It stays there at each speed, so that it does not move under the thumb.
+func _place_action_button(on_scooter: bool, force := false) -> void:
+	# Off the scooter the place changes only with the size of the view (_layout()).
+	if not on_scooter and not _action_on_scooter and not force:
+		return
+	var view := ui_root.get_viewport_rect().size
+	action_button.size = ACTION_SIZE
+	var before := action_button.position
+	if on_scooter:
+		var size := action_button.get_combined_minimum_size().max(ACTION_SIZE)
+		action_button.size = size
+		var button: Control = phone.button
+		action_button.position = Vector2(button.position.x + button.size.x - size.x,
+				button.position.y - size.y - Phone.MARGIN)
+	else:
+		action_button.position = Vector2(view.x / 2.0 - ACTION_SIZE.x / 2.0, view.y / 2.0 + 80.0)
+	if on_scooter != _action_on_scooter or action_button.position != before:
+		_action_on_scooter = on_scooter
+		_layout_subtitles(view)
+
+
+## Plan 0018, D13: the name of the road at the top, in the middle; D12: the
+## hint of the first rides above the zone of the joystick, at the left.
+func _layout_notes(view: Vector2) -> void:
+	if _road_note == null:
+		return
+	_road_note.reset_size()
+	var top := SUBTITLE_MARGIN
+	# Plan 0031, D11: the line of the times is at the top; the name of the road under it.
+	if _times_note != null and _times_note.visible:
+		_times_note.reset_size()
+		_times_note.position = Vector2(maxf((view.x - _times_note.size.x) / 2.0, 0.0), SUBTITLE_MARGIN)
+		top += _times_note.size.y + SUBTITLE_MARGIN / 2.0
+	_road_note.position = Vector2((view.x - _road_note.size.x) / 2.0, top)
+	_hint_note.reset_size()
+	# By the joystick (D12), clear of it (R13): above its ring, where the thumb
+	# holds it now or at its rest place; below the ring when no room is above.
+	var center: Vector2 = joystick.center if joystick.visible else stick_rest()
+	var radius := Joystick.RADIUS
+	var hint_size := _hint_note.size
+	var x := clampf(center.x - hint_size.x / 2.0, SUBTITLE_MARGIN, maxf(SUBTITLE_MARGIN, view.x - hint_size.x - SUBTITLE_MARGIN))
+	var y := center.y - radius - hint_size.y - SUBTITLE_MARGIN / 2.0
+	if y < SUBTITLE_MARGIN:
+		y = center.y + radius + SUBTITLE_MARGIN / 2.0
+	_hint_note.position = Vector2(x, y)
+
+
+## Plan 0018, D13: when the player comes onto a road with another name (on a
+## walk or a ride), its name shows for ROAD_NAME_S. A road with no name shows
+## nothing. The time of the note runs with the clock.
+func _update_road_name(delta: float) -> void:
+	if vung_tau == null:
+		return
+	var at := player.ride_middle() if player.is_riding() else player.global_position
+	# The player comes onto a road by a walk or a ride: a placement (the start,
+	# a setup step of a play test) or a flight of the camera shows no name.
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > ROAD_NAME_MOVING
+	var road := vung_tau.road_at(at) if moving else {}
+	if not road.is_empty():
+		var road_name := str(road.get("name", ""))
+		if road_name != _road_name_last:
+			_road_name_last = road_name
+			if road_name != "":
+				_road_note.show_text(road_name, ROAD_NAME_S)
+			else:
+				_road_note.hide_note()
+	_road_note.tick(delta if GameState.clock_running else 0.0)
+
+
+## Plan 0018, D12: the hint on the first Riding.HINT_RIDES rides (Riding calls it
+## when the player gets on). The words are for the last kind of input.
+func start_ride_hint() -> void:
+	_hint_used = {}
+	_hint_note.show_text(_ride_hint_words(), RIDE_HINT_S)
+
+
+## The words of the hint for the last kind of input (data/ui.json).
+func _ride_hint_words() -> String:
+	var key := {"touch": "scooter_hint_touch", "gamepad": "scooter_hint_gamepad"}.get(last_input, "scooter_hint_keys") as String
+	if touch_mode:
+		key = "scooter_hint_touch"
+	return Content.ui_text(key)
+
+
+## The hint goes after RIDE_HINT_S, or when the rider used each direction (up,
+## down, a side), or when the player gets off.
+func _update_ride_hint(delta: float) -> void:
+	if _hint_note == null or not _hint_note.visible:
+		return
+	if not player.is_riding():
+		_hint_note.hide_note()
+		return
+	# The words follow the kind of input (a phone knows it at the first touch).
+	var words := _ride_hint_words()
+	if _hint_note.label.text != words:
+		_hint_note.label.text = words
+	var stick := player.move_input
+	if stick.y > 0.3:
+		_hint_used.up = true
+	if stick.y < -0.3:
+		_hint_used.down = true
+	if absf(stick.x) > 0.3:
+		_hint_used.side = true
+	if _hint_used.size() >= 3:
+		_hint_note.hide_note()
+		return
+	# The time of the hint runs only while the rider can ride (with --ride the
+	# world loads first, and the scooter waits for the showcase: D-0018-03).
+	_hint_note.tick(delta if GameState.clock_running and not player.ride_hold else 0.0)
 
 
 func _layout_subtitles(view: Vector2) -> void:
@@ -1186,17 +1503,111 @@ func _layout_subtitles(view: Vector2) -> void:
 	var left := stick.end.x + SUBTITLE_MARGIN
 	var right := phone.button.position.x - SUBTITLE_MARGIN
 	var bottom := view.y - SUBTITLE_MARGIN
+	# On the scooter, "Get off" is above the phone button (D-0018-02).
+	var top_right := phone.button.position.y
+	if _action_on_scooter:
+		right = minf(right, action_button.position.x - SUBTITLE_MARGIN)
+		top_right = action_button.position.y
 	if right - left < width:
 		# Else above the joystick zone and the phone button, at the left of the phone.
 		left = SUBTITLE_MARGIN
 		right = (phone_left if phone.up else view.x) - SUBTITLE_MARGIN
-		bottom = minf(stick.position.y, phone.button.position.y) - SUBTITLE_MARGIN
+		bottom = minf(stick.position.y, top_right) - SUBTITLE_MARGIN
+		# Plan 0018, D12: and above the hint of the first rides.
+		if _hint_note != null and _hint_note.visible:
+			bottom = minf(bottom, _hint_note.position.y - SUBTITLE_MARGIN)
 	var x := clampf((left + right) / 2.0 - width / 2.0, left, maxf(left, right - width))
 	subtitles.size = Vector2(width, 0)
 	subtitles.position = Vector2(x, bottom - subtitles.size.y)
 
 
+## Plan 0018, D7: the joystick at its rest place while no thumb holds it.
+func _update_rest_stick() -> void:
+	if _stick_id != null:
+		return
+	if touch_mode:
+		joystick.show_rest(stick_rest())
+	elif joystick.visible:
+		joystick.hide_stick()
+
+
+## The rest place of the joystick: the middle of the joystick zone (D7).
+func stick_rest() -> Vector2:
+	return stick_zone().get_center()
+
+
 # --- Values for the play tests ---------------------------------------------
+
+## Plan 0031, R1: what the page measures (tools/web/check.js, PT-85): the time
+## when the player can move (the clock runs, and a scooter is not held for the
+## showcase), and four times each second the place, the heading, and the speed.
+func _update_web_state(delta: float) -> void:
+	if _web_can_move_ms < 0 and GameState.clock_running and not player.ride_hold:
+		_web_can_move_ms = Time.get_ticks_msec()
+		JavaScriptBridge.eval("window.vungTau.canMoveMs = %d; window.vungTau.mark && window.vungTau.mark('canMove')" % _web_can_move_ms, true)
+		# Plan 0031, R19: what the world still builds when the player can move (D19).
+		if vung_tau != null:
+			JavaScriptBridge.eval("window.vungTau.canMoveLeft = %s" % JSON.stringify(vung_tau.unsettled_reason()), true)
+		# Plan 0031, D11: the line of the times at the top, for LoadTimes.SHOW_S.
+		var branch := str(JavaScriptBridge.eval("window.vungTauBuild ? window.vungTauBuild.branch : ''", true))
+		_times_shown = LoadTimes.shows(true, branch, GameState.has_arg("times"))
+		_times_left = LoadTimes.SHOW_S if _times_shown else 0.0
+		_times_update = 0.0
+	if _times_shown:
+		_update_times_line(delta)
+	_web_state_left -= delta
+	if _web_state_left > 0.0:
+		return
+	_web_state_left = 0.25
+	var at := player.global_position
+	var heading := player.ride.heading if player.is_riding() else player.yaw
+	JavaScriptBridge.eval("window.vungTau.state = {x: %.2f, z: %.2f, heading: %.1f, speedKmh: %.1f, riding: %s, frames: %d}" % [
+			at.x, at.z, heading, player.ride_speed_kmh(), "true" if player.is_riding() else "false", Engine.get_frames_drawn()], true)
+	# Plan 0031, R18 and R19: the median and the longest frame after "can move".
+	JavaScriptBridge.eval("window.vungTau.frames = %s" % JSON.stringify(frames_after_move.to_dict()), true)
+
+
+## Plan 0031, D11: the line of the times, each second while it shows (the
+## frames each second and the memory change). The Settings app keeps the last line.
+func _update_times_line(delta: float) -> void:
+	_times_update -= delta
+	if _times_update > 0.0:
+		_times_note.tick(delta)
+		return
+	_times_update = 1.0
+	var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify(window.vungTau.times ? window.vungTau.times() : {})", true)))
+	var line := LoadTimes.line(parsed if parsed is Dictionary else {}, Engine.get_frames_per_second(),
+			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0)
+	if line != "":
+		load_times_text = line
+		JavaScriptBridge.eval("window.vungTau.timesLine = %s" % JSON.stringify(line), true)
+	if _times_left > 0.0:
+		_times_note.show_text(line, _times_left)
+	_times_left = maxf(_times_left - 1.0, 0.0)
+
+
+## The line of the times on the screen, or "".
+func load_times_shown() -> String:
+	return _times_note.shown() if _times_note != null else ""
+
+
+## Plan 0018, D12: the text of the hint of the first rides, or "".
+func ride_hint_text() -> String:
+	return _hint_note.shown() if _hint_note != null else ""
+
+
+func ride_hint_rect() -> Rect2:
+	return _hint_note.get_global_rect() if _hint_note != null and _hint_note.visible else Rect2()
+
+
+## Plan 0018, D13: the name of the road on the screen, or "".
+func road_name_text() -> String:
+	return _road_note.shown() if _road_note != null else ""
+
+
+func road_name_rect() -> Rect2:
+	return _road_note.get_global_rect() if _road_note != null and _road_note.visible else Rect2()
+
 
 ## The zone of the joystick and the zone of the look, in base coordinates.
 func input_zones() -> Dictionary:
@@ -1249,7 +1660,7 @@ func _make_debug_overlay() -> void:
 	debug_overlay.add_theme_color_override("font_outline_color", Color.BLACK)
 	debug_overlay.add_theme_constant_override("outline_size", 6)
 	debug_overlay.add_theme_font_size_override("font_size", 18)
-	debug_overlay.visible = OS.get_cmdline_user_args().has("--debug")
+	debug_overlay.visible = GameState.all_args().has("--debug")
 	debug_overlay.position = Vector2(12, 8)
 	ui_root.add_child(debug_overlay)
 

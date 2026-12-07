@@ -72,11 +72,22 @@ var stairs: Array[Dictionary] = []
 var jetty: Dictionary = {}
 var world: VungTau
 var _materials: Dictionary = {}
+## Plan 0031, D17: the stairs that are not built yet: [entry, road]. The
+## surface of the stairs of Chúa Kitô Vua took 0.7 s of the 0.85 s of the
+## known places on a computer (4 s on the web), and the stairs show only
+## nearer than NEAR_END.
+var _pending_stairs: Array = []
+## Plan 0031, D19: true while a stairs builds in steps over frames.
+var _stairs_busy := false
+
+## Plan 0031, D19: each frame; a stairs that builds in steps waits for it. (A
+## signal of this node: when the world is freed, the build does not go on.)
+signal _frame
 
 
 ## The place records of data/geo/landmarks.json, by id.
 static func configs(path := CONFIG) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	var result := {}
 	if parsed is Dictionary:
 		for entry: Dictionary in parsed.get("landmarks", []):
@@ -121,7 +132,13 @@ static func check(entries: Dictionary, records: Dictionary, bounds := Rect2()) -
 	return problems
 
 
-func setup(w: VungTau, path := CONFIG) -> bool:
+## The height from which the canopy map has a tree (landcover.TREE_MIN_M).
+const TREE_MIN_M := 3.0
+
+
+## With "defer_stairs", the stairs wait: build_stairs_near() and
+## build_next_stairs() build them (plan 0031, D17).
+func setup(w: VungTau, path := CONFIG, defer_stairs := false) -> bool:
 	world = w
 	var entries := configs(path)
 	var records := {}
@@ -156,8 +173,77 @@ func setup(w: VungTau, path := CONFIG) -> bool:
 		entry.radius = _radius(entry)
 		for way_id: Variant in place.get("stairs", []):
 			if roads.has(int(way_id)):
-				_stairs(entry, roads[int(way_id)])
+				if defer_stairs:
+					_pending_stairs.append([entry, roads[int(way_id)]])
+				else:
+					_stairs(entry, roads[int(way_id)])
 	return true
+
+
+## The count of the stairs that are not built yet (plan 0031, D17).
+func pending_stairs() -> int:
+	return _pending_stairs.size() + (1 if _stairs_busy else 0)
+
+
+func _process(_delta: float) -> void:
+	_frame.emit()
+
+
+## Builds each waiting stairs that has a point within "distance" of the point.
+func build_stairs_near(point: Vector3, distance: float) -> void:
+	var left: Array = []
+	for item: Array in _pending_stairs:
+		var near := false
+		for p: Array in item[1].points:
+			if Vector2(float(p[0]) - point.x, float(p[2]) - point.z).length() <= distance:
+				near = true
+				break
+		if near:
+			_stairs(item[0], item[1])
+		else:
+			left.append(item)
+	_pending_stairs = left
+
+
+## True when a waiting stairs has a point within "distance" of the point
+## (plan 0031, D19: the start waits for it).
+func stairs_pending_near(point: Vector3, distance: float) -> bool:
+	for item: Array in _pending_stairs:
+		for p: Array in item[1].points:
+			if Vector2(float(p[0]) - point.x, float(p[2]) - point.z).length() <= distance:
+				return true
+	return false
+
+
+## Builds the next waiting stairs. False when none waits.
+## With "budget_ms", the stairs builds in steps of that time in each frame
+## (plan 0031, D19); true also while it builds.
+func build_next_stairs(budget_ms := INF) -> bool:
+	if _stairs_busy:
+		return true
+	if _pending_stairs.is_empty():
+		return false
+	var item: Array = _pending_stairs.pop_front()
+	if is_inf(budget_ms):
+		_stairs(item[0], item[1])
+	else:
+		_stairs_in_steps(item, budget_ms)
+	return true
+
+
+func _stairs_in_steps(item: Array, budget_ms: float) -> void:
+	_stairs_busy = true
+	await _stairs(item[0], item[1], budget_ms)
+	_stairs_busy = false
+
+
+## Plan 0031, D19: in a build in steps, waits for the next frame when the
+## step is over its time. Gives the end of the next step (ms).
+func _next_step(deadline: float, budget_ms: float) -> float:
+	if Time.get_ticks_msec() <= deadline:
+		return deadline
+	await _frame
+	return Time.get_ticks_msec() + budget_ms
 
 
 # --- Stand-ins ------------------------------------------------------------------
@@ -495,6 +581,21 @@ func _base_platform(st: SurfaceTool, entry: Dictionary, y0: float) -> void:
 	_box_shape(entry, Vector3(box.size.x, 0.6, box.size.y), Transform3D(Basis(), Vector3(box.get_center().x, y0 - 0.3, box.get_center().y)))
 
 
+## The count of the stairs that are built and are farther than "distance"
+## from the point (plan 0031, D17: PT-37 counts them at the first frame).
+func stairs_farther_than(point: Vector3, distance: float) -> int:
+	var n := 0
+	for s: Dictionary in stairs:
+		var near := false
+		for p: Vector3 in s.points:
+			if Vector2(p.x - point.x, p.z - point.z).length() <= distance:
+				near = true
+				break
+		if not near:
+			n += 1
+	return n
+
+
 ## The distance from the middle of a place to its farthest edge.
 func _radius(entry: Dictionary) -> float:
 	if entry.has("plaza"):
@@ -567,7 +668,8 @@ func _cylinder_shape(entry: Dictionary, c: Vector2, r: float, y0: float, y1: flo
 
 ## The stairs on an OSM line of steps: the height of the line follows the
 ## ground, with a landing at each turn; the steps are 15 cm to 18 cm high.
-func _stairs(entry: Dictionary, road: Dictionary) -> void:
+## With "budget_ms" the build takes some frames (a coroutine; plan 0031, D19).
+func _stairs(entry: Dictionary, road: Dictionary, budget_ms := INF) -> void:
 	var line := PackedVector3Array()
 	for p: Array in road.points:
 		line.append(Vector3(p[0], world.ground_height(p[0], p[2]) + STAIR_LIFT, p[2]))
@@ -605,7 +707,7 @@ func _stairs(entry: Dictionary, road: Dictionary) -> void:
 	for p: Vector3 in profile.walk:
 		if walk.is_empty() or _flat(p).distance_to(_flat(walk[walk.size() - 1])) > 0.02:
 			walk.append(p)
-	var surface := _stair_surface(entry, walk, width)
+	var surface: Dictionary = await _stair_surface(entry, walk, width, budget_ms)
 	stairs.append({"way": int(road.id), "place": entry.id, "points": walk, "steps": profile.steps, "width": width,
 			"treads": profile.treads, "surface": surface})
 
@@ -617,9 +719,10 @@ func _stairs(entry: Dictionary, road: Dictionary) -> void:
 ## player who walks beside the stairs can walk onto them. Farther out, the map
 ## is under the ground. Boxes on each part of the line had edges at the joints,
 ## and one surface on the line had steep folds on the inner side of a bend.
-func _stair_surface(entry: Dictionary, walk: PackedVector3Array, width: float) -> Dictionary:
+func _stair_surface(entry: Dictionary, walk: PackedVector3Array, width: float, budget_ms := INF) -> Dictionary:
 	if walk.size() < 2:
 		return {}
+	var deadline: float = Time.get_ticks_msec() + budget_ms
 	var half := width / 2.0
 	var reach := half + SKIRT_M
 	var low := Vector2(INF, INF)
@@ -644,6 +747,7 @@ func _stair_surface(entry: Dictionary, walk: PackedVector3Array, width: float) -
 	sum_w.resize(nx * nz)
 	for pass_index in 2:
 		for i in walk.size() - 1:
+			deadline = await _next_step(deadline, budget_ms)
 			var a := walk[i]
 			var b := walk[i + 1]
 			var a2 := Vector2(a.x, a.z)
@@ -678,6 +782,7 @@ func _stair_surface(entry: Dictionary, walk: PackedVector3Array, width: float) -
 	var heights := PackedFloat32Array()
 	heights.resize(nx * nz)
 	for r in nz:
+		deadline = await _next_step(deadline, budget_ms)
 		for c in nx:
 			var k := r * nx + c
 			var d := best_d[k]
@@ -724,6 +829,7 @@ func _stair_surface(entry: Dictionary, walk: PackedVector3Array, width: float) -
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cells := 0
 	for r in nz - 1:
+		deadline = await _next_step(deadline, budget_ms)
 		for c in nx - 1:
 			var ks := [r * nx + c, r * nx + c + 1, (r + 1) * nx + c + 1, (r + 1) * nx + c]
 			var inside := true
@@ -750,7 +856,12 @@ func _stair_surface(entry: Dictionary, walk: PackedVector3Array, width: float) -
 	if cells > 0:
 		st.generate_normals()
 		var mesh := st.commit()
-		mesh.surface_set_material(0, _material(_color(entry.place, "slopes", SLOPES_COLOR)))
+		# Report 0009, D-0009-19: the material of the ground. The slopes cross the
+		# ground at a small angle; with a color of their own, that line had the
+		# edge of a saw beside the stairs.
+		var ground_material: Material = world._ground_material if world != null and world._ground_material != null \
+				else _material(_color(entry.place, "slopes", SLOPES_COLOR))
+		mesh.surface_set_material(0, ground_material)
 		var instance := MeshInstance3D.new()
 		instance.mesh = mesh
 		instance.name = "StairSlopes"
@@ -886,15 +997,20 @@ func _jetty(entry: Dictionary) -> void:
 	var g1 := world.ground_height(line[line.size() - 1].x, line[line.size() - 1].z)
 	if g1 > g0:
 		line.reverse()
-	# On along the line to the shore: the first point with ground over the highest tide.
+	# On along the line to the shore: the first point where the ground is at the
+	# height of the deck, so the deck meets the land at its own height (plan 0009,
+	# R5b: on the new ground the coast at the jetty is a step of 2 m, the sea
+	# wall; the old rule, the ground over the highest tide and 2 m on, put the end
+	# of the deck high on the step). The deck ends 1.5 m into the land, under its ground.
 	var out := Vector3(line[0].x - line[1].x, 0.0, line[0].z - line[1].z).normalized()
 	var shore := Vector3.INF
-	for k in range(1, 151):
-		var p := line[0] + out * float(k)
+	for k in range(1, 301):
+		var p := line[0] + out * (float(k) * 0.5)
 		var g := world.ground_height(p.x, p.z)
-		if g > high + 0.2:
-			shore = Vector3(p.x, maxf(g, deck - 3.0), p.z) + out * 2.0
-			shore.y = world.ground_height(shore.x, shore.z)
+		if g >= deck:
+			# The end goes on 1.5 m into the slope at the height of the deck: no
+			# corner of the deck stands out of the ground there.
+			shore = Vector3(p.x, deck, p.z) + out * 1.5
 			break
 	if shore != Vector3.INF:
 		line.insert(0, shore)
@@ -1121,7 +1237,7 @@ func place_in_view(eye: Vector3, forward: Vector3, max_deg := 6.0) -> String:
 
 ## True when the ground of the game does not hide the point from the eye
 ## (the same test as tools/geo/geodata/visibility.py, R8).
-func seen(eye: Vector3, target: Vector3, step := 1.0) -> bool:
+func seen(eye: Vector3, target: Vector3, step := 1.0, with_trees := false) -> bool:
 	var flat := Vector2(target.x - eye.x, target.z - eye.z).length()
 	var n := maxi(1, int(flat / step))
 	for k in range(1, n):
@@ -1129,17 +1245,30 @@ func seen(eye: Vector3, target: Vector3, step := 1.0) -> bool:
 		if flat * (1.0 - t) < 3.0:
 			break
 		var p := eye.lerp(target, t)
-		if world.ground_height(p.x, p.z) > p.y:
+		var top := world.ground_height(p.x, p.z)
+		if with_trees:
+			top += _tree_top(p.x, p.z)
+		if top > p.y:
 			return false
+		# (The trees near the eye are not in the way: the eye stands among them.)
 	return true
 
 
+## The height of the trees of the canopy map over the ground (a tree is 3 m or
+## more, as the trees of the game), else 0.
+func _tree_top(x: float, z: float) -> float:
+	var h := world.canopy_height_at(x, z)
+	return h if h >= TREE_MIN_M else 0.0
+
+
 ## The part of the points from the ground of a target to its top that the eye
-## sees (R8: the same rays as the tools).
-func seen_part(eye: Vector3, base: Vector3, top_m: float, samples := 10, step := 1.0) -> float:
+## sees (R8: the same rays as the tools). With with_trees, the tree tops of the
+## canopy map are in the way too (plan 0009, R5b: the ground is the bare earth,
+## so the trees that hide a place from a view are no longer in the ground).
+func seen_part(eye: Vector3, base: Vector3, top_m: float, samples := 10, step := 1.0, with_trees := false) -> float:
 	var count := 0
 	for i in samples:
-		if seen(eye, base + Vector3(0, top_m * (i + 1) / samples, 0), step):
+		if seen(eye, base + Vector3(0, top_m * (i + 1) / samples, 0), step, with_trees):
 			count += 1
 	return float(count) / samples
 
@@ -1166,7 +1295,7 @@ static var _note := ""
 ## The note of a stand-in in the Lens card (D3a): "stand_in_note" of the file.
 static func configs_note(path := CONFIG) -> String:
 	if _note == "":
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 		_note = str(parsed.get("stand_in_note", "")) if parsed is Dictionary else ""
 	return _note
 
@@ -1175,3 +1304,18 @@ static func configs_note(path := CONFIG) -> String:
 func lens_card(eye: Vector3, forward: Vector3) -> Dictionary:
 	var id := place_in_view(eye, forward)
 	return card(id) if id != "" else {}
+
+
+## True when the point is on stairs: within the width of a line of stairs
+## (plan 0018, D5: a scooter does not go up or down stairs).
+func stairs_at(point: Vector3) -> bool:
+	var at := Vector2(point.x, point.z)
+	for entry: Dictionary in stairs:
+		var walk: PackedVector3Array = entry.points
+		var half := float(entry.get("width", 2.0)) / 2.0
+		for i in walk.size() - 1:
+			var a := Vector2(walk[i].x, walk[i].z)
+			var b := Vector2(walk[i + 1].x, walk[i + 1].z)
+			if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) <= half:
+				return true
+	return false

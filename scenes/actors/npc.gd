@@ -64,7 +64,12 @@ func build() -> void:
 		touch_area.set_meta("test_id", "npc.%s" % npc_id)
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(0.7, height + 0.1, 0.5)
+		# The box holds the whole body, with a margin on each side: the game
+		# picks the first collider on the ray (Main.pick()). With a box of the
+		# depth of the body (0.5 m), a tap on the middle of the person from the
+		# front hit the body first, and the tap was a walk, not a talk (report
+		# 0009, D-0009-33).
+		box.size = Vector3(0.7, height + 0.1, 2.0 * capsule_shape.radius + 0.1)
 		shape.shape = box
 		shape.position = Vector3(0, (height + 0.1) / 2.0, 0)
 		touch_area.add_child(shape)

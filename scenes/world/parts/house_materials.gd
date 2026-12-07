@@ -20,6 +20,13 @@ static var _materials: Dictionary = {}
 static var _noise: Array[Texture2D] = []
 
 
+## Frees the shared materials and textures. DataLots calls it when it goes:
+## a texture that stays to the exit of the game is a leak of the renderer.
+static func clear_cache() -> void:
+	_materials = {}
+	_noise = []
+
+
 ## Two tileable noise textures (256 × 256): a smooth one and a detailed one.
 ## The shaders read them, because many noise functions in a shader are slow
 ## on a computer without a graphics card (the play tests under lavapipe).

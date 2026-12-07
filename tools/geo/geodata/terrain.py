@@ -146,14 +146,29 @@ def make_grid(bounds, chunk: float, step: float) -> Grid:
     return Grid(cx0 * chunk, cz0 * chunk, step, np.zeros((rows, cols), dtype=np.float32))
 
 
-def load_dem(grid: Grid, dem_path, projection) -> None:
-    """Resamples the DEM to the grid with bicubic interpolation (D7)."""
+# Copernicus GLO-30 has this value on the sea (its mask of the water).
+DEM_SEA_VALUE = 0.0
+
+
+def load_dem(grid: Grid, dem_path, projection, land: np.ndarray | None = None) -> None:
+    """Resamples the DEM to the grid with bicubic interpolation (D7). The sea
+    pixels of the DEM (DEM_SEA_VALUE) have no value: with land, a land cell
+    with no value (next to the coastline, where the cubic sample has a sea
+    pixel) takes the nearest land value of the DEM (plan 0009, R5b: the walk on
+    the sea wall of Bãi Trước fell 3 m where the sample mixed the sea in)."""
+    grid.heights[:] = np.nan
     with rasterio.open(dem_path) as src:
         transform = Affine(grid.step, 0, projection.origin_e + grid.x0 - grid.step / 2,
                            0, -grid.step, projection.origin_n - grid.z0 + grid.step / 2)
         reproject(source=rasterio.band(src, 1), destination=grid.heights, src_transform=src.transform,
-                  src_crs=src.crs, dst_transform=transform, dst_crs=f"EPSG:{projection.epsg}",
-                  resampling=Resampling.cubic, dst_nodata=0.0)
+                  src_crs=src.crs, src_nodata=DEM_SEA_VALUE, dst_transform=transform,
+                  dst_crs=f"EPSG:{projection.epsg}", resampling=Resampling.cubic, dst_nodata=np.nan)
+    if land is not None:
+        missing = ~np.isfinite(grid.heights)
+        if missing.any() and not missing.all():
+            _d, (rows, cols) = ndimage.distance_transform_edt(missing, return_indices=True)
+            filled = grid.heights[rows, cols]
+            grid.heights[missing & land] = filled[missing & land]
     np.nan_to_num(grid.heights, copy=False, nan=0.0)
 
 
@@ -165,14 +180,31 @@ def rasterize(grid: Grid, geometries, value: int = 1) -> np.ndarray:
                               dtype=np.uint8, all_touched=False).astype(bool)
 
 
-def remove_buildings(grid: Grid, town: np.ndarray, keep: np.ndarray | None = None) -> float:
-    """The DEM is a surface model: it has the tops of buildings and trees. An
-    opening filter (a minimum, then a maximum) removes shapes that are smaller
-    than URBAN_FILTER_M. A slope stays as it is. The filter changes the towns
-    and the low ground, but not the hills, and not the cells in keep (small
-    islands such as Hòn Bà: they are smaller than the filter, so the filter
-    makes them flat). Returns the mean change in meters where the filter
-    changes the ground fully."""
+def _round_opening(heights: np.ndarray, step: float) -> np.ndarray:
+    """A grey opening with a flat round window of URBAN_FILTER_M (report 0009,
+    D-0009-20). A slope of the ground stays as it is (a plane is the same after
+    the opening), a bank or the edge of a wide terrace keeps its edge, and a
+    building (smaller than the window) goes with no rest. A hump of the ground
+    smaller than the window gets a round flat top. A cone that kept the slope of
+    such a hump (a slope of 0.15) also kept a cone over each building (0.15
+    times its half width: 1.5 m to 2.4 m over a block of 20 m to 30 m: the
+    places of PT-71 stood in pits), and it cut each bank (the walk of Bãi Trước
+    came 0.77 m lower, and the sea covered the steps of PT-77). The round
+    window has the area of the square window of plans 0005 to 0026: a round
+    window of URBAN_FILTER_M fits in more blocks than the square, and kept a
+    plateau of a block 0.97 m higher next to the Grand Cảnh Nam (PT-71); a
+    round window that holds the square (its diagonal) cut the strip of land
+    of the walk of Bãi Trước 1.6 m lower (PT-77)."""
+    radius = (int(URBAN_FILTER_M / step) | 1) / math.sqrt(math.pi)
+    n = int(np.ceil(radius))
+    rows, cols = np.mgrid[-n:n + 1, -n:n + 1]
+    return ndimage.grey_opening(heights, footprint=rows ** 2 + cols ** 2 <= radius ** 2).astype(np.float32)
+
+
+def square_opening(grid: Grid, town: np.ndarray, keep: np.ndarray | None = None) -> np.ndarray:
+    """The heights of the filter of plans 0005 to 0026 (a flat square window),
+    on a copy: the "before" of the profile of the town of the ground report
+    (report 0009, D-0009-20)."""
     size = int(URBAN_FILTER_M / grid.step) | 1
     opened = ndimage.maximum_filter(ndimage.minimum_filter(grid.heights, size=size), size=size)
     density = ndimage.gaussian_filter(town.astype(np.float32), sigma=20.0 / grid.step)
@@ -180,8 +212,47 @@ def remove_buildings(grid: Grid, town: np.ndarray, keep: np.ndarray | None = Non
     weight = np.maximum(np.clip(density * 3.0, 0.0, 1.0), low)
     if keep is not None:
         weight[keep] = 0.0
-    change = (grid.heights - opened) * weight
+    return grid.heights - (grid.heights - opened) * weight
+
+
+def remove_buildings(grid: Grid, town: np.ndarray, keep: np.ndarray | None = None,
+                     bare: np.ndarray | None = None, under: np.ndarray | None = None,
+                     old: np.ndarray | None = None) -> float:
+    """The DEM is a surface model: it has the tops of buildings and trees. An
+    opening filter removes shapes that are smaller than URBAN_FILTER_M, with a
+    flat round window that keeps the slope of the ground (_round_opening();
+    report 0009, D-0009-20: a flat square window cut each hump of the ground
+    into a flat square, with steps of 1 m to 3 m between the squares). The filter
+    changes the towns and the low ground, but not the hills, not the cells in
+    keep (small islands such as Hòn Bà: they are smaller than the filter, so
+    the filter makes them flat), and not the bare earth (bare: its weight, 0 to
+    1; GEDTM30 and DeltaDTM have no buildings). under: the heights of the
+    surface model before the bare earth blends in: the filter works on them,
+    so where the weight of the bare earth is between 0 and 1, the ground is the
+    blend of the bare earth and the surface model with no building (a filter
+    of the blend left a quarter of a building where the weight was 0.5: the
+    Grand Cảnh Nam stood in a pit, PT-71). old: 0 to 1, where the ground is
+    the ground of phase 1b (the square window of square_opening() on the
+    heights, also on the bare earth): the area of the showcase of plan 0026,
+    whose parts, models, and checks were made on that ground (the round window
+    moved the sand at the openings of the low wall over the limits of PT-77).
+    Returns the mean change in meters where the filter changes the ground
+    fully."""
+    if old is not None and old.any():
+        phase_1b = square_opening(grid, town, keep)
+    source = grid.heights if under is None else under
+    opened = _round_opening(source, grid.step)
+    density = ndimage.gaussian_filter(town.astype(np.float32), sigma=20.0 / grid.step)
+    low = np.clip((LOW_GROUND_TOP_M - opened) / LOW_GROUND_BLEND_M, 0.0, 1.0)
+    weight = np.maximum(np.clip(density * 3.0, 0.0, 1.0), low)
+    if keep is not None:
+        weight[keep] = 0.0
+    if bare is not None:
+        weight *= np.clip(1.0 - bare, 0.0, 1.0)
+    change = (source - opened) * weight
     grid.heights -= change
+    if old is not None and old.any():
+        grid.heights += (phase_1b - grid.heights) * np.clip(old, 0.0, 1.0)
     full = weight > 0.99
     return float(change[full].mean()) if full.any() else 0.0
 

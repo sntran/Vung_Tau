@@ -38,12 +38,17 @@ def _along(line: LineString, spacing: float, jitter: float, rng: np.random.Gener
         distance += spacing
 
 
+# Report 0009, PT-53: a tree keeps this distance from the sand of a beach (m).
+BEACH_GAP_M = 1.0
+
+
 class _Place:
     """Checks that a point is free: on land, not on a beach, not on a road, and not too near another tree."""
 
     def __init__(self, land, beaches, roads, near_road: float):
         self.land = prep(land)
-        self.beach = prep(shapely.union_all(beaches)) if beaches else None
+        # The edge of the sand is in the beach of the game (PT-53), so a tree keeps BEACH_GAP_M from it.
+        self.beach = prep(shapely.union_all(beaches).buffer(BEACH_GAP_M)) if beaches else None
         with_points = [r for r in roads if len(r.points) >= 2]
         self.road_ids = [id(r) for r in with_points]
         surfaces = blocks_module.road_surfaces(with_points)
@@ -233,10 +238,13 @@ def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: l
             # A road with its own trees (plan 0020, Q1): for example the tall shade trees of Trần Hưng Đạo.
             side_trees(road, float(named[road.name]["spacing_m"]), named[road.name]["mix"], "named_roads")
         elif road.type in street["road_types"]:
+            # A road with a known kind of tree (for example the rain trees of
+            # Lê Lợi) keeps the tree tops of the canopy map, with its own mix.
+            mix = street.get("mix_by_road", {}).get(road.name, street["mix"])
             if use_tops:
-                top_trees(road, street["mix"], "street")
+                top_trees(road, mix, "street")
             else:
-                side_trees(road, float(street["spacing_m"]), street["mix"], "street")
+                side_trees(road, float(street["spacing_m"]), mix, "street")
 
     park_spec = spec["parks"]
     spacing = float(park_spec["spacing_m"])

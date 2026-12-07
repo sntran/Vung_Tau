@@ -127,6 +127,16 @@
 				"ceiling_fan.receipt.json": "f4bdbebcf8d0108620cb69aa7d6eef40287663d43de83e0efa073cc0dd31ebcd"
 			}
 		},
+		"cub_50": {
+			"hash": "66a53fb39c1a7756d189acfbed400830",
+			"files": {
+				"cub_50.far.glb": "617da4f902476a8670782e0cd2df9213bc5b083e2865e3279a20a0d5c78da24f",
+				"cub_50.glb": "a2caebcc7a22e7596da5dbaf4f1920c2cdbee4aa59aedbddeb63fdd5c2edf27f",
+				"cub_50.mid.glb": "c3abcf3ddac1a6c0d9144a64a5493114430548e2848c7e85f15b35f5f32c5ed3",
+				"cub_50.parts.json": "10a5eff2484c82168975719b275e1ee753e26cc56c30c3fe8e17322e18521066",
+				"cub_50.receipt.json": "c196f4efe52a03ffc781cb447c008b8fd5f1b1c206dbab772bb27a5d40fbe451"
+			}
+		},
 		"den_cot_den_cau": {
 			"hash": "dc5bb7137247103d344b10d747ffde16",
 			"files": {
@@ -165,6 +175,16 @@
 				"den_vuon_thap.mid.glb": "0dc9c9c9d340c3888baaf1ccbe48d5d2da8d016fa5dd0d5b374a8e14725a0480",
 				"den_vuon_thap.parts.json": "153dde0c34033921deff18d850745ea5c6ce20741266d189a9e6f79a601a6faa",
 				"den_vuon_thap.receipt.json": "8d24b7b2d941cba647e8bba55e7a4a2395f8eec848e412173a6a71488a4f0c83"
+			}
+		},
+		"dream_100": {
+			"hash": "d849337e1c4bba225fe2eddd15ebaa79",
+			"files": {
+				"dream_100.far.glb": "56295ecb1395b357c41c77277c9ff6f772af79ed0beea98bbabcdc79dc9108f0",
+				"dream_100.glb": "8224c8208a0440a82eb2d9fb9112278fa57b10a259054018001cdfc32041c939",
+				"dream_100.mid.glb": "b5f5901bccc4a97fd2e1107e9c5eaf687034066070f393805e64e8b2452bb91e",
+				"dream_100.parts.json": "041bc8c19bfc2598173a555a4de72fd3f5a7288ed007105b7fc815b985fccf5b",
+				"dream_100.receipt.json": "38d096511d6ff665c78a2d6548115d56a18d370e84d15f8d62dffcce3645d8df"
 			}
 		},
 		"ghe_da_cong_vien": {
@@ -294,6 +314,36 @@
 				"nha_mai_ngoi_cam.mid.glb": "5d675c9f8b8fb6a0a3cd3d8d27368c27b0794544ba33890fe87c36d4ab3e79ea",
 				"nha_mai_ngoi_cam.parts.json": "b28ac0db1637c13716263f183fd690daa23f95a797cea951ef3894b738e1c489",
 				"nha_mai_ngoi_cam.receipt.json": "4b74b422ac3349e5a0ae0acb6ea214c24913eb40d482781dd5f3489ce1f1fadf"
+			}
+		},
+		"nha_ong_4x16": {
+			"hash": "c4b01d5348ce4984a0658af144f5a06b",
+			"files": {
+				"nha_ong_4x16.far.glb": "6943d5103303b896de945c398ca03c8369252fba5402199d074c8739b32b2fc8",
+				"nha_ong_4x16.glb": "e155658d803dfbce01ff6cfb4e447bc81ed5e76ac0aadf6ee79d39e850b91efe",
+				"nha_ong_4x16.mid.glb": "281afeea9e6b21de620101c6c8035fe46eb38466464eab2f0fa658763878e3f2",
+				"nha_ong_4x16.parts.json": "08ab2a45fb7424c437842e45e43dd5f0f566cd4b4d9025c7816ce7519761ca8a",
+				"nha_ong_4x16.receipt.json": "c58e8fd498d35bf07872155aaa41b5ad4c52397e92ceb87705266ea158413fb5"
+			}
+		},
+		"nha_ong_5x20": {
+			"hash": "e703bc90fc991df4ce39b62818fd8208",
+			"files": {
+				"nha_ong_5x20.far.glb": "cfe3d5d3097b53791aa7c08b52db9811363a7de2e54313d052f201b563bc43d5",
+				"nha_ong_5x20.glb": "173b012ce79ae3ab71c75e332ec060e7cec03fc60cc2c8abab44873e33916c37",
+				"nha_ong_5x20.mid.glb": "84d6a13a6f6df9274ec0f3f3b8c0f8d9aa99e40ac11184f9c3cbd7c09de694ae",
+				"nha_ong_5x20.parts.json": "8f9b386014f7d7ddaccf43b2f211f81ea1990c973291cf40fa0f1c5b489a47ae",
+				"nha_ong_5x20.receipt.json": "14005a9f5b8058a2dc418a5c0b5b224f1e3e828aa9a2b709fde9a4fc77e68459"
+			}
+		},
+		"nha_ong_cu_4x18": {
+			"hash": "b64ec18d8c5e831cb850b55ebd3c6c01",
+			"files": {
+				"nha_ong_cu_4x18.far.glb": "dde4e12a9e128d154dfec952dc4941a35985ef18c7a4f2c282bb5042b43384ff",
+				"nha_ong_cu_4x18.glb": "0e0fd08e17342f5fda224b1b5c1eb8a5d3da989db372c367b7c93a0b362e5fc8",
+				"nha_ong_cu_4x18.mid.glb": "ce1350aa1851522f6dcf10b26020b86912d9407394b43ee03fca7de9629dba21",
+				"nha_ong_cu_4x18.parts.json": "1435f1cd1bad772a3677d4214aeef7bd86f7ef195d515101ac4969acb250b403",
+				"nha_ong_cu_4x18.receipt.json": "f7a50299e9c74993924bda03f25756e00fb23881539fc4ee95b3441791e288c5"
 			}
 		},
 		"non_rong_vanh": {

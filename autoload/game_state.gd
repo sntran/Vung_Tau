@@ -34,9 +34,16 @@ var phrases: Array[Dictionary] = []
 var messages: Array[Dictionary] = []
 ## The number of messages that the player has not read.
 var unread := 0
-## Meters walked since the last full game minute.
-var walk_m := 0.0
-## All meters walked in this run of the game. Play tests read this value.
+## The seconds of the clock in the current minute (plan 0018, R1: the clock
+## moves by the time of the frames, D6).
+var seconds := 0.0
+## False until the world of the start is ready: the clock does not move while
+## the game waits for a load at its start (plan 0018, R1). Main sets it.
+var clock_running := false
+## A play test can hold the clock at its time (PlaytestDriver.hold_clock()).
+var clock_held := false
+## All meters walked in this run of the game. Play tests read this value. The
+## walk does not move the clock (plan 0018, D6).
 var walked_total_m := 0.0
 var save_path := DEFAULT_SAVE_PATH
 
@@ -56,10 +63,67 @@ func _ready() -> void:
 		set_settings({"quality": Quality.default_preset()})
 
 
+## Plan 0009, R16: on the web the URL of the page gives the arguments:
+## world=hem (the test street; the Vũng Tàu world is the default there),
+## start=ID (data/geo/starts.json), debug, ride (plan 0018, R8: the game
+## starts on the scooter of the start), and look=data (the houses of the test
+## streets from the data, scenes/world/data_lots.gd).
+static var _web_args := PackedStringArray()
+static var _web_read := false
+
+
+static func web_args() -> PackedStringArray:
+	if _web_read:
+		return _web_args
+	_web_read = true
+	if not OS.has_feature("web"):
+		return _web_args
+	var query := str(JavaScriptBridge.eval("window.location.search", true))
+	var world := "vung_tau"
+	for pair: String in query.trim_prefix("?").split("&", false):
+		var parts := pair.split("=", true, 1)
+		var key := parts[0].uri_decode()
+		var value := parts[1].uri_decode() if parts.size() > 1 else ""
+		match key:
+			"world":
+				world = "hem" if value == "hem" else "vung_tau"
+			"start":
+				_web_args.append("--start=%s" % value)
+			"debug":
+				_web_args.append("--debug")
+			"ride":
+				_web_args.append("--ride")
+			"packtest":
+				# Plan 0031, D5: the test of a second pack (scripts/web/pack_test.gd).
+				_web_args.append("--packtest")
+	_web_args.append("--world=%s" % world)
+	return _web_args
+
+
+## All the arguments: the command line, and on the web the URL of the page.
+static func all_args() -> PackedStringArray:
+	return OS.get_cmdline_user_args() + OS.get_cmdline_args() + web_args()
+
+
+## Plan 0031, R20: the start of the web build (D17: no test street, and only
+## the town near the start before the first frame). A play test on a computer
+## takes it with --web-start (PT-37 run 5).
+static func web_start() -> bool:
+	return OS.has_feature("web") or has_arg("web-start")
+
+
+## True when the arguments have "--name" (or "--name=value").
+static func has_arg(arg_name: String) -> bool:
+	for arg in all_args():
+		if arg == "--" + arg_name or arg.begins_with("--%s=" % arg_name):
+			return true
+	return false
+
+
 ## Returns the value of a command line argument "--name=value", or "" when it is not there.
 static func arg_value(arg_name: String) -> String:
 	var prefix := "--%s=" % arg_name
-	for arg in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+	for arg in all_args():
 		if arg.begins_with(prefix):
 			return arg.substr(prefix.length())
 	return ""
@@ -75,7 +139,7 @@ func new_game() -> void:
 	yaw = GameClock.HOME_YAW
 	pitch = 0.0
 	settings = SaveFormat.DEFAULT_SETTINGS.duplicate()
-	walk_m = 0.0
+	seconds = 0.0
 	# Cô Nga introduces herself in her first message, so the player knows her from the start.
 	met = ["nga"]
 	phrases = []
@@ -95,7 +159,7 @@ func load_game() -> bool:
 		return false
 	day = data.day
 	minutes = data.minutes
-	walk_m = data.walk_m
+	seconds = data.seconds
 	flags = data.flags
 	sound = data.sound
 	player_pos = data.player
@@ -115,7 +179,7 @@ func load_game() -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"day": day, "minutes": minutes, "walk_m": walk_m, "cards": cards,
+		"day": day, "minutes": minutes, "seconds": seconds, "cards": cards,
 		"flags": flags, "sound": sound, "player": player_pos, "yaw": yaw, "pitch": pitch,
 		"settings": settings, "met": met, "phrases": phrases, "messages": messages, "unread": unread,
 	}
@@ -166,18 +230,35 @@ func add_minutes(amount: int) -> void:
 ## Moves the clock forward to the time, when the time is later than now.
 func wait_until(target: int) -> void:
 	if target > minutes:
+		seconds = 0.0
 		set_minutes(target)
 
 
-## Adds walked meters. Each 8 m moves the clock forward 1 minute.
+## Counts walked meters for the play tests. A walk does not move the clock
+## (plan 0018, D6: the clock runs at the speed of real time).
 func add_walk(meters: float) -> void:
-	if meters <= 0.0:
+	if meters > 0.0:
+		walked_total_m += meters
+
+
+## Plan 0018, R1 (D6): one second of the frames is one second of the clock. The
+## time of the frames is the game time: it stops when the game does not run (a
+## hidden browser tab, an app in the background), and Engine.time_scale speeds
+## it up (PlaytestDriver.set_time_scale()). The clock stops at 23:59.
+func _process(delta: float) -> void:
+	if clock_running and not clock_held:
+		advance(delta)
+
+
+## Moves the clock by the seconds.
+func advance(delta: float) -> void:
+	if delta <= 0.0 or minutes >= GameClock.LAST_MINUTE:
 		return
-	walked_total_m += meters
-	walk_m += meters
-	var whole := int(floor(walk_m / GameClock.METERS_PER_MINUTE))
-	if whole > 0:
-		walk_m -= whole * GameClock.METERS_PER_MINUTE
+	seconds += delta
+	# A sum of frame times stops a little under a whole minute (59.99999 s).
+	if seconds >= 60.0 - 0.0001:
+		var whole := int(floor((seconds + 0.0001) / 60.0))
+		seconds = maxf(seconds - whole * 60.0, 0.0)
 		add_minutes(whole)
 
 
@@ -185,7 +266,7 @@ func add_walk(meters: float) -> void:
 func sleep_until_morning() -> void:
 	day += 1
 	minutes = GameClock.WAKE_MINUTES
-	walk_m = 0.0
+	seconds = 0.0
 	player_pos = HOME_DOOR
 	yaw = GameClock.HOME_YAW
 	pitch = 0.0
