@@ -578,3 +578,22 @@ The worst row is +6 % (the first frame at 720 × 1280, 25 Mbit/s, with the cache
 | `hem` | 30.0 s | 36.0 s | 1.66 m | — | 185 ms / 251 ms | — (no pack) | 629 MB (1 441 MB) | none | pass |
 
 The line of the times: "90.5 MB · first frame 28.3 s · ride 38.1 s · 3 fps · page 627 MB · longest frame 386 ms" (`bai_truoc&ride`). Against the last build of plan 0031 (`ae0da6077b42`: 32.4 s and 44.9 s at `bai_truoc&ride`, 31.9 s and 41.8 s in the hẻm), the first frame is 2 % to 6 % earlier and "can move" 11 % to 14 % earlier.
+
+## Plan 0032, R7 and R10: the traffic on the web, on Ba Cu at 17:00 (e1fffe4d0188). No old Godot process (2026-12-07)
+
+`node tools/web/check.js https://feat-0032-streets-alive-vung-tau.fifo.workers.dev OUT --pt85 --only=ba_cu_traffic,ba_cu_no_traffic`. The two pages start at the start `ba_cu` on the scooter of the start (`?start=ba_cu&ride&look=data&time=17:00`), with `traffic=some` and with `traffic=off`, and ride 300 m to the west along Ba Cu. After "can move", the game adds the time of `Traffic.update()` in each frame (`window.vungTau.traffic`). On the web the steps of the simulation run on the main thread.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `ba_cu_traffic` | 55.7 s | 62.3 s | 305 m | 255 ms / 1 479 ms | 219, 54.1 s, 3 048 ms, 60 | 5.6 % | **1 451 ms** / 407 ms (505 ms) | **1 376 MB** (2 849 MB) | FAIL (R16, R18) |
+| `ba_cu_no_traffic` | 55.1 s | 60.1 s | 302 m | 233 ms / 895 ms | 210, 49.6 s, 7 ms, 0 | 0 % | **865 ms** / 426 ms (483 ms) | **1 546 MB** (2 876 MB) | FAIL (R16, R18) |
+
+D11 on the web: the frames each second (1000 / the median frame) are 3.9 with the traffic and 4.3 without it: 91 % (PT-85 asks for at least 90 %). The line of the times with the traffic: "117.8 MB · first frame 49.9 s · ride 59.2 s · 3 fps · page 1198 MB · longest frame 820 ms · traffic 2 % · 4 fps without it" (the traffic and the frames of the last second).
+
+The first measure (`0dec8282`) gave 15.7 % (1 264 ms in 31 frames, 8.1 s) and 3.3 against 3.8 frames each second (87 %). Two changes came after it, and the two measures are not of the same ride:
+
+- The pages of the first measure did not ride: Ba Cu is 26 m wide in the data, and the scooter of the start was 12 m to the side of the start, out of the range of `ride`. Now `ride` takes the scooter of the start (PT-91 run 1 and PT-85 check it).
+- The rule `follow` of a vehicle sees only the next 50 m of its lanes (`Traffic.FOLLOW_M`). In a probe of the web way on a computer, the rule took 0.034 ms of a step of 0.078 ms before, and 0.011 ms after.
+
+What is left: the two pages fail R16 (the heaps at the end of the ride are more than 1 000 MB) and R18 (the longest frame of the pack models), with the traffic and without it. The page without the traffic has the larger heaps, so the traffic is not the cause. I did not find the cause. The houses of the data along Ba Cu (`look=data`) come in on this ride; the start page `bai_truoc&ride` of plan 0031 has no `look=data`, and it has 767 MB at the end of its ride (`0dec8282`). R18 fails there too, as in plan 0031.
+
