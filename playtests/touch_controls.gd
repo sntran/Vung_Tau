@@ -54,6 +54,15 @@ func run(d: PlaytestDriver) -> void:
 	var index := riding.scooters.nearest(s.player, 14.0)
 	if not d.expect(index >= 0, "a scooter stands near the start"):
 		return
+	if d.world() == null:
+		# Report 0009, section 11: a person rides the parked scooters of the test
+		# street, and the ride is made for the scooter of World (plan 0018). The
+		# old motorbikes of plan 0009, R13 stand only in the rows of the town.
+		var models: Array[String] = []
+		for parked: WorldModel in d.main().hem.scooters:
+			models.append(parked.id)
+		d.expect(models.all(func(id: String) -> bool: return id == Parked.MODEL),
+				"each parked scooter of the test street is %s: %s" % [Parked.MODEL, models])
 	var scooter: Transform3D = riding.scooters.parked[index].at
 	# The side of the scooter nearer to the player (in the hẻm, the other side is the wall).
 	var left := Vector3.UP.cross(scooter.basis.z.normalized()).normalized()

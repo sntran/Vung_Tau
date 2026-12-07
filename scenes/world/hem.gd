@@ -455,8 +455,13 @@ func _build_ground() -> void:
 
 ## A parked scooter of World in front of a gate of the row at +Z: on its
 ## center stand, at an angle to the wall, with the front wheel turned (R9a).
+## A person rides these scooters (plan 0018), and the ride is made for the
+## scooter of World: the old motorbikes of plan 0009, R13 stand only in the rows
+## of the town (report 0009, section 11). With a model from Parked.pick_model(),
+## the scooter of the start of PT-81 was a dream_100 at another angle, and the
+## ride went into the boxes of the next house.
 func _add_scooter(body: StaticBody3D, wall: Vector3, rng: RandomNumberGenerator) -> void:
-	var model_id := Parked.pick_model(rng)
+	var model_id := Parked.MODEL
 	var scooter := WorldModel.make(model_id, Parked.pick_color(rng, model_id))
 	if scooter == null:
 		return
