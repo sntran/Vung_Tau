@@ -36,8 +36,11 @@ const TRUNK_M := 0.8
 ## A vehicle nearer than this to a parked scooter is in the row (m).
 const PARKED_M := 0.7
 
-## The time scale for the picture of a vehicle at 5 m (_vehicle_at_5_m()).
+## The time scale for the picture of a vehicle at 5 m, and the most that a
+## vehicle moves in a frame while it comes toward 5 m of my eye (m)
+## (_vehicle_at_5_m()).
 const SLOW := 0.001
+const STEP_M := 1.0
 
 
 func run(d: PlaytestDriver) -> void:
@@ -189,13 +192,16 @@ func _along(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 
 ## The screenshot of a vehicle at 5 m: the first vehicle that comes to 5 m
 ## of my eye (it can take some seconds). The camera turns in two frames and
-## the screenshot takes two more: in the workspace a vehicle goes about 7 m in
-## that time. Thus when a vehicle is at 5 m, the time goes SLOW times as fast
-## from the end of that frame, and the step looks again in the held time. The
-## time scale changes after the _process() of the frame: the delta of a frame
-## has the scale of the start of the frame, and the limit of the time of the
-## scenario divides the delta by the scale of now. A scale of 0 gives a delta
-## of 0, and some nodes divide by it.
+## the screenshot takes two more, and in CI a frame is about 1 s: a vehicle
+## goes about 10 m in a frame. Thus the step looks for the vehicle after the
+## traffic moved in a frame and before the frame is drawn (frame_pre_draw),
+## and then the time goes SLOW times as fast (it holds). While a vehicle comes
+## toward 5 m of my eye, the time goes slower, so that the vehicle moves at
+## most STEP_M in a frame and does not jump over the band of 4 m to 6 m. The
+## time scale changes only at frame_pre_draw, after the _process() of the
+## frame: the delta of a frame has the scale of the start of the frame, and
+## the limit of the time of the scenario divides the delta by the scale of
+## now. A scale of 0 gives a delta of 0, and some nodes divide by it.
 func _vehicle_at_5_m(d: PlaytestDriver, w: VungTau, night: bool) -> void:
 	var found := [{}]
 	var eye: Vector3 = d.main().player.eye_position()
@@ -210,20 +216,34 @@ func _vehicle_at_5_m(d: PlaytestDriver, w: VungTau, night: bool) -> void:
 				found[0] = v
 				return true
 		return false
+	# The time scale for the next frame (real_s: the real time of a frame).
+	var slower := func(real_s: float) -> float:
+		var scale := 1.0
+		for v: Dictionary in w.traffic.vehicles():
+			var rel := Vector2((v.pos as Vector3).x - eye.x, (v.pos as Vector3).z - eye.z)
+			var vel: Vector2 = v.vel
+			var speed := vel.length()
+			if speed < 0.5 or rel.length() > 6.0 + 1.5 * speed * real_s + STEP_M:
+				continue
+			var dir := vel / speed
+			if rel.dot(dir) < 0.0 and absf(rel.cross(dir)) < 6.0:
+				scale = minf(scale, STEP_M / (speed * real_s))
+		return clampf(scale, 0.02, 1.0)
 	# At 03:00 a vehicle at 5 m is not sure: no failure.
 	var wait_s := 5.0 if night else 60.0
 	var end := Time.get_ticks_msec() + int(wait_s * 1000.0)
 	var held := false
-	while not held and Time.get_ticks_msec() < end:
+	while Time.get_ticks_msec() < end:
+		await RenderingServer.frame_pre_draw
 		if near.call():
-			await RenderingServer.frame_pre_draw
 			d.set_time_scale(SLOW)
-			await d.wait_frames(1)
-			held = near.call()
-			if not held:
-				d.set_time_scale(1.0)
-		await d.wait_frames(1)
+			held = true
+			break
+		var real_s := maxf(d.main().get_process_delta_time() / maxf(Engine.time_scale, SLOW), 0.01)
+		d.set_time_scale(slower.call(real_s))
 	if not held:
+		await RenderingServer.frame_pre_draw
+		d.set_time_scale(1.0)
 		if night:
 			d.step("at 03:00 no vehicle came to 5 m of me in %.0f s" % wait_s)
 		else:
