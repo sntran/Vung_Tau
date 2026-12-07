@@ -611,3 +611,17 @@ D11 on the web: the frames each second are 4.3 with the traffic and 4.5 without 
 
 What is left is as in the measure before: R16 and R18 fail with the traffic and without it, and R18 fails on `bai_truoc_ride` too (516 ms in part A3 of this work, on `feat/0009-lots-from-data`).
 
+## Plan 0032: the measure again on `24483d7b` (the level "low" of the traffic, after CI runs 527 and 528). No old Godot process (2026-12-07)
+
+`node tools/web/check.js https://feat-0032-streets-alive-vung-tau.fifo.workers.dev OUT --pt85`. On Low the vehicles with meshes now have the level "low" (at most 1 900 triangles with the rider), and their meshes take only the triangles that the last frame left of the budget of Low.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `ba_cu_traffic` | 51.4 s | 57.2 s | 308 m | 240 ms / 855 ms | 207, 48.9 s, 2 765 ms, 60 | 5.7 % | **843 ms** / 410 ms (490 ms) | **1 470 MB** (2 933 MB) | FAIL (R16, R18) |
+| `ba_cu_no_traffic` | 50.7 s | 55.3 s | 303 m | 233 ms / 852 ms | 217, 49.6 s, 9 ms, 0 | 0 % | **851 ms** / **499 ms** (483 ms) | **1 546 MB** (2 933 MB) | FAIL (R16, R18) |
+| `bai_truoc_ride` | 37.1 s | 45.5 s | 305 m | 194 ms / 506 ms | (no traffic) | | 394 ms / **455 ms** (444 ms) | 767 MB (2 041 MB) | FAIL (R18) |
+
+D11 on the web: the frames each second are 4.2 with the traffic and 4.3 without it: 98 % (PT-85 asks for at least 90 %). The line of the times with the traffic: "117.8 MB · first frame 46.2 s · ride 54.4 s · 3 fps · page 1213 MB · longest frame 637 ms · traffic 3 % · 4 fps without it".
+
+What is left is as in the two measures before: R16 and R18 fail with the traffic and without it, and R18 fails on `bai_truoc_ride` too. The traffic is not the cause.
+

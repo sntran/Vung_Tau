@@ -36,6 +36,9 @@ const TRUNK_M := 0.8
 ## A vehicle nearer than this to a parked scooter is in the row (m).
 const PARKED_M := 0.7
 
+## The time scale for the picture of a vehicle at 5 m (_vehicle_at_5_m()).
+const SLOW := 0.001
+
 
 func run(d: PlaytestDriver) -> void:
 	var w := d.world()
@@ -185,7 +188,14 @@ func _along(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 
 
 ## The screenshot of a vehicle at 5 m: the first vehicle that comes to 5 m
-## of my eye (it can take some seconds).
+## of my eye (it can take some seconds). The camera turns in two frames and
+## the screenshot takes two more: in the workspace a vehicle goes about 7 m in
+## that time. Thus when a vehicle is at 5 m, the time goes SLOW times as fast
+## from the end of that frame, and the step looks again in the held time. The
+## time scale changes after the _process() of the frame: the delta of a frame
+## has the scale of the start of the frame, and the limit of the time of the
+## scenario divides the delta by the scale of now. A scale of 0 gives a delta
+## of 0, and some nodes divide by it.
 func _vehicle_at_5_m(d: PlaytestDriver, w: VungTau, night: bool) -> void:
 	var found := [{}]
 	var eye: Vector3 = d.main().player.eye_position()
@@ -200,19 +210,37 @@ func _vehicle_at_5_m(d: PlaytestDriver, w: VungTau, night: bool) -> void:
 				found[0] = v
 				return true
 		return false
-	if night:
-		# At 03:00 a vehicle at 5 m is not sure: no failure.
-		var end := Time.get_ticks_msec() + 5000
-		while not near.call() and Time.get_ticks_msec() < end:
+	# At 03:00 a vehicle at 5 m is not sure: no failure.
+	var wait_s := 5.0 if night else 60.0
+	var end := Time.get_ticks_msec() + int(wait_s * 1000.0)
+	var held := false
+	while not held and Time.get_ticks_msec() < end:
+		if near.call():
+			await RenderingServer.frame_pre_draw
+			d.set_time_scale(SLOW)
 			await d.wait_frames(1)
-		if found[0].is_empty():
-			d.step("at 03:00 no vehicle came to 5 m of me in 5 s")
-			return
-	elif not await d.wait_until(near, 60.0, "a vehicle at 5 m"):
+			held = near.call()
+			if not held:
+				d.set_time_scale(1.0)
+		await d.wait_frames(1)
+	if not held:
+		if night:
+			d.step("at 03:00 no vehicle came to 5 m of me in %.0f s" % wait_s)
+		else:
+			d.expect(false, "a vehicle comes to 5 m of me in %.0f s" % wait_s)
 		return
 	var pos: Vector3 = found[0].pos
+	var id: int = found[0].id
 	await d.fly_to(eye, pos + Vector3(0, 0.9, 0))
 	await d.screenshot("vehicle_5m")
+	var gap := INF
+	for v: Dictionary in w.traffic.vehicles():
+		if v.id == id:
+			gap = Vector2((v.pos as Vector3).x, (v.pos as Vector3).z).distance_to(Vector2(eye.x, eye.z))
+	await RenderingServer.frame_pre_draw
+	d.set_time_scale(1.0)
+	d.step("the picture of vehicle %d at %.1f m from my eye" % [id, gap])
+	d.expect(gap > 3.5 and gap < 6.5, "the picture shows vehicle %d at %.1f m from my eye (4 to 6 m when I found it)" % [id, gap])
 	d.fly_end()
 
 
