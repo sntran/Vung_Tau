@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-12-06) |
+| Status | Approved (2026-12-06). Q2: yes, the apps of Android and iOS can have no traffic for now (my decision, 2026-12-06). Q1, Q3, and Q4 wait for my answers; until then the numbers of Q1 have the status Check, the traffic is on the streets with `look=data`, and each rider has a helmet. |
 | Branch | `feat/0032-streets-alive`, made from `main` after `feat/0009-lots-from-data` is in `main`. |
 | Depends on | 0018 (the scooter that I ride), 0009 (the houses and the streets of the old center), 0023 (the models of World), 0026 (the walkers of the showcase), 0031 (the web build and its measures). |
 | Changes | 0018 (its later part "traffic" is this plan), 0026 (R10 and R11: the walkers move with boids, and the riders on fixed loops are not made), AGENTS.md section 5. |
