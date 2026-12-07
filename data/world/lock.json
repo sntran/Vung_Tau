@@ -395,6 +395,60 @@
 				"quang_trung_4_10.receipt.json": "f517935aac90bc61b0d2e94f7fa6b95686cb858c6302fdd86e799adebd949ad5"
 			}
 		},
+		"rider_1": {
+			"hash": "98fefe046faa5ff0dd1263107958d338",
+			"files": {
+				"rider_1.far.glb": "b0c2ae8d3880d69bc4d415519b0d8a305a6a69c238dd8b7ee1624896800ea136",
+				"rider_1.mid.glb": "804d078a4ef1d33b75590f28c54f28d336081f95b09438be88417475acbfc55f",
+				"rider_1.parts.json": "3bd24212de1ade72922ffdc95c3aa0b2fc52dfc81af7c38389a6e4476c1050c7",
+				"rider_1.receipt.json": "d7627d5d4961491526259650b2e5e5779c6bef79d3214006c4f8800f0d54b6a8"
+			}
+		},
+		"rider_2": {
+			"hash": "6ffa580349d9b7b665ee16596988108f",
+			"files": {
+				"rider_2.far.glb": "2ad799e386982253f4dd5ba12d673ce5ab0358026f67ef225aa9876b064baa06",
+				"rider_2.mid.glb": "44bcf0f4cc8188dd45cbc87abea3ca4b7d5458cf9c6766fb10f48050e8c4fbf6",
+				"rider_2.parts.json": "2bf3c6914a21cdf0d348605b6e0395c6c64c791a9b70923fa294b8534106e946",
+				"rider_2.receipt.json": "8e3e55f748c625e2d9e46ab4927f7e01ea22ffc2acfe65ecea2a498e9793a110"
+			}
+		},
+		"rider_3": {
+			"hash": "015506a96a05e3a19f0d8e1b48b37e7f",
+			"files": {
+				"rider_3.far.glb": "fef9c5fd183ac3ce0039a40571c35f369bc10a62a8d736cd4f11c9134820d4ab",
+				"rider_3.mid.glb": "36eac074ef23206933efb2bcc1395ae7fa22da8d2f725bf4427a396eab16693e",
+				"rider_3.parts.json": "06583519f6294f71f3b3d26d4e7f5e105365a2f0089d11b1dba07a1d132cf20b",
+				"rider_3.receipt.json": "d6c3c536600d969c543605a3b688f9d1097f896e3799e7d75a4253ceddef3f05"
+			}
+		},
+		"rider_4": {
+			"hash": "6a2e1f11822abe6ede04d2ed6792e931",
+			"files": {
+				"rider_4.far.glb": "330494ab6f5cc90ffbfa44ee754b431c673e3c25996271c81a611de3f46c13eb",
+				"rider_4.mid.glb": "a19b15eb471a743994b3b49505b5f745aa64d3878729b6e0ea433ef981765367",
+				"rider_4.parts.json": "04c51a1a19123505c05a3c05bf5da614cc9f48204ae8bd2a9734f33944166725",
+				"rider_4.receipt.json": "e74e89c4fd39f2fc6602534aeabc1f67914d2bff4adbbed4295148a0c8397de7"
+			}
+		},
+		"rider_5": {
+			"hash": "3bd7d6555b8dd1380a9de7eb2bcf156a",
+			"files": {
+				"rider_5.far.glb": "50d75df31c028b73f67ee60d25c998921f00250e6e3d07bcc987e79e646e659c",
+				"rider_5.mid.glb": "cc968da28040e7e6098e1b2d393529fbd4da9bc320aaf3fd61b60bf77ae0bbe1",
+				"rider_5.parts.json": "61a06af47adbbc652dfea69b4b3ac9a93bcb93d969670d21ea5652cef8be5b0f",
+				"rider_5.receipt.json": "f7920eda25af030e155f6009cb4352dfcab9db5dbcffc151625b56e83a3bcec0"
+			}
+		},
+		"rider_6": {
+			"hash": "3c7feff6b1e401da6153ceb906d1fa12",
+			"files": {
+				"rider_6.far.glb": "f0984c66540a2e17fb8e09b12fb80daa02448d90ac70be2089d5364951bf9407",
+				"rider_6.mid.glb": "a3a0191fd9df0abe095b54d962b9a827a5d21254cb4639681472b51bef7930c1",
+				"rider_6.parts.json": "93cb9b62973c516b84a6c1d449504aadbbb5354c4538f73f384dff818d0540d9",
+				"rider_6.receipt.json": "73f517b31a35581ac18688c6b9e509219b6b150ad3056106610866de9f9db5ac"
+			}
+		},
 		"scooter_tay_ga_1": {
 			"hash": "176593c8c18de6bff70b0189e26ee31a",
 			"files": {
