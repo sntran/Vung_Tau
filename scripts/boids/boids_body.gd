@@ -10,6 +10,14 @@ extends RefCounted
 
 ## The distance out of a circle at a contact, as a part of its radius.
 const GAP := 1.0e-6
+## Plan 0032, R8: a Vector2 has numbers of 32 bits (the library has numbers
+## of 64 bits). Far from the origin of the world GAP is less than a step of
+## such a number (at 200 m a step is about 1.5e-5 m): the point of a contact
+## came back into the circle, and the slide stopped (PT-93). A point of a
+## contact is at least FLOAT_STEPS steps out of the circle (out_gap()).
+const FLOAT_STEPS := 4.0
+## The step of a number of 32 bits, as a part of the number.
+const FLOAT_STEP := 1.2e-7
 
 var radius := 0.0
 var opacity := 0.0
@@ -107,7 +115,7 @@ static func hit(from: Vector2, to: Vector2, circles: Array) -> Variant:
 		return null
 	var touch := from + move * best_t
 	var normal := BoidsVec.normalize(best_center - touch)
-	return [best_center - normal * (best_radius * (1.0 + GAP)), normal]
+	return [best_center - normal * (best_radius + out_gap(best_center, best_radius)), normal]
 
 
 ## The point of the edge of a circle nearest to a point in it (out is the
@@ -118,4 +126,11 @@ static func _edge(center: Vector2, r: float, out: Vector2, move: Vector2) -> Vec
 		direction = BoidsVec.normalize(out)
 	elif BoidsVec.norm2(move) > 0.0:
 		direction = BoidsVec.normalize(-move)
-	return center + direction * (r * (1.0 + GAP))
+	return center + direction * (r + out_gap(center, r))
+
+
+## The distance of a point of a contact out of the edge of a circle: GAP of
+## its radius, as in the library, or more far from the origin (FLOAT_STEPS).
+static func out_gap(center: Vector2, r: float) -> float:
+	var size := maxf(absf(center.x), absf(center.y)) + r
+	return maxf(r * GAP, size * FLOAT_STEP * FLOAT_STEPS)
