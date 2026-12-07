@@ -9,6 +9,7 @@ var ui: Dictionary
 var messages: Dictionary
 var voices: Dictionary
 var manifest: Dictionary
+var traffic: Dictionary
 
 
 func before_each() -> void:
@@ -20,11 +21,13 @@ func before_each() -> void:
 	messages = Content.messages.duplicate(true)
 	voices = Content.voices.duplicate(true)
 	manifest = Content.manifest.duplicate(true)
+	traffic = Content.traffic.duplicate(true)
 
 
 func _check(audio_exists := Callable()) -> PackedStringArray:
 	return ContentChecker.check_all({"cards": cards, "spots": spots, "dialogue": dialogue, "layout": layout,
-			"ui": ui, "messages": messages, "voices": voices, "sounds": Content.sounds, "manifest": manifest},
+			"ui": ui, "messages": messages, "voices": voices, "sounds": Content.sounds, "manifest": manifest,
+			"traffic": traffic},
 			audio_exists)
 
 
@@ -222,3 +225,52 @@ func test_intro_must_introduce_the_person() -> void:
 func test_introduces_must_be_the_speaker() -> void:
 	dialogue.lines["cosau.intro"].introduces = "batu"
 	_assert_error(_check(), "\"introduces\" must be the speaker of the line")
+
+
+# Plan 0032, R5: data/traffic.json.
+func test_traffic_hours_must_cover_the_day() -> void:
+	traffic.hours[1].from = traffic.hours[1].from + 10
+	_assert_error(_check(), "the hours must follow each other with no gap")
+	traffic = Content.traffic.duplicate(true)
+	traffic.hours.pop_back()
+	_assert_error(_check(), "the last hours must end at 1440")
+
+
+func test_traffic_hours_need_a_level_that_exists() -> void:
+	traffic.hours[0].level = "no_such_level"
+	_assert_error(_check(), "level \"no_such_level\" does not exist")
+	traffic = Content.traffic.duplicate(true)
+	traffic.coast.hours[0].level = "no_such_level"
+	_assert_error(_check(), "level \"no_such_level\" does not exist")
+
+
+func test_traffic_level_needs_each_kind_of_road() -> void:
+	var first: String = traffic.levels.keys()[0]
+	traffic.levels[first].erase("secondary")
+	_assert_error(_check(), "has no number for \"secondary\"")
+	traffic = Content.traffic.duplicate(true)
+	traffic.levels[first].primary = -1.0
+	_assert_error(_check(), "must be a number of vehicles each minute, 0 or more")
+
+
+func test_traffic_mix_makes_one_and_each_vehicle_has_a_model() -> void:
+	traffic.mix.cub_50 = traffic.mix.cub_50 + 0.2
+	_assert_error(_check(), "the shares of \"mix\" must make 1")
+	traffic = Content.traffic.duplicate(true)
+	var share: float = traffic.mix.cub_50
+	traffic.mix.erase("cub_50")
+	traffic.mix["no_such_vehicle"] = share
+	_assert_error(_check(), "vehicle \"no_such_vehicle\" has no model")
+
+
+func test_traffic_speeds_are_a_range() -> void:
+	traffic.speed_kmh.hem = [15.0, 10.0]
+	_assert_error(_check(), "\"speed_kmh.hem\" must be a list of 2 speeds")
+	traffic = Content.traffic.duplicate(true)
+	traffic.speed_kmh.erase("street")
+	_assert_error(_check(), "\"speed_kmh.street\" must be a list of 2 speeds")
+
+
+func test_traffic_has_a_status() -> void:
+	traffic.erase("status")
+	_assert_error(_check(), "required field \"status\" is missing")
