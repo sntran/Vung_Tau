@@ -43902,6 +43902,224 @@
 			"impostor": false,
 			"uses": "Plan 0009, phase 3 (R7): an old tube house of 4 m by 18 m of World (blueprint tube_house), on the lots of the streets between Bãi Trước and chợ Xóm Lưới.",
 			"catalog": "H1"
+		},
+		{
+			"id": "rider_1",
+			"order": {
+				"blueprint": "traveler",
+				"options": {
+					"vehicle": "motorbike",
+					"scene": "ride",
+					"part": "person",
+					"helmet_color": "#e8e6e0",
+					"gender": 1.0,
+					"age": 34,
+					"height": 0.5,
+					"weight": 0.45,
+					"skin": "young_asian_male",
+					"hair": "short02",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"elvs_male_shirt_untucked_bd1",
+						"world_pants",
+						"elvs_male_flip_flop_sandals1"
+					],
+					"clothes_colors": [
+						"#c5d3e0",
+						"#3a3d44"
+					]
+				}
+			},
+			"levels": [
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
+			"catalog": "P1, P2, P3, P7"
+		},
+		{
+			"id": "rider_2",
+			"order": {
+				"blueprint": "traveler",
+				"options": {
+					"vehicle": "motorbike",
+					"scene": "ride",
+					"part": "person",
+					"helmet_color": "#2c3e66",
+					"gender": 1.0,
+					"age": 52,
+					"height": 0.45,
+					"weight": 0.55,
+					"skin": "middleage_asian_male",
+					"hair": "short03",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"elvs_male_shirt_untucked_bd1",
+						"world_pants",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#d8d0bf",
+						"#2f3136"
+					]
+				}
+			},
+			"levels": [
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
+			"catalog": "P1, P2, P3, P7"
+		},
+		{
+			"id": "rider_3",
+			"order": {
+				"blueprint": "traveler",
+				"options": {
+					"vehicle": "motorbike",
+					"scene": "ride",
+					"part": "person",
+					"helmet_color": "#232427",
+					"gender": 1.0,
+					"age": 21,
+					"height": 0.55,
+					"weight": 0.4,
+					"skin": "young_asian_male",
+					"hair": "short04",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"world_t_shirt",
+						"world_rain_shell",
+						"elvs_jeans_straight_leg",
+						"elvs_male_flip_flop_sandals1"
+					],
+					"clothes_colors": [
+						"#e3e0d8",
+						"#bfc4c8",
+						"#3b4256"
+					]
+				}
+			},
+			"levels": [
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
+			"catalog": "P1, P2, P3, P7"
+		},
+		{
+			"id": "rider_4",
+			"order": {
+				"blueprint": "traveler",
+				"options": {
+					"vehicle": "motorbike",
+					"scene": "ride",
+					"part": "person",
+					"helmet_color": "#d39aa8",
+					"gender": 0.0,
+					"age": 29,
+					"height": 0.42,
+					"weight": 0.4,
+					"skin": "young_asian_female",
+					"hair": "ponytail01",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"world_t_shirt",
+						"world_rain_shell",
+						"mindfront_female_trousers_1",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#ece8e0",
+						"#e8cdd3",
+						"#34363d"
+					]
+				}
+			},
+			"levels": [
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
+			"catalog": "P1, P2, P3, P7"
+		},
+		{
+			"id": "rider_5",
+			"order": {
+				"blueprint": "traveler",
+				"options": {
+					"vehicle": "motorbike",
+					"scene": "ride",
+					"part": "person",
+					"helmet_color": "#e8e6e0",
+					"gender": 0.0,
+					"age": 46,
+					"height": 0.4,
+					"weight": 0.5,
+					"skin": "middleage_asian_female",
+					"hair": "bob02",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"world_t_shirt",
+						"world_rain_shell",
+						"world_pants",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#e6e2da",
+						"#cddbe6",
+						"#2d2f35"
+					]
+				}
+			},
+			"levels": [
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
+			"catalog": "P1, P2, P3, P7"
+		},
+		{
+			"id": "rider_6",
+			"order": {
+				"blueprint": "traveler",
+				"options": {
+					"vehicle": "motorbike",
+					"scene": "ride",
+					"part": "person",
+					"helmet_color": "#8fb3d1",
+					"gender": 0.0,
+					"age": 62,
+					"height": 0.38,
+					"weight": 0.5,
+					"skin": "old_asian_female",
+					"hair": "bob02",
+					"hair_color": "#5a5550",
+					"clothes": [
+						"world_t_shirt",
+						"world_rain_shell",
+						"mindfront_female_trousers_1",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#e2ded6",
+						"#cfdccd",
+						"#3f3b38"
+					]
+				}
+			},
+			"levels": [
+				"mid",
+				"far"
+			],
+			"impostor": true,
+			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
+			"catalog": "P1, P2, P3, P7"
 		}
 	]
 }
