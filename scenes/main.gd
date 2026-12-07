@@ -107,6 +107,13 @@ var _web_can_move_ms := -1
 ## Plan 0031, R18 and R19: the frames after "can move" (real time), and the
 ## time of the last frame (-1 while the player cannot move).
 var frames_after_move := FrameStats.new()
+## Plan 0032, D11: after "can move", the frames, their seconds, and the ms of
+## the traffic on the main thread in them (the line of the times, and
+## window.vungTau.traffic for PT-85), with the most vehicles at one time.
+var traffic_frames := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0, "mostVehicles": 0}
+## The same for the last second (the line of the times).
+var _traffic_second := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0}
+var _traffic_line := {}
 var _move_frame_usec := -1
 var _profile_done := false
 ## Plan 0031, D11: the line of the times of the start (the Settings app shows the last line).
@@ -219,6 +226,9 @@ func _ready() -> void:
 	if OS.has_feature("web") or GameState.has_arg("packs-sim"):
 		add_child(WebPacks.new(player))
 	StartProfile.mark("the start of the main scene")
+	# Plan 0032, R7: on the web the URL can give the clock at the start (time=HH:MM).
+	if OS.has_feature("web") and GameState.start_minutes(GameState.web_args()) >= 0:
+		GameState.minutes = GameState.start_minutes(GameState.web_args())
 	if GameState.arg_value("world") == "vung_tau":
 		_start_vung_tau()
 	if vung_tau == null:
@@ -351,6 +361,13 @@ func _process(delta: float) -> void:
 		if _move_frame_usec >= 0:
 			frames_after_move.add((now - _move_frame_usec) / 1000.0)
 		_move_frame_usec = now
+		if vung_tau.traffic != null:
+			var ms := vung_tau.traffic.update_usec / 1000.0
+			for stats: Dictionary in [traffic_frames, _traffic_second]:
+				stats.frames += 1
+				stats.seconds += delta
+				stats.trafficMs += ms
+			traffic_frames.mostVehicles = maxi(int(traffic_frames.mostVehicles), vung_tau.traffic.vehicle_count())
 	else:
 		_move_frame_usec = -1
 	_end_profile()
@@ -1592,6 +1609,9 @@ func _update_web_state(delta: float) -> void:
 			at.x, at.z, heading, player.ride_speed_kmh(), "true" if player.is_riding() else "false", Engine.get_frames_drawn()], true)
 	# Plan 0031, R18 and R19: the median and the longest frame after "can move".
 	JavaScriptBridge.eval("window.vungTau.frames = %s" % JSON.stringify(frames_after_move.to_dict()), true)
+	# Plan 0032, D11: the time of the traffic after "can move" (PT-85).
+	if vung_tau != null and vung_tau.traffic != null:
+		JavaScriptBridge.eval("window.vungTau.traffic = %s" % JSON.stringify(traffic_frames), true)
 
 
 ## Plan 0031, D11: the line of the times, each second while it shows (the
@@ -1602,9 +1622,13 @@ func _update_times_line(delta: float) -> void:
 		_times_note.tick(delta)
 		return
 	_times_update = 1.0
+	# D11: the traffic of the last second (the last line keeps it when no frame came).
+	if int(_traffic_second.frames) > 0:
+		_traffic_line = _traffic_second.duplicate()
+	_traffic_second = {"frames": 0, "seconds": 0.0, "trafficMs": 0.0}
 	var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify(window.vungTau.times ? window.vungTau.times() : {})", true)))
 	var line := LoadTimes.line(parsed if parsed is Dictionary else {}, Engine.get_frames_per_second(),
-			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0)
+			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0, _traffic_line)
 	if line != "":
 		load_times_text = line
 		JavaScriptBridge.eval("window.vungTau.timesLine = %s" % JSON.stringify(line), true)

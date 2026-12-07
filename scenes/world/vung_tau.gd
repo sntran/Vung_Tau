@@ -881,6 +881,9 @@ func _make_traffic() -> void:
 		return
 	# Some lots of the data go into a road: their houses are solid.
 	traffic.keep_out = data_lots.outside_point
+	# R7: the arguments (on the web, the URL: traffic=off|some|town) can give the level.
+	if Traffic.LEVELS.has(GameState.arg_value("traffic")):
+		traffic.level = GameState.arg_value("traffic")
 
 
 # --- Streaming ---------------------------------------------------------------

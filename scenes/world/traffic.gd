@@ -319,6 +319,11 @@ func _cost(part: String, since: int) -> int:
 	return now
 
 
+## The count of the vehicles now (with no list).
+func vehicle_count() -> int:
+	return _cars.size()
+
+
 ## The vehicles now: id, pos (Vector3, as shown), vel (Vector2), edge, name,
 ## side (the distance to the right of the line of its lane), half, kind,
 ## rider, and speed (the speed it wants, m/s).

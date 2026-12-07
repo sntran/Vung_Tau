@@ -53,3 +53,19 @@ func test_the_frame_stats_give_the_median_and_the_longest() -> void:
 	assert_almost_eq(stats.median_ms(), 120.0, 0.001)
 	assert_almost_eq(stats.longest_ms(), 900.0, 0.001)
 	assert_eq(stats.to_dict(), {"count": 5, "medianMs": 120.0, "longestMs": 900.0})
+
+
+## Plan 0032, D11: the line gives the frames each second with the traffic and
+## without it: the time of the traffic on the main thread comes out of each frame.
+func test_the_line_has_the_frames_with_and_without_the_traffic() -> void:
+	# 20 frames in 1 s, and the traffic takes 100 ms of them (10 %): without
+	# the traffic, 20 frames in 0.9 s, 22 frames each second.
+	var times := {"bytesMB": 3.0, "firstFrameS": 2.0, "canMoveS": 4.5}
+	var traffic := {"frames": 20, "seconds": 1.0, "trafficMs": 100.0}
+	assert_eq(LoadTimes.line(times, 20, -1.0, traffic),
+			"3.0 MB · first frame 2.0 s · ride 4.5 s · 20 fps · traffic 10 % · 22 fps without it")
+	assert_eq(LoadTimes.line(times, 20, -1.0, {}), "3.0 MB · first frame 2.0 s · ride 4.5 s · 20 fps",
+			"no traffic: no part of the traffic")
+	assert_almost_eq(LoadTimes.traffic_share(traffic), 0.1, 0.0001)
+	assert_almost_eq(LoadTimes.fps_without_traffic(traffic), 20.0 / 0.9, 0.001)
+	assert_eq(LoadTimes.traffic_share({"frames": 0, "seconds": 0.0, "trafficMs": 0.0}), 0.0, "no frames: 0")

@@ -63,11 +63,8 @@ func _ready() -> void:
 		set_settings({"quality": Quality.default_preset()})
 
 
-## Plan 0009, R16: on the web the URL of the page gives the arguments:
-## world=hem (the test street; the Vũng Tàu world is the default there),
-## start=ID (data/geo/starts.json), debug, ride (plan 0018, R8: the game
-## starts on the scooter of the start), and look=data (the houses of the test
-## streets from the data, scenes/world/data_lots.gd).
+## Plan 0009, R16: on the web the URL of the page gives the arguments
+## (args_of_query()).
 static var _web_args := PackedStringArray()
 static var _web_read := false
 
@@ -78,7 +75,20 @@ static func web_args() -> PackedStringArray:
 	_web_read = true
 	if not OS.has_feature("web"):
 		return _web_args
-	var query := str(JavaScriptBridge.eval("window.location.search", true))
+	_web_args = args_of_query(str(JavaScriptBridge.eval("window.location.search", true)))
+	return _web_args
+
+
+## The arguments of the query of a URL: world=hem (the test street; the Vũng
+## Tàu world is the default there), start=ID (data/geo/starts.json), debug,
+## ride (plan 0018, R8: the game starts on the scooter of the start), packtest
+## (plan 0031, D5: the test of a second pack, scripts/web/pack_test.gd),
+## look=data (the houses of the test streets from the data,
+## scenes/world/data_lots.gd), and (plan 0032, R7) time=HH:MM (the clock at
+## the start) and traffic=off|some|town (the level of the traffic). A key
+## that the game does not know, or a key of a value with no value, gives no argument.
+static func args_of_query(query: String) -> PackedStringArray:
+	var result := PackedStringArray()
 	var world := "vung_tau"
 	for pair: String in query.trim_prefix("?").split("&", false):
 		var parts := pair.split("=", true, 1)
@@ -88,16 +98,27 @@ static func web_args() -> PackedStringArray:
 			"world":
 				world = "hem" if value == "hem" else "vung_tau"
 			"start":
-				_web_args.append("--start=%s" % value)
-			"debug":
-				_web_args.append("--debug")
-			"ride":
-				_web_args.append("--ride")
-			"packtest":
-				# Plan 0031, D5: the test of a second pack (scripts/web/pack_test.gd).
-				_web_args.append("--packtest")
-	_web_args.append("--world=%s" % world)
-	return _web_args
+				result.append("--start=%s" % value)
+			"debug", "ride", "packtest":
+				result.append("--%s" % key)
+			"look", "traffic":
+				if value != "":
+					result.append("--%s=%s" % [key, value])
+			"time":
+				if value != "":
+					result.append("--start-time=%s" % value)
+	result.append("--world=%s" % world)
+	return result
+
+
+## Plan 0032, R7: the minutes of "--start-time=HH:MM" in the arguments, or -1
+## (no start time, or not a time). A play test takes it in Playtest; the web
+## takes it in Main.
+static func start_minutes(args: PackedStringArray) -> int:
+	for arg in args:
+		if arg.begins_with("--start-time="):
+			return GameClock.parse_time(arg.trim_prefix("--start-time="))
+	return -1
 
 
 ## All the arguments: the command line, and on the web the URL of the page.

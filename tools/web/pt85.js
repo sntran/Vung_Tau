@@ -10,7 +10,14 @@
 // 1 000 MB then (R16), and no frame is longer than 500 ms while a pack loads (R18).
 // A script error or an engine error in the console is a failure. With
 // --targets (after step 2 of plan 0031), a time or a size over its target of
-// D10 is a failure. Usage: node tools/web/check.js URL OUT --pt85
+// D10 is a failure.
+// Plan 0032, R7 and D11: then the ride of 300 m along Ba Cu at 17:00 with the
+// streets of the data (look=data), one time with the traffic on "some" and one
+// time with no traffic. With the traffic, vehicles are near me, and the
+// traffic takes at most one frame in ten: on the main thread (the line of the
+// times), and in the frames each second with and without the traffic.
+// --only=LABEL,LABEL runs only these pages.
+// Usage: node tools/web/check.js URL OUT --pt85
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -31,6 +38,12 @@ let STICK = { ...BASE_STICK };
 // junction with Hạ Long, before 300 m: item 7 rode into a building there).
 const ROUTE_WAYS = [1558591261, 200554629, 1423071603];
 const RIDE_M = 300;
+// Plan 0032: Ba Cu from the start "ba_cu" to the west (the way 270015994), then
+// its way 975192899 to the junction with Lê Lợi.
+const BA_CU_WAYS = [270015994, 975192899];
+const TRAFFIC_QUERY = '?start=ba_cu&ride&look=data&time=17:00';
+// D11: the traffic takes at most one frame in ten.
+const TRAFFIC_MOST_SHARE = 0.1;
 const RIDE_LIMIT_S = 600;
 // Plan 0031, D18 and R18 (changed 2026-11-27): the longest frame while a pack
 // loads is at most the median frame of the run plus 250 ms (frame_limit.js).
@@ -38,11 +51,11 @@ const { OVER_MEDIAN_MS, packFrameFailures } = require('./frame_limit');
 // Plan 0031, D16 and R16: the heap of the engine and the JavaScript heap at the end of the ride.
 const PAGE_END_MB = 1000;
 
-function route() {
+function route(ways = ROUTE_WAYS) {
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/geo/build/roads.json'), 'utf8'));
   const roads = data.roads || data;
   const points = [];
-  for (const id of ROUTE_WAYS) {
+  for (const id of ways) {
     const road = roads.find((r) => Number(r.id) === id);
     if (road) points.push(...road.points.map((p) => ({ x: p[0], z: p[2] })));
   }
@@ -95,7 +108,9 @@ async function rideAlong(page, cdp, route, meters, limitS) {
   return ridden;
 }
 
-async function openPage(base, query, label, ctx) {
+async function openPage(base, query, label, ctx, pageOptions = {}) {
+  const ways = pageOptions.ways || ROUTE_WAYS;
+  const roadsText = pageOptions.roadsText || 'Quang Trung and Hạ Long';
   const { out, options, ARGS, WASM_HOOK, memoryOf } = ctx;
   const mbps = Number(options.mbps || 50);
   if (options.window) {
@@ -166,14 +181,26 @@ async function openPage(base, query, label, ctx) {
     await page.screenshot({ path: `${out}/${label}_3b_times_line.png`, timeout: 120000 }).catch(() => {});
     if (after && after.riding) {
       // Item 7: the ride ends in 10 minutes in the workspace (the window of 640 × 360).
-      const ridden = await rideAlong(page, cdp, route(), RIDE_M, RIDE_LIMIT_S);
+      const ridden = await rideAlong(page, cdp, route(ways), RIDE_M, RIDE_LIMIT_S);
       r.riddenM = Math.round(ridden);
       await page.waitForTimeout(1000);
       await page.screenshot({ path: `${out}/${label}_4_after_${RIDE_M}m.png`, timeout: 120000 }).catch(() => {});
-      expect(ridden >= RIDE_M, `the scooter rides ${RIDE_M} m along Quang Trung and Hạ Long: ${r.riddenM} m`);
+      expect(ridden >= RIDE_M, `the scooter rides ${RIDE_M} m along ${roadsText}: ${r.riddenM} m`);
       const waiting = await page.evaluate(() => window.vungTau.waiting).catch(() => undefined);
       r.waitingModels = waiting === undefined ? 'no signal (before step 2)' : waiting;
       if (waiting !== undefined) expect(waiting === 0, `no model of the showcase waits for its files at the end: ${waiting}`);
+    }
+    // Plan 0032, D11: the time of the traffic on the main thread after "can move".
+    r.traffic = await page.evaluate(() => window.vungTau.traffic).catch(() => undefined);
+    if (pageOptions.traffic === 'some') {
+      const most = r.traffic ? r.traffic.mostVehicles : 0;
+      expect(most > 0, `vehicles of the traffic are near me on the ride: at most ${most} at one time`);
+      const share = r.traffic && r.traffic.seconds > 0 ? r.traffic.trafficMs / (r.traffic.seconds * 1000) : null;
+      r.trafficShare = share === null ? null : Math.round(share * 1000) / 1000;
+      expect(share !== null && share <= TRAFFIC_MOST_SHARE,
+        `the traffic takes at most one frame in ten on the main thread: ${share === null ? 'no signal' : (share * 100).toFixed(1) + ' %'}`);
+    } else if (pageOptions.traffic === 'off') {
+      expect(!r.traffic || r.traffic.mostVehicles === 0, `no vehicle with the traffic off: ${r.traffic ? r.traffic.mostVehicles : 0}`);
     }
     r.memoryEnd = await memoryOf(page);
     // Plan 0031, D18 and R18 (changed 2026-11-27): no frame longer than the
@@ -219,11 +246,38 @@ async function openPage(base, query, label, ctx) {
   return r;
 }
 
+// Plan 0032, D11: the frames each second with the traffic and without it (the
+// median frame of each ride); with the traffic, at least nine frames of ten.
+function trafficFrames(withTraffic, without) {
+  const fps = (r) => (r && r.frames && r.frames.medianMs > 0 ? 1000 / r.frames.medianMs : null);
+  const a = fps(withTraffic), b = fps(without);
+  const result = { label: 'traffic_frames', withFps: a && Math.round(a * 10) / 10, withoutFps: b && Math.round(b * 10) / 10, checks: [] };
+  const ok = a !== null && b !== null && a >= b * (1 - TRAFFIC_MOST_SHARE);
+  result.checks.push({ ok, text: `the frames each second with the traffic (${result.withFps}) are at least ${100 - TRAFFIC_MOST_SHARE * 100} % of the frames without it (${result.withoutFps})` });
+  if (!ok) console.log(`FAIL traffic_frames: ${result.checks[0].text}`);
+  return result;
+}
+
 async function run(ctx) {
   const base = ctx.url.replace(/[?#].*$/, '');
   const results = [];
-  for (const [query, label] of [['?start=bai_truoc&ride', 'bai_truoc_ride'], ['?start=hem', 'hem']]) {
-    const r = await openPage(base, query, label, ctx);
+  const pages = [
+    ['?start=bai_truoc&ride', 'bai_truoc_ride', {}],
+    ['?start=hem', 'hem', {}],
+    [`${TRAFFIC_QUERY}&traffic=some`, 'ba_cu_traffic', { ways: BA_CU_WAYS, roadsText: 'Ba Cu', traffic: 'some' }],
+    [`${TRAFFIC_QUERY}&traffic=off`, 'ba_cu_no_traffic', { ways: BA_CU_WAYS, roadsText: 'Ba Cu', traffic: 'off' }],
+  ];
+  const only = ctx.options.only ? String(ctx.options.only).split(',') : null;
+  for (const [query, label, pageOptions] of pages) {
+    if (only && !only.includes(label)) continue;
+    const r = await openPage(base, query, label, ctx, pageOptions);
+    results.push(r);
+    console.log(JSON.stringify(r, null, 2));
+  }
+  const withTraffic = results.find((r) => r.label === 'ba_cu_traffic');
+  const without = results.find((r) => r.label === 'ba_cu_no_traffic');
+  if (withTraffic && without) {
+    const r = trafficFrames(withTraffic, without);
     results.push(r);
     console.log(JSON.stringify(r, null, 2));
   }

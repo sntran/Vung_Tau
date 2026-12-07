@@ -16,7 +16,7 @@ const SHOW_S := 20.0
 ## seconds to the first frame and until the player can move, the frames each
 ## second, the memory of the page when the browser gives it, and the longest
 ## frame after "can move" (plan 0031, R19) when it is 0 or more. "" with no times.
-static func line(times: Dictionary, fps: int, longest_frame_ms := -1.0) -> String:
+static func line(times: Dictionary, fps: int, longest_frame_ms := -1.0, traffic := {}) -> String:
 	if not times.has("firstFrameS") or not times.has("canMoveS"):
 		return ""
 	var text := Content.format(Content.ui_text("load_times_line"), {
@@ -29,7 +29,30 @@ static func line(times: Dictionary, fps: int, longest_frame_ms := -1.0) -> Strin
 		text += Content.format(Content.ui_text("load_times_page"), {"page": int(times.pageMB)})
 	if longest_frame_ms >= 0.0:
 		text += Content.format(Content.ui_text("load_times_frame"), {"frame": roundi(longest_frame_ms)})
+	if int(traffic.get("frames", 0)) > 0:
+		text += Content.format(Content.ui_text("load_times_traffic"), {
+			"share": roundi(traffic_share(traffic) * 100.0),
+			"without": roundi(fps_without_traffic(traffic)),
+		})
 	return text
+
+
+## Plan 0032, D11: the part of the time of the frames that the traffic takes
+## on the main thread (0 to 1). "traffic": the frames, their seconds, and the
+## ms of the traffic in them (Main, window.vungTau.traffic).
+static func traffic_share(traffic: Dictionary) -> float:
+	var seconds := float(traffic.get("seconds", 0.0))
+	if seconds <= 0.0:
+		return 0.0
+	return float(traffic.get("trafficMs", 0.0)) / (seconds * 1000.0)
+
+
+## D11: the frames each second when the time of the traffic comes out of the frames.
+static func fps_without_traffic(traffic: Dictionary) -> float:
+	var seconds := float(traffic.get("seconds", 0.0)) - float(traffic.get("trafficMs", 0.0)) / 1000.0
+	if seconds <= 0.0:
+		return 0.0
+	return float(traffic.get("frames", 0)) / seconds
 
 
 ## True when the build shows the line: on the web, a build of a branch always
