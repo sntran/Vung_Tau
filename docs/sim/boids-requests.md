@@ -102,3 +102,33 @@ Plan 0032 moves the traffic of Vũng Tàu with the rules of boids (commit `e0f78
 
 **Request.** An option of a boid or of a world: a function that runs after the movement of each step, in the process of the boid, and gives the new state of the boid.
 
+
+## 11. Walk to the end of a path and back
+
+**What is missing.** `follow` with `loop` goes around a closed path. With no `loop`, the boid stops at the end of the path (`arrive`).
+
+**Why a user needs it.** The walkers of a park, the guards of a wall, and the animals of a pen go along their way to its end, turn, and come back. The user must give the boid a new path at each end.
+
+**What I made.** A walker of the showcase turns back `ShowcasePeople.END_M` (1 m) before the end of its way, and gets the path of its lane in the other direction (`ShowcasePeople._after_step()`).
+
+**Request.** `follow` with a mode "back" (the boid turns at each end of the path) next to `loop`.
+
+## 12. Turn back when the boid does not go on
+
+**What is missing.** A boid that cannot pass (a narrow way, a body that does not move) pushes against it with its rules, and stands there.
+
+**Why a user needs it.** People do not wait for ever in front of a person in a narrow way: they go around, or they turn back. A boid that stands in a door or an opening blocks the other boids and the player. The user must count the progress of each boid along its path.
+
+**What I made.** A walker that goes less than `ShowcasePeople.PROGRESS_M` (0.5 m) along its way in `HOLD_S` (3 s) turns back. A walker that has me in front of it, nearer than `YIELD_M` (3 m), walks on the side of its way away from me (PT-93: the longest hold of me went from 3.9 s to 0.9 s).
+
+**Request.** An option of `follow`: the least progress along the path in a time, and what the boid does when it does not make it (turn back, or a function of the user).
+
+## 13. A contact far from the origin
+
+**What is missing.** Nothing in the library: it has numbers of 64 bits. A port with numbers of 32 bits (the `Vector2` of Godot) has a problem that a user of the library will not see. I write it here for the users who port the library.
+
+**Why a user needs it.** After a contact, a boid is a distance of `GAP` (one millionth of the radius) out of the body. At 200 m from the origin a number of 32 bits has a step of about 1.5e-5 m, so the point came back into the body, the next contact found the boid in it, and the slide used all its contacts with no movement. In PT-93 pairs of walkers in contact stood for more than 100 s.
+
+**What I made.** `BoidsBody.out_gap()`: at least four steps of a number of 32 bits at the place of the body (the unit test `test_a_boid_that_touches_a_body_slides_along_it_far_from_the_origin`).
+
+**Request.** A note in the documentation of the contacts: the gap must be more than the step of the numbers at the place.

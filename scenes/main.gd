@@ -377,6 +377,7 @@ func _process(delta: float) -> void:
 	_read_gyro(delta)
 	_update_focus()
 	_update_traffic()
+	_update_people()
 	_update_road_name(delta)
 	_update_ride_hint(delta)
 	_update_speech(delta)
@@ -631,6 +632,17 @@ func _update_traffic() -> void:
 		vung_tau.traffic.clear_player()
 		return
 	vung_tau.traffic.set_player(at, player.velocity, riding)
+
+
+## Plan 0032, R8: the walkers of the showcase see my body, on foot or on the
+## scooter.
+func _update_people() -> void:
+	if vung_tau == null or vung_tau.showcase == null or vung_tau.showcase.people == null:
+		return
+	var people := vung_tau.showcase.people
+	var riding := player.is_riding()
+	people.player_at = player.ride_middle() if riding else player.global_position
+	people.player_radius = Traffic.RIDING_RADIUS if riding else Player.RADIUS
 
 
 ## D9: the horn of a vehicle near me, with its caption.

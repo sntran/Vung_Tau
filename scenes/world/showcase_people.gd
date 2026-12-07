@@ -9,23 +9,44 @@ extends Node3D
 const PATH := "res://data/showcase/people.json"
 const BODY_RADIUS := 0.28
 const BODY_HEIGHT := 1.7
-## A walker stops when the player is in front of it in its lane (nearer than
-## STOP_GAP ahead and LANE to the side, m), and walks on when the player is not
-## there (plan 0026, PT-74).
-const STOP_GAP := 1.4
-const LANE := 0.7
-## A walker that waits steps aside at this speed (m/s), and goes back to its lane.
-const STEP_ASIDE := 0.8
-## A walker does not move nearer than this to the player (m, foot to foot): the
-## two bodies and a margin.
-const KEEP_GAP := 0.6
-## The longest move of a walker in one step (m): less than KEEP_GAP, so that no
-## step goes past the player (report 0031, D-0031-06).
-const STEP_M := 0.2
+## Plan 0032, D10 and R8: the walkers move by the rules of boids, in a
+## simulation of their own (TownSim): "follow" (their lane: the line of their
+## way, "side" m to the right of it in the direction of their walk),
+## "cruise", "separation", "dodge" (the other walkers, me, and the things on
+## their way), and "avoid" (me and the things on their way: the benches, the
+## plants, and the lamps of the park, add_keep_out()). Each thing and my body
+## are bodies in the simulation that a walker does not go into: a step slides
+## along them. After each step a walker stays in the band of its way ("room"
+## m to each side of its line, _after_step()). It turns back at the end of
+## its way, and when it does not go PROGRESS_M along its way in HOLD_S s: it
+## does not stand in a narrow place and wait (PT-77). A long frame of game
+## time (PT-74 plays 6 times faster) makes steps of at most MAX_DT s (report
+## 0031, D-0031-06: a walker came through my body in a long frame).
+## A walker that has me in front of it, nearer than YIELD_M along its way,
+## walks on the side of its way away from me (_after_step()): it passes me.
+## Without it, a walker stood in front of me in the narrow walk of the sea
+## until it turned back, and PT-93 measured a hold of me of 3.9 s (the limit
+## is 3 s).
+const HOLD_S := 3.0
+const YIELD_M := 3.0
+const PROGRESS_M := 0.5
+## A walker turns back this far before the end of its way (m).
+const END_M := 1.0
+## The rule follow looks this far ahead along the lane (m).
+const AHEAD_M := 1.5
+const MAX_DT := 0.4
+## The radius of a lamp of the park for the walkers (m).
+const LAMP_RADIUS := 0.2
+## A thing on the ground counts for the walkers when it is this near to the
+## band of a way (m).
+const KEEP_NEAR := 1.0
+## The id of my body in the simulation of the walkers.
+const PLAYER_ID := &"player"
 
 ## Each walker: {"model", "body", "line" (PackedVector3Array), "length", "at" (m along the line),
 ## "speed", "sign", "side" (m to the right of the middle of the way), "now" (the side now),
-## "room" (the most side on the way), "stopped"}. The body stops the player.
+## "room" (the most side on the way), "stopped", "shot", "held", "walk" (its way in
+## the simulation), "id" (its boid), "in_sim"}. The body stops the player.
 ## The ranges of the levels of a person on Low: the mid level (6 500 to 9 600
 ## triangles) to 6 m, the far level (1 500) beyond. The people in the frames of
 ## the shots (report 0026, D-0026-07) made S5 330 000 triangles on Low, more
@@ -56,6 +77,10 @@ const SWIM_RANGES := {
 }
 
 var walkers: Array[Dictionary] = []
+## R8: the place of my body (Main sets it in each frame; Vector3.INF: the eye
+## of the camera), and its radius (on foot or on the scooter).
+var player_at := Vector3.INF
+var player_radius := Player.RADIUS
 ## The places of the walkers of hold_spot_walkers() (PT-73), and how many of
 ## them have no point of their way nearer than HELD_FAR_M in the frame.
 var held_points: Array[Vector3] = []
@@ -78,6 +103,41 @@ var _shown := -1.0
 ## D18: the time of a step of the setup (µs; -1: no steps), and its end.
 var _step_us := -1
 var _step_end := 0
+## R8: the simulation of the walkers, the things on their ways, and the
+## snapshot of each frame.
+var _sim: TownSim
+var _keep_count := 0
+var _player_in := false
+## My place on the ground for the steps of this frame (Vector2.INF: not there).
+var _player_pos := Vector2.INF
+var _player_last := Vector2.INF
+var _ids: Array = []
+var _values := PackedFloat64Array()
+
+
+## R8: the way of a walker in the simulation (the data of its boid).
+class _Walk:
+	## The points of the line of the way on the ground, and the distance along
+	## the line at each point.
+	var flat := PackedVector2Array()
+	var dist := PackedFloat32Array()
+	var length := 0.0
+	var room := 0.7
+	var side := 0.5
+	## The side of its lane now: "side", or the side away from me (YIELD_M).
+	var lane := 0.5
+	var speed := 1.1
+	var sign := 1.0
+	## The place now: m along the line, and m to the right of it.
+	var at := 0.0
+	var now := 0.0
+	## The most distance along the way in the direction of the walk, and its time.
+	var mark := 0.0
+	var mark_time := 0.0
+	## The turns at the end of the way, and the turns when it did not go on
+	## (PT-93 counts them).
+	var ends := 0
+	var holds := 0
 
 
 func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
@@ -339,66 +399,262 @@ func _show(people: Array[Dictionary], share: float) -> void:
 			(people[i].shape as CollisionShape3D).disabled = not on
 		if people[i].has("body"):
 			(people[i].body as CollisionObject3D).collision_layer = Layers.MOVING if on else 0
+		# R8: a walker that is not there is not in the simulation.
+		if people[i].has("walk") and not bool(people[i].held):
+			if on:
+				_enter(people[i])
+			else:
+				_leave(people[i])
 
 
 func _process(delta: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	var player := camera.global_position if camera else Vector3.INF
-	for w: Dictionary in walkers:
-		var model: WorldModel = w.model
-		if not model.visible or bool(w.get("held", false)):
-			continue
-		# Report 0031, D-0031-06: in a long frame of game time a walker moves in
-		# steps of at most STEP_M, and each step checks the gap to the player.
-		var steps := maxi(1, ceili(maxf(float(w.speed), STEP_ASIDE) * delta / STEP_M))
-		var waits := false
-		for i in steps:
-			waits = _step_walker(w, delta / steps, player)
-		if waits != bool(w.stopped):
-			w.stopped = waits
-			model.set_animation_active(not waits)
+	var at := player_at
+	if at == Vector3.INF:
+		var camera := get_viewport().get_camera_3d()
+		at = camera.global_position if camera else Vector3.INF
+	step_walkers(at, delta)
 
 
-## One step of a walker. Returns true when the walker waits for the player.
-func _step_walker(w: Dictionary, delta: float, player: Vector3) -> bool:
+func _exit_tree() -> void:
+	close()
+
+
+## R8: the simulation of the walkers lets its thread go (the node goes).
+func close() -> void:
+	if _sim != null:
+		_sim.close()
+
+
+## R8: a walker on "line" (its way: "room" m to each side of the line). It
+## walks "side" m to the right of the line at "speed" m/s, to the end of the
+## line (sign_value 1) or to its start (-1), from "at" m along the line.
+func add_walker(model: WorldModel, line: PackedVector3Array, room: float, side: float, speed: float,
+		sign_value: float, at: float, shot := "") -> Dictionary:
+	if model.get_parent() == null:
+		add_child(model)
+	var walk := _Walk.new()
+	var total := 0.0
+	for i in line.size():
+		if i > 0:
+			total += Vector2(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z).length()
+		walk.flat.append(Vector2(line[i].x, line[i].z))
+		walk.dist.append(total)
+	walk.length = total
+	walk.room = room
+	walk.side = clampf(side, -room, room)
+	walk.lane = walk.side
+	walk.speed = speed
+	walk.sign = 1.0 if sign_value >= 0.0 else -1.0
+	walk.at = clampf(at, 0.0, total)
+	walk.now = walk.side
+	var w := {"model": model, "body": _walker_body(model), "line": line, "length": total, "at": walk.at,
+			"speed": speed, "sign": walk.sign, "side": walk.side, "now": walk.side, "room": room,
+			"stopped": false, "shot": shot, "held": false, "walk": walk, "id": walkers.size(), "in_sim": false}
+	walkers.append(w)
+	_place_walker(w)
+	if model.visible:
+		_enter(w)
+	return w
+
+
+## R8: a thing on the ground that the walkers go around (a circle on the
+## ground: x and z).
+func add_keep_out(center: Vector2, radius: float) -> void:
+	var sim := _the_sim()
+	_keep_count += 1
+	var id := "thing_%d" % _keep_count
+	sim.add({"id": id, "pos": center, "group": &"thing", "tick": &"manual",
+			"body": {"radius": radius, "blocked": true}})
+	sim.set_obstacle(id, center, radius)
+
+
+## R8: the walkers make their steps for "delta" s of game time, with me at
+## "player" (Vector3.INF: not there), and show at their places.
+func step_walkers(player: Vector3, delta: float) -> void:
+	if _sim == null or delta <= 0.0:
+		return
+	_set_player(player, delta)
+	var n := maxi(1, ceili(delta / MAX_DT))
+	for i in n:
+		_sim.advance(delta / n)
+	_show_walkers()
+
+
+func _the_sim() -> TownSim:
+	if _sim == null:
+		_sim = TownSim.with_boids(1)
+		_sim.after_step = _after_step
+	return _sim
+
+
+func _set_player(player: Vector3, delta: float) -> void:
+	_player_pos = Vector2(player.x, player.z) if player != Vector3.INF else Vector2.INF
+	if player == Vector3.INF:
+		if _player_in:
+			_sim.remove(PLAYER_ID)
+			_sim.remove_obstacle(PLAYER_ID)
+			_player_in = false
+		_player_last = Vector2.INF
+		return
+	var pos := Vector2(player.x, player.z)
+	var vel := (pos - _player_last) / delta if _player_last != Vector2.INF else Vector2.ZERO
+	_player_last = pos
+	var body := {"radius": player_radius, "blocked": true}
+	if not _player_in:
+		_sim.add({"id": PLAYER_ID, "pos": pos, "vel": vel, "group": &"player", "tick": &"manual", "body": body})
+		_player_in = true
+	else:
+		_sim.update(PLAYER_ID, {"pos": pos, "vel": vel, "body": body})
+	_sim.set_obstacle(PLAYER_ID, pos, player_radius)
+
+
+## A walker comes into the simulation at the place of its model.
+func _enter(w: Dictionary) -> void:
+	if bool(w.in_sim):
+		return
+	var sim := _the_sim()
+	var walk: _Walk = w.walk
 	var model: WorldModel = w.model
-	# The player in front of the walker: the walker stops and steps aside,
-	# away from the player, in the width of its way.
-	var stop := false
-	var aside := float(w.side)
-	if player != Vector3.INF:
-		var to_player := player - model.global_position
-		to_player.y = 0.0
-		var forward := model.global_transform.basis.z
-		forward.y = 0.0
-		forward = forward.normalized()
-		var ahead := to_player.dot(forward)
-		var right := forward.cross(Vector3.UP)
-		stop = ahead > 0.0 and ahead < STOP_GAP and absf(to_player.dot(right)) < LANE
-		if stop:
-			aside = -float(w.room) if to_player.dot(right) > 0.0 else float(w.room)
-	var before := {"at": w.at, "now": w.now, "sign": w.sign}
-	if stop:
-		w.now = move_toward(float(w.now), aside, STEP_ASIDE * delta)
-	else:
-		w.now = move_toward(float(w.now), float(w.side), STEP_ASIDE * 0.5 * delta)
-		var at := float(w.at) + float(w.speed) * float(w.sign) * delta
-		if at < 0.0 or at > float(w.length):
-			w.sign = -float(w.sign)
-			at = clampf(at, 0.0, float(w.length))
-		w.at = at
-	var place := _walker_transform(w)
-	# Never into the player: the walker waits where it is.
-	var near := player != Vector3.INF and Vector2(place.origin.x - player.x, place.origin.z - player.z).length() < KEEP_GAP \
-			and Vector2(place.origin.x - player.x, place.origin.z - player.z).length() \
-			< Vector2(model.global_position.x - player.x, model.global_position.z - player.z).length()
-	if near:
-		w.at = before.at
-		w.now = before.now
-		w.sign = before.sign
-	else:
-		model.transform = place
-	return stop or near
+	var pos := Vector2(model.position.x, model.position.z)
+	walk.sign = float(w.sign)
+	walk.at = _walk_along(walk, pos, float(w.at))
+	walk.mark = walk.at * walk.sign
+	walk.mark_time = sim.time
+	sim.add({"id": int(w.id), "pos": pos, "vel": _tangent(walk, walk.at) * walk.sign * walk.speed,
+			"group": &"walker", "max_speed": walk.speed * 1.4, "max_force": 4.0, "perception": 4.0,
+			"body": {"radius": BODY_RADIUS, "blocked": true}, "data": walk, "rules": _rules(walk)})
+	w.in_sim = true
+
+
+func _leave(w: Dictionary) -> void:
+	if bool(w.in_sim):
+		_sim.remove(int(w.id))
+		w.in_sim = false
+
+
+## The rules of a walker: its lane in the direction of its walk.
+func _rules(walk: _Walk) -> Array:
+	var path: Array = []
+	var n := walk.flat.size()
+	for k in n:
+		var i := k if walk.sign > 0.0 else n - 1 - k
+		var d := walk.flat[mini(i + 1, n - 1)] - walk.flat[maxi(i - 1, 0)]
+		var t := d.normalized() * walk.sign if d.length_squared() > 0.0 else Vector2.RIGHT
+		path.append(walk.flat[i] + Vector2(-t.y, t.x) * walk.lane)
+	return [[&"follow", 1.0, {"path": path, "ahead": AHEAD_M}],
+			[&"cruise", 0.5, {"speed": walk.speed}],
+			[&"separation", 1.0, {"radius": 0.4}],
+			[&"dodge", 2.0, {"radius": 0.2, "horizon": 2.0}],
+			[&"avoid", 2.0, {"lookahead": 2.0, "clearance": BODY_RADIUS + 0.1}]]
+
+
+## After each step of a walker (TownSim.after_step): the band of its way, and
+## the turn at its end or when it does not go on.
+func _after_step(_id: Variant, b: BoidsBoid) -> void:
+	var walk := b.data as _Walk
+	if walk == null:
+		return
+	var at := _walk_along(walk, b.pos, walk.at)
+	var k := _segment(walk, at)
+	var d := walk.flat[k + 1] - walk.flat[k]
+	var t := d.normalized() if d.length_squared() > 0.0 else Vector2.RIGHT
+	var normal := Vector2(-t.y, t.x)
+	var off := (b.pos - walk.flat[k]).dot(normal)
+	if absf(off) > walk.room:
+		var out := normal * signf(off)
+		b.pos -= out * (absf(off) - walk.room)
+		b.vel -= out * maxf(0.0, b.vel.dot(out))
+		off = clampf(off, -walk.room, walk.room)
+	walk.at = at
+	walk.now = off * walk.sign
+	# Me in front of the walker: it walks on the side of its way away from me.
+	var lane := walk.side
+	if _player_pos != Vector2.INF:
+		var ahead_of := (_player_pos - b.pos).dot(t * walk.sign)
+		if ahead_of > 0.0 and ahead_of < YIELD_M:
+			var mine := (_player_pos - walk.flat[k]).dot(normal)
+			var away := signf(off - mine) if absf(off - mine) > 0.05 else walk.sign
+			lane = away * walk.room * walk.sign
+	if lane != walk.lane:
+		walk.lane = lane
+		b.set_option("rules", _rules(walk))
+	var ahead := at * walk.sign
+	if ahead > walk.mark + PROGRESS_M:
+		walk.mark = ahead
+		walk.mark_time = _sim.time
+	var end := at >= walk.length - END_M if walk.sign > 0.0 else at <= END_M
+	if end or _sim.time - walk.mark_time > HOLD_S:
+		if end:
+			walk.ends += 1
+		else:
+			walk.holds += 1
+		walk.sign = -walk.sign
+		walk.mark = at * walk.sign
+		walk.mark_time = _sim.time
+		b.vel = t * walk.sign * minf(b.vel.length(), 0.3)
+		b.set_option("rules", _rules(walk))
+
+
+## The distance along the line of its point nearest to pos, near "near" (m).
+static func _walk_along(walk: _Walk, pos: Vector2, near: float) -> float:
+	var best := INF
+	var best_at := 0.0
+	for k in walk.flat.size() - 1:
+		if walk.dist[k + 1] < near - 5.0 or walk.dist[k] > near + 5.0:
+			continue
+		var a := walk.flat[k]
+		var ab := walk.flat[k + 1] - a
+		var n := ab.length_squared()
+		var t := clampf((pos - a).dot(ab) / n, 0.0, 1.0) if n > 0.0 else 0.0
+		var dd := pos.distance_squared_to(a + ab * t)
+		if dd < best:
+			best = dd
+			best_at = walk.dist[k] + t * sqrt(n)
+	return best_at if best < INF else near
+
+
+## The part of the line that has the distance "at".
+static func _segment(walk: _Walk, at: float) -> int:
+	return clampi(walk.dist.bsearch(at, true) - 1, 0, walk.flat.size() - 2)
+
+
+static func _tangent(walk: _Walk, at: float) -> Vector2:
+	var k := _segment(walk, at)
+	var d := walk.flat[k + 1] - walk.flat[k]
+	return d.normalized() if d.length_squared() > 0.0 else Vector2.RIGHT
+
+
+## The walkers at their places: between their last two steps (a step each
+## TownSim.TICK_MS), on the ground, with their fronts in the direction of
+## their walk.
+func _show_walkers() -> void:
+	_sim.packed_snapshot(_ids, _values)
+	var tick := TownSim.TICK_MS / 1000.0
+	for k in _ids.size():
+		var id: Variant = _ids[k]
+		if not id is int:
+			continue
+		var w: Dictionary = walkers[id]
+		var walk: _Walk = w.walk
+		var i := k * TownSim.PACKED
+		var pos := Vector2(_values[i], _values[i + 1])
+		var vel := Vector2(_values[i + 2], _values[i + 3])
+		var last := Vector2(_values[i + 4], _values[i + 5])
+		var p := last.lerp(pos, clampf((_sim.time - _values[i + 6]) / tick, 0.0, 1.0))
+		var model: WorldModel = w.model
+		var front := Vector3(vel.x, 0.0, vel.y)
+		var basis := model.transform.basis
+		if front.length() > 0.05:
+			basis = Basis.looking_at(-front.normalized(), Vector3.UP)
+		var y := (_world.ground_height(p.x, p.y) if _world != null else 0.0) + 0.03
+		model.transform = Transform3D(basis, Vector3(p.x, y, p.y))
+		w.at = walk.at
+		w.sign = walk.sign
+		w.now = walk.now
+		var stopped := vel.length() < 0.2
+		if stopped != bool(w.stopped):
+			w.stopped = stopped
+			model.set_animation_active(not stopped)
 
 
 ## Report 0026, D-0026-28 and D-0026-38 (PT-73): the worst case of the budget
@@ -453,6 +709,7 @@ func hold_spot_walkers(shot_id: String, camera: Camera3D) -> int:
 			continue
 		w.at = best
 		w.held = true
+		_leave(w)
 		_place_walker(w)
 		# A walker that the part of the hour hides shows while it is held: the
 		# worst case counts it (in audit 4 the counts of S5 did not change).
@@ -468,6 +725,9 @@ func release_walkers() -> void:
 	for w: Dictionary in walkers:
 		if bool(w.get("held", false)):
 			(w.model as WorldModel).visible = bool(w.get("was_visible", true))
+			w.held = false
+			if (w.model as WorldModel).visible:
+				_enter(w)
 		w.held = false
 
 
@@ -566,13 +826,46 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 		model.apply_ranges()
 		_far_no_shadow(model)
 		model.play("walk", rng.randf())
-		var w := {"model": model, "body": _walker_body(model), "line": line, "length": length,
-				"at": start, "speed": rng.randf_range(float(speed[0]), float(speed[1])),
-				"sign": 1.0 if rng.randf() < 0.5 else -1.0, "side": side, "now": side, "room": maxf(room, 0.7), "stopped": false,
-				"shot": str(spot[3]) if not spot.is_empty() else "", "held": false}
-		_place_walker(w)
-		walkers.append(w)
+		var walk_speed := rng.randf_range(float(speed[0]), float(speed[1]))
+		var walk_sign := 1.0 if rng.randf() < 0.5 else -1.0
+		add_walker(model, line, maxf(room, 0.7), side, walk_speed, walk_sign, start,
+				str(spot[3]) if not spot.is_empty() else "")
 		await _pause()
+	_add_keep_outs(showcase)
+
+
+## R8: the things of the showcase on the ways of the walkers: the benches, the
+## plants and the flower beds of the park, and the lamps.
+func _add_keep_outs(showcase: Showcase) -> void:
+	if showcase == null:
+		return
+	var things: Array = []
+	for plant: Dictionary in showcase.park_plants:
+		things.append([_flat(plant.at), float(plant.radius)])
+	for lamp: Dictionary in showcase.lamps:
+		things.append([_flat(lamp.at), LAMP_RADIUS])
+	for at: Vector3 in showcase.path_lamp_points:
+		things.append([_flat(at), LAMP_RADIUS])
+	for thing: Array in things:
+		if _near_a_way(thing[0], float(thing[1])):
+			add_keep_out(thing[0], thing[1])
+
+
+static func _flat(v: Variant) -> Vector2:
+	if v is Vector3:
+		return Vector2((v as Vector3).x, (v as Vector3).z)
+	return v as Vector2
+
+
+## True when the circle is near the band of the way of a walker.
+func _near_a_way(center: Vector2, radius: float) -> bool:
+	for w: Dictionary in walkers:
+		var walk: _Walk = w.walk
+		for k in walk.flat.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(center, walk.flat[k], walk.flat[k + 1])
+			if q.distance_to(center) < walk.room + BODY_RADIUS + radius + KEEP_NEAR:
+				return true
+	return false
 
 
 ## The body of a walker: it moves with the model, and it stops the player.
