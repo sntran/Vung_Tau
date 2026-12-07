@@ -68,8 +68,8 @@ func run(d: PlaytestDriver) -> void:
 	await d.screenshot("junction")
 	d.expect_not_flat("the junction")
 	var through: Array = c.through
-	d.step("in %.0f s: through the junction by each way %s; the longest stand %.1f s (vehicle %d); the most that stand at one time %d" % [
-			WATCH_S, through, c.longest, c.longest_id, c.group])
+	d.step("in %.0f s: through the junction by each way %s; the longest stand %.1f s (vehicle %d, %s); the most that stand at one time %d" % [
+			WATCH_S, through, c.longest, c.longest_id, c.where, c.group])
 	for k in 4:
 		d.expect(int(through[k]) >= 1, "vehicles of way %d (%.0f°) pass through the junction: %d" % [
 				k, rad_to_deg(ways[k]), int(through[k])])
@@ -132,14 +132,21 @@ static func _way_of(ways: Array, at: Vector2) -> int:
 
 
 func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
-	var c := {"through": [0, 0, 0, 0], "longest": 0.0, "longest_id": -1, "group": 0}
+	var c := {"through": [0, 0, 0, 0], "longest": 0.0, "longest_id": -1, "group": 0, "where": ""}
+	var player: Player = d.main().player
+	var me := Vector2(player.global_position.x, player.global_position.z)
 	var came := {}
 	var counted := {}
 	var stands := {}
+	# The time of the clock: a wait of SAMPLE_S ends at the frame after it (at
+	# 5 frames each second, a wait of 0.25 s was 0.36 s).
 	var time := 0.0
+	var last := Time.get_ticks_msec()
 	while time < WATCH_S:
 		await d.wait_seconds(SAMPLE_S)
-		time += SAMPLE_S
+		var dt := (Time.get_ticks_msec() - last) / 1000.0 * Engine.time_scale
+		last = Time.get_ticks_msec()
+		time += dt
 		var group := 0
 		var now_stands := {}
 		for v: Dictionary in w.traffic.vehicles():
@@ -157,10 +164,12 @@ func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
 					c.through[int(came[v.id])] += 1
 			if rel.length() < NEAR_M and vel.length() < STAND_SPEED:
 				group += 1
-				now_stands[v.id] = float(stands.get(v.id, 0.0)) + SAMPLE_S
+				now_stands[v.id] = float(stands.get(v.id, 0.0)) + dt
 				if now_stands[v.id] > float(c.longest):
 					c.longest = now_stands[v.id]
 					c.longest_id = v.id
+					c.where = "at (%.1f, %.1f) on %s, %.1f m from me, %.1f m from the middle" % [
+							at.x, at.y, v.name, at.distance_to(me), rel.length()]
 		stands = now_stands
 		c.group = maxi(int(c.group), group)
 	return c

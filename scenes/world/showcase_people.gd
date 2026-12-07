@@ -24,11 +24,25 @@ const BODY_HEIGHT := 1.7
 ## 0031, D-0031-06: a walker came through my body in a long frame).
 ## A walker that has me in front of it, nearer than YIELD_M along its way,
 ## walks on the side of its way away from me (_after_step()): it passes me.
+## When that side has no room for its body, it takes the other side.
 ## Without it, a walker stood in front of me in the narrow walk of the sea
 ## until it turned back, and PT-93 measured a hold of me of 3.9 s (the limit
 ## is 3 s).
+## A thing on its way (a bench, a plant, a lamp: add_keep_out()) in its lane
+## has the same rule (_obstacle()).
+## When the side away from me is its left (the side of the walkers that come
+## toward it), it waits behind me while a walker comes past me or at my side,
+## within COMING_M past me (one that does not wait). In CI (PT-93, run 6) two
+## walkers went to the one side of the way at a bench of the spot S2, met
+## there, and both turned back; with frames of 1 s of game time, two walkers
+## did the same at my side (a unit test). Its waits are at most WAIT_MAX_S in
+## all while I am in front of it: with the stop, it stands less than HOLD_S
+## (D10). With waits of 6 s, a walker stood for 4.2 s in PT-93 (run 2), and a
+## walker could wait again at once after a wait.
 const HOLD_S := 3.0
 const YIELD_M := 3.0
+const COMING_M := 4.0
+const WAIT_MAX_S := 2.5
 const PROGRESS_M := 0.5
 ## A walker turns back this far before the end of its way (m).
 const END_M := 1.0
@@ -138,6 +152,11 @@ class _Walk:
 	## (PT-93 counts them).
 	var ends := 0
 	var holds := 0
+	## It waits behind me for a walker that comes (YIELD_M), since this time.
+	var waiting := false
+	var wait_from := 0.0
+	## The time of its waits that ended while I am in front of it (s).
+	var waited := 0.0
 
 
 func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
@@ -567,17 +586,60 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		off = clampf(off, -walk.room, walk.room)
 	walk.at = at
 	walk.now = off * walk.sign
-	# Me in front of the walker: it walks on the side of its way away from me.
+	# Me (or a thing on its way) in front of the walker: it walks on the side
+	# of its way away from me.
 	var lane := walk.side
-	if _player_pos != Vector2.INF:
-		var ahead_of := (_player_pos - b.pos).dot(t * walk.sign)
-		if ahead_of > 0.0 and ahead_of < YIELD_M:
-			var mine := (_player_pos - walk.flat[k]).dot(normal)
-			var away := signf(off - mine) if absf(off - mine) > 0.05 else walk.sign
-			lane = away * walk.room * walk.sign
+	var wait := false
+	var cross := false
+	var me_ahead := 0.0
+	var in_front := false
+	var obstacle := _obstacle(b, walk, t * walk.sign, k, normal)
+	if not obstacle.is_empty():
+		var ahead_of: float = obstacle[2]
+		var radius: float = obstacle[1]
+		me_ahead = ahead_of
+		in_front = true
+		# In the frame of its walk (more than 0: to its right).
+		var mine := ((obstacle[0] as Vector2) - walk.flat[k]).dot(normal) * walk.sign
+		var now := off * walk.sign
+		var away := signf(now - mine) if absf(now - mine) > 0.05 else 1.0
+		# No room for its body on that side, and room on the other side.
+		var clear := radius + BODY_RADIUS
+		if walk.room - away * mine < clear and walk.room + away * mine >= clear:
+			away = -away
+		lane = away * walk.room
+		# The rule avoid turns it to the side of my middle where it is. On
+		# the other side, its heading turns to the point of its lane at my
+		# side first (boids has no side for avoid: the list for boids).
+		cross = (now - mine) * away <= 0.05
+		# On its left: it waits behind me for a walker that comes (not
+		# when it is at my side already).
+		var used := walk.waited + (_sim.time - walk.wait_from if walk.waiting else 0.0)
+		if lane < 0.0 and ahead_of > clear and used < WAIT_MAX_S \
+				and _coming(b, t * walk.sign, ahead_of, radius):
+			lane = walk.lane
+			wait = true
+	if wait != walk.waiting:
+		if walk.waiting:
+			walk.waited += _sim.time - walk.wait_from
+		walk.waiting = wait
+		if wait:
+			walk.wait_from = _sim.time
+		b.set_option("max_speed", 0.0 if wait else walk.speed * 1.4)
+	if wait:
+		walk.mark_time = _sim.time
+	if not in_front:
+		walk.waited = 0.0
 	if lane != walk.lane:
 		walk.lane = lane
 		b.set_option("rules", _rules(walk))
+	if cross and not wait:
+		# The point of its lane at my side: along the line where I am.
+		var mine_at := at + me_ahead * walk.sign
+		var beside := walk.flat[k] + t * (mine_at - walk.dist[k]) + normal * (lane * walk.sign)
+		var to := beside - b.pos
+		if to.length_squared() > 0.0001:
+			b.vel = to.normalized() * maxf(b.vel.length(), 0.3)
 	var ahead := at * walk.sign
 	if ahead > walk.mark + PROGRESS_M:
 		walk.mark = ahead
@@ -593,6 +655,49 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.mark_time = _sim.time
 		b.vel = t * walk.sign * minf(b.vel.length(), 0.3)
 		b.set_option("rules", _rules(walk))
+
+
+## What the walker b (in the direction "dir", on the segment k of its way)
+## goes around: me, when I am in front of it nearer than YIELD_M along its
+## way; else the nearest thing (add_keep_out()) in front of it nearer than
+## YIELD_M that its lane goes into (PT-93: a bench at the side of the way of
+## S2 made a narrow place, and two walkers that met there turned back).
+## [the center, the radius, the distance in front of it along the way], or
+## [] for nothing.
+func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2) -> Array:
+	if _player_pos != Vector2.INF:
+		var ahead_of := (_player_pos - b.pos).dot(dir)
+		if ahead_of > 0.0 and ahead_of < YIELD_M:
+			return [_player_pos, player_radius, ahead_of]
+	var best: Array = []
+	for n: BoidsNeighbor in _sim.near(b.pos + dir * YIELD_M / 2.0, YIELD_M / 2.0 + walk.room + 1.0):
+		if n.group != &"thing" or n.body == null:
+			continue
+		var ahead_of := (n.pos - b.pos).dot(dir)
+		if ahead_of <= 0.0 or ahead_of >= YIELD_M or (not best.is_empty() and ahead_of >= float(best[2])):
+			continue
+		# Its lane (in the frame of its walk) goes by the thing: no change.
+		var mine := (n.pos - walk.flat[k]).dot(normal) * walk.sign
+		if absf(walk.side - mine) >= n.body.radius + BODY_RADIUS:
+			continue
+		best = [n.pos, n.body.radius, ahead_of]
+	return best
+
+
+## True when a walker that does not wait comes toward the walker b (in the
+## direction "dir"), at my side or past me (I am "me_ahead" m in front of b,
+## and "radius" is my radius), within COMING_M past me.
+func _coming(b: BoidsBoid, dir: Vector2, me_ahead: float, radius: float) -> bool:
+	var from := me_ahead - radius - 2.0 * BODY_RADIUS
+	var to := me_ahead + COMING_M
+	for n: BoidsNeighbor in _sim.near(b.pos + dir * (from + to) / 2.0, (to - from) / 2.0 + 1.0):
+		if n.group != &"walker" or BoidsBoid.same_id(n.id, b.id):
+			continue
+		var along := (n.pos - b.pos).dot(dir)
+		var other := n.data as _Walk
+		if along > from and along < to and n.vel.dot(dir) < -0.2 and (other == null or not other.waiting):
+			return true
+	return false
 
 
 ## The distance along the line of its point nearest to pos, near "near" (m).

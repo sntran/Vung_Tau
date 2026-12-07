@@ -60,8 +60,9 @@ func run(d: PlaytestDriver) -> void:
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
 		return
 	await d.wait_seconds(3.0)
-	d.step("the traffic at %s: %d vehicles (the target %.1f, the most %d)" % [
-			GameClock.format_time(GameState.minutes), w.traffic.vehicles().size(), w.traffic.target(foot), w.traffic.most()])
+	d.step("the traffic at %s: %d vehicles (the target %.1f, the most %d); I count at (%.0f, %.0f), the road %.0f m wide" % [
+			GameClock.format_time(GameState.minutes), w.traffic.vehicles().size(), w.traffic.target(foot), w.traffic.most(),
+			at.x, at.z, width])
 	var counts := await _watch(d, w, at, along, right, width)
 	_check(d, counts, night)
 	await _along(d, w, at, along, right, width, night)
@@ -69,19 +70,31 @@ func run(d: PlaytestDriver) -> void:
 	await _junction(d, w)
 
 
-## Counts each SAMPLE_S seconds for WATCH_S seconds.
+## Counts each SAMPLE_S seconds for WATCH_S seconds of the clock. (A wait
+## of SAMPLE_S ends at the frame after it: at 5 frames each second, 240
+## waits of 0.25 s were 87 s.)
 func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: Vector3, width: float) -> Dictionary:
 	var parked := _parked_points(w, at, 400.0)
 	var c := {"positions": 0, "right": 0, "sidewalk": 0, "house": 0, "parked": 0, "longest_near": 0.0,
 			"no_rider": 0, "samples": 0, "passed": {}, "most": 0, "where": []}
 	var last_along := {}
 	var near_since := {}
-	var time := 0.0
-	while time < WATCH_S:
+	c["frames_from"] = Engine.get_process_frames()
+	c["ms_from"] = Time.get_ticks_msec()
+	c["id_from"] = w.traffic._next_id
+	c["along"] = 0
+	c["names"] = {}
+	c["near60"] = 0
+	var last := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_S * 1000.0 / Engine.time_scale):
 		await d.wait_seconds(SAMPLE_S)
-		time += SAMPLE_S
+		var dt := (Time.get_ticks_msec() - last) / 1000.0 * Engine.time_scale
+		last = Time.get_ticks_msec()
 		var cars: Array = w.traffic.vehicles()
 		c.samples += 1
+		for v0: Dictionary in cars:
+			if str(v0.name) == "Ba Cu" and ((v0.pos as Vector3) - at).length() < 60.0:
+				c.near60 += 1
 		c.most = maxi(c.most, cars.size())
 		var view_counts: Dictionary = w.traffic.view.counts()
 		if view_counts.rider_meshes != view_counts.meshes or view_counts.rider_cards != view_counts.cards:
@@ -107,7 +120,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				var b: Vector3 = cars[j].pos
 				if Vector2(pos.x, pos.z).distance_to(Vector2(b.x, b.z)) < NEAR_M:
 					var key := "%d-%d" % [v.id, cars[j].id]
-					now_near[key] = float(near_since.get(key, 0.0)) + SAMPLE_S
+					now_near[key] = float(near_since.get(key, 0.0)) + dt
 					c.longest_near = maxf(c.longest_near, now_near[key])
 			# A vehicle passes me when it crosses the line across the street at my place.
 			var rel := pos - at
@@ -115,16 +128,23 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 			if absf(rel.dot(right)) < width / 2.0 + 1.0 and absf(a) < 15.0:
 				if last_along.has(v.id) and signf(last_along[v.id]) != signf(a) and not c.passed.has(v.id):
 					c.passed[v.id] = (v.vel as Vector2).length() * 3.6
+					c.along += 1 if a > 0.0 else 0
+					c.names[str(v.name)] = int(c.names.get(str(v.name), 0)) + 1
 				last_along[v.id] = a
 		near_since = now_near
+	c["frames"] = Engine.get_process_frames() - int(c.frames_from)
+	c["came"] = w.traffic._next_id - int(c.id_from)
+	c["reach"] = w.traffic.reach()
 	return c
 
 
 func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	var speeds: Array = c.passed.values()
 	speeds.sort()
-	d.step("in %.0f s: %d vehicles passed me (speeds %s km/h), at most %d vehicles at one time, %d positions" % [
-			WATCH_S, c.passed.size(), ", ".join(speeds.map(func(s: float) -> String: return "%.0f" % s)), c.most, c.positions])
+	d.step("in %.0f s (%d frames): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
+			WATCH_S, c.frames, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
+			", ".join(speeds.map(func(s: float) -> String: return "%.0f" % s)), c.most, c.positions, c.came,
+			float(c.near60) / maxf(c.samples, 1), c.reach])
 	if night:
 		d.expect(c.passed.size() <= NIGHT_MOST, "at 03:00 at most %d vehicles pass me: %d" % [NIGHT_MOST, c.passed.size()])
 	else:

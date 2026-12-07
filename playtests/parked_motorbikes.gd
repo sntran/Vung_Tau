@@ -6,14 +6,16 @@ extends RefCounted
 # Checks: each row of data/world/parked_rows.json is there with its count;
 # each model is in the rows; some street houses have motorbikes in front. The
 # camera looks at some rows from the road for a screenshot of each. A view on
-# High takes about 40 s under lavapipe, so the views are in two runs (in CI one
-# run of seven views took more than 300 s: report 0009, section 11).
+# High takes about 40 s under lavapipe, so the views are in three runs (in CI one
+# run of seven views took more than 300 s: report 0009, section 11; and on a
+# slow machine of CI run 1 with four views took 301 s: plan 0032).
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
 # phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
+# phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
 
-## The rows of the screenshots of each run (run 1 also looks at the houses, run 2 also takes the near look).
-const SHOTS := [["ba_cu_le_lai", "tran_hung_dao_cho", "nam_ky_khoi_nghia_cho"], ["truong_cong_dinh_nga_nam", "cho_xom_luoi"]]
+## The rows of the screenshots of each run (run 1 also looks at the houses, run 3 also takes the near look).
+const SHOTS := [["ba_cu_le_lai"], ["tran_hung_dao_cho", "nam_ky_khoi_nghia_cho"], ["truong_cong_dinh_nga_nam", "cho_xom_luoi"]]
 
 
 func run(d: PlaytestDriver) -> void:
@@ -24,6 +26,10 @@ func run(d: PlaytestDriver) -> void:
 	d.hold_clock()
 	if d.phase == 2:
 		await _views(d, w, SHOTS[1])
+		d.fly_end()
+		return
+	if d.phase == 3:
+		await _views(d, w, SHOTS[2])
 		# A near look at the first row: the three models side by side.
 		if w.parked.rows.has(SHOTS[0][0]):
 			await _shot(d, w, w.parked.rows[SHOTS[0][0]].points, 6, "near", 2.5, 1.5)

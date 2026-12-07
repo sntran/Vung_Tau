@@ -6,9 +6,16 @@ extends Node3D
 ## by TrafficView.
 ##
 ## D4: the simulation is near me only. The vehicles are within RADIUS of the
-## eye, at most MOST of the preset. A new vehicle comes where I cannot see
-## it: SPAWN_MIN and farther, or behind the eye and SPAWN_HIDDEN and farther.
-## A vehicle goes past LEAVE, and at the end of a lane that is an exit. When
+## eye, at most MOST of the preset. When the vehicles of the hour within
+## RADIUS are more than that, they are within reach(): the smaller circle
+## that has MOST of them, so that the lanes near me have the density of the
+## hour (PT-90). A new vehicle comes where I cannot see it, at the flow of
+## its lane (D7: the vehicles each minute): where a lane comes into the
+## circle (SOURCE_BAND at the edge of reach(), past SPAWN_MIN), and at the
+## start of a lane that starts at an exit in the circle (SPAWN_MIN and
+## farther, or behind the eye and SPAWN_HIDDEN and farther). Then it drives
+## to me. A vehicle goes LEAVE - RADIUS past reach(), and at the end of a
+## lane that is an exit. When
 ## the eye jumps (a start, a play test that flies), the lanes near the new
 ## place fill at once, with the vehicles of the hour.
 ##
@@ -32,8 +39,25 @@ signal honked(at: Vector3)
 
 ## D4: the vehicles are within this distance of the eye (m).
 const RADIUS := 250.0
-## A vehicle goes when it is farther than this (m).
+## A vehicle goes when it is farther than this (m), with reach() at RADIUS.
 const LEAVE := 265.0
+## D4, PT-90: reach() is never less than this (m): past SPAWN_MIN, so that a
+## vehicle comes and goes where I cannot see it.
+const REACH_MIN := 150.0
+## reach() is a multiple of this (m).
+const REACH_STEP := 10.0
+## reach() holds the vehicles of the hour (by the density of their lanes) for
+## this part of most(). The vehicles that come in at the flow of their lanes
+## are more than that (they also turn in from the side streets): with all of
+## most(), the cap stopped 16 % of them on Ba Cu at 17:00 (PT-90).
+const REACH_SHARE := 0.8
+## _fill(): with the target at most(), the fill chooses this many times the
+## places, because some are too near to a vehicle or to me.
+const FILL_MORE := 1.25
+## PT-90: a new vehicle comes in this band at the edge of reach() (m), on a
+## lane that comes into the circle. A vehicle that came anywhere in the ring
+## gave the lanes near me 70 % of the vehicles of the hour.
+const SOURCE_BAND := 30.0
 ## A new vehicle comes this far from the eye, or farther (m) ...
 const SPAWN_MIN := 120.0
 ## ... or behind the eye and this far, or farther (m).
@@ -98,9 +122,6 @@ const BODY_SIZE := Vector3(0.7, 1.3, 1.9)
 const VEHICLE_REACH := BODY_SIZE.z / 2.0
 ## R6: the wheels of a vehicle nearer than this turn (m).
 const WHEEL_RANGE := 15.0
-## PT-94 (D11): a vehicle past BODY_RANGE and more than this behind the eye is
-## not in the view: I cannot see it, nor its shadow (m).
-const BEHIND_M := 5.0
 ## The most new vehicles in a frame (not in a fill).
 const SPAWN_EACH_FRAME := 2
 ## D9: a vehicle sounds its horn one time when I am in its way for HORN_WAIT
@@ -117,6 +138,15 @@ const LOOK := 20.0
 ## this gap (m), in the half of the road of its lane (all the road when it is
 ## one-way). With less room, the vehicle stops STOP_GAP m behind the body.
 const PASS_GAP := 0.3
+## PT-91: a vehicle that has me in its line slows down (BRAKING) to this speed
+## faster than me at my body, and goes around me at it (m/s). At full speed
+## the steps of a slow frame were too long for dodge, and a vehicle touched me
+## when I crossed the street on foot.
+const PASS_SPEED := 3.0
+## PT-91: a vehicle looks for my body in its line until it gets to me (at most
+## PASS_HORIZON s), and PASS_BESIDE s more: the time its body is at my side.
+const PASS_HORIZON := 3.0
+const PASS_BESIDE := 1.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
@@ -162,6 +192,9 @@ class _Vehicle:
 	var vel := Vector2.ZERO
 	var wait := 0.0
 	var honked := false
+	## PT-91: the highest speed to go around me (PASS_SPEED, INF: none). Not
+	## in stop_speed: a vehicle that goes around me does not wait.
+	var pass_speed := INF
 	## D9: the highest speed to stop behind what it cannot pass (INF: none),
 	## and the highest speed of its boid now.
 	var stop_speed := INF
@@ -209,12 +242,19 @@ var _values := PackedFloat64Array()
 var _next_id := 0
 var _eye := Vector3.INF
 var _density := PackedFloat32Array()
+## The vehicles each second on each lane at this minute, with the switch.
+var _flow := PackedFloat32Array()
+## The lanes that start at an exit.
+var _exit_lanes := PackedInt32Array()
 var _density_key := ""
 var _ring: Array = []
 var _ring_weights := PackedFloat32Array()
 var _ring_center := Vector2.INF
 var _ring_key := ""
 var _target := 0.0
+var _reach := RADIUS
+## The vehicles of the hour within reach() (by the density of their lanes).
+var _reach_demand := 0.0
 var _player := Vector3.INF
 var _player_vel := Vector3.ZERO
 var _riding := false
@@ -232,6 +272,10 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 		return false
 	routes = r
 	table = numbers
+	_exit_lanes.clear()
+	for e in routes.edges.size():
+		if routes.nodes[routes.edges[e].from].exit:
+			_exit_lanes.append(e)
 	rng.seed = int(options.get("seed", 0))
 	web = bool(options.get("web", OS.has_feature("web")))
 	sim = TownSim.with_boids(rng.randi())
@@ -249,11 +293,11 @@ func most() -> int:
 	return WEB_MOST if web else int(MOST.get(preset, MOST.low))
 
 
-## The vehicles of the hour within RADIUS of the eye (D7, with the switch).
-func demand(eye: Vector3) -> float:
+## The vehicles of the hour within "radius" of the eye (D7, with the switch).
+func demand(eye: Vector3, radius := RADIUS) -> float:
 	_refresh_density()
 	var total := 0.0
-	for sample: Array in routes.samples_in(Vector2(eye.x, eye.z), 0.0, RADIUS):
+	for sample: Array in routes.samples_in(Vector2(eye.x, eye.z), 0.0, radius):
 		total += _density[int(sample[0])] * TrafficRoutes.SAMPLE_M
 	return total
 
@@ -261,6 +305,12 @@ func demand(eye: Vector3) -> float:
 ## demand(), at most most() (D4).
 func target(eye: Vector3) -> float:
 	return minf(demand(eye), float(most()))
+
+
+## The vehicles are within this distance of the eye now (m): RADIUS, or less
+## when the vehicles of the hour within RADIUS are more than most() (D4).
+func reach() -> float:
+	return _reach
 
 
 ## No player in the street (a play test flies the camera).
@@ -291,7 +341,9 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	c = _cost("finish", c)
 	if float(LEVELS.get(level, 1.0)) <= 0.0 or (view != null and not _view_ready()):
 		_clear()
-		_eye = eye
+		# PT-90, R11: the next frame with the traffic is a jump: the lanes fill
+		# at once, and the vehicles do not all come from the edge of reach().
+		_eye = Vector3.INF
 		_show(eye)
 		return
 	var center := Vector2(eye.x, eye.z)
@@ -378,7 +430,8 @@ func _view_ready() -> bool:
 func _upkeep(center: Vector2, delta: float) -> void:
 	var player := Vector2(_player.x, _player.z)
 	var has_player := _player != Vector3.INF
-	var leave_sq := LEAVE * LEAVE
+	var leave := _reach + LEAVE - RADIUS
+	var leave_sq := leave * leave
 	_waiting_list.clear()
 	for k in _ids.size():
 		var id: int = _ids[k]
@@ -395,9 +448,10 @@ func _upkeep(center: Vector2, delta: float) -> void:
 			continue
 		if has_player and pos.distance_squared_to(player) < LOOK * LOOK:
 			_react(v, pos, player, delta)
-		elif v.stop_speed != INF or v.wait > 0.0:
+		elif v.stop_speed != INF or v.wait > 0.0 or v.pass_speed != INF:
 			v.wait = 0.0
 			v.stop_speed = INF
+			v.pass_speed = INF
 			_set_limit(v)
 
 
@@ -500,7 +554,7 @@ func _cruise_speed(v: _Vehicle) -> float:
 
 
 func _max_speed(v: _Vehicle) -> float:
-	return minf(minf(_cruise_speed(v) * 1.15, MAX_SPEED), v.stop_speed)
+	return minf(minf(minf(_cruise_speed(v) * 1.15, MAX_SPEED), v.stop_speed), v.pass_speed)
 
 
 func _speed_of(v: _Vehicle) -> float:
@@ -534,6 +588,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 	var line := v.spread * half
 	var s := routes.along_near(v.edge, pos, v.s, STEP_REACH)
 	var stop := INF
+	var passing := INF
 	var me_ahead := INF
 	var my_radius := RIDING_RADIUS if _riding else PLAYER_RADIUS
 	for other: Array in _waiting_near(player, my_radius):
@@ -544,10 +599,20 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 			continue
 		var s_at := routes.along_near(v.edge, at, s, LOOK + STEP_REACH)
 		var ahead := s_at - s
-		if ahead <= 0.0:
+		if ahead <= -(VEHICLE_REACH + reach):
 			continue
 		var side := routes.side_at(v.edge, at, s_at)
 		var in_line := absf(side - line) <= VEHICLE_RADIUS + radius + PASS_GAP
+		if other[2] == PLAYER_ID:
+			var way := _my_way(v, pos, s, s_at, ahead - VEHICLE_REACH - reach, side, radius, delta)
+			if not way[1]:
+				passing = minf(passing, way[0])
+			elif ahead - reach - VEHICLE_REACH > 0.0:
+				# I go into its way: it stops behind me. When its box is at my
+				# body along the lane, it goes on, out of my way.
+				stop = minf(stop, ahead - reach - VEHICLE_REACH - STOP_GAP)
+		if ahead <= 0.0:
+			continue
 		if other[2] == PLAYER_ID and (in_line or (absf(side) <= half + radius and _slow_for(v))):
 			me_ahead = ahead
 		if not in_line:
@@ -556,6 +621,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 		if room < 2.0 * VEHICLE_RADIUS + PASS_GAP:
 			stop = minf(stop, ahead - reach - VEHICLE_REACH - STOP_GAP)
 	v.stop_speed = sqrt(2.0 * BRAKING * maxf(stop, 0.0)) if stop != INF else INF
+	v.pass_speed = passing
 	_set_limit(v)
 	if me_ahead < HORN_RANGE:
 		v.wait += delta
@@ -564,6 +630,35 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 			honked.emit(Vector3(pos.x, v.y_now, pos.y))
 	else:
 		v.wait = 0.0
+
+
+## PT-91: how a vehicle at "pos" meets me when it comes to me. "gap" is the
+## distance along its lane from its box to my body, "side" my place across
+## its lane. Its way across the lane is from its line to its place now, and
+## the two bodies and PASS_GAP more to each side. When I am in its way, or
+## come into it before its body is past me (I walk or ride across its lane),
+## it slows down (BRAKING) to PASS_SPEED faster than me at my body. The speed
+## holds for all the frame (delta s): it is the speed at the gap at the end
+## of the frame. The result: [its highest speed (INF when it does not slow
+## down), true when I go across its lane into its way (I am not past it)].
+func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side: float, radius: float, delta: float) -> Array:
+	var d := routes.tangent_at(v.edge, s_at)
+	var mine := Vector2(_player_vel.x, _player_vel.z)
+	var along := mine.dot(d)
+	var across := mine.dot(Vector2(-d.y, d.x))
+	var closing := maxf(v.vel.length() - maxf(along, 0.0), 0.0)
+	var time := minf(maxf(gap, 0.0) / maxf(closing, 1.0), PASS_HORIZON) + PASS_BESIDE
+	var band := VEHICLE_RADIUS + radius + PASS_GAP
+	var line := v.spread * routes.half_of(v.edge)
+	var place := routes.side_at(v.edge, pos, s)
+	var lo := minf(line, place) - band
+	var hi := maxf(line, place) + band
+	var then := side + across * time
+	if maxf(side, then) < lo or minf(side, then) > hi:
+		return [INF, false]
+	var into := absf(across) > absf(along) and ((across > 0.0 and side < hi) or (across < 0.0 and side > lo))
+	var gap_then := gap - closing * delta
+	return [maxf(along, 0.0) + sqrt(PASS_SPEED * PASS_SPEED + 2.0 * BRAKING * maxf(gap_then, 0.0)), into]
 
 
 ## True when I go slower than HORN_SLOW in the direction of the vehicle.
@@ -647,17 +742,23 @@ func _clear() -> void:
 
 ## The lanes near the eye fill with the vehicles of the hour: each sample of
 ## a lane has a vehicle with the chance of its density. Past most(), the
-## farthest go.
+## farthest go. PT-90: when reach() holds less than the target (REACH_SHARE),
+## the chance is more, so that the fill gives the target. Some places are too
+## near to a vehicle or to me (_add()): the fill chooses FILL_MORE times the
+## places, and the nearest go in first.
 func _fill(center: Vector2) -> void:
 	for id: int in _cars.keys():
 		var v: _Vehicle = _cars[id]
-		if v.render != Vector3.INF and Vector2(v.render.x, v.render.z).distance_to(center) > RADIUS:
+		if v.render != Vector3.INF and Vector2(v.render.x, v.render.z).distance_to(center) > _reach:
 			_remove(v)
 	var room := most() - _cars.size()
 	var chosen: Array = []
-	for sample: Array in routes.samples_in(center, 0.0, RADIUS):
+	var more := maxf(1.0, _target / _reach_demand) if _reach_demand > 0.0 else 1.0
+	if _target >= float(most()):
+		more *= FILL_MORE
+	for sample: Array in routes.samples_in(center, 0.0, _reach):
 		var e := int(sample[0])
-		if rng.randf() < _density[e] * TrafficRoutes.SAMPLE_M:
+		if rng.randf() < _density[e] * TrafficRoutes.SAMPLE_M * more:
 			chosen.append([routes.point_at(e, float(sample[1])).distance_squared_to(center), e, float(sample[1])])
 	chosen.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for c: Array in chosen:
@@ -687,19 +788,50 @@ func _spawn(center: Vector2, look: Vector2) -> void:
 			return
 
 
-## The samples where a vehicle can come, with the density of their lanes.
+## The samples where a vehicle can come, with the flow of their lanes (or,
+## with no lane that comes in, the density of their lanes).
 func _refresh_ring(center: Vector2) -> void:
 	_refresh_density()
 	if _ring_center != Vector2.INF and _ring_center.distance_to(center) < 20.0 and _ring_key == _density_key:
 		return
 	_ring_center = center
 	_ring_key = _density_key
-	_ring = routes.samples_in(center, SPAWN_HIDDEN, RADIUS)
-	_ring_weights.resize(_ring.size())
+	_reach = RADIUS
+	var total := 0.0
+	var rings := routes.sums_by_ring(center, RADIUS, REACH_STEP, _density)
+	for k in rings.size():
+		total += rings[k]
+		if total >= REACH_SHARE * most():
+			_reach = clampf((k + 1) * REACH_STEP, REACH_MIN, RADIUS)
+			break
+	_reach_demand = 0.0
+	for k in mini(rings.size(), roundi(_reach / REACH_STEP)):
+		_reach_demand += rings[k]
+	_ring = []
+	_ring_weights.resize(0)
 	var sum := 0.0
-	for k in _ring.size():
-		sum += _density[int(_ring[k][0])]
-		_ring_weights[k] = sum
+	# The flow of a lane goes in through the band: on each sample of the band,
+	# the part of the flow for its length across the band.
+	for sample: Array in routes.samples_in(center, maxf(_reach - SOURCE_BAND, SPAWN_HIDDEN), _reach):
+		var e := int(sample[0])
+		var out := routes.point_at(e, float(sample[1])) - center
+		var inward := -routes.tangent_at(e, float(sample[1])).dot(out.normalized())
+		if inward > 0.0 and _flow[e] > 0.0:
+			sum += _flow[e] * inward * TrafficRoutes.SAMPLE_M / SOURCE_BAND
+			_ring.append(sample)
+			_ring_weights.append(sum)
+	for e: int in _exit_lanes:
+		var d := routes.point_at(e, 0.0).distance_to(center)
+		if d >= SPAWN_HIDDEN and d <= _reach and _flow[e] > 0.0 and routes.length(e) > TrafficRoutes.SAMPLE_M:
+			sum += _flow[e]
+			_ring.append([e, TrafficRoutes.SAMPLE_M / 2.0])
+			_ring_weights.append(sum)
+	if _ring.is_empty():
+		_ring = routes.samples_in(center, SPAWN_HIDDEN, _reach)
+		_ring_weights.resize(_ring.size())
+		for k in _ring.size():
+			sum += _density[int(_ring[k][0])]
+			_ring_weights[k] = sum
 	_target = target(Vector3(center.x, 0.0, center.y))
 
 
@@ -711,12 +843,14 @@ func _refresh_density() -> void:
 	_density_key = key
 	var scale: float = LEVELS.get(level, 1.0)
 	_density.resize(routes.edges.size())
+	_flow.resize(routes.edges.size())
 	for e in routes.edges.size():
 		var edge: Dictionary = routes.edges[e]
 		var per_minute := TrafficTable.rate(table, edge.type, edge.hem, edge.name, minute)
 		var speeds := TrafficTable.speed_range(table, edge.hem)
 		var mean := (speeds.x + speeds.y) / 2.0
 		_density[e] = per_minute / 60.0 / mean * scale if mean > 0.0 else 0.0
+		_flow[e] = per_minute / 60.0 * scale
 
 
 func _update_player_boid() -> void:
@@ -740,6 +874,11 @@ func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
 	var now := sim.time
 	var look := Vector2(forward.x, forward.z)
 	look = look.normalized() if look.length_squared() > 0.0001 else Vector2.ZERO
+	# PT-94 (D11): a vehicle past BODY_RANGE and out of VIEW_HALF_DEG to each
+	# side of the eye is not in the view. The camera sees at most 45 degrees to
+	# each side (Settings: 90 degrees), and I cannot see the vehicle nor its
+	# shadow.
+	var cos_half := cos(deg_to_rad(VIEW_HALF_DEG))
 	for k in _ids.size():
 		var id: int = _ids[k]
 		var v: _Vehicle = _cars.get(id)
@@ -760,8 +899,8 @@ func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
 		var y := lerpf(v.y_last, v.y_now, alpha)
 		var origin := Vector3(p.x, y, p.y)
 		var d := eye.distance_to(origin)
-		if d > BODY_RANGE and look != Vector2.ZERO \
-				and Vector2(p.x - eye.x, p.y - eye.z).dot(look) < -BEHIND_M:
+		var to := Vector2(p.x - eye.x, p.y - eye.z)
+		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
 			v.render = origin
 			continue
 		var h := v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now

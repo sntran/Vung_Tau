@@ -320,6 +320,29 @@ func samples_in(center: Vector2, r_min: float, r_max: float) -> Array:
 	return out
 
 
+## The sum of per_lane[lane] * SAMPLE_M over the samples in each ring of
+## "step" m around center, to r_max: ring k is from k * step to (k + 1) *
+## step (plan 0032, D4: Traffic.reach()). One pass over the samples, with no
+## sort.
+func sums_by_ring(center: Vector2, r_max: float, step: float, per_lane: PackedFloat32Array) -> PackedFloat32Array:
+	var rings := PackedFloat32Array()
+	rings.resize(ceili(r_max / step))
+	var lo := Vector2i(floori((center.x - r_max) / CELL), floori((center.y - r_max) / CELL))
+	var hi := Vector2i(floori((center.x + r_max) / CELL), floori((center.y + r_max) / CELL))
+	var max_sq := r_max * r_max
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			var cell: Variant = _cells.get(Vector2i(cx, cz))
+			if cell == null:
+				continue
+			for i: int in cell:
+				var d := Vector2(_samples[i * 4], _samples[i * 4 + 1]).distance_squared_to(center)
+				if d <= max_sq:
+					var k := mini(int(sqrt(d) / step), rings.size() - 1)
+					rings[k] += per_lane[int(_samples[i * 4 + 2])] * SAMPLE_M
+	return rings
+
+
 ## True when the point is on a road: within the half of the road of a lane
 ## (the right half of a two-way road, all of a one-way road).
 func on_road(p: Vector2) -> bool:

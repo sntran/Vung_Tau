@@ -16,10 +16,10 @@ func _people() -> ShowcasePeople:
 
 
 ## A walker on a straight way of 40 m along +x (the right of its walk to +x is +z).
-func _walker(people: ShowcasePeople, at: float, sign_value := 1.0, side := 0.5, room := 0.7) -> Dictionary:
+func _walker(people: ShowcasePeople, at: float, sign_value := 1.0, side := 0.5, room := 0.7, speed := 1.2) -> Dictionary:
 	var model := WorldModel.make("walker_1")
 	var line := PackedVector3Array([Vector3(0, 0, 0), Vector3(40, 0, 0)])
-	return people.add_walker(model, line, room, side, 1.2, sign_value, at)
+	return people.add_walker(model, line, room, side, speed, sign_value, at)
 
 
 func _xz(w: Dictionary) -> Vector2:
@@ -90,6 +90,101 @@ func test_two_walkers_that_meet_pass_each_other() -> void:
 	assert_gt(_xz(a).x, 17.0, "the first walker goes on: x %.1f" % _xz(a).x)
 	assert_lt(_xz(b).x, 13.0, "the second walker goes on: x %.1f" % _xz(b).x)
 	assert_gt(nearest, 2.0 * ShowcasePeople.BODY_RADIUS - 0.02, "the two bodies do not go into each other: %.2f m" % nearest)
+
+
+func test_a_walker_that_goes_around_me_on_its_left_waits_for_one_that_comes() -> void:
+	# PT-93: I stand near the right edge of the way of the
+	# walker to -x (0.4 m from the middle). It can go around me only on its
+	# left: the side of the walker that comes toward it. There is no room for
+	# the two at my side. It waits behind me until the other passes, and the
+	# two pass each other: no walker turns back. With frames of 1 s of game
+	# time, the two went to my side, met there, and both turned back.
+	for frame: float in [1.0, DT]:
+		var people := _people()
+		var a := _walker(people, 14.0, 1.0, 0.6)
+		var b := _walker(people, 26.0, -1.0, 0.3)
+		var me := Vector3(20.0, 0.0, -0.4)
+		var t := 0.0
+		var nearest := INF
+		while t < 15.0 and _xz(a).x < 24.0:
+			people.step_walkers(me, frame)
+			t += frame
+			nearest = minf(nearest, _xz(a).distance_to(_xz(b)))
+		var holds: int = a.walk.holds + b.walk.holds
+		people.close()
+		assert_gt(_xz(a).x, 24.0, "frames of %.2f s: the walker to +x passes me and the other: x %.1f" % [frame, _xz(a).x])
+		assert_eq(holds, 0, "frames of %.2f s: no walker turns back (b at %s)" % [frame, _xz(b)])
+		assert_gt(nearest, 2.0 * ShowcasePeople.BODY_RADIUS - 0.02, "frames of %.2f s: the two bodies do not go into each other: %.2f m" % [frame, nearest])
+
+
+func test_a_walker_that_waits_behind_me_stands_at_most_the_time_of_a_hold() -> void:
+	# PT-93 (run 2): a walker that waits behind me for a slow walker that comes
+	# stood for 4.2 s (D10: a walker stands at most HOLD_S, and the play test
+	# gives one second more). I stand near the right edge of the way of the
+	# walker to -x: it goes around me on its left, and waits for the walker
+	# to +x, which walks at 0.35 m/s.
+	for frame: float in [0.5, DT]:
+		var people := _people()
+		var a := _walker(people, 17.0, 1.0, 0.6, 0.7, 0.35)
+		var b := _walker(people, 26.0, -1.0, 0.3)
+		var me := Vector3(20.0, 0.0, -0.4)
+		var t := 0.0
+		var last := _xz(b)
+		var still := 0.0
+		var longest := 0.0
+		while t < 25.0:
+			people.step_walkers(me, frame)
+			t += frame
+			if _xz(b).distance_to(last) < 0.15 * frame:
+				still += frame
+				longest = maxf(longest, still)
+			else:
+				still = 0.0
+			last = _xz(b)
+		gut.p("frames of %.2f s: a at %s, b at %s, holds %d + %d" % [frame, _xz(a), _xz(b), a.walk.holds, b.walk.holds])
+		people.close()
+		assert_lte(longest, ShowcasePeople.HOLD_S, "frames of %.2f s: the walker that waits stands at most %.0f s: %.2f s" % [
+				frame, ShowcasePeople.HOLD_S, longest])
+
+
+func test_a_walker_that_goes_around_a_bench_on_its_left_waits_for_one_that_comes() -> void:
+	# PT-93 (runs 5 and 6): the narrow place of the spot S2 (a way with a room
+	# of 1 m, a bench of radius 0.6 m at 1.14 m to the side of the line). The
+	# walker to -x walks at the edge of the way, in the bench: it can go around
+	# the bench only on its left, where the walker to +x comes. It waits, and
+	# the two pass each other: no walker turns back.
+	for frame: float in [1.0, 0.5, DT]:
+		var people := _people()
+		var a := _walker(people, 13.0, 1.0, 1.0, 1.0, 1.1)
+		var b := _walker(people, 25.0, -1.0, 1.0, 1.0, 1.1)
+		people.add_keep_out(Vector2(20.0, -1.14), 0.6)
+		var t := 0.0
+		while t < 20.0 and _xz(a).x < _xz(b).x + 1.0:
+			people.step_walkers(Vector3.INF, frame)
+			t += frame
+		var holds: int = a.walk.holds + b.walk.holds
+		people.close()
+		assert_gt(_xz(a).x, _xz(b).x + 1.0, "frames of %.2f s: the two pass each other: a at %s, b at %s" % [frame, _xz(a), _xz(b)])
+		assert_eq(holds, 0, "frames of %.2f s: no walker turns back" % frame)
+
+
+func test_a_walker_goes_around_me_on_the_side_with_room() -> void:
+	# I stand at the right edge of the way of the walker (0.65 m from the
+	# middle; the band is 0.7 m), in its line. The side away from me is its
+	# right by 0.05 m, but there is no room for its body there: it goes around
+	# me on its left, and does not stand behind me and turn back.
+	for frame: float in [0.5, DT]:
+		var people := _people()
+		var w := _walker(people, 14.0, 1.0, 0.7)
+		var me := Vector3(18.0, 0.0, 0.65)
+		var t := 0.0
+		while t < 10.0 and _xz(w).x < 21.0:
+			people.step_walkers(me, frame)
+			t += frame
+		var holds: int = w.walk.holds
+		people.close()
+		assert_gt(_xz(w).x, 21.0, "frames of %.2f s: the walker goes past me: x %.1f" % [frame, _xz(w).x])
+		assert_eq(holds, 0, "frames of %.2f s: it does not turn back" % frame)
 
 
 func test_a_walker_goes_around_a_thing_on_its_way() -> void:

@@ -132,3 +132,33 @@ Plan 0032 moves the traffic of Vũng Tàu with the rules of boids (commit `e0f78
 **What I made.** `BoidsBody.out_gap()`: at least four steps of a number of 32 bits at the place of the body (the unit test `test_a_boid_that_touches_a_body_slides_along_it_far_from_the_origin`).
 
 **Request.** A note in the documentation of the contacts: the gap must be more than the step of the numbers at the place.
+
+## 14. A side for `avoid`
+
+**What is missing.** `avoid` turns a boid away from an obstacle to the side of the middle of the obstacle where the boid is now. The user cannot give it the side.
+
+**Why a user needs it.** A boid often must go around on a given side: the side with room between the obstacle and a wall, or the side of its lane (keep right). When the boid is a little on the other side of the middle of the obstacle, `avoid` pushes it to the wrong side, `follow` pulls it to the right side, and the two forces hold it there. A walker of the showcase stood behind me at the edge of its way (0.05 m to the side of my middle, no room for its body there) until it turned back.
+
+**What I made.** When the side of a walker around me is not the side of my middle where it is, `ShowcasePeople._after_step()` turns its velocity to the point of its lane at my side; then `avoid` pushes it to that side (the unit test `test_a_walker_goes_around_me_on_the_side_with_room`).
+
+**Request.** An option of `avoid`: the side to go around (`:left`, `:right`, or a function of the boid and the obstacle).
+
+## 15. Give way in a narrow place
+
+**What is missing.** Two boids that come toward each other where there is room for one only (at the side of a body that stands) both go into that place, and they stand there.
+
+**Why a user needs it.** People and vehicles give way: the one that has the obstacle on its side of the way waits until the other passes. Without it, two walkers of the showcase met at a bench at the side of a narrow way (the spot S2) and both turned back (PT-93 in CI), and in a unit test with frames of 1 s two walkers met at my side and both turned back.
+
+**What I made.** A walker whose way around me (or around a bench, a plant, or a lamp in its lane: `ShowcasePeople._obstacle()`) is on its left (the side of the walkers that come toward it) waits behind me while a walker that does not wait comes at my side or within 4 m past me (`ShowcasePeople._coming()`), at most 2.5 s in all while I am in front of it: a walker of the showcase stands at most 3 s (plan 0032, D10). The unit tests: `test_a_walker_that_goes_around_me_on_its_left_waits_for_one_that_comes`, `test_a_walker_that_goes_around_a_bench_on_its_left_waits_for_one_that_comes`, and `test_a_walker_that_waits_behind_me_stands_at_most_the_time_of_a_hold`.
+
+**Request.** A rule "give way": a boid with an obstacle on its side of its path stops before the obstacle while a boid comes the other way near the obstacle. A tie must have an order (here: the boid that waits first keeps the wait, and a boid does not wait for one that waits), and the wait must have a limit.
+
+## 16. Pass a person slowly, and stop for a person who crosses
+
+**What is missing.** `dodge` looks at the velocity of the other body, but a boid at full speed goes past a body at a small distance. A boid does not see that a person who walks across its path will be in its way when it comes there.
+
+**Why a user needs it.** Vehicles slow down near people, and they stop for a person who walks across the street. In a long frame of game time (0.3 s), a vehicle at 10 m/s goes 3 m in a step: too long for `dodge`. In PT-91 a vehicle touched me when I crossed the street on foot.
+
+**What I made.** In `Traffic._my_way()`: the way of a vehicle across its lane is from its line to its place now, and the two bodies and a gap more. When I am in that way, or come into it before its body is past me (my velocity across the lane), it slows down (braking of 4 m/s²) to 3 m/s more than my speed along its lane at my body. The speed holds for all the frame, so it is the speed at the gap at the end of the frame. When I walk across its lane toward it, it stops behind me; when its box is already at my body along the lane, it goes on, out of my way (the unit tests `test_a_vehicle_that_goes_around_me_slows_down` and `test_i_cross_the_street_on_foot_and_no_vehicle_touches_me`).
+
+**Request.** An option of `dodge` (or a rule "yield"): the highest speed near a body of a group (the player, the people), and a stop for a body whose path crosses the path of the boid within the horizon.

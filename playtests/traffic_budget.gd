@@ -1,10 +1,12 @@
 extends RefCounted
 # traffic_budget. PT-94 (plan 0032, R10, D11): the views of PT-90 (along Ba
 # Cu from its sidewalk) and of PT-92 (the junction of Lê Lợi and Ba Cu) at
-# 17:00 with the houses of the data (--look=data), on Low (run 1) and on High
-# (run 2). In each view the run counts FRAMES frames with the traffic (when
-# at least IN_VIEW vehicles are in the view), then FRAMES frames with the
-# traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
+# 17:00 with the houses of the data (--look=data): along Ba Cu on Low (run 1),
+# the junction on Low (run 2), along Ba Cu on High (run 3), and the junction on
+# High (run 4). One view in each run: in CI a run with two views on High took
+# more than 180 s of game time. In each view the run counts FRAMES frames with
+# the traffic (when at least IN_VIEW vehicles are in the view), then FRAMES
+# frames with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
 # adds at most ADD_DRAW_CALLS draw calls and ADD_TRIANGLES triangles (the most
 # with the traffic, less the median with no traffic), and the view stays in
 # the budget of Low (plan 0009); on each preset the traffic takes at most
@@ -12,6 +14,8 @@ extends RefCounted
 # the frames).
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
+# phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
+# phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=high --look=data
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=high --look=data
 
 const TrafficFlow := preload("res://playtests/traffic_flow.gd")
@@ -35,6 +39,9 @@ func run(d: PlaytestDriver) -> void:
 	if not d.expect(w.traffic != null, "the world has the traffic (--look=data, data/geo/build/routes.json)"):
 		return
 	var low := GameState.arg_value("quality") == "low"
+	if int(d.phase) % 2 == 0:
+		await _junction(d, w, low)
+		return
 	# The view of PT-90: from the sidewalk of Ba Cu, along the street.
 	var route := d.road_route("Ba Cu", Vector3(TrafficFlow.SPOT.x, 0.0, TrafficFlow.SPOT.y), 200.0)
 	if not d.expect(PlaytestDriver._length(route) > TrafficFlow.ALONG + 60.0, "Ba Cu has a road near the spot of PT-90"):
@@ -47,7 +54,10 @@ func run(d: PlaytestDriver) -> void:
 	var width := float(w.road_at(at).get("width", 20.0))
 	var foot := at + right * (width / 2.0 + TrafficFlow.CURB_M)
 	await _view(d, w, "along", foot, at + along * 50.0, at + along * 30.0, 30.0, low)
-	# The view of PT-92: from the corner of the junction.
+
+
+## The view of PT-92: from the corner of the junction.
+func _junction(d: PlaytestDriver, w: VungTau, low: bool) -> void:
 	var widths: Array = []
 	var ways: Array = TrafficJunction.ways_of(w, widths)
 	if not d.expect(ways.size() == 4, "the junction of Lê Lợi and Ba Cu has four ways: %d" % ways.size()):
