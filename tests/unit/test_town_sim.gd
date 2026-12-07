@@ -1,0 +1,194 @@
+extends GutTest
+## Plan 0032, R2: TownSim (D3) with the words of boids: a world, boids with a
+## group and rules, a snapshot. The fixed backend keeps each boid where the
+## game puts it (for a play test); the backend of the port moves each boid
+## with BoidsBoid, 10 steps each second (D4).
+
+
+func _fixed_world() -> TownSim:
+	var sim := TownSim.fixed()
+	sim.add({"id": &"a", "pos": Vector2(0, 0), "group": &"vehicle"})
+	sim.add({"id": &"b", "pos": Vector2(3, 4), "vel": Vector2(1, 0), "group": &"walker", "data": "scooter_tay_ga_1"})
+	sim.add({"id": &"c", "pos": Vector2(-1, 0), "group": &"vehicle"})
+	return sim
+
+
+func test_the_snapshot_has_the_boids_in_the_order_in_which_they_came() -> void:
+	var sim := _fixed_world()
+	var ids: Array = []
+	for e: Dictionary in sim.snapshot():
+		ids.append(e.id)
+	assert_eq(ids, [&"a", &"b", &"c"])
+	assert_eq(sim.count(), 3)
+	var b: Dictionary = sim.lookup(&"b")
+	assert_eq(b.pos, Vector2(3, 4))
+	assert_eq(b.vel, Vector2(1, 0))
+	assert_eq(b.group, &"walker")
+	assert_eq(b.data, "scooter_tay_ga_1")
+	assert_null(sim.lookup(&"x"), "no boid x")
+
+
+func test_the_fixed_backend_keeps_each_boid_where_the_game_puts_it() -> void:
+	var sim := _fixed_world()
+	assert_eq(sim.advance(2.0), 0, "the fixed backend makes no step")
+	assert_eq(sim.lookup(&"b").pos, Vector2(3, 4), "the boid with a velocity does not move")
+	assert_true(sim.update(&"b", {"pos": Vector2(10, 0)}))
+	assert_eq(sim.lookup(&"b").pos, Vector2(10, 0))
+	assert_false(sim.update(&"x", {"pos": Vector2.ZERO}), "no update of a boid that is not there")
+	assert_true(sim.remove(&"a"))
+	assert_false(sim.remove(&"a"), "a boid goes one time")
+	assert_eq(sim.count(), 2)
+
+
+func test_near_gives_the_boids_in_the_radius_the_nearest_first() -> void:
+	var sim := _fixed_world()
+	var near := sim.near(Vector2(0.5, 0), 5.0)
+	var ids: Array = []
+	for n: BoidsNeighbor in near:
+		ids.append(n.id)
+	assert_eq(ids, [&"a", &"c", &"b"])
+	assert_eq(near[1].offset, Vector2(-1.5, 0))
+	assert_almost_eq(near[2].dist, Vector2(2.5, 4).length(), 0.0001)
+	assert_eq(sim.near(Vector2(100, 0), 5.0).size(), 0)
+
+
+func test_a_bad_boid_does_not_come() -> void:
+	var sim := TownSim.fixed()
+	assert_null(sim.add({"id": 1}), "a boid needs a position")
+	assert_null(sim.add({"id": 2, "pos": Vector2.ZERO, "rules": [[&"arrive", 1.0, {}]]}), "arrive needs a target")
+	sim.add({"id": 3, "pos": Vector2.ZERO})
+	assert_null(sim.add({"id": 3, "pos": Vector2.ONE}), "an id comes one time")
+	assert_eq(sim.count(), 1)
+	assert_push_error("the option pos is necessary")
+	assert_push_error("bad option rules")
+	assert_push_error("the boid 3 is there")
+
+
+func test_the_obstacles_of_the_world() -> void:
+	var sim := TownSim.fixed()
+	sim.set_obstacle(&"stall", Vector2(5, 0), 1.5)
+	sim.set_obstacle(&"stall", Vector2(6, 0), 1.0)
+	sim.set_obstacle(&"tree", Vector2(0, 9), 0.5)
+	assert_eq(sim.obstacles().size(), 2)
+	assert_eq(sim.obstacles()[&"stall"], {"pos": Vector2(6, 0), "radius": 1.0})
+	sim.remove_obstacle(&"tree")
+	assert_eq(sim.obstacles().keys(), [&"stall"])
+
+
+## D4: each boid makes 10 steps each second of the game, on its own clock.
+func test_each_boid_of_the_port_makes_10_steps_each_second() -> void:
+	var sim := TownSim.with_boids(7)
+	for i in 30:
+		sim.add({"id": i, "pos": Vector2(i * 4.0, 0), "vel": Vector2(5, 0), "group": &"vehicle", "max_speed": 8.0,
+				"rules": [[&"cruise", 1.0, {"speed": 6.0}], [&"separation", 1.0, {"radius": 2.0, "oncoming": false}]]})
+	var steps := 0
+	for frame in 180:
+		steps += sim.advance(1.0 / 60.0)
+	assert_between(steps, 30 * 29, 30 * 31, "30 boids in 3 s make about 900 steps")
+	for e: Dictionary in sim.snapshot():
+		assert_between(int(sim.steps_of(e.id)), 29, 31, "boid %s" % e.id)
+	# A step of a boid starts from its last place: the game moves the model
+	# between the two (D4).
+	var e: Dictionary = sim.snapshot()[0]
+	assert_true(e.has("last_pos") and e.has("step_time"), "an entry has the place before the step")
+
+
+## The rules move the boids: a boid on a path follows it.
+func test_a_boid_of_the_port_follows_its_path() -> void:
+	var sim := TownSim.with_boids(3)
+	sim.add({"id": &"r", "pos": Vector2(0, 0), "vel": Vector2(1, 0), "max_speed": 8.0, "max_force": 12.0,
+			"rules": [[&"follow", 1.0, {"path": [Vector2(0, 0), Vector2(100, 0)], "ahead": 4.0}], [&"cruise", 0.5, {"speed": 6.0}]]})
+	for frame in 300:
+		sim.advance(1.0 / 60.0)
+	var pos: Vector2 = sim.lookup(&"r").pos
+	assert_between(pos.x, 20.0, 40.0, "in 5 s at about 6 m/s: %s" % pos)
+	assert_lt(absf(pos.y), 0.5, "on the path: %s" % pos)
+
+
+## A boid of the game that the simulation does not move (the player): the
+## game puts it at each frame, and the others see it.
+func test_a_boid_that_the_game_moves_is_seen_by_the_others() -> void:
+	var sim := TownSim.with_boids(5)
+	sim.add({"id": &"me", "pos": Vector2(10, 0), "rules": [], "tick": &"manual", "body": {"radius": 0.4, "top": 1.7, "blocked": true}})
+	sim.add({"id": &"v", "pos": Vector2(0, 0), "vel": Vector2(6, 0), "max_speed": 8.0, "body": {"radius": 0.6, "top": 1.5},
+			"rules": [[&"cruise", 1.0, {"speed": 6.0}]]})
+	for frame in 180:
+		sim.advance(1.0 / 60.0)
+	assert_eq(sim.lookup(&"me").pos, Vector2(10, 0), "the simulation does not move a boid of the game")
+	assert_eq(sim.steps_of(&"me"), 0)
+	assert_lt(sim.lookup(&"v").pos.x, 10.0 - 0.95, "the body of the player stops the vehicle: %s" % sim.lookup(&"v").pos)
+
+
+## Nothing keeps the simulation after the game lets it go: no cycle (else
+## Godot prints "resources still in use at exit", and a play test fails).
+func test_the_simulation_goes_when_the_game_lets_it_go() -> void:
+	var sim := TownSim.with_boids(2)
+	sim.add({"id": &"v", "pos": Vector2.ZERO, "vel": Vector2(5, 0), "rules": [[&"cruise", 1.0, {"speed": 5.0}]]})
+	sim.advance(0.5)
+	var ref: WeakRef = weakref(sim)
+	sim = null
+	assert_null(ref.get_ref(), "the simulation is freed")
+
+
+func _street(sim: TownSim) -> void:
+	for i in 20:
+		var east := i % 2 == 0
+		var lane := 2.0 if east else -2.0
+		var path: Array = [Vector2(-50, lane), Vector2(250, lane)] if east else [Vector2(250, lane), Vector2(-50, lane)]
+		sim.add({"id": i, "pos": Vector2(i * 9.0, lane), "vel": Vector2(8 if east else -8, 0), "group": &"vehicle",
+				"max_speed": 11.0, "max_force": 6.0, "body": {"radius": 0.6, "top": 1.5},
+				"rules": [[&"follow", 1.0, {"path": path, "ahead": 5.0}], [&"cruise", 1.0, {"speed": 8.0}],
+					[&"separation", 1.5, {"radius": 1.5, "oncoming": false}],
+					[&"dodge", 2.0, {"radius": 1.0, "horizon": 1.5, "groups": [&"vehicle"], "brake": false}]]})
+
+
+## D11: on a computer the steps are in a thread of the simulation, and the
+## main thread does not wait for them. The steps are the same as on the
+## main thread (the web has no threads).
+func test_the_steps_in_the_thread_are_the_steps_on_the_main_thread() -> void:
+	var here := TownSim.with_boids(9)
+	var there := TownSim.with_boids(9)
+	_street(here)
+	_street(there)
+	var made_here := 0
+	var made_there := 0
+	for frame in 120:
+		made_here += here.advance(1.0 / 60.0)
+		there.begin_advance(1.0 / 60.0)
+		made_there += there.finish()
+	assert_true(there.threaded(), "the simulation has its thread")
+	assert_eq(made_there, made_here)
+	assert_eq(there.time, here.time)
+	var a := here.snapshot()
+	var b := there.snapshot()
+	for i in a.size():
+		assert_eq(b[i].pos, a[i].pos, "boid %s" % a[i].id)
+		assert_eq(b[i].vel, a[i].vel, "boid %s" % a[i].id)
+	there.close()
+	assert_false(there.threaded(), "close() ends the thread")
+	here.close()
+
+
+## The game reads the simulation only between finish() and begin_advance():
+## a call while the thread steps waits for the steps first.
+func test_a_call_while_the_thread_steps_waits_for_the_steps() -> void:
+	var sim := TownSim.with_boids(4)
+	_street(sim)
+	sim.begin_advance(0.5)
+	var e: Dictionary = sim.lookup(0)
+	assert_eq(sim.time, 0.5)
+	assert_gt(sim.steps, 0, "the steps of the 0.5 s are done")
+	assert_ne(e.pos, Vector2(0, 2.0), "the boid moved")
+	sim.close()
+
+
+## The thread keeps the simulation until close(): then it goes.
+func test_close_lets_the_simulation_go() -> void:
+	var sim := TownSim.with_boids(6)
+	_street(sim)
+	sim.begin_advance(0.2)
+	var ref: WeakRef = weakref(sim)
+	sim.close()
+	assert_eq(sim.time, 0.2, "close() waits for the steps")
+	sim = null
+	assert_null(ref.get_ref(), "the simulation is freed")
