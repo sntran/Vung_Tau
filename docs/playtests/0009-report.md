@@ -542,3 +542,51 @@ With `look=data` the streets look like a town of Vietnam: rows of tube houses wi
 
 The branch goes into `main` when CI is green on it. Then plan 0032 (the traffic and the walkers) starts from `main`.
 
+### 11.4 The corrections (2026-12-07)
+
+I found the cause of each play test that failed in CI run 510, and of one more that failed in run 513. For each check of D-0009-32 I say where its limit comes from.
+
+Three of the eleven failures did not come from the branch. On 2026-12-03 the image of CI changed from Mesa 26.0.8 to Mesa 26.2.4 (`mesa-vulkan-drivers`, the Vulkan driver lavapipe of the play tests). With 26.2.4 the indirect light of High (SDFGI and SSIL) is much darker. I ran CI again on the head of `feat/0031-web-load` (`56deb01`), which passed with 26.0.8: run 496, attempt 2, failed the same three checks with no change of the game. CI now installs the Vulkan driver of 26.0.8 with its checksum (`836b77c`).
+
+![look_review High from above: CI with Mesa 26.2.4, and my workspace](0009/ci-510/look_review_high_mesa.jpg)
+
+| Play test | Cause | Correction | Commit |
+|---|---|---|---|
+| `street_houses` (two sizes), `showcase_budget` S3 (D-0009-30) | The houses of the data and the parked motorbikes of the old center: each motorbike drew its mid level in its own draw calls, and the ranges of World (15, 40, 150 m) kept about 24 000 triangles for each near motorbike. | The mid level of the motorbikes of a row is merged by model and color; on Low the parked rows have the ranges 6, 25, 150 m and the houses of the data 55, 85, 30 m. `old_center_streets` checks the budget of Low on the streets with `look=data`. CI run 513: both sizes of `street_houses` and `old_center_streets` pass. | `9fd01bd`, `0f0c443` |
+| `parked_motorbikes` | One run had all the views of the 57 models: more than 300 s. | Two runs. CI run 513: 491 s for both. | `6249620` |
+| `world_models` | The phases had no room for the 57 models. | 29 phases for each preset. | `218cc96` |
+| `look_review` High | Mesa 26.2.4 (above). The limit (25 % to 40 % of the building pixels from above are colorful) comes from the photos, and the game passes it with 26.0.8. | The driver of 26.0.8 in CI. | `836b77c` |
+| `showcase_shots` S5 High | Mesa 26.2.4 (36 % of the lawn is green in run 496, attempt 2). The limit (at least 80 %) comes from D-0026-29 (no gray slab on the lawn), not from a photo, and not from the look of before. | The driver of 26.0.8 in CI. | `836b77c` |
+| `tree_gallery` flame | The limit (at least 5 % of the crown area has a leaf color) is a rule of the gallery, not a limit from a photo. The box of the crown went down to the floor, and the old floor color passed the leaf rule: the flame tree at 120 m got its share from the floor. The warm floor of the new look does not pass it, so the share fell to 4 %. | The check changes to the new look: the box goes from the top of the tree to the horizon. The lowest share is now 7.5 % (the frangipani at 400 m), and the flame tree at 120 m has 9.7 % to 60.9 %. The picture before and after is below. | `4d0eb02` |
+| `tree_gallery` rain tree | The rain trees of Lê Lợi changed their mean color by 8.3 % from near to middle (plan 0020, R6: at most 8 %). The limit is a rule of the game, not of the look of before. | The game changes: the middle cards of the rain tree are 0.85 of the size (2.0 % to 3.8 %). | `4d0eb02` |
+| `tree_gallery_high` coconut | Mesa 26.2.4 (8.1 % in run 496, attempt 2). The limit is plan 0020, R6. | The driver of 26.0.8 in CI. | `836b77c` |
+| `touch_controls` run 2 (new in run 513) | The test street parked the old motorbikes of plan 0009, R13 too. The scooter at the start of PT-81 was a dream_100 at another angle, and the ride went into the boxes of the next house. | The test street parks only the scooter of World, which a person rides (plan 0018); the play test checks it. | `5172db5` |
+| `reply_modes` 2400 × 1080 (D-0009-33) | The game picks the first collider on the ray of a tap. The touch box of a person was 0.5 m deep, the same as the body that stops the player (radius 0.25 m). From in front of a person, a ray to the middle line of the figure hit the box and the body at the same distance, and the physics gave the body: the tap was a walk, not a talk. The player stands in front of Cô Sáu, so the driver tapped on or near that line. A unit test showed it: the ray from the front hit the body. A longer wait would not correct it. | The touch box is 0.1 m deeper than the body, with a unit test. The driver logs when the game picks another object than the driver. Three runs at 2400 × 1080 and one at 1280 × 720 pass, with no cover. | `24ca048` |
+| `fp_tap_walk` 2400 × 1080 (new in run 514) | The test taps the floor 12 m ahead as its second goal. After `24ca048` the touch box of Bác Hà is deeper, and in run 514 her box covered that point of the floor: the tap was a talk, not a walk. The game did what a player sees: the person is at that point. | The test takes a point of the floor that is free, 9 m to 13 m ahead, and it logs each point that a thing covers. | (this commit) |
+| `geo_chunks` (D-0009-31) | See below. | Not corrected. | — |
+
+![tree_gallery, the flame tree at 120 m: before and after, and the pixels with a leaf color](0009/ci-510/tree_gallery_flame_120m.jpg)
+
+**D-0009-31, the first frame of PT-37.** The game is not much slower: the order of the play tests in the shard of CI changed. The limit (26.4 s) holds for a start with the shader cache of the world, as when it was set. Each shard of CI starts with no shader cache, and a play test fills it for the play tests after it. Plan 0031 had `far_first` (the same world) before `geo_chunks` in its shard: 13.2 s. This branch adds `frame_walk`, so `geo_chunks` moved to a shard where only the test street runs before it (`fp_collision`, `fp_settings`): 32.7 s to 47.0 s in runs 506 to 513. My measures of the start of the world on this computer:
+
+| Start | Head of plan 0031 (`56deb01`) | This branch (`24ca048`) |
+|---|---|---|
+| With the caches | about 11 s | about 11 s |
+| No shader cache of Godot (the cache of Mesa stays) | 16.7 s | 17.8 s |
+| No cache of Godot and no cache of Mesa (as a shard of CI) | 49 s | 52 s |
+
+So with no caches the first frame of plan 0031 was also two times over the limit; CI did not see it. The branch adds about 2 s (4 %): 2 more pipelines, and the parked rows load five models in place of one (0.7 s). The cold start compiles 38 shaders of the scene and 123 pipelines before the first frame. To get under 26.4 s with no cache, the start must compile about half of that. I did not change the check or the limit: what to do waits for me (section 11.5).
+
+**CI run 514** (`24ca048`): all jobs pass but two play tests: `fp_tap_walk` (above, corrected in the next commit) and `geo_chunks` (the first frame at 45.1 s; section 11.5). All the other play tests pass, also `look_review`, `showcase_budget`, `showcase_shots`, `tree_gallery`, `tree_gallery_high`, `world_models`, `reply_modes`, `street_houses`, and `parked_motorbikes`.
+
+### 11.5 What waits for me
+
+**PT-37, the first frame with no caches.** The limit of plan 0031, R17 (26.4 s) is 1.5 times the first frame in the workspace with no shader cache of Godot and with the cache of the Vulkan driver (17.6 s then). This branch passes in that condition: 17.8 s. A part of CI starts with no cache of the driver, and the first play test of the world in the part compiles each pipeline with LLVM (lavapipe): 45 s to 52 s, for plan 0031 too. I see three ways, and I did not take one:
+
+- a. The check measures in the condition of its limit: CI keeps the cache of the driver between runs, or the check of the first frame is in a run after another start of the world.
+- b. The game compiles fewer pipelines before the first frame (about half of 123). Then the first frame shows fewer kinds of things, a change of the start that plan 0031, D17 does not have, and work of some days.
+- c. A limit for a start with no caches (52 s measured).
+
+Until then CI is red on `geo_chunks` run 1 only, and part A4 (the merge into `main`, which needs CI green two times) waits.
+
+

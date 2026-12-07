@@ -537,3 +537,44 @@ After CI runs 493 and 494 a computer builds the rest of the world with the passe
 
 The line of the times: "94.1 MB · first frame 28.7 s · ride 39.7 s · 2 fps · page 578 MB · longest frame 752 ms" (`bai_truoc&ride`). Against `d7809843cedb` each value changed less than 15 % (one run each).
 
+
+## Report 0009, section 11: the branch feat/0009-lots-from-data before it goes into main (24ca048e1f48) (2026-12-07)
+
+`https://feat-0009-lots-from-data-vung-tau.fifo.workers.dev/?start=bai_truoc&ride`, the processor 4 times slower. A value in bold is over its target of D10 (at 25 Mbit/s), and a longest frame of a pack in bold is over the limit of R18 (the median frame after "can move" plus 250 ms).
+
+| Size | Network | Cache | Over the network before the first frame | First frame | Can move | Heap of the engine | JavaScript heap | Page (renderer + GPU) | Parts: download / compile / engine / world / move | Page when the player can move | The pack models there: time, page, heap of the engine | The people there: time, page, heap of the engine | At "can move" the world still builds | Frames after "can move": median / longest |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 720 × 1280 | 25 Mbit/s | empty | **90.5 MB** | **74 s** | **101 s** | 286 MB | 203 MB | **1315 MB** | 38.4 / 5.3 / 5.8 / 26 / 30 s | 1357 MB | 140 s, 1624 MB, 344 MB, longest frame **1030 ms** (upgrades 0, load 0.7, scripts 119.5, physics 5.3 ms; copy of the page 277 ms) | 159 s, 1717 MB, 344 MB, longest frame **1099 ms** (upgrades 523, load 0, scripts 258.5, physics 6.5 ms; copy of the page 198 ms) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 523 / 1093 ms (209 frames) |
+| 720 × 1280 | 25 Mbit/s | with the cache | 0 MB | **36 s** | **64 s** | 286 MB | 288 MB | **1263 MB** | 3.9 / 1.4 / 4.8 / 23.6 / 30.6 s | 1395 MB | 70 s, 1515 MB, 344 MB, longest frame **939 ms** (upgrades 0, load 0.8, scripts 250.4, physics 3.8 ms; copy of the page 270 ms) | 81 s, 1605 MB, 344 MB, longest frame **1161 ms** (upgrades 14, load 0.1, scripts 195.6, physics 2.7 ms; copy of the page 180 ms) (95 upgrades wait after 60 s) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 586 / 1156 ms (134 frames) |
+| 720 × 1280 | 100 Mbit/s | empty | 90.5 MB | 51 s | 78 s | 286 MB | 203 MB | **1311 MB** | 15.5 / 1.8 / 5 / 25.9 / 30.1 s | 1355 MB | 105 s, 1633 MB, 344 MB, longest frame **983 ms** (upgrades 0, load 0.1, scripts 247.3, physics 2.7 ms; copy of the page 302 ms) | 121 s, 1693 MB, 344 MB, longest frame **1019 ms** (upgrades 459.4, load 0, scripts 569.5, physics 7.9 ms; copy of the page 159 ms) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 513 / 1025 ms (189 frames) |
+| 720 × 1280 | 100 Mbit/s | with the cache | 0 MB | 34 s | 58 s | 286 MB | 288 MB | **1256 MB** | 3 / 0.8 / 4.1 / 24 / 26 s | 1430 MB | 65 s, 1524 MB, 344 MB, longest frame **839 ms** (upgrades 0, load 0.2, scripts 131, physics 3.5 ms; copy of the page 275 ms) | 74 s, 1604 MB, 344 MB, longest frame **1183 ms** (upgrades 339, load 0, scripts 429.2, physics 3.7 ms; copy of the page 161 ms) (45 upgrades wait after 60 s) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 554 / 1178 ms (135 frames) |
+| 2400 × 1080 | 25 Mbit/s | empty | **90.5 MB** | **69 s** | **101 s** | 286 MB | 203 MB | **1413 MB** | 36.9 / 5.2 / 4.5 / 23.5 / 33.5 s | 1473 MB | 159 s, 1806 MB, 344 MB, longest frame **1607 ms** (upgrades 0, load 0.1, scripts 85.5, physics 5.7 ms; copy of the page 357 ms) | 196 s, 1806 MB, 344 MB, longest frame **1541 ms** (upgrades 180, load 0, scripts 350.4, physics 3.3 ms; copy of the page 192 ms) (271 upgrades wait after 61 s) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 1145 / 1626 ms (137 frames) |
+| 2400 × 1080 | 25 Mbit/s | with the cache | 0 MB | **31 s** | **60 s** | 286 MB | 287 MB | **1377 MB** | 3.9 / 1.2 / 3 / 21 / 30 s | 1491 MB | 98 s, 1730 MB, 344 MB, longest frame **1418 ms** (upgrades 0, load 0.6, scripts 57.1, physics 3 ms; copy of the page 270 ms) | 119 s, 1722 MB, 344 MB, longest frame **1581 ms** (upgrades 207.2, load 0, scripts 657.3, physics 3.4 ms; copy of the page 123 ms) (293 upgrades wait after 60 s) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 1122 / 1688 ms (107 frames) |
+| 2400 × 1080 | 100 Mbit/s | empty | 90.5 MB | 48 s | 79 s | 286 MB | 288 MB | **1408 MB** | 15.9 / 1.5 / 4.3 / 23.3 / 32.6 s | 1460 MB | 135 s, 1798 MB, 344 MB, longest frame **1489 ms** (upgrades 0, load 0.1, scripts 99.4, physics 3.2 ms; copy of the page 253 ms) | 167 s, 1807 MB, 344 MB, longest frame **1542 ms** (upgrades 426.9, load 0, scripts 516.6, physics 3.3 ms; copy of the page 144 ms) (258 upgrades wait after 61 s) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 1125 / 1558 ms (133 frames) |
+| 2400 × 1080 | 100 Mbit/s | with the cache | 0 MB | 36 s | 69 s | 286 MB | 288 MB | **1363 MB** | 4 / 1.3 / 4.5 / 24.5 / 33 s | 1446 MB | 98 s, 1729 MB, 344 MB, longest frame **1534 ms** (upgrades 0, load 0.7, scripts 155.5, physics 7.3 ms; copy of the page 334 ms) | 117 s, 1719 MB, 344 MB, longest frame **1719 ms** (upgrades 221.5, load 0, scripts 292.9, physics 3.5 ms; copy of the page 121 ms) (328 upgrades wait after 61 s) | 73 far tiles, 51 chunks of the town, 6 stairs of the known places | 1177 / 1710 ms (96 frames) |
+
+No old Godot process. Against the last measure of plan 0031 (`bdabc1e33d7b`, "Round 4, item 2, second version"), with the same arguments. Report 0009, section 11 asks that the start (the first frame and "can move") is not more than 15 % worse:
+
+| Size | Network | Cache | First frame: 0031, this branch | Can move: 0031, this branch |
+|---|---|---|---|---|
+| 720 × 1280 | 25 Mbit/s | empty | 74 s, 74 s (0 %) | 108 s, 101 s (−6 %) |
+| 720 × 1280 | 25 Mbit/s | with the cache | 34 s, 36 s (+6 %) | 70 s, 64 s (−9 %) |
+| 720 × 1280 | 100 Mbit/s | empty | 50 s, 51 s (+2 %) | 86 s, 78 s (−9 %) |
+| 720 × 1280 | 100 Mbit/s | with the cache | 34 s, 34 s (0 %) | 68 s, 58 s (−15 %) |
+| 2400 × 1080 | 25 Mbit/s | empty | 80 s, 69 s (−14 %) | 143 s, 101 s (−29 %) |
+| 2400 × 1080 | 25 Mbit/s | with the cache | 44 s, 31 s (−30 %) | 112 s, 60 s (−46 %) |
+| 2400 × 1080 | 100 Mbit/s | empty | 57 s, 48 s (−16 %) | 121 s, 79 s (−35 %) |
+| 2400 × 1080 | 100 Mbit/s | with the cache | 44 s, 36 s (−18 %) | 105 s, 69 s (−34 %) |
+
+The worst row is +6 % (the first frame at 720 × 1280, 25 Mbit/s, with the cache): in the limit. The web build is 3.6 MB smaller before the first frame (90.5 MB against 94.1 MB). R18 still fails in each row, as in plan 0031: the longest frame of a pack is 839 ms to 1 719 ms, against the median frame after "can move" (513 ms to 1 177 ms) plus 250 ms.
+
+## PT-85 on the branch feat/0009-lots-from-data (24ca048e1f48). No old Godot process (2026-12-07)
+
+`node tools/web/check.js https://feat-0009-lots-from-data-vung-tau.fifo.workers.dev OUT --pt85` (the branch URL; the version is `https://dc5f6413-vung-tau.fifo.workers.dev`), with the arguments of plan 0031.
+
+| Start | First frame | Can move | First move | Ride | Frames after "can move": median / longest | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Errors | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc&ride` | 31.8 s | 40.1 s | 1.35 m | 301 m | 206 ms / 665 ms | 429 ms / **516 ms** (456 ms) | 771 MB (2 030 MB) | none | FAIL (R18 only) |
+| `hem` | 30.0 s | 36.0 s | 1.66 m | — | 185 ms / 251 ms | — (no pack) | 629 MB (1 441 MB) | none | pass |
+
+The line of the times: "90.5 MB · first frame 28.3 s · ride 38.1 s · 3 fps · page 627 MB · longest frame 386 ms" (`bai_truoc&ride`). Against the last build of plan 0031 (`ae0da6077b42`: 32.4 s and 44.9 s at `bai_truoc&ride`, 31.9 s and 41.8 s in the hẻm), the first frame is 2 % to 6 % earlier and "can move" 11 % to 14 % earlier.
