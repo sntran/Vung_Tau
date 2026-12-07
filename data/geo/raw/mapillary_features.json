@@ -1,7 +1,7 @@
 {
 	"note": "Made by tools/geo/photos.py features. Do not change by hand. One row for each pole, lamp, and traffic light that Mapillary found in its images of the play area (the map features, layer \"point\" of mly_map_feature_point, zoom 14). lon, lat: the position that Mapillary computed from the images. first_seen, last_seen: the dates of the first and the last image that show it (the time of Vietnam). The data is CC BY-SA 4.0 (Mapillary).",
 	"license": "CC BY-SA 4.0",
-	"updated": "2026-12-05",
+	"updated": "2026-12-07",
 	"bbox": {
 		"south": 10.3,
 		"west": 107.05,

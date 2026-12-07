@@ -1,6 +1,6 @@
 {
 	"note": "The Wikidata items that the OSM features of data/city/features.json name (tools/city/commons.py): labels, descriptions, sizes (amount and unit), dates, and links. Wikidata: CC0.",
-	"made": "2026-12-03",
+	"made": "2026-12-07",
 	"items": {
 		"Q10742301": {
 			"labels": {
