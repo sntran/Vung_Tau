@@ -344,3 +344,25 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")
 	WorldModel.set_ranges("low")
 	row.free()
+
+
+# Report 0009, D-0009-30: the pose of the merged mid level snaps for each copy
+# of a model whose copies in the row do not share the value of the joint,
+# also alone in its cell: the cells share a few merged meshes. With the rule
+# of the cell, nearly each cell of the parked rows made a mesh of its own (272
+# merges, 1.9 s before the first frame).
+func test_the_cells_of_a_row_share_the_merged_mid_level() -> void:
+	var row := WorldRow.new()
+	row.merge_mid = true
+	var stand := Parked.stand_angle("cub_50")
+	row.add("cub_50", Transform3D(Basis(), Vector3(0, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 21.0})
+	row.add("cub_50", Transform3D(Basis(), Vector3(20, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 23.0})
+	row.add("cub_50", Transform3D(Basis(), Vector3(40, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": -17.0})
+	row.build()
+	assert_eq(row.cells.size(), 3)
+	var a: Mesh = (row.cells[0].mid[0] as MultiMeshInstance3D).multimesh.mesh
+	var b: Mesh = (row.cells[1].mid[0] as MultiMeshInstance3D).multimesh.mesh
+	var c: Mesh = (row.cells[2].mid[0] as MultiMeshInstance3D).multimesh.mesh
+	assert_same(a, b, "two steers of 21° and 23° snap to one pose")
+	assert_ne(a, c, "a steer to the other side is another pose")
+	row.free()

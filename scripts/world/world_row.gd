@@ -44,6 +44,9 @@ var shadow := true
 ## row of the motorbikes of plan 0009 (R13) had 36 draw calls for each model
 ## in a cell at the mid level.
 var merge_mid := false
+## For merge_mid: model -> joint -> true when each copy of the model in the
+## row has the same value of the joint (build()).
+var _shared_joints: Dictionary = {}
 var _items: Array[Dictionary] = []
 ## The cells: {"near": [MultiMeshInstance3D], "mid": [...], "mid_whole": [...], "impostor": [...]}.
 var cells: Array[Dictionary] = []
@@ -96,6 +99,7 @@ func count() -> int:
 
 ## Makes the MultiMeshes of the cells. Call it one time, after add().
 func build() -> void:
+	_shared_joints = shared_joints(_items)
 	var by_cell := {}
 	for item in _items:
 		var origin: Vector3 = item.at.origin
@@ -203,7 +207,7 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 		var levels := ROW_LEVELS.duplicate()
 		if merge_mid and template.level("near") != null and template.level("mid") != null:
 			levels.erase("mid")
-			var pose := _mid_pose(item, items)
+			var pose := _mid_pose(item, _shared_joints)
 			var pose_key := "%s/%s/%s" % [item.id, material_set, JSON.stringify(pose)]
 			for kind: String in ["paint", "rest"]:
 				var mesh: Mesh = merged_mid(item.id, material_set, pose)[0 if kind == "paint" else 1]
@@ -284,20 +288,37 @@ static func _rest_pose(template: WorldModel) -> Dictionary:
 	return pose
 
 
+## Report 0009, D-0009-30: for each model of the items, the joints that each
+## copy of the model has at the same value (the stand of a motorbike): model ->
+## joint -> true or false.
+static func shared_joints(items: Array) -> Dictionary:
+	var first := {}  # model -> joint -> the first value
+	var shared := {}
+	for item: Dictionary in items:
+		if not first.has(item.id):
+			first[item.id] = {}
+			shared[item.id] = {}
+		for joint: String in item.pose:
+			var value := float(item.pose[joint])
+			if not first[item.id].has(joint):
+				first[item.id][joint] = value
+				shared[item.id][joint] = true
+			elif not is_equal_approx(float(first[item.id][joint]), value):
+				shared[item.id][joint] = false
+	return shared
+
+
 ## Report 0009, D-0009-30: the pose of the merged mid level of an item: a
-## joint that each copy of the model in the cell has at the same value keeps
-## it (the stand of a motorbike), and the other joints snap to MID_POSE_STEP
-## (the turn of the front wheel).
-static func _mid_pose(item: Dictionary, items: Array) -> Dictionary:
+## joint that each copy of the model in the row has at the same value keeps it
+## (the stand of a motorbike), and the other joints snap to MID_POSE_STEP (the
+## turn of the front wheel), also for a copy alone in its cell, so that the
+## cells share a few merged meshes.
+static func _mid_pose(item: Dictionary, shared: Dictionary) -> Dictionary:
 	var pose := {}
+	var of_model: Dictionary = shared.get(item.id, {})
 	for joint: String in item.pose:
 		var value := float(item.pose[joint])
-		var shared := true
-		for other: Dictionary in items:
-			if other.id == item.id and not is_equal_approx(float(other.pose.get(joint, value)), value):
-				shared = false
-				break
-		pose[joint] = value if shared else snappedf(value, MID_POSE_STEP)
+		pose[joint] = value if bool(of_model.get(joint, false)) else snappedf(value, MID_POSE_STEP)
 	return pose
 
 
