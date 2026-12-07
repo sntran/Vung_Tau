@@ -16,6 +16,9 @@ const PATH := "res://data/geo/build/routes.json"
 const SAMPLE_M := 10.0
 ## The size of a cell of the search of the samples, m.
 const CELL := 50.0
+## join(): the corner of a turn is at most this far from the end of the lane
+## and from the start of the next lane (m).
+const CORNER_M := 12.0
 
 ## Each lane: "name", "type", "hem", "oneway", "half", "from", "to",
 ## "length", "points" (PackedVector2Array), "heights" (PackedFloat32Array),
@@ -27,6 +30,10 @@ var edges: Array[Dictionary] = []
 var nodes: Array[Dictionary] = []
 var _samples := PackedFloat32Array()
 var _cells := {}
+## The segments of the lanes in each cell (within their half of the road):
+## edge * SEGMENTS + k for the segment k of the lane "edge".
+var _segment_cells := {}
+const SEGMENTS := 4096
 
 
 ## The routes of the file, or null when the file is not there.
@@ -68,6 +75,7 @@ static func from_record(record: Dictionary) -> TrafficRoutes:
 				"oneway": bool(e.get("oneway", false)), "half": float(e.get("half", 1.0)), "from": int(e.from), "to": int(e.to),
 				"length": total, "points": points, "heights": heights, "dist": dist, "next": next, "chances": chances})
 	r._make_samples()
+	r._make_segment_cells()
 	return r
 
 
@@ -177,10 +185,42 @@ func along(edge: int, pos: Vector2) -> float:
 	return best_s
 
 
+## along() for a point near the distance "s" of the lane: it looks only at
+## the segments from s - reach to s + reach (PT-94: a lane of Ba Cu has up to
+## 44 points, and the traffic asks in each step of each vehicle).
+func along_near(edge: int, pos: Vector2, s: float, reach: float) -> float:
+	var e := edges[edge]
+	var points: PackedVector2Array = e.points
+	var dist: PackedFloat32Array = e.dist
+	if points.size() < 2:
+		return 0.0
+	var best := INF
+	var best_s := 0.0
+	for k in range(_segment(edge, s - reach), _segment(edge, s + reach) + 1):
+		var a := points[k]
+		var ab := points[k + 1] - a
+		var n := ab.length_squared()
+		var t := clampf((pos - a).dot(ab) / n, 0.0, 1.0) if n > 0.0 else 0.0
+		var d := pos.distance_squared_to(a + ab * t)
+		if d < best:
+			best = d
+			best_s = dist[k] + t * sqrt(n)
+	return best_s
+
+
 ## The distance of pos to the right of the lane at its nearest point (less
 ## than 0 on the left).
 func side(edge: int, pos: Vector2) -> float:
-	var s := along(edge, pos)
+	return side_at(edge, pos, along(edge, pos))
+
+
+## side() for a point near the distance "s" of the lane (along_near()).
+func side_near(edge: int, pos: Vector2, s: float, reach: float) -> float:
+	return side_at(edge, pos, along_near(edge, pos, s, reach))
+
+
+## The distance of pos to the right of the lane at the distance s.
+func side_at(edge: int, pos: Vector2, s: float) -> float:
 	var at := point_at(edge, s)
 	var d := tangent_at(edge, s)
 	return (pos - at).dot(Vector2(-d.y, d.x))
@@ -201,6 +241,39 @@ func line(edge: int, offset: float, from := 0.0) -> PackedVector2Array:
 		out.append(_moved(edge, points[k], mini(k, points.size() - 2), offset, k))
 	if out.size() == 1:
 		out.append(out[0] + tangent_at(edge, from) * 0.1)
+	return out
+
+
+## The line "a" and then the line "b" (a lane and its next lane). When the
+## two turn, they meet at the point where their lines cross (the corner of the
+## turn), and not at the end of "a" and the start of "b": from the end of a
+## lane to the start of the next lane, a vehicle went past the corner and back.
+func join(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
+	var out := a.duplicate()
+	if a.size() < 2 or b.size() < 2:
+		out.append_array(b)
+		return out
+	var a0 := a[a.size() - 2]
+	var a1 := a[a.size() - 1]
+	var b0 := b[0]
+	var b1 := b[1]
+	var da := a1 - a0
+	var db := b1 - b0
+	var cross := da.cross(db)
+	var start := 1 if a1.distance_squared_to(b0) < 0.0001 else 0
+	if absf(cross) < 0.05 * da.length() * db.length():
+		# Straight on.
+		out.append_array(b.slice(start))
+		return out
+	# The corner: a0 + da * t = b0 + db * u.
+	var t := (b0 - a0).cross(db) / cross
+	var u := (b0 - a0).cross(da) / cross
+	var corner := a0 + da * t
+	if t < 0.0 or u > 1.0 or corner.distance_to(a1) > CORNER_M or corner.distance_to(b0) > CORNER_M:
+		out.append_array(b.slice(start))
+		return out
+	out[out.size() - 1] = corner
+	out.append_array(b.slice(1))
 	return out
 
 
@@ -243,6 +316,33 @@ func samples_in(center: Vector2, r_min: float, r_max: float) -> Array:
 	return out
 
 
+## True when the point is on a road: within the half of the road of a lane
+## (the right half of a two-way road, all of a one-way road).
+func on_road(p: Vector2) -> bool:
+	return road_point(p) == p
+
+
+## The point itself on a road, else the nearest point of the edge of a road
+## (the curb), within CELL / 2 m. The traffic keeps its vehicles on the roads
+## with it (plan 0032, D5: the port of boids has no walls).
+func road_point(p: Vector2) -> Vector2:
+	var best := p
+	var best_d := INF
+	for code: int in _segment_cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), PackedInt32Array()):
+		var e := code / SEGMENTS
+		var k := code % SEGMENTS
+		var points: PackedVector2Array = edges[e].points
+		var half: float = edges[e].half
+		var closest := Geometry2D.get_closest_point_to_segment(p, points[k], points[k + 1])
+		var d := p.distance_to(closest) - half
+		if d <= 0.0:
+			return p
+		if d < best_d:
+			best_d = d
+			best = closest + (p - closest) * (half / (d + half))
+	return best
+
+
 ## The index of the segment of the lane that has the distance s.
 func _segment(edge: int, s: float) -> int:
 	var dist: PackedFloat32Array = edges[edge].dist
@@ -251,6 +351,26 @@ func _segment(edge: int, s: float) -> int:
 		return 0
 	var k := dist.bsearch(s, true) - 1
 	return clampi(k, 0, n - 2)
+
+
+## Each segment of each lane in each cell that its half of the road and
+## CELL / 2 m around it touch (road_point() looks in one cell).
+func _make_segment_cells() -> void:
+	_segment_cells.clear()
+	for e in edges.size():
+		var points: PackedVector2Array = edges[e].points
+		var reach: float = edges[e].half + CELL / 2.0
+		for k in points.size() - 1:
+			var lo := Vector2(minf(points[k].x, points[k + 1].x), minf(points[k].y, points[k + 1].y)) - Vector2(reach, reach)
+			var hi := Vector2(maxf(points[k].x, points[k + 1].x), maxf(points[k].y, points[k + 1].y)) + Vector2(reach, reach)
+			for cx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+				for cz in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+					var key := Vector2i(cx, cz)
+					if not _segment_cells.has(key):
+						_segment_cells[key] = PackedInt32Array()
+					var cell: PackedInt32Array = _segment_cells[key]
+					cell.append(e * SEGMENTS + k)
+					_segment_cells[key] = cell
 
 
 func _make_samples() -> void:

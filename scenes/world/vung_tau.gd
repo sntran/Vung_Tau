@@ -165,6 +165,8 @@ var inland_water: InlandWater
 var houses: StreetHouses
 ## The houses of the test streets from the data of 2019 (--look=data).
 var data_lots: DataLots
+## Plan 0032, R7: the traffic of the streets of the data (--look=data).
+var traffic: Traffic
 ## Report 0009, Q14: the land around the play area on the horizon.
 var mainland: MainlandFar
 ## The showcase builds its parts when the view is nearer than this to its area
@@ -331,6 +333,11 @@ func setup(folder := GeoData.ROOT) -> bool:
 	add_child(parked)
 	parked.setup(self)
 	StartProfile.mark("setup(): the parked rows")
+	# Plan 0032, R7: the traffic on the streets of the data (Q3: with
+	# --look=data only, until I have the answer).
+	if data_lots:
+		_make_traffic()
+		StartProfile.mark("setup(): the traffic")
 	exercise = MorningExercise.new()
 	exercise.name = "MorningExercise"
 	add_child(exercise)
@@ -738,6 +745,8 @@ func update_time(minutes: int, day: int) -> void:
 		_apply_season(day)
 	if roadworks:
 		roadworks.update_time(minutes)
+	if traffic:
+		traffic.minute = minutes
 	if parked:
 		parked.update_time(minutes)
 	if exercise:
@@ -855,6 +864,25 @@ static func _point_light(light: DirectionalLight3D, toward_light: Vector3) -> vo
 	light.basis = Basis.looking_at(-toward_light, up)
 
 
+## Plan 0032, R7: the traffic, when the routes of the traffic are there.
+func _make_traffic() -> void:
+	var routes := TrafficRoutes.load_file()
+	if routes == null:
+		push_warning("VungTau: no routes of the traffic (%s)" % TrafficRoutes.PATH)
+		return
+	traffic = Traffic.new()
+	traffic.name = "Traffic"
+	add_child(traffic)
+	traffic.minute = GameState.minutes
+	traffic.preset = ground_preset
+	if not traffic.setup(routes, Content.traffic, {"seed": GameState.day}):
+		traffic.queue_free()
+		traffic = null
+		return
+	# Some lots of the data go into a road: their houses are solid.
+	traffic.keep_out = data_lots.outside_point
+
+
 # --- Streaming ---------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -885,6 +913,9 @@ func _process(delta: float) -> void:
 		_build_start()
 		return
 	_start_frame_usec = -1
+	if traffic and camera:
+		traffic.preset = ground_preset
+		traffic.update(camera.global_position, -camera.global_basis.z, delta)
 	# Plan 0031, D19: on a computer the rest of the world builds with the passes
 	# of the start until the world is settled, as before D19; only the clock and
 	# the scooter do not wait for it.

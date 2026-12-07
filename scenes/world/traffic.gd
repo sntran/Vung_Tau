@@ -66,6 +66,10 @@ const DODGE_HORIZON := 1.5
 ## With the force of a boid (max_force 6 m/s^2), the radius of the turn at
 ## this speed is 3.4 m.
 const TURN_SPEED := 4.5
+## The point of the line that a vehicle follows is this far ahead of it (m);
+## in a turn, nearer, so that it does not cut the corner.
+const AHEAD := 6.0
+const TURN_AHEAD := 3.0
 const TURN_DEG := 30.0
 ## A vehicle can go to its next lane this far before the end of its lane (m).
 const CORNER := 15.0
@@ -75,19 +79,29 @@ const MAX_SPEED := 44.0 / 3.6
 const VEHICLE_RADIUS := 0.45
 const PLAYER_RADIUS := 0.35
 const RIDING_RADIUS := 0.6
+## Along the line of a vehicle, a body reaches this far from its middle (m):
+## my scooter (its capsule), and the box of a vehicle (BODY_SIZE). A vehicle
+## that stops keeps STOP_GAP between the two bodies (PT-91).
+const RIDING_REACH := Player.RIDE_LENGTH / 2.0
 ## D9: the solid bodies (the nearest vehicles within BODY_RANGE m, BODIES at most).
 const BODY_RANGE := 30.0
 const BODIES := 16
 const BODY_SIZE := Vector3(0.7, 1.3, 1.9)
+const VEHICLE_REACH := BODY_SIZE.z / 2.0
 ## R6: the wheels of a vehicle nearer than this turn (m).
 const WHEEL_RANGE := 15.0
+## PT-94 (D11): a vehicle past BODY_RANGE and more than this behind the eye is
+## not in the view: I cannot see it, nor its shadow (m).
+const BEHIND_M := 5.0
 ## The most new vehicles in a frame (not in a fill).
 const SPAWN_EACH_FRAME := 2
-## D9: a vehicle that has me in its line (its line comes nearer to me than
-## the two bodies and PASS_GAP) within HORN_RANGE m ahead for HORN_WAIT s
-## sounds its horn one time.
-const HORN_RANGE := 8.0
+## D9: a vehicle sounds its horn one time when I am in its way for HORN_WAIT
+## s within HORN_RANGE m ahead: in its line (its line comes nearer to me than
+## the two bodies and PASS_GAP), or in its lane while I go slower than
+## HORN_SLOW along it (I stand, walk, ride slowly, or ride against it; PT-91).
+const HORN_RANGE := 12.0
 const HORN_WAIT := 0.6
+const HORN_SLOW := 2.0
 ## D9: a vehicle looks this far ahead along its lane for me, and for a vehicle
 ## that waits in its line (m).
 const LOOK := 20.0
@@ -98,6 +112,13 @@ const PASS_GAP := 0.3
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
+## Higher than this above the ground, I am not in the street (m).
+const ABOVE_GROUND := 2.5
+## PT-94 (D11): a vehicle looks for its place along its lane this far around
+## its last place (m), and the distance that it can go in one step (at most
+## MOST_STEP_S s at MAX_SPEED: the longest step of a boid of TownSim).
+const STEP_REACH := 5.0
+const MOST_STEP_S := 0.4
 ## The id of my boid.
 const PLAYER_ID := -1
 const TICK := TownSim.TICK_MS / 1000.0
@@ -119,7 +140,8 @@ class _Vehicle:
 	var slow := false
 	var turned := false
 	var s := 0.0
-	var step_time := -INF
+	## It went (at an exit) in a step: the main thread takes it away.
+	var gone := false
 	var y_last := 0.0
 	var y_now := 0.0
 	var h_last := Vector2.RIGHT
@@ -133,6 +155,11 @@ class _Vehicle:
 	## and the highest speed of its boid now.
 	var stop_speed := INF
 	var limit := INF
+	## It slid on the curb or on a house in its last step.
+	var slid := false
+	## PT-94: its entry in the list of TrafficView.show_vehicles(), made one
+	## time and changed at each frame.
+	var shown := {}
 
 
 var routes: TrafficRoutes
@@ -143,11 +170,24 @@ var view: TrafficView
 var minute := 600.0
 ## R11: "off", "some", or "town".
 var level := "town"
+## PT-94: the time of each part of the last update() (µs): "finish" (the wait
+## for the thread of the simulation), "snapshot", "upkeep" (the steps and the
+## reactions of the vehicles), "spawn", "show" (the view and the bodies), and
+## "begin".
+var cost_usec := {}
+## D11, PT-94: the time of the last update() on the main thread (µs): the wait
+## for the step of the simulation, the vehicles, the bodies, and the view.
+var update_usec := 0
 ## The quality preset (low, medium, high, ultra).
 var preset := "low"
 var web := false
 ## The vehicles that went (at an exit or far from me).
 var removed := 0
+## The times that a vehicle came back to the road at the curb.
+var curbed := 0
+## The place out of the solid things on the roads (Vector2 -> Vector2): the
+## houses of the data (DataLots.outside_point), or none.
+var keep_out := Callable()
 var rng := RandomNumberGenerator.new()
 
 var _cars := {}
@@ -167,6 +207,8 @@ var _target := 0.0
 var _player := Vector3.INF
 var _player_vel := Vector3.ZERO
 var _riding := false
+## My place for the steps in the thread (Vector2.INF: none), from the last frame.
+var _step_player := Vector2.INF
 var _bodies: Array[AnimatableBody3D] = []
 var _body_count := 0
 var _list: Array = []
@@ -182,6 +224,7 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 	rng.seed = int(options.get("seed", 0))
 	web = bool(options.get("web", OS.has_feature("web")))
 	sim = TownSim.with_boids(rng.randi())
+	sim.after_step = _after_step
 	if bool(options.get("view", true)):
 		view = TrafficView.new()
 		view.name = "TrafficView"
@@ -209,6 +252,13 @@ func target(eye: Vector3) -> float:
 	return minf(demand(eye), float(most()))
 
 
+## No player in the street (a play test flies the camera).
+func clear_player() -> void:
+	_player = Vector3.INF
+	if sim != null and sim.lookup(PLAYER_ID) != null:
+		sim.remove(PLAYER_ID)
+
+
 ## My place, my velocity, and if I ride (D9).
 func set_player(pos: Vector3, vel: Vector3, riding: bool) -> void:
 	_player = pos
@@ -219,17 +269,27 @@ func set_player(pos: Vector3, vel: Vector3, riding: bool) -> void:
 ## One frame: the eye (the camera), the direction in which it looks, and the
 ## time of the frame (s).
 func update(eye: Vector3, forward: Vector3, delta: float) -> void:
+	var started := Time.get_ticks_usec()
+	_update(eye, forward, delta)
+	update_usec = Time.get_ticks_usec() - started
+
+
+func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
+	var c := Time.get_ticks_usec()
 	sim.finish()
+	c = _cost("finish", c)
 	if float(LEVELS.get(level, 1.0)) <= 0.0 or (view != null and not _view_ready()):
 		_clear()
 		_eye = eye
 		_show(eye)
 		return
 	var center := Vector2(eye.x, eye.z)
-	_update_player_boid()
 	sim.packed_snapshot(_ids, _values)
+	_update_player_boid()
 	var jumped := _eye == Vector3.INF or Vector2(_eye.x, _eye.z).distance_to(center) > JUMP
+	c = _cost("snapshot", c)
 	_upkeep(center, delta)
+	c = _cost("upkeep", c)
 	_refresh_ring(center)
 	if jumped:
 		_fill(center)
@@ -240,9 +300,23 @@ func update(eye: Vector3, forward: Vector3, delta: float) -> void:
 				break
 			_spawn(center, look)
 	_eye = eye
-	sim.packed_snapshot(_ids, _values)
-	_show(eye)
+	# PT-94: no new snapshot for the new vehicles: they come where I cannot see
+	# them, and show from the next frame. A vehicle that went is not in _cars,
+	# and _show() does not show it.
+	c = _cost("spawn", c)
+	_show(eye, forward)
+	c = _cost("show", c)
+	# The steps see me where I am now.
+	_step_player = Vector2(_player.x, _player.z) if _player != Vector3.INF else Vector2.INF
 	sim.begin_advance(delta)
+	_cost("begin", c)
+
+
+## Writes the time of a part of update() since "since" (µs) in cost_usec.
+func _cost(part: String, since: int) -> int:
+	var now := Time.get_ticks_usec()
+	cost_usec[part] = now - since
+	return now
 
 
 ## The vehicles now: id, pos (Vector3, as shown), vel (Vector2), edge, name,
@@ -300,14 +374,9 @@ func _upkeep(center: Vector2, delta: float) -> void:
 		var i := k * TownSim.PACKED
 		var pos := Vector2(_values[i], _values[i + 1])
 		v.vel = Vector2(_values[i + 2], _values[i + 3])
-		if pos.distance_squared_to(center) > leave_sq:
+		if v.gone or pos.distance_squared_to(center) > leave_sq:
 			_remove(v)
 			continue
-		var step_time := _values[i + 6]
-		if step_time != v.step_time:
-			v.step_time = step_time
-			if not _stepped(v, pos, has_player and pos.distance_to(player) < NEAR_PLAYER):
-				continue
 		if has_player and pos.distance_squared_to(player) < LOOK * LOOK:
 			_react(v, pos, player, delta)
 		elif v.stop_speed != INF or v.wait > 0.0:
@@ -316,17 +385,50 @@ func _upkeep(center: Vector2, delta: float) -> void:
 			_set_limit(v)
 
 
-## After a step of a vehicle: its lane, its height, its heading, and its
-## brake. False when it went (at an exit).
-func _stepped(v: _Vehicle, pos: Vector2, near_player: bool) -> bool:
+## PT-94 (D11): the part of a step of a vehicle that the rules of boids do not
+## have, in the thread of the simulation (TownSim.after_step; on the web, in
+## begin_advance()). The main thread does not change the vehicles while the
+## thread steps.
+func _after_step(id: Variant, b: BoidsBoid) -> void:
+	var v: _Vehicle = _cars.get(id)
+	if v != null and not v.gone:
+		_stepped(v, b)
+
+
+## After a step of a vehicle: its curb, its lane, its height, its heading,
+## and its brake. At the end of a lane that is an exit, it goes (gone).
+func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	v.y_last = v.y_now
 	v.h_last = v.h_now
-	var s := routes.along(v.edge, pos)
+	var pos := b.pos
+	var near_player := _step_player != Vector2.INF and pos.distance_squared_to(_step_player) < NEAR_PLAYER * NEAR_PLAYER
+	# The curb (PT-90: no vehicle on a sidewalk or in a house): a vehicle off
+	# the road goes back to its edge, and a vehicle in a lot of the data
+	# (keep_out) to the edge of the lot, with no velocity out of the road, as
+	# a boid slides on a blocked body. The port of boids has no walls.
+	# PT-94: in the band of its own lane (the most), the vehicle is on the road
+	# (road_point() looks at all the lanes near the point).
+	var s := routes.along_near(v.edge, pos, v.s, STEP_REACH + MAX_SPEED * MOST_STEP_S)
+	var half := routes.half_of(v.edge)
+	var on := pos
+	if pos.distance_squared_to(routes.point_at(v.edge, s)) > half * half:
+		on = routes.road_point(pos)
+	if keep_out.is_valid():
+		on = keep_out.call(on)
+	v.slid = on != pos
+	if v.slid:
+		var out := (pos - on).normalized()
+		b.vel -= out * maxf(0.0, b.vel.dot(out))
+		b.pos = on
+		pos = on
+		curbed += 1
+		s = routes.along_near(v.edge, pos, s, STEP_REACH)
+	v.vel = b.vel
 	if s >= routes.length(v.edge) - 1.0 or _on_next(v, pos, s):
 		if v.next < 0:
-			_remove(v)
-			return false
-		_enter(v, v.next, pos, near_player)
+			v.gone = true
+			return
+		_enter(v, b, v.next, pos, near_player)
 	else:
 		v.s = s
 		var end := s > routes.length(v.edge) - NEAR_JUNCTION
@@ -337,11 +439,11 @@ func _stepped(v: _Vehicle, pos: Vector2, near_player: bool) -> bool:
 			v.brake = brake
 			v.slow = slow
 			v.limit = _max_speed(v)
-			sim.update(v.id, {"rules": _rules(v), "max_speed": v.limit})
+			b.set_option("rules", _rules(v))
+			b.set_option("max_speed", v.limit)
 	v.y_now = routes.height_at(v.edge, v.s)
 	if v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
-	return true
 
 
 ## True when the vehicle is on its next lane before the end of its lane: it
@@ -350,14 +452,14 @@ func _stepped(v: _Vehicle, pos: Vector2, near_player: bool) -> bool:
 func _on_next(v: _Vehicle, pos: Vector2, s: float) -> bool:
 	if v.next < 0 or s < routes.length(v.edge) - CORNER:
 		return false
-	var s_next := routes.along(v.next, pos)
+	var s_next := routes.along_near(v.next, pos, 0.0, CORNER + STEP_REACH)
 	if s_next <= 0.0:
 		return false
 	return pos.distance_squared_to(routes.point_at(v.next, s_next)) < pos.distance_squared_to(routes.point_at(v.edge, s))
 
 
 ## A vehicle comes to the lane "edge": its next lane, its speed, its line.
-func _enter(v: _Vehicle, edge: int, pos: Vector2, near_player: bool) -> void:
+func _enter(v: _Vehicle, b: BoidsBoid, edge: int, pos: Vector2, near_player: bool) -> void:
 	v.turned = _turns(v.edge, edge)
 	v.edge = edge
 	v.next = routes.pick_next(edge, rng.randf())
@@ -366,7 +468,8 @@ func _enter(v: _Vehicle, edge: int, pos: Vector2, near_player: bool) -> void:
 	v.brake = near_player or routes.starts_at_junction(edge)
 	v.slow = v.turned and v.s < NEAR_JUNCTION
 	v.limit = _max_speed(v)
-	sim.update(v.id, {"rules": _rules(v), "max_speed": v.limit})
+	b.set_option("rules", _rules(v))
+	b.set_option("max_speed", v.limit)
 
 
 ## True when the lane "to" turns from the lane "from" by more than TURN_DEG.
@@ -395,9 +498,9 @@ func _speed_of(v: _Vehicle) -> float:
 func _rules(v: _Vehicle) -> Array:
 	var line := routes.line(v.edge, v.spread * routes.half_of(v.edge), v.s)
 	if v.next >= 0:
-		line.append_array(routes.line(v.next, v.spread * routes.half_of(v.next)))
+		line = routes.join(line, routes.line(v.next, v.spread * routes.half_of(v.next)))
 	# The library takes a path as an Array of Vector2 only.
-	return [[&"follow", 1.0, {"path": Array(line), "ahead": 6.0}],
+	return [[&"follow", 1.0, {"path": Array(line), "ahead": TURN_AHEAD if v.slow else AHEAD}],
 			[&"cruise", 0.5, {"speed": _cruise_speed(v)}],
 			[&"separation", 1.5, {"radius": 2.0 * VEHICLE_RADIUS + SEPARATION_GAP, "oncoming": false}],
 			[&"dodge", 3.0, {"radius": DODGE_GAP, "horizon": DODGE_HORIZON, "brake": v.brake}]]
@@ -405,31 +508,34 @@ func _rules(v: _Vehicle) -> Array:
 
 ## D9: a vehicle near me that has me, or a vehicle that waits, in its line.
 ## With room at the side in its half of the road, it goes around (dodge);
-## with no room, it stops behind. It sounds its horn one time when it has me
-## in its line.
+## with no room, it stops behind. It sounds its horn one time when I am in
+## its way (HORN_RANGE).
 func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 	var half := routes.half_of(v.edge)
 	var line := v.spread * half
-	var s := routes.along(v.edge, pos)
+	var s := routes.along_near(v.edge, pos, v.s, STEP_REACH)
 	var stop := INF
 	var me_ahead := INF
 	var my_radius := RIDING_RADIUS if _riding else PLAYER_RADIUS
 	for other: Array in _waiting_near(player, my_radius):
 		var at: Vector2 = other[0]
 		var radius: float = other[1]
+		var reach: float = other[3]
 		if at.distance_squared_to(pos) > LOOK * LOOK or other[2] == v.id:
 			continue
-		var ahead := routes.along(v.edge, at) - s
+		var s_at := routes.along_near(v.edge, at, s, LOOK + STEP_REACH)
+		var ahead := s_at - s
 		if ahead <= 0.0:
 			continue
-		var side := routes.side(v.edge, at)
-		if absf(side - line) > VEHICLE_RADIUS + radius + PASS_GAP:
-			continue
-		if other[2] == PLAYER_ID:
+		var side := routes.side_at(v.edge, at, s_at)
+		var in_line := absf(side - line) <= VEHICLE_RADIUS + radius + PASS_GAP
+		if other[2] == PLAYER_ID and (in_line or (absf(side) <= half + radius and _slow_for(v))):
 			me_ahead = ahead
+		if not in_line:
+			continue
 		var room := maxf(side - radius + half, half - side - radius)
 		if room < 2.0 * VEHICLE_RADIUS + PASS_GAP:
-			stop = minf(stop, ahead - radius - VEHICLE_RADIUS - STOP_GAP)
+			stop = minf(stop, ahead - reach - VEHICLE_REACH - STOP_GAP)
 	v.stop_speed = sqrt(2.0 * BRAKING * maxf(stop, 0.0)) if stop != INF else INF
 	_set_limit(v)
 	if me_ahead < HORN_RANGE:
@@ -441,15 +547,21 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float) -> void:
 		v.wait = 0.0
 
 
-## Me and the vehicles near me that wait: [pos, radius, id] each.
+## True when I go slower than HORN_SLOW in the direction of the vehicle.
+func _slow_for(v: _Vehicle) -> bool:
+	var to := v.vel.normalized() if v.vel.length() > 0.1 else Vector2.ZERO
+	return Vector2(_player_vel.x, _player_vel.z).dot(to) < HORN_SLOW
+
+
+## Me and the vehicles near me that wait: [pos, radius, id, reach along a line] each.
 func _waiting_near(player: Vector2, my_radius: float) -> Array:
 	if _waiting_list.is_empty():
-		_waiting_list = [[player, my_radius, PLAYER_ID]]
+		_waiting_list = [[player, my_radius, PLAYER_ID, RIDING_REACH if _riding else PLAYER_RADIUS]]
 		for k in _ids.size():
 			var v: _Vehicle = _cars.get(_ids[k])
 			if v != null and v.stop_speed != INF:
 				var i := k * TownSim.PACKED
-				_waiting_list.append([Vector2(_values[i], _values[i + 1]), VEHICLE_RADIUS, v.id])
+				_waiting_list.append([Vector2(_values[i], _values[i + 1]), VEHICLE_RADIUS, v.id, VEHICLE_REACH])
 	return _waiting_list
 
 
@@ -467,7 +579,9 @@ func _add(edge: int, s: float, check_near := true) -> bool:
 	var spread := rng.randf_range(-SPREAD, SPREAD)
 	var d := routes.tangent_at(edge, s)
 	var at := routes.point_at(edge, s) + Vector2(-d.y, d.x) * spread * routes.half_of(edge)
-	if check_near and not sim.near(at, 4.0).is_empty():
+	if check_near and sim.has_near(at, 4.0):
+		return false
+	if keep_out.is_valid() and keep_out.call(at) != at:
 		return false
 	if _player != Vector3.INF and at.distance_to(Vector2(_player.x, _player.z)) < 15.0:
 		return false
@@ -490,6 +604,8 @@ func _add(edge: int, s: float, check_near := true) -> bool:
 	v.limit = _max_speed(v)
 	v.h_now = d
 	v.h_last = d
+	# Its place until it shows (the next frame).
+	v.render = Vector3(at.x, v.y_now, at.y)
 	var added: Variant = sim.add({"id": v.id, "pos": at, "vel": d * v.speed, "group": &"vehicle",
 			"max_speed": v.limit, "max_force": 6.0, "perception": 12.0,
 			"body": {"radius": VEHICLE_RADIUS}, "rules": _rules(v)})
@@ -599,10 +715,12 @@ func _update_player_boid() -> void:
 
 # --- The view and the bodies -------------------------------------------------
 
-func _show(eye: Vector3) -> void:
+func _show(eye: Vector3, forward := Vector3.ZERO) -> void:
 	_list.clear()
 	var near: Array = []
 	var now := sim.time
+	var look := Vector2(forward.x, forward.z)
+	look = look.normalized() if look.length_squared() > 0.0001 else Vector2.ZERO
 	for k in _ids.size():
 		var id: int = _ids[k]
 		var v: _Vehicle = _cars.get(id)
@@ -611,14 +729,33 @@ func _show(eye: Vector3) -> void:
 		var i := k * TownSim.PACKED
 		var alpha := clampf((now - _values[i + 6]) / TICK, 0.0, 1.0)
 		var p := Vector2(_values[i + 4], _values[i + 5]).lerp(Vector2(_values[i], _values[i + 1]), alpha)
+		if v.slid:
+			# The line from the last place to the new one can cut the corner of
+			# the curb or of a house. PT-94: in the band of its lane, it is on
+			# the road.
+			var half := routes.half_of(v.edge)
+			if p.distance_squared_to(routes.point_at(v.edge, routes.along_near(v.edge, p, v.s, STEP_REACH))) > half * half:
+				p = routes.road_point(p)
+			if keep_out.is_valid():
+				p = keep_out.call(p)
 		var y := lerpf(v.y_last, v.y_now, alpha)
+		var origin := Vector3(p.x, y, p.y)
+		var d := eye.distance_to(origin)
+		if d > BODY_RANGE and look != Vector2.ZERO \
+				and Vector2(p.x - eye.x, p.y - eye.z).dot(look) < -BEHIND_M:
+			v.render = origin
+			continue
 		var h := v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
-		var at := Transform3D(Basis.looking_at(-Vector3(h.x, 0.0, h.y), Vector3.UP), Vector3(p.x, y, p.y))
-		var d := eye.distance_to(at.origin)
+		# +Z of the model along the heading, +Y up (as Basis.looking_at() to -heading).
+		var at := Transform3D(Basis(Vector3(h.y, 0.0, -h.x), Vector3.UP, Vector3(h.x, 0.0, h.y)), origin)
 		if d < WHEEL_RANGE and v.render != Vector3.INF and view != null and view.built:
 			v.wheel = fmod(v.wheel + rad_to_deg(v.render.distance_to(at.origin) / view.wheel_radius(v.kind)), 360.0)
 		v.render = at.origin
-		_list.append({"kind": v.kind, "rider": v.rider, "paint": v.paint, "at": at, "wheel": v.wheel})
+		if v.shown.is_empty():
+			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint}
+		v.shown["at"] = at
+		v.shown["wheel"] = v.wheel
+		_list.append(v.shown)
 		if d < BODY_RANGE:
 			near.append([d, at])
 	if view != null and view.built:

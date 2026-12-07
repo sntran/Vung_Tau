@@ -74,6 +74,10 @@ func test_near_gives_the_boids_in_the_radius_the_nearest_first() -> void:
 	assert_eq(near[1].offset, Vector2(-1.5, 0))
 	assert_almost_eq(near[2].dist, Vector2(2.5, 4).length(), 0.0001)
 	assert_eq(sim.near(Vector2(100, 0), 5.0).size(), 0)
+	# PT-94: has_near() is near() with no copies.
+	assert_true(sim.has_near(Vector2(0.5, 0), 1.0), "a is 0.5 m from the point")
+	assert_false(sim.has_near(Vector2(0.5, 0), 0.4))
+	assert_false(sim.has_near(Vector2(100, 0), 5.0))
 
 
 func test_a_bad_boid_does_not_come() -> void:
@@ -216,3 +220,72 @@ func test_close_lets_the_simulation_go() -> void:
 	assert_eq(sim.time, 0.2, "close() waits for the steps")
 	sim = null
 	assert_null(ref.get_ref(), "the simulation is freed")
+
+
+class _Walls:
+	## The boids stay at y >= 1 (a wall along the x axis); the calls of each boid.
+	var calls := {}
+	var main_thread := 0
+	var off_main := 0
+
+	func after_step(id: Variant, boid: BoidsBoid) -> void:
+		calls[id] = int(calls.get(id, 0)) + 1
+		if OS.get_thread_caller_id() != main_thread:
+			off_main += 1
+		if boid.pos.y < 1.0:
+			boid.pos = Vector2(boid.pos.x, 1.0)
+			boid.vel = Vector2(boid.vel.x, maxf(0.0, boid.vel.y))
+
+
+## PT-94 (D11): the part of the game in a step (its lane, its curb) runs after
+## each step of each boid that moves, in the thread of the simulation. It can
+## change the place and the velocity of the boid; the others and the snapshot
+## see the change.
+func test_the_part_of_the_game_runs_after_each_step_in_the_thread() -> void:
+	var walls := _Walls.new()
+	walls.main_thread = OS.get_thread_caller_id()
+	var sim := TownSim.with_boids(5)
+	sim.after_step = walls.after_step
+	for i in 3:
+		sim.add({"id": i, "pos": Vector2(i * 5.0, 3.0), "vel": Vector2(0.0, -4.0), "group": &"vehicle",
+				"rules": [[&"seek", 1.0, {"target": Vector2(i * 5.0, -20.0)}]]})
+	sim.add({"id": &"me", "pos": Vector2(0.0, -5.0), "group": &"player", "tick": &"manual"})
+	for frame in 60:
+		sim.begin_advance(1.0 / 30.0)
+		sim.finish()
+	for i in 3:
+		assert_eq(walls.calls.get(i, 0), sim.steps_of(i), "one call after each step of boid %d" % i)
+		var e: Dictionary = sim.lookup(i)
+		assert_gte(e.pos.y, 1.0, "boid %d stays out of the wall" % i)
+		assert_gte(e.vel.y, 0.0, "boid %d has no velocity into the wall" % i)
+		assert_eq((sim.near(e.pos, 0.01)[0] as BoidsNeighbor).pos, e.pos, "the others see boid %d where it is" % i)
+	assert_false(walls.calls.has(&"me"), "no call for a boid that the game moves")
+	assert_eq(walls.off_main, sim.steps - 0, "the calls are in the thread")
+	sim.close()
+
+
+## PT-94: the thread makes the packed snapshot after its steps; the game gets
+## the numbers of now (also after a change on the main thread).
+func test_the_packed_snapshot_after_the_steps_has_the_numbers_of_now() -> void:
+	var sim := TownSim.with_boids(8)
+	_street(sim)
+	var ids: Array = []
+	var values := PackedFloat64Array()
+	for frame in 30:
+		sim.begin_advance(1.0 / 20.0)
+		sim.finish()
+		if frame == 20:
+			sim.update(3, {"pos": Vector2(100.0, 7.0)})
+			sim.remove(5)
+		sim.packed_snapshot(ids, values)
+		var entries := sim.snapshot()
+		assert_eq(ids.size(), entries.size(), "frame %d" % frame)
+		assert_eq(values.size(), entries.size() * TownSim.PACKED)
+		for k in entries.size():
+			var e: Dictionary = entries[k]
+			var i := k * TownSim.PACKED
+			assert_eq(ids[k], e.id)
+			assert_eq(Vector2(values[i], values[i + 1]), e.pos, "frame %d, boid %s" % [frame, e.id])
+			assert_eq(Vector2(values[i + 4], values[i + 5]), e.last_pos)
+			assert_eq(values[i + 6], e.step_time)
+	sim.close()

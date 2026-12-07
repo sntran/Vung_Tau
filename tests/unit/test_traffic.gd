@@ -101,6 +101,27 @@ func test_the_vehicles_keep_to_the_right_at_the_speeds_of_the_town() -> void:
 	t.close()
 
 
+func test_no_vehicle_leaves_the_road() -> void:
+	# PT-90: no vehicle on a sidewalk. After a turn into a narrow street, a
+	# vehicle went up to 1.4 m past the edge of the road.
+	var t := _traffic(17.0 * 60.0)
+	var counts := {"all": 0, "off": 0, "where": []}
+	_run(t, _ba_cu(), 40.0, func(f: int) -> void:
+		if f % 4 != 0:
+			return
+		for v: Dictionary in t.vehicles():
+			var at: Vector3 = v.pos
+			counts.all += 1
+			var on: Vector2 = routes.road_point(Vector2(at.x, at.z))
+			if on.distance_to(Vector2(at.x, at.z)) > 0.05:
+				counts.off += 1
+				if counts.where.size() < 5:
+					counts.where.append("%s %.2f m off at (%.0f, %.0f)" % [v.name, on.distance_to(Vector2(at.x, at.z)), at.x, at.z]))
+	assert_gt(counts.all, 1000)
+	assert_eq(counts.off, 0, "%s" % [counts.where])
+	t.close()
+
+
 func test_no_two_vehicles_stay_nearer_than_half_a_meter() -> void:
 	var t := _traffic(17.0 * 60.0)
 	var near_since := {}
@@ -189,28 +210,68 @@ func test_the_vehicles_go_around_me_and_one_sounds_its_horn() -> void:
 	t.close()
 
 
+func test_each_vehicle_that_goes_around_me_in_its_lane_sounds_its_horn() -> void:
+	# D9, PT-91: a two-way street 26 m wide (as Ba Cu). I stand in the middle
+	# of the lane of +x, and the vehicles have room to go around me. Each
+	# vehicle of my lane that goes around me sounds its horn one time, also
+	# when I am not in its line. The vehicles of the other lane do not.
+	var t := _traffic(600.0, "town", _road(true, 6.5), _busy_table())
+	var me := Vector3(0.0, 0.0, 6.5)
+	t.set_player(me, Vector3.ZERO, false)
+	var horns := []
+	t.honked.connect(func(at: Vector3) -> void: horns.append(at))
+	var passed := {}
+	_run(t, me, 40.0, func(_f: int) -> void:
+		for v: Dictionary in t.vehicles():
+			var at: Vector3 = v.pos
+			if (v.vel as Vector2).x > 0.0 and at.x > 3.0 and at.x < 20.0 and at.z > 0.0:
+				passed[v.id] = true)
+	assert_gt(passed.size(), 3, "the vehicles of my lane go around me")
+	var other_lane := horns.filter(func(at: Vector3) -> bool: return at.z < 0.0)
+	assert_eq(other_lane.size(), 0, "no vehicle of the other lane sounds its horn")
+	assert_gte(horns.size(), passed.size() - 1, "each vehicle of my lane that goes around me sounds its horn: %d horns, %d vehicles" % [
+			horns.size(), passed.size()])
+	assert_lte(horns.size(), passed.size() + 2, "one horn for each vehicle")
+	t.close()
+
+
 func test_a_vehicle_that_cannot_pass_stops_behind_me() -> void:
 	# D9: a one-way hẻm 2 m wide. I stand in its middle: a vehicle has no room
 	# at my side. It slows down, stops behind me, and sounds its horn one time.
+	_stops_behind(false)
+
+
+func test_a_vehicle_that_cannot_pass_stops_behind_my_scooter() -> void:
+	# D9, PT-91: the same with me on the scooter along the hẻm. The box of the
+	# vehicle (Traffic.BODY_SIZE) does not touch the capsule of my scooter.
+	_stops_behind(true)
+
+
+func _stops_behind(riding: bool) -> void:
 	var t := _traffic(600.0, "town", _road(false, 1.0), _busy_table())
 	var me := Vector3(0.0, 0.0, 0.0)
-	t.set_player(me, Vector3.ZERO, false)
+	t.set_player(me, Vector3.ZERO, riding)
 	var horns := []
 	t.honked.connect(func(at: Vector3) -> void: horns.append(at))
 	var behind := {}
 	var passed := {}
-	var closest := [INF]
+	# My body along the hẻm (+x): on foot the capsule of the player, on the
+	# scooter the capsule along the scooter.
+	var my_reach := Player.RIDE_LENGTH / 2.0 if riding else Player.RADIUS
+	var my_side := Player.RIDE_RADIUS if riding else Player.RADIUS
+	var least_gap := [INF]
 	_run(t, me, 40.0, func(_f: int) -> void:
 		for v: Dictionary in t.vehicles():
 			var at: Vector3 = v.pos
-			closest[0] = minf(closest[0], Vector2(at.x, at.z).distance_to(Vector2(me.x, me.z)))
+			if absf(at.z - me.z) < Traffic.BODY_SIZE.x / 2.0 + my_side:
+				least_gap[0] = minf(least_gap[0], absf(at.x - me.x) - Traffic.BODY_SIZE.z / 2.0 - my_reach)
 			if at.x < -1.0:
 				behind[v.id] = true
 			elif at.x > 1.0 and behind.has(v.id):
 				passed[v.id] = true)
 	assert_gt(behind.size(), 3, "the vehicles come to me")
 	assert_eq(passed.size(), 0, "no vehicle passes me")
-	assert_gte(closest[0], Traffic.PLAYER_RADIUS + Traffic.VEHICLE_RADIUS, "no vehicle touches me")
+	assert_gte(least_gap[0], 0.0, "no vehicle touches me: the least gap between its box and my body")
 	var waiting := 0
 	for v: Dictionary in t.vehicles():
 		var at: Vector3 = v.pos
@@ -218,6 +279,32 @@ func test_a_vehicle_that_cannot_pass_stops_behind_me() -> void:
 			waiting += 1
 	assert_gt(waiting, 0, "a vehicle waits behind me")
 	assert_between(horns.size(), 1, behind.size(), "each vehicle sounds its horn one time at most")
+	t.close()
+
+
+func test_the_vehicles_go_around_a_house_on_the_road() -> void:
+	# Some lots of the data go into a road: a house from x = -20 to -10 covers
+	# the right side of the lane of +x (z from 3 to 8). No vehicle goes into
+	# it, and the vehicles of the lane still pass it.
+	var t := _traffic(600.0, "town", _road(), _busy_table())
+	var box := Rect2(-20.0, 3.0, 10.0, 5.0)
+	t.keep_out = func(p: Vector2) -> Vector2:
+		if not box.has_point(p):
+			return p
+		var to := [Vector2(p.x, box.position.y - 0.05), Vector2(box.position.x - 0.05, p.y), Vector2(box.end.x + 0.05, p.y)]
+		to.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(p) < b.distance_to(p))
+		return to[0]
+	var inside := [0]
+	var passed := {}
+	_run(t, Vector3(-15.0, 0.0, 30.0), 40.0, func(_f: int) -> void:
+		for v: Dictionary in t.vehicles():
+			var at: Vector3 = v.pos
+			if box.has_point(Vector2(at.x, at.z)):
+				inside[0] += 1
+			if at.x > -5.0 and at.x < 0.0 and (v.vel as Vector2).x > 0.0:
+				passed[v.id] = true)
+	assert_eq(inside[0], 0, "no vehicle in the house")
+	assert_gt(passed.size(), 5, "the vehicles pass the house")
 	t.close()
 
 
@@ -247,4 +334,41 @@ func test_the_vehicles_near_me_have_bodies() -> void:
 	# The vehicles move in the frame: the count at 30 m can change by a few.
 	assert_between(t.bodies(), mini(inside, Traffic.BODIES), mini(around, Traffic.BODIES),
 			"D9: each vehicle within 30 m has a solid body")
+	t.close()
+
+
+## PT-94 (D11): a vehicle past the solid bodies (BODY_RANGE) and behind the
+## eye is not in the view (I cannot see it, nor its shadow). Each other vehicle
+## is in the view, and each vehicle has its place (vehicles()) for the play
+## tests and the sounds.
+func test_the_view_has_no_far_vehicle_behind_the_eye() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	assert_true(t.setup(routes, Content.traffic, {"seed": 7}))
+	t.minute = 17.0 * 60.0
+	t.preset = "high"
+	var eye := _ba_cu() + Vector3(0.0, 1.6, 0.0)
+	var forward := Vector3(1.0, 0.0, 0.0)
+	assert_true(await wait_until(func() -> bool:
+		t.update(eye, forward, DT)
+		return t.view.built and t.vehicles().size() >= 30, 30.0), "the view and the vehicles")
+	var checked := 0
+	for f in 30:
+		t.update(eye, forward, DT)
+		var expected := 0
+		var behind := 0
+		for v: Dictionary in t.vehicles():
+			var at: Vector3 = v.pos
+			var to := Vector2(at.x - eye.x, at.z - eye.z)
+			if eye.distance_to(at) > Traffic.BODY_RANGE and to.dot(Vector2(forward.x, forward.z)) < -Traffic.BEHIND_M:
+				behind += 1
+			elif eye.distance_to(at) <= TrafficView.CARD_END:
+				expected += 1
+		var counts := t.view.counts()
+		assert_gt(behind, 0, "frame %d: some vehicles are far behind me" % f)
+		# A vehicle that came in this frame shows from the next one.
+		assert_between(int(counts.meshes) + int(counts.cards), expected - Traffic.SPAWN_EACH_FRAME, expected,
+				"frame %d: the vehicles in the view" % f)
+		checked += 1
+	assert_eq(checked, 30)
 	t.close()

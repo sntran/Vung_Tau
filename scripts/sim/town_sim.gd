@@ -59,6 +59,14 @@ class Record:
 
 ## False for the fixed backend.
 var moves := true
+## The part of the game in a step (PT-94, D11): a function (id, boid) that
+## runs after each step of each boid that moves, in the thread of the
+## simulation (on the web, in begin_advance()). It can change the place, the
+## velocity, and the options of the boid (BoidsBoid.set_option(), with no
+## update()): the walls that the port does not have, and the things of the
+## game that change at a step. It must not change the game: the main thread
+## reads the game while the thread steps.
+var after_step := Callable()
 ## The game time of the simulation, in seconds.
 var time := 0.0
 ## The steps of all the boids.
@@ -92,6 +100,11 @@ var _quit := false
 var _pending_dt := 0.0
 ## The steps since the last finish().
 var _made := 0
+## PT-94: the packed snapshot that the thread makes after its steps, good
+## until a change on the main thread.
+var _snap_ids: Array = []
+var _snap_values := PackedFloat64Array()
+var _snap_valid := false
 
 
 static func with_boids(seed_value := 0) -> TownSim:
@@ -118,6 +131,7 @@ func _init() -> void:
 ## null for a bad option or an id that is there.
 func add(opts: Dictionary) -> Variant:
 	_settle()
+	_snap_valid = false
 	var boid_opts := opts.duplicate()
 	var tick: Variant = boid_opts.get("tick", TICK_MS)
 	boid_opts.erase("tick")
@@ -162,6 +176,7 @@ func add(opts: Dictionary) -> Variant:
 ## boids:remove/2. False when the boid is not there.
 func remove(id: Variant) -> bool:
 	_settle()
+	_snap_valid = false
 	if not _records.has(id):
 		return false
 	var r: Record = _records[id]
@@ -175,6 +190,7 @@ func remove(id: Variant) -> bool:
 ## that the game moves gets its pos and vel here at each frame.
 func update(id: Variant, changes: Dictionary) -> bool:
 	_settle()
+	_snap_valid = false
 	var r: Record = _records.get(id)
 	if r == null:
 		return false
@@ -215,6 +231,15 @@ func snapshot() -> Array:
 ## cleared first.
 func packed_snapshot(ids: Array, values: PackedFloat64Array) -> void:
 	_settle()
+	if _snap_valid:
+		ids.assign(_snap_ids)
+		values.clear()
+		values.append_array(_snap_values)
+		return
+	_fill_snapshot(ids, values)
+
+
+func _fill_snapshot(ids: Array, values: PackedFloat64Array) -> void:
 	ids.clear()
 	values.resize(_list.size() * PACKED)
 	var k := 0
@@ -254,6 +279,7 @@ func steps_of(id: Variant) -> int:
 ## it with update() only: the others see it through its view (_sync()).
 func boid(id: Variant) -> BoidsBoid:
 	_settle()
+	_snap_valid = false
 	var r: Record = _records.get(id)
 	return null if r == null else r.boid
 
@@ -291,6 +317,13 @@ func near(pos: Vector2, radius: float) -> Array:
 		copy.body = n.body
 		out.append(copy)
 	return out
+
+
+## True when a boid is at the distance radius or less from pos (near() with
+## no copies; PT-94).
+func has_near(pos: Vector2, radius: float) -> bool:
+	_settle()
+	return not _gather(pos, radius).is_empty()
 
 
 ## The neighbors of near(), in _near_buf: the objects are the views of the
@@ -347,6 +380,7 @@ func _gather(pos: Vector2, radius: float) -> Array:
 ## makes a step. The result is the number of steps.
 func advance(dt: float) -> int:
 	_settle()
+	_snap_valid = false
 	return _advance(dt)
 
 
@@ -354,6 +388,7 @@ func advance(dt: float) -> int:
 ## simulation; at once on the web.
 func begin_advance(dt: float) -> void:
 	_settle()
+	_snap_valid = false
 	if not OS.has_feature("threads"):
 		_made += _advance(dt)
 		return
@@ -408,6 +443,8 @@ func _loop() -> void:
 		if _quit:
 			return
 		_made += _advance(_pending_dt)
+		_fill_snapshot(_snap_ids, _snap_values)
+		_snap_valid = true
 		_done.post()
 
 
@@ -449,6 +486,8 @@ func _step(r: Record, dt: float) -> void:
 		seen["obstacles"] = found
 	r.last_pos = b.pos
 	b.step(neighbors, seen, dt)
+	if after_step.is_valid():
+		after_step.call(b.id, b)
 	r.view.pos = b.pos
 	r.view.vel = b.vel
 	r.step_time = time

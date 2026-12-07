@@ -68,6 +68,31 @@ func test_along_gives_the_distance_of_the_nearest_point_of_the_lane() -> void:
 	assert_almost_eq(r.side(0, Vector2(-30.0, 0.5)), -1.5, 0.001)
 
 
+func test_along_and_side_near_a_distance_give_the_results_of_the_whole_lane() -> void:
+	# PT-94 (D11): a lane of Ba Cu has up to 44 points, and the traffic asks
+	# for the distance along it of each vehicle in each step. along_near()
+	# looks only at the segments within "reach" of a known distance, and gives
+	# the same result as along() for a point there.
+	var r := TrafficRoutes.load_file()
+	var best := -1
+	for e in r.edges.size():
+		if r.name_of(e) == "Ba Cu" and (best < 0 or r.edges[e].points.size() > r.edges[best].points.size()):
+			best = e
+	assert_gt(r.edges[best].points.size(), 30, "a long lane of Ba Cu")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var wrong := []
+	for i in 200:
+		var s := rng.randf_range(0.0, r.length(best))
+		var at := r.point_at(best, s) + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-4.0, 4.0))
+		var hint := s + rng.randf_range(-5.0, 5.0)
+		var whole := r.along(best, at)
+		var near := r.along_near(best, at, hint, 10.0)
+		if absf(whole - near) > 0.001 or absf(r.side(best, at) - r.side_near(best, at, hint, 10.0)) > 0.001:
+			wrong.append("s %.1f: %.3f, %.3f" % [s, whole, near])
+	assert_eq(wrong.size(), 0, "along_near() and side_near() give the results of along() and side(): %s" % [wrong.slice(0, 3)])
+
+
 func test_a_line_of_a_lane_moves_to_the_right_by_its_offset() -> void:
 	var r := TrafficRoutes.from_record(_cross())
 	var line := r.line(0, 1.0)
@@ -76,6 +101,38 @@ func test_a_line_of_a_lane_moves_to_the_right_by_its_offset() -> void:
 	assert_almost_eq(line[1].distance_to(Vector2(0.0, 3.0)), 0.0, 0.001)
 	var left := r.line(0, -1.0, 25.0)
 	assert_almost_eq(left[0].distance_to(Vector2(-25.0, 1.0)), 0.0, 0.001, "the line from s = 25 m")
+
+
+func test_a_line_turns_into_its_next_lane_at_the_corner_of_the_two() -> void:
+	var r := TrafficRoutes.from_record(_cross())
+	# Lane 0 goes along +x at z = 2. Lane 6 goes along +z at x = -2 (a right
+	# turn), lane 5 along -z at x = 2 (a left turn), lane 2 along +x (straight on).
+	var right: PackedVector2Array = r.join(r.line(0, 0.0), r.line(6, 0.0))
+	assert_eq(right.size(), 3, "%s" % right)
+	assert_almost_eq(right[1].distance_to(Vector2(-2.0, 2.0)), 0.0, 0.001, "the corner of a right turn")
+	var left: PackedVector2Array = r.join(r.line(0, 0.0), r.line(5, 0.0))
+	assert_almost_eq(left[1].distance_to(Vector2(2.0, 2.0)), 0.0, 0.001, "the corner of a left turn")
+	var straight: PackedVector2Array = r.join(r.line(0, 0.0), r.line(2, 0.0))
+	assert_eq(straight.size(), 3, "no point two times: %s" % straight)
+	assert_almost_eq(straight[2].distance_to(Vector2(50.0, 2.0)), 0.0, 0.001)
+	# With an offset: the lines 1 m to the right of each lane.
+	var inner: PackedVector2Array = r.join(r.line(0, 1.0), r.line(6, 1.0))
+	assert_almost_eq(inner[1].distance_to(Vector2(-3.0, 3.0)), 0.0, 0.001)
+
+
+func test_a_point_off_the_road_goes_to_the_nearest_point_of_the_road() -> void:
+	var r := TrafficRoutes.from_record(_cross())
+	# The road A is 8 m wide (z from -4 to 4), the road B too (x from -4 to 4).
+	assert_eq(r.road_point(Vector2(-30.0, 3.5)), Vector2(-30.0, 3.5), "on the road")
+	assert_eq(r.road_point(Vector2(-30.0, -3.9)), Vector2(-30.0, -3.9), "on the left half")
+	assert_eq(r.road_point(Vector2(1.0, 1.0)), Vector2(1.0, 1.0), "in the junction")
+	var back: Vector2 = r.road_point(Vector2(-30.0, 5.0))
+	assert_almost_eq(back.distance_to(Vector2(-30.0, 4.0)), 0.0, 0.001, "from the sidewalk to the edge: %s" % back)
+	# The corner between A and B, off both roads: to the edge of the nearest.
+	var corner: Vector2 = r.road_point(Vector2(-6.0, 5.0))
+	assert_almost_eq(corner.distance_to(Vector2(-6.0, 4.0)), 0.0, 0.001, "%s" % corner)
+	assert_true(r.on_road(Vector2(-30.0, 3.5)))
+	assert_false(r.on_road(Vector2(-30.0, 5.0)))
 
 
 func test_the_next_lane_comes_by_its_chance() -> void:

@@ -20,6 +20,9 @@ extends Node3D
 ## trees leave out the lots (has_lot_at()).
 
 const FILE := "lots.json"
+## outside_point(): the gap out of a lot (m), and the most lots to go out of.
+const OUTSIDE_GAP := 0.05
+const OUTSIDE_TRIES := 3
 const TubeHouseScene := preload("res://scenes/world/tube_house.tscn")
 ## The far boxes go away nearer than this (m); the houses show to it.
 const NEAR_RANGE := 75.0
@@ -82,6 +85,8 @@ var slowest_frame_ms := 0.0
 ## merge, row, next, work_usec}, or {}.
 var _job: Dictionary = {}
 var _lookup: Dictionary = {}
+## The box of each footprint (PT-94: lot_at() tests the box first).
+var _boxes: Array[Rect2] = []
 var _world: VungTau
 var _wait := 0.0
 var _first := true
@@ -524,6 +529,9 @@ func _add_lookup(index: int, ring: PackedVector2Array) -> void:
 	var box := Rect2(ring[0], Vector2.ZERO)
 	for p in ring:
 		box = box.expand(p)
+	if _boxes.size() <= index:
+		_boxes.resize(index + 1)
+	_boxes[index] = box.grow(0.001)
 	for cx in range(floori(box.position.x / LOOKUP_CELL), floori(box.end.x / LOOKUP_CELL) + 1):
 		for cz in range(floori(box.position.y / LOOKUP_CELL), floori(box.end.y / LOOKUP_CELL) + 1):
 			var key := Vector2i(cx, cz)
@@ -536,9 +544,31 @@ func _add_lookup(index: int, ring: PackedVector2Array) -> void:
 func lot_at(x: float, z: float) -> int:
 	var p := Vector2(x, z)
 	for index: int in _lookup.get(Vector2i(floori(x / LOOKUP_CELL), floori(z / LOOKUP_CELL)), []):
-		if Geometry2D.is_point_in_polygon(p, footprints[index]):
+		if _boxes[index].has_point(p) and Geometry2D.is_point_in_polygon(p, footprints[index]):
 			return index
 	return -1
+
+
+## Plan 0032, R7: the point itself when no lot has it, else the nearest point
+## of the outline of its lot, OUTSIDE_GAP m out of it (a house is solid for
+## the traffic: a vehicle slides on its edge). A lot in a row has lots at its
+## sides: the point goes out of the next lot too, a few times at most.
+func outside_point(p: Vector2) -> Vector2:
+	for i in OUTSIDE_TRIES:
+		var index := lot_at(p.x, p.y)
+		if index < 0:
+			return p
+		var ring: PackedVector2Array = footprints[index]
+		var best := p
+		var best_d := INF
+		for k in ring.size():
+			var c := Geometry2D.get_closest_point_to_segment(p, ring[k], ring[(k + 1) % ring.size()])
+			var d := c.distance_to(p)
+			if d < best_d:
+				best_d = d
+				best = c + (c - p).normalized() * OUTSIDE_GAP if d > 0.0 else c
+		p = best
+	return p
 
 
 ## True when a lot has the point (game x, z): the street trees leave it out.

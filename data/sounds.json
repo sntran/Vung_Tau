@@ -38,6 +38,12 @@
 			"range_m": 0.0,
 			"status": "confirmed",
 			"note": "Plan 0018, R7: the scooter hits a wall or a stop. Made in code (Tones.scooter_bump())."
+		},
+		"horn": {
+			"caption": "[bíp bíp]",
+			"range_m": 30.0,
+			"status": "check",
+			"note": "Plan 0032, D9: the horn of a vehicle of the traffic that has me in its line. R9 makes its sound."
 		}
 	}
 }

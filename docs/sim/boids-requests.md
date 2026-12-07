@@ -1,0 +1,104 @@
+# What boids lacks for a town
+
+Plan 0032 moves the traffic of Vũng Tàu with the rules of boids (commit `e0f78a6`), through a port in GDScript (way B, `docs/sim/test.md`). The library did not have some things that the traffic needs. I made them in this repository for now (`scripts/sim/`, `scenes/world/traffic.gd`). This list tells each user of the library what is missing, why a user needs it, and what I made in its place. Each item is for all users, not only for this game.
+
+## 1. Walls of any shape, with the slide
+
+**What is missing.** The walls of boids are the cells of a grid (`boids_grid`), and an obstacle is a circle. A wall on a slant, or the edge of a box, is a line of steps in a grid.
+
+**Why a user needs it.** A street has a curb along it, and a building is a box. A boid that goes along a curb on a slant hits each step of the grid. A user with roads, rooms, fences, or the outline of a building needs walls as lines (segments) and as polygons. The movement must slide along them, as it slides along the cells now (`blocked`).
+
+**What I made.** After each step, `Traffic._stepped()` moves a vehicle back to the nearest point of the band of its lane (`TrafficRoutes.road_point()`) and out of the outline of a house (`DataLots.outside_point()`), and takes away the part of its velocity that goes out.
+
+**Request.** Walls as segments and polygons (`set_obstacle` with a shape, or a new kind of wall), used by `walls`, `avoid`, and the contacts of the movement.
+
+## 2. A path with an offset and a width
+
+**What is missing.** `follow` takes one line. All the boids that follow it go to the same line.
+
+**Why a user needs it.** Many boids share one road, one corridor, or one river, but each keeps its own place across it: the vehicles of a lane spread over its width, and the walkers of a sidewalk do not walk in one file. Each boid needs a line parallel to the path, at its own distance to the right of the path, and a band that it does not leave.
+
+**What I made.** `TrafficRoutes.line()` makes the parallel line of each vehicle (its "spread" in the lane). Where a path turns, the two parallel parts meet at the point where they cross (`TrafficRoutes.join()`); with no join, the line cuts the corner or makes a loop.
+
+**Request.** `follow` with the options `offset` (the distance to the right of the path) and `width` (the band), with the correct corners of the parallel line.
+
+## 3. A path in parts
+
+**What is missing.** A boid has one path. When it comes to the end of a road and goes onto the next road, the user gives it a new path.
+
+**Why a user needs it.** Routes in a graph: roads, the corridors of a building, the ways of a park. When the new path starts at the end of the old one, the boid sees no turn ahead and turns too late; it goes past the corner.
+
+**What I made.** Near the end of its lane (`Traffic.CORNER`, 15 m), a vehicle follows its lane joined with its next lane, and goes to the next lane when it is nearer to it (`Traffic._on_next()`).
+
+**Request.** `follow` with the next part of the path (or a way to add a part to the end of a path while the boid follows it).
+
+## 4. Slow down before a turn
+
+**What is missing.** `cruise` keeps one speed. `follow` does not look at the bend of the path ahead.
+
+**Why a user needs it.** A boid that comes to a sharp turn at its full speed cannot make the turn with its `max_force`: it goes wide, out of the road or into a wall.
+
+**What I made.** A vehicle slows to `Traffic.TURN_SPEED` (4.5 m/s) near a turn of more than 30°, and follows a point nearer to it in the turn (`TURN_AHEAD`).
+
+**Request.** `follow` (or `cruise`) that looks at the bend of the path ahead and gives the speed that the turn permits (the speed squared divided by the radius of the turn at most `max_force`).
+
+## 5. Stop behind a body that the boid cannot pass
+
+**What is missing.** `arrive` stops at a point. `dodge` with `brake` slows a boid, but it does not stop it at a gap behind a body in its way.
+
+**Why a user needs it.** Queues: vehicles behind a stopped vehicle in a narrow street, people at a door. The boid must look ahead along its path. When a body is in its line and the band has no room at its side, it slows down with a braking and stops a gap behind the body. When the body goes, it goes on.
+
+**What I made.** `Traffic._react()` gives the boid a highest speed (`max_speed`) of the square root of (2 × the braking × the distance to its stop point).
+
+**Request.** A rule for a queue, with the options `braking`, `gap`, and the width of the band.
+
+## 6. Long bodies
+
+**What is missing.** A body is a circle.
+
+**Why a user needs it.** A scooter is 1.9 m long and 0.7 m wide. A circle with a radius of 0.95 m keeps two scooters side by side 1.9 m apart: a stream of scooters is much denser than that. A circle with a radius of 0.45 m lets two scooters in one line go into each other. Cars, boats, and animals are long too.
+
+**What I made.** The circle of a vehicle is 0.45 m. A vehicle that stops behind a body adds the half length of the two bodies (`Traffic.VEHICLE_REACH`, `Traffic.RIDING_REACH`).
+
+**Request.** A body with a length along the heading of the boid (a capsule), used by `separation`, `dodge`, and the contacts of the movement.
+
+## 7. The clock of a boid
+
+**What is missing.** `gen_boid` waits its tick after each step. The time of the step adds to the tick.
+
+**Why a user needs it.** With a tick of 100 ms a boid makes 9.85 steps each second at the full speed of a processor, and fewer on a slow one. A user who asks for 10 steps each second does not get them.
+
+**What I made.** In `TownSim` each boid makes a step at each tick of 100 ms of the time of the game, counted from its last tick: the time of a step does not add.
+
+**Request.** A tick from the start of a step to the start of the next step.
+
+## 8. All the boids of a world in one step
+
+**What is missing.** Each boid is a process with its own timer and messages.
+
+**Why a user needs it.** In a runtime with one processor and no JIT (the WebAssembly runtime of BEAM.com), the cost of the processes is the limit. With the processor 4 times slower, 150 boids made 7.5 to 8 steps each second (`docs/sim/test.md`). A user on the web or on a small device needs more boids at the same rate.
+
+**What I made.** The port: one call steps all the boids (`TownSim.advance()`; on a computer in a thread, `begin_advance()`).
+
+**Request.** A mode of the world that steps all its boids in one call (one process), with the same rules and results.
+
+## 9. The default radius of `dodge` with bodies
+
+**What is missing.** With no `radius`, `dodge` takes a quarter of `perception`.
+
+**Why a user needs it.** With bodies, the radius of `dodge` is the gap between the edges. A boid that must see 10 m ahead (`perception` 10) gets a gap of 2.5 m, too large for a street or a crowd: the boids push each other out of a narrow way.
+
+**What I made.** Each vehicle gives `dodge` a radius of 0.3 m (`Traffic.DODGE_GAP`).
+
+**Request.** With bodies, a default radius that does not come from `perception` (for example 0).
+
+## 10. The part of the user in a step
+
+**What is missing.** The step of a boid is the steering and the movement. A user who must change the boid after its movement (a wall of its own, a counter, the place of the boid on its route) does it after the step, from another process, with `boids:update/3`.
+
+**Why a user needs it.** The change must be at each step, before the other boids see the boid. From another process it comes late, and it costs a message for each boid at each step. In a game the main loop then does the work of each step of each boid: in this game that took 5 ms of a frame of the main thread for 60 vehicles (the limit is 2 ms).
+
+**What I made.** `TownSim.after_step`: a function that gets the boid after its movement, in the thread of the simulation, and can change its place, its velocity, and its rules (`Traffic._after_step()`).
+
+**Request.** An option of a boid or of a world: a function that runs after the movement of each step, in the process of the boid, and gives the new state of the boid.
+

@@ -165,10 +165,20 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
 	for part in _parts:
 		part.count = 0
 	_mesh_vehicles = _nearest(vehicles, eye, mini(most, vehicles.size()), ends.y)
+	var with_mesh := {}
+	for i in _mesh_vehicles:
+		with_mesh[i] = true
 	_wheel_at.clear()
-	var counts := {"meshes": 0, "cards": 0, "mid": 0, "far": 0, "rider_meshes": 0, "rider_cards": 0, "patches": 0}
+	# PT-94 (D11): the counts in numbers, and each entry read one time.
+	var meshes := 0
+	var cards := 0
+	var mids := 0
+	var rider_cards := 0
+	var patches := 0
 	var card_end_sq := CARD_END * CARD_END
 	var mid_end_sq := ends.x * ends.x
+	var lift_patch := Vector3(0.0, 0.03, 0.0)
+	var rider_count := _riders.size()
 	for i in vehicles.size():
 		var v: Dictionary = vehicles[i]
 		var at: Transform3D = v.at
@@ -176,14 +186,13 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
 		if d_sq > card_end_sq:
 			continue
 		var kind: Dictionary = _kinds[int(v.kind)]
-		var rider: Dictionary = _riders[int(v.rider) % _riders.size()]
-		var paint: Color = v.paint
+		var rider: Dictionary = _riders[int(v.rider) % rider_count]
 		var lifted := Transform3D(at.basis, at.origin + at.basis.y * float(kind.lift))
-		if _mesh_vehicles.has(i):
+		if with_mesh.has(i):
 			var level := "mid" if d_sq < mid_end_sq and kind.parts.has("mid") else "far"
 			var parts: Dictionary = kind.parts[level]
 			if parts.paint != null:
-				_put(parts.paint, at, paint)
+				_put(parts.paint, at, v.paint)
 			if parts.rest != null:
 				_put(parts.rest, at, Color.WHITE)
 			var turn := deg_to_rad(float(v.get("wheel", 0.0)))
@@ -198,24 +207,27 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String) -> void:
 			_wheel_at[i] = wheels
 			var rider_part: _Part = rider.parts.get(level, rider.parts.get("far"))
 			_put(rider_part, lifted, Color.WHITE)
-			counts.meshes += 1
-			counts[level] += 1
-			counts.rider_meshes += 1
+			meshes += 1
+			mids += 1 if level == "mid" else 0
 			if not _shadows:
-				_put(_patch, _patch_at(at), Color.WHITE)
-				counts.patches += 1
+				_put(_patch, Transform3D(at.basis, at.origin + lift_patch), Color.WHITE)
+				patches += 1
 			continue
-		if kind.card != null:
-			_put(kind.card, at, paint)
-		if rider.card != null:
+		var card: Variant = kind.card
+		if card != null:
+			_put(card, at, v.paint)
+		var rider_card: Variant = rider.card
+		if rider_card != null:
 			var to_eye := eye - at.origin
 			to_eye.y = 0.0
 			var ahead := to_eye.normalized() * RIDER_CARD_AHEAD if to_eye.length_squared() > 0.0001 else Vector3.ZERO
-			_put(rider.card, Transform3D(at.basis, lifted.origin + at.basis.y * float(rider.low) + ahead), Color.WHITE)
-			counts.rider_cards += 1
-		counts.cards += 1
-		_put(_patch, _patch_at(at), Color.WHITE)
-		counts.patches += 1
+			_put(rider_card, Transform3D(at.basis, lifted.origin + at.basis.y * float(rider.low) + ahead), Color.WHITE)
+			rider_cards += 1
+		cards += 1
+		_put(_patch, Transform3D(at.basis, at.origin + lift_patch), Color.WHITE)
+		patches += 1
+	var counts := {"meshes": meshes, "cards": cards, "mid": mids, "far": meshes - mids, "rider_meshes": meshes,
+			"rider_cards": rider_cards, "patches": patches}
 	_counts = counts
 	var box := AABB(eye - Vector3(CARD_END, 60.0, CARD_END), Vector3(2.0 * CARD_END, 120.0, 2.0 * CARD_END))
 	for part in _parts:
@@ -288,28 +300,29 @@ func _put(part: _Part, t: Transform3D, c: Color) -> void:
 	if part.count >= capacity:
 		return
 	var o := part.count * part.stride
-	part.buffer[o] = t.basis.x.x
-	part.buffer[o + 1] = t.basis.y.x
-	part.buffer[o + 2] = t.basis.z.x
-	part.buffer[o + 3] = t.origin.x
-	part.buffer[o + 4] = t.basis.x.y
-	part.buffer[o + 5] = t.basis.y.y
-	part.buffer[o + 6] = t.basis.z.y
-	part.buffer[o + 7] = t.origin.y
-	part.buffer[o + 8] = t.basis.x.z
-	part.buffer[o + 9] = t.basis.y.z
-	part.buffer[o + 10] = t.basis.z.z
-	part.buffer[o + 11] = t.origin.z
+	# PT-94: the buffer leaves the part while it changes (one reference: no
+	# copy of the buffer at a change).
+	var buffer := part.buffer
+	part.buffer = PackedFloat32Array()
+	buffer[o] = t.basis.x.x
+	buffer[o + 1] = t.basis.y.x
+	buffer[o + 2] = t.basis.z.x
+	buffer[o + 3] = t.origin.x
+	buffer[o + 4] = t.basis.x.y
+	buffer[o + 5] = t.basis.y.y
+	buffer[o + 6] = t.basis.z.y
+	buffer[o + 7] = t.origin.y
+	buffer[o + 8] = t.basis.x.z
+	buffer[o + 9] = t.basis.y.z
+	buffer[o + 10] = t.basis.z.z
+	buffer[o + 11] = t.origin.z
 	if part.colors:
-		part.buffer[o + 12] = c.r
-		part.buffer[o + 13] = c.g
-		part.buffer[o + 14] = c.b
-		part.buffer[o + 15] = c.a
+		buffer[o + 12] = c.r
+		buffer[o + 13] = c.g
+		buffer[o + 14] = c.b
+		buffer[o + 15] = c.a
+	part.buffer = buffer
 	part.count += 1
-
-
-static func _patch_at(at: Transform3D) -> Transform3D:
-	return Transform3D(at.basis, at.origin + Vector3(0.0, 0.03, 0.0))
 
 
 func _set_shadows(on: bool) -> void:

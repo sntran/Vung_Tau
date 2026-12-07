@@ -284,6 +284,8 @@ func _start_vung_tau() -> void:
 		return
 	vung_tau = world
 	world_name = "vung_tau"
+	if world.traffic:
+		world.traffic.honked.connect(_on_honked)
 	for node: Node in [$World/Hem, $World/Sun, $World/Environment]:
 		node.queue_free()
 	StartProfile.mark("the removal of the test street, its sun, and its environment")
@@ -357,6 +359,7 @@ func _process(delta: float) -> void:
 	_read_keys()
 	_read_gyro(delta)
 	_update_focus()
+	_update_traffic()
 	_update_road_name(delta)
 	_update_ride_hint(delta)
 	_update_speech(delta)
@@ -596,6 +599,30 @@ func _on_arrived() -> void:
 	_pending = {}
 	if target.has("npc"):
 		start_talk(target.npc)
+
+
+# --- The traffic (plan 0032) -----------------------------------------------
+
+## D9: the traffic sees me, on foot or on the scooter. Off the ground (a play
+## test flies the camera), I am not in the street.
+func _update_traffic() -> void:
+	if vung_tau == null or vung_tau.traffic == null:
+		return
+	var riding := player.is_riding()
+	var at := player.ride_middle() if riding else player.global_position
+	if at.y - vung_tau.ground_height(at.x, at.z) > Traffic.ABOVE_GROUND:
+		vung_tau.traffic.clear_player()
+		return
+	vung_tau.traffic.set_player(at, player.velocity, riding)
+
+
+## D9: the horn of a vehicle near me, with its caption.
+func _on_honked(at: Vector3) -> void:
+	if _stopped:
+		return
+	var sound := Content.sound("horn")
+	if player.eye_position().distance_to(at) <= float(sound.get("range_m", 30.0)):
+		subtitles.show_caption(sound.get("caption", ""))
 
 
 # --- Focus and the action button --------------------------------------------
