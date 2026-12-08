@@ -625,3 +625,18 @@ D11 on the web: the frames each second are 4.2 with the traffic and 4.3 without 
 
 What is left is as in the two measures before: R16 and R18 fail with the traffic and without it, and R18 fails on `bai_truoc_ride` too. The traffic is not the cause.
 
+
+## Plan 0032: the measure again on `800efc57` (the corrections of PT-91 and PT-93 after CI run 531). No old Godot process (2026-12-08)
+
+`node tools/web/check.js https://feat-0032-streets-alive-vung-tau.fifo.workers.dev OUT --pt85` (all the pages of PT-85).
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `ba_cu_traffic` | 46.2 s | 51.7 s | 304 m | 223 ms / 729 ms | 203, 45.7 s, 2 726 ms, 60 | 6.0 % | **717 ms** / 359 ms (473 ms) | **1 449 MB** (2 894 MB) | FAIL (R16, R18) |
+| `ba_cu_no_traffic` | 49.7 s | 54.2 s | 308 m | 217 ms / 926 ms | 207, 45.5 s, 10 ms, 0 | 0 % | **911 ms** / 427 ms (467 ms) | **1 465 MB** (2 794 MB) | FAIL (R16, R18) |
+| `bai_truoc_ride` | 36.3 s | 44.7 s | 303 m | 185 ms / 609 ms | (no traffic) | | **559 ms** / **589 ms** (435 ms) | 800 MB (2 065 MB) | FAIL (R18) |
+| `hem` | 35.5 s | 41.0 s | — | 174 ms / 287 ms | (no traffic) | | — (no pack) | 657 MB (1 457 MB) | pass |
+
+D11 on the web: the frames each second are 4.5 with the traffic and 4.6 without it: 97 % (PT-85 asks for at least 90 %). The line of the times with the traffic: "117.8 MB · first frame 41.9 s · ride 48.6 s · 3 fps · page 1212 MB · longest frame 557 ms · traffic 3 % · 4 fps without it".
+
+What is left is as in the three measures before: R16 and R18 fail with the traffic and without it, and R18 fails on `bai_truoc_ride` too. The traffic is not the cause.
