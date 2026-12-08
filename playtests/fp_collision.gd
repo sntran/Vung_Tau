@@ -8,7 +8,8 @@ extends RefCounted
 # trees; run 12: the water (report 0031, round 4: run 4 with the water took 180.1 s of game time on a
 # slow computer of CI, run 491, and 131.5 s in run 488). Runs 5 and 6: the carts of 15:00 (nước mía, hột vịt lộn) and of
 # 18:30 (hủ tiếu gõ). Runs 7 and 8: the other walls. Run 9: the stools of the
-# cà phê cóc (06:00). Each run has few pushes, so that it is shorter than
+# cà phê cóc (06:00); before each push the player taps the floor at the start of
+# the push, in front of the stool (STOOL_SIDE). Each run has few pushes, so that it is shorter than
 # 180 s at 2400×1080 on a slow computer (run 1 has the intro too, D-0004-01).
 # phase: --start-time=06:00
 # phase: --start-time=06:00 --fresh-save
@@ -26,6 +27,12 @@ extends RefCounted
 const CARTS := {1: ["banhmi"], 5: ["mia", "hvl"], 6: ["go"]}
 ## The house walls of the main row (not the open shops) in runs 10, 2, 11, and 3.
 const WALL_RUNS := {10: [0, 1], 2: [1, 2], 11: [2, 3], 3: [3, 99]}
+## Run 9: the push into a stool (0.32 m wide) starts at most this far to the side of the stool. In CI
+## run 534 the player slid along stool 1 onto the tiled step of the next house (y 0.09). In my probes this
+## comes when the push starts 0.42 m or more to the right of the stool: the push turns 15° or more from the
+## front of the stool (the wall_min_slide_angle of Godot). From 0.38 m (14°) the player stops at the stool.
+## stick_to() stops at 0.6 m or less from its point.
+const STOOL_SIDE := 0.15
 
 
 func run(d: PlaytestDriver) -> void:
@@ -58,9 +65,17 @@ func run(d: PlaytestDriver) -> void:
 				width = float(lot.width)
 		for i in 2:
 			var stool := stall.global_position + Vector3(-width / 2.0 + 0.8 + i * 0.85, 0, 0.45)
-			await _push(d, "stool %d" % (i + 1), Vector3(stool.x, 0, 0.6), stool + Vector3(0, 0.2, 0))
-			d.expect(float(d.state().player.y) < 0.05, "stool %d: the player does not stand on the stool: y %.2f" % [
-					i + 1, d.state().player.y])
+			var from := Vector3(stool.x, 0, 0.6)
+			# With the joystick to the free lane in front of the stool, then a tap at the start of the push.
+			await d.stick_to(Vector3(stool.x, 0, hem.helper_z - 0.6))
+			await _line_up(d, from)
+			var side := float(d.state().player.x) - stool.x
+			d.expect(absf(side) <= STOOL_SIDE, "stool %d: the push starts in front of the stool: %.2f m to the side" % [
+					i + 1, side])
+			await _push_here(d, "stool %d" % (i + 1), stool + Vector3(0, 0.2, 0))
+			var at: Vector3 = d.state().player
+			d.expect(at.y < 0.05, "stool %d: the player does not stand on the stool: y %.2f at (%.2f, %.2f)" % [
+					i + 1, at.y, at.x - stool.x, at.z - stool.z])
 	if d.phase == 7:
 		# The opposite row and the end wall.
 		var opposite_x: float = hem.start_x + 6.0
@@ -107,9 +122,29 @@ func _water(d: PlaytestDriver) -> void:
 	d.expect(s.player.x < wall_x + hem.beach.sand_width, "the player cannot walk into the sea")
 
 
+## Comes to the point with a tap on the floor there. stick_to() stops at 0.6 m or less from its point,
+## and at a low frame rate the shortest push of the joystick (2 or 3 frames) walks more than 0.15 m.
+## The walk of a tap slows down in its last physics step and stops at 0.12 m or less from the point
+## (Player._check_arrival()), at each frame rate.
+func _line_up(d: PlaytestDriver, point: Vector3) -> void:
+	for attempt in 3:
+		var at: Vector3 = d.state().player
+		if Vector2(point.x - at.x, point.z - at.z).length() <= 0.12:
+			return
+		await d.look_at_point(point + Vector3(0, 0.05, 0), 3.0)
+		if not await d.tap_floor(point):
+			return
+		await d.wait_idle()
+
+
 ## Walks to "from" with the joystick, looks at "target", and pushes with the joystick for 3 s.
 func _push(d: PlaytestDriver, what: String, from: Vector3, target: Vector3) -> void:
 	await d.stick_to(from)
+	await _push_here(d, what, target)
+
+
+## Looks at "target" from where the player is, and pushes with the joystick for 3 s.
+func _push_here(d: PlaytestDriver, what: String, target: Vector3) -> void:
 	await d.look_at_point(target, 3.0)
 	await d.hold_stick(Vector2(0, -1), 3.0)
 	await d.wait_idle()
