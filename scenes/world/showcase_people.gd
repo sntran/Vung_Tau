@@ -44,6 +44,16 @@ const YIELD_M := 3.0
 const COMING_M := 4.0
 const WAIT_MAX_S := 2.5
 const PROGRESS_M := 0.5
+## A walker that comes toward a walker nearer than MEET_LOOK_M (m) along its
+## way, with the two bodies and MEET_GAP_M (m) to the side, or between the
+## walker and its lane: the walker goes around it on the side where it already
+## is (_obstacle()). In PT-93 (CI run 531, and a probe with frames of 1.12 s
+## of game time) the rules of boids did not choose a side: a walker that went
+## back to its lane after a bench went across the line of a walker that came,
+## and two ways of the map 0.5 m apart made one line of the two lanes. The two
+## stood, and one turned back (8 of 2 177 meetings in the probe).
+const MEET_LOOK_M := 5.0
+const MEET_GAP_M := 0.2
 ## A walker turns back this far before the end of its way (m).
 const END_M := 1.0
 ## The rule follow looks this far ahead along the lane (m).
@@ -593,21 +603,31 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	var cross := false
 	var me_ahead := 0.0
 	var in_front := false
-	var obstacle := _obstacle(b, walk, t * walk.sign, k, normal)
+	var obstacle := _obstacle(b, walk, t * walk.sign, k, normal, off * walk.sign)
 	if not obstacle.is_empty():
 		var ahead_of: float = obstacle[2]
 		var radius: float = obstacle[1]
+		var kind: StringName = obstacle[3]
+		var walker := kind == &"walker"
 		me_ahead = ahead_of
 		in_front = true
 		# In the frame of its walk (more than 0: to its right).
 		var mine := ((obstacle[0] as Vector2) - walk.flat[k]).dot(normal) * walk.sign
 		var now := off * walk.sign
 		var away := signf(now - mine) if absf(now - mine) > 0.05 else 1.0
-		# No room for its body on that side, and room on the other side.
+		# No room for its body on that side, and room on the other side. A
+		# walker that comes also goes to its side: the two have the room.
 		var clear := radius + BODY_RADIUS
-		if walk.room - away * mine < clear and walk.room + away * mine >= clear:
+		if not walker and walk.room - away * mine < clear and walk.room + away * mine >= clear:
 			away = -away
-		lane = away * walk.room
+		# Around me or a walker that comes: to the edge of its way. Around a
+		# thing: only its body and MEET_GAP_M past the thing (PT-93: a walker
+		# at the edge of the way of S2 at the bench was in the lane of the
+		# walkers that came, and it waited, or the two stood).
+		if kind == &"thing":
+			lane = clampf(mine + away * (clear + MEET_GAP_M), -walk.room, walk.room)
+		else:
+			lane = away * walk.room
 		# The rule avoid turns it to the side of my middle where it is. On
 		# the other side, its heading turns to the point of its lane at my
 		# side first (boids has no side for avoid: the list for boids).
@@ -615,7 +635,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		# On its left: it waits behind me for a walker that comes (not
 		# when it is at my side already).
 		var used := walk.waited + (_sim.time - walk.wait_from if walk.waiting else 0.0)
-		if lane < 0.0 and ahead_of > clear and used < WAIT_MAX_S \
+		if not walker and lane < 0.0 and ahead_of > clear and used < WAIT_MAX_S \
 				and _coming(b, t * walk.sign, ahead_of, radius):
 			lane = walk.lane
 			wait = true
@@ -657,30 +677,44 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		b.set_option("rules", _rules(walk))
 
 
-## What the walker b (in the direction "dir", on the segment k of its way)
-## goes around: me, when I am in front of it nearer than YIELD_M along its
-## way; else the nearest thing (add_keep_out()) in front of it nearer than
-## YIELD_M that its lane goes into (PT-93: a bench at the side of the way of
-## S2 made a narrow place, and two walkers that met there turned back).
-## [the center, the radius, the distance in front of it along the way], or
-## [] for nothing.
-func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2) -> Array:
+## What the walker b (in the direction "dir", on the segment k of its way,
+## "now" m to the right of the line) goes around: me, when I am in front of
+## it nearer than YIELD_M along its way; else the nearest of:
+## - a thing (add_keep_out()) in front of it nearer than YIELD_M that its lane
+##   goes into (PT-93: a bench at the side of the way of S2 made a narrow
+##   place, and two walkers that met there turned back);
+## - a walker that comes toward it nearer than MEET_LOOK_M, with the two
+##   bodies and MEET_GAP_M to the side of it, or between it and its lane.
+## [the center, the radius, the distance in front of it along the way, the
+## kind: &"me", &"thing", or &"walker"], or [] for nothing.
+func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2, now: float) -> Array:
 	if _player_pos != Vector2.INF:
 		var ahead_of := (_player_pos - b.pos).dot(dir)
 		if ahead_of > 0.0 and ahead_of < YIELD_M:
-			return [_player_pos, player_radius, ahead_of]
+			return [_player_pos, player_radius, ahead_of, &"me"]
 	var best: Array = []
-	for n: BoidsNeighbor in _sim.near(b.pos + dir * YIELD_M / 2.0, YIELD_M / 2.0 + walk.room + 1.0):
-		if n.group != &"thing" or n.body == null:
+	var look := maxf(YIELD_M, MEET_LOOK_M)
+	for n: BoidsNeighbor in _sim.near(b.pos + dir * look / 2.0, look / 2.0 + walk.room + 1.0):
+		if n.body == null or BoidsBoid.same_id(n.id, b.id):
 			continue
 		var ahead_of := (n.pos - b.pos).dot(dir)
-		if ahead_of <= 0.0 or ahead_of >= YIELD_M or (not best.is_empty() and ahead_of >= float(best[2])):
+		if ahead_of <= 0.0 or (not best.is_empty() and ahead_of >= float(best[2])):
 			continue
-		# Its lane (in the frame of its walk) goes by the thing: no change.
+		# In the frame of its walk (more than 0: to its right).
 		var mine := (n.pos - walk.flat[k]).dot(normal) * walk.sign
-		if absf(walk.side - mine) >= n.body.radius + BODY_RADIUS:
-			continue
-		best = [n.pos, n.body.radius, ahead_of]
+		if n.group == &"thing":
+			# Its lane goes by the thing: no change.
+			if ahead_of >= YIELD_M or absf(walk.side - mine) >= n.body.radius + BODY_RADIUS:
+				continue
+			best = [n.pos, n.body.radius, ahead_of, &"thing"]
+		elif n.group == &"walker":
+			var other := n.data as _Walk
+			if other == null or ahead_of >= MEET_LOOK_M or _tangent(other, other.at).dot(dir) * other.sign > -0.5:
+				continue
+			var band := n.body.radius + BODY_RADIUS + MEET_GAP_M
+			if absf(now - mine) >= band and (mine - now) * (walk.side - mine) <= 0.0:
+				continue
+			best = [n.pos, n.body.radius, ahead_of, &"walker"]
 	return best
 
 

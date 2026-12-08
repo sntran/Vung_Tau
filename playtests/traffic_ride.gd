@@ -348,9 +348,11 @@ static func _nearest(w: VungTau, player: Player) -> String:
 	var f := player.ride.forward()
 	var along := Vector2(f.x, f.z).normalized()
 	var rel := Vector2((near.pos as Vector3).x - me.x, (near.pos as Vector3).z - me.z)
-	return "at (%.1f, %.1f), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s)" % [
+	# The contacts of the hit (CI run 532: a bump while the nearest vehicle had
+	# a gap of 0.26 m).
+	return "at (%.1f, %.1f), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s; the hit: %s)" % [
 			me.x, me.z, near.id, best, rel.dot(along), rel.dot(Vector2(-along.y, along.x)), near.vel,
-			Vector2(player.velocity.x, player.velocity.z).length()]
+			Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note]
 
 
 ## Plan 0018, R9: the frames of the ride (no limit is set there yet).

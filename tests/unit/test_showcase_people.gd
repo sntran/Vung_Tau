@@ -202,6 +202,98 @@ func test_a_walker_goes_around_a_thing_on_its_way() -> void:
 	assert_gt(_xz(w).x, 18.0, "the walker went past the bench: x %.1f" % _xz(w).x)
 
 
+func test_walkers_on_a_narrow_way_with_a_bench_pass_each_other_in_long_frames() -> void:
+	# PT-93 (CI run 531: frames of about 1.1 s of game time, at six times the
+	# speed). The way of S2: a room of 1 m to each side, a bench of radius
+	# 0.6 m 1.14 m to the side of the line, and walkers to the two ends, as in
+	# data/showcase/people.json (sides of 0.6 to 1.1 m, 0.9 to 1.3 m/s). Over
+	# 600 s each meeting of two walkers passes. (A walker that does not go on
+	# for HOLD_S turns back: three walkers at the bench at one time, or at
+	# the end of this short way. PT-93 counts only the meetings.)
+	for frame: float in [1.12, 0.5]:
+		for seed_value in 4:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 1
+			var people := _people()
+			var line := PackedVector3Array([Vector3(0, 0, 0), Vector3(14, 0, 3), Vector3(28, 0, 0)])
+			people.add_keep_out(Vector2(14.0, 3.0 - 1.14 * (1.0 if seed_value % 2 == 0 else -1.0)), 0.6)
+			var list: Array[Dictionary] = []
+			for i in 4:
+				list.append(people.add_walker(WorldModel.make("walker_1"), line, 1.0, minf(rng.randf_range(0.6, 1.1), 1.0),
+						rng.randf_range(0.9, 1.3), 1.0 if i % 2 == 0 else -1.0, rng.randf() * 28.0))
+			var result := _meetings(people, list, frame, 600.0)
+			people.close()
+			assert_gt(result[0], 5, "frames of %.2f s, seed %d: the walkers meet: %d times" % [frame, seed_value, result[0]])
+			assert_eq(result[1], [], "frames of %.2f s, seed %d: each meeting of %d passes" % [frame, seed_value, result[0]])
+			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
+
+
+func test_walkers_on_two_ways_side_by_side_pass_each_other_in_long_frames() -> void:
+	# PT-93 probe: two footways of the map 0.5 m apart, side by side, with a
+	# room of 0.7 m. Each walker keeps to the right of its own way, and the
+	# lanes of the two ways are one line. Over 600 s each meeting passes.
+	for frame: float in [1.12, 0.5]:
+		for seed_value in 4:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 11
+			var people := _people()
+			var list: Array[Dictionary] = []
+			for i in 4:
+				var z := 0.5 if i >= 2 else 0.0
+				var line := PackedVector3Array([Vector3(0, 0, z), Vector3(30, 0, z)])
+				list.append(people.add_walker(WorldModel.make("walker_1"), line, 0.7, minf(rng.randf_range(0.4, 0.7), 0.7),
+						rng.randf_range(0.9, 1.3), 1.0 if i % 2 == 0 else -1.0, rng.randf() * 30.0))
+			var result := _meetings(people, list, frame, 600.0)
+			people.close()
+			assert_gt(result[0], 5, "frames of %.2f s, seed %d: the walkers meet: %d times" % [frame, seed_value, result[0]])
+			assert_eq(result[1], [], "frames of %.2f s, seed %d: each meeting of %d passes" % [frame, seed_value, result[0]])
+			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
+
+
+## The walkers step for "seconds" s in frames of "frame" s. The meetings as
+## PT-93 counts them: two walkers nearer than 2 m from the front, until they
+## are 3 m apart (a turn at the end of a way does not count). The result:
+## [the meetings, the meetings that did not pass ("a:b at t s"), the turns
+## of a walker that did not go on].
+func _meetings(people: ShowcasePeople, list: Array[Dictionary], frame: float, seconds: float) -> Array:
+	var open := {}
+	var met := 0
+	var not_passed: Array = []
+	var t := 0.0
+	while t < seconds:
+		people.step_walkers(Vector3.INF, frame)
+		t += frame
+		for i in list.size():
+			for j in range(i + 1, list.size()):
+				var pa := _xz(list[i])
+				var pb := _xz(list[j])
+				var key := "%d:%d" % [i, j]
+				if open.has(key):
+					if pa.distance_to(pb) > 3.0:
+						var m: Dictionary = open[key]
+						open.erase(key)
+						if list[i].walk.ends != m.ends_a or list[j].walk.ends != m.ends_b:
+							continue
+						met += 1
+						if (pb - pa).dot(m.front) >= 0.0:
+							not_passed.append("%s at %.0f s" % [key, t])
+					continue
+				if pa.distance_to(pb) >= 2.0:
+					continue
+				var fa := _front(list[i])
+				if fa.dot(_front(list[j])) < -0.5 and (pb - pa).dot(fa) > 0.0:
+					open[key] = {"front": fa, "ends_a": list[i].walk.ends, "ends_b": list[j].walk.ends}
+	var holds := 0
+	for w in list:
+		holds += int(w.walk.holds)
+	return [met, not_passed, holds]
+
+
+func _front(w: Dictionary) -> Vector2:
+	var z := (w.model as Node3D).global_transform.basis.z
+	return Vector2(z.x, z.z).normalized()
+
+
 ## Plan 0031, D18: when the pack of the people comes after the start (the web),
 ## the showcase loads their scenes one in each frame. The list has each level
 ## of each model of the people, one time.
