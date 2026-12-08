@@ -82,6 +82,7 @@ func run(d: PlaytestDriver) -> void:
 func _new_stats() -> Dictionary:
 	return {"frames": 0, "time": 0.0, "walking": false, "anchor": Vector3.INF, "anchor_time": 0.0,
 			"longest_hold": 0.0, "hold_at": Vector3.ZERO, "hold_walker": Vector2.ZERO, "in_me": 0, "least_gap": INF,
+			"gap_note": "",
 			"in_solid": 0, "solid_names": {}, "solid_at": Vector3.ZERO, "still": {}, "longest_still": 0.0,
 			"last": {}, "meetings": {}, "met": 0, "passed": 0, "not_passed": [],
 			"ends": 0, "holds": 0, "turns_at_start": {}}
@@ -180,7 +181,9 @@ func _check_frame(d: PlaytestDriver, w: VungTau, people: ShowcasePeople, player:
 		if gap < nearest:
 			nearest = gap
 			nearest_at = p2
-		stats.least_gap = minf(stats.least_gap, gap)
+		if gap < stats.least_gap:
+			stats.least_gap = gap
+			stats.gap_note = _gap_note(id, entry, p2, me2, player)
 		if gap < Player.RADIUS + ShowcasePeople.BODY_RADIUS - QUERY_MARGIN:
 			stats.in_me += 1
 		query.transform = Transform3D(Basis(), p + Vector3(0, LIFT_M + capsule.height / 2.0, 0))
@@ -261,6 +264,18 @@ func _check_meetings(people: ShowcasePeople, places: Dictionary, stats: Dictiona
 						"ends_b": people.walkers[b].walk.ends}
 
 
+## The walker nearest to me (CI run 533, run 2: a walker came 0.48 m to me):
+## where it was, where I was in its frame, and its walk.
+func _gap_note(id: int, entry: Dictionary, p2: Vector2, me2: Vector2, player: Player) -> String:
+	var f := _front(entry.model)
+	var rel := me2 - p2
+	var walk: Variant = entry.walk
+	var dy := player.global_position.y - (entry.model as Node3D).global_position.y
+	return "walker %d at (%.1f, %.1f); I am %.2f m in front of it, %.2f m to its right, and %.2f m higher, at %.1f m/s; its lane %.2f m, %.2f m in its band of %.2f m, waiting %s" % [
+			id, p2.x, p2.y, rel.dot(f), rel.dot(Vector2(-f.y, f.x)), dy, Vector2(player.velocity.x, player.velocity.z).length(),
+			walk.lane, walk.now, walk.room, walk.waiting]
+
+
 static func _front(model: Node3D) -> Vector2:
 	var z := model.global_transform.basis.z
 	return Vector2(z.x, z.z).normalized()
@@ -281,8 +296,8 @@ func _report(d: PlaytestDriver, stats: Dictionary) -> void:
 			d.phase, HOLD_S, stats.longest_hold, stats.hold_at.x, stats.hold_at.z, stats.hold_walker.x, stats.hold_walker.y])
 	d.expect(stats.not_passed.is_empty(), "run %d: two walkers that meet pass each other: %d of %d meetings%s" % [
 			d.phase, stats.passed, stats.met, "" if stats.not_passed.is_empty() else " (not: %s)" % ", ".join(PackedStringArray(stats.not_passed.slice(0, 5)))])
-	d.expect(stats.in_me == 0, "run %d: no walker comes into my body: %d times, the nearest %.2f m (the two bodies %.2f m)" % [
-			d.phase, stats.in_me, stats.least_gap, Player.RADIUS + ShowcasePeople.BODY_RADIUS])
+	d.expect(stats.in_me == 0, "run %d: no walker comes into my body: %d times, the nearest %.2f m (the two bodies %.2f m; %s)" % [
+			d.phase, stats.in_me, stats.least_gap, Player.RADIUS + ShowcasePeople.BODY_RADIUS, stats.gap_note])
 	var names: Array = stats.solid_names.keys()
 	d.expect(stats.in_solid == 0, "run %d: no walker goes through a wall, a bench, a tree, or a solid thing: %d times%s" % [
 			d.phase, stats.in_solid, "" if names.is_empty() else ", the first at (%.1f, %.1f): %s" % [
