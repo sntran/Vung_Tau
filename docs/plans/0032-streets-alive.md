@@ -93,3 +93,7 @@ The boids move on their own clocks, so two runs are not the same. Each check cou
 - **Q2.** With way A, the apps of Android and iOS cannot start a second program in the same way. May they have no traffic until a later plan? (I answer. The audit recommends yes: my test place is the web build.)
 - **Q3.** Are the houses of the data (`look=data`) the houses of the old center from now on, in place of the boxes of the town? (I answer.) The traffic of this plan is on those streets.
 - **Q4.** Did almost each rider wear a helmet in Vũng Tàu in 2019, and the children too? (I answer.)
+- **Q5.** (2026-12-08, report 0032, D-0032-04) Ba Cu is 26 m of asphalt with 2 lanes in the data (a tag of OpenStreetMap). How wide is the asphalt of Ba Cu, from curb to curb? (I answer.) The houses of the data and the traffic follow that number.
+- **Q6.** (2026-12-08, report 0032, D-0032-06) The library itself (way A) failed the test of D2 on two limits by a small part, and one limit was out of its reach (my error). Does the port stay, or does the builder try way A again with a tick of 90 ms and a smaller `town.com`? (I answer. The audit recommends that the port stays for now.)
+- **Q7.** (2026-12-08, report 0032, D-0032-07) In the middle of a junction, 66 horns sounded in 60 s. Is there a limit for the horns near me (for example at most one in 3 s)? (I answer.)
+
