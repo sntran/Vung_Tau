@@ -19,6 +19,11 @@ extends RefCounted
 # Run 5 takes the start of the web build (--web-start, plan 0031, R20): no
 # test street, and at most 16 chunks of the town before the first frame. It
 # checks the start only.
+# The check of the first frame is in runs 2 to 5, the second and later starts of
+# the world in the part of CI (report 0009, section 11.5, way a: my decision of
+# 2026-12-10). Run 1 is the first start in the part, with no cache of the
+# graphics driver: lavapipe compiles each pipeline with LLVM (45 s to 52 s). It
+# gives the time of its first frame and does not check it.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
@@ -34,6 +39,8 @@ const MAX_BUILD_MS := 20000
 ## Plan 0031, R17: the first frame at most 1.5 times the time after the cuts
 ## of D17 (16.4 s and 18.7 s in the workspace on 2026-11-27; 14 s in CI before the cuts).
 const MAX_FIRST_FRAME_MS := 26400
+## The first run with the check of the first frame (way a, above).
+const FIRST_FRAME_CHECK_RUN := 2
 ## Plan 0031, D17: on the web, before the first frame the town makes only the
 ## chunks near the start (at most this count); on a computer all of them.
 const MAX_FIRST_FRAME_TOWN_CHUNKS := 16
@@ -48,8 +55,12 @@ func run(d: PlaytestDriver) -> void:
 			main.world_build_ms / 1000.0, main.first_frame_ms / 1000.0])
 	d.expect(main.world_build_ms >= 0 and main.world_build_ms <= MAX_BUILD_MS,
 			"the build of the world takes at most %d s: %.1f s" % [MAX_BUILD_MS / 1000, main.world_build_ms / 1000.0])
-	d.expect(main.first_frame_ms >= 0 and main.first_frame_ms <= MAX_FIRST_FRAME_MS,
-			"the first frame comes at most %d s after the start: %.1f s" % [MAX_FIRST_FRAME_MS / 1000, main.first_frame_ms / 1000.0])
+	if d.phase >= FIRST_FRAME_CHECK_RUN:
+		d.expect(main.first_frame_ms >= 0 and main.first_frame_ms <= MAX_FIRST_FRAME_MS,
+				"the first frame comes at most %d s after the start: %.1f s" % [MAX_FIRST_FRAME_MS / 1000, main.first_frame_ms / 1000.0])
+	else:
+		d.step("run 1 is the first start of the world in its part of CI: its first frame (%.1f s) is not checked (runs %d to 5 check it)" % [
+				main.first_frame_ms / 1000.0, FIRST_FRAME_CHECK_RUN])
 	if GameState.has_arg("web-start"):
 		# Plan 0031, R20 (run 5): the start of the web build on a computer
 		# (--web-start): no test street, and only the town near the start
