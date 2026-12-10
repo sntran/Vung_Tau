@@ -86,6 +86,14 @@ The traffic adds 15 MB of heap. The houses of the data add 645 MB of heap and 21
 3. The street at the busy hour (D-0032-04): the vehicles where I can see them, and the width of Ba Cu.
 4. My ride on my phone: https://feat-0032-streets-alive-vung-tau.fifo.workers.dev/?start=ba_cu&ride&look=data&time=17:00
 
+### 5.1 The limits for the corrections (2026-12-10)
+
+- **D-0032-02, the memory.** At Ba Cu at 17:00 on Low with no traffic, the game with `look=data` against the game with the houses of today: the heap of Godot at the first frame at most 100 MB more (now 643 MB more); 20 s after the ground is ready at most 250 MB more (now 645 MB more); at most 5 000 nodes more (now 21 500 more). The first frame with `look=data` comes at most 10 % later than with the houses of today. On the web, the ride on Ba Cu passes R16 of plan 0031 (1 000 MB). A play test measures the heap and the nodes.
+- **D-0032-05, the houses in the road.** No lot goes more than 0.3 m into the asphalt of a road (now 57 lots). A test of `tools/city` checks it on the data.
+- **D-0032-04, the busy hour.** In the view "along" of PT-90 (Ba Cu at 17:00 on Low, from the sidewalk), at least 8 vehicles are in the view on average over 60 s, with the cap of 60 as it is. No vehicle comes or goes where I can see it.
+- **D-0032-07, the horns** (if I say yes to Q7): at most one horn in 3 s within 40 m of me.
+- **D-0032-03, the walkers.** PT-93 passes 20 times in a row at 3 frames each second (`PLAYTEST_MAX_FPS=3`) in the workspace, each run of it, before CI counts.
+
 ## 6. What is open
 
 - My answers: PT-37; Q1, Q3, and Q4 of the plan; the new Q5 (the width of Ba Cu), Q6 (the library or the port), and Q7 (the horns).
