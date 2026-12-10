@@ -131,6 +131,12 @@ const SPAWN_EACH_FRAME := 2
 const HORN_RANGE := 12.0
 const HORN_WAIT := 0.6
 const HORN_SLOW := 2.0
+## Plan 0032, Q7 (my answer of 2026-12-10; report 0032, D-0032-07: 66 horns in
+## 60 s in the middle of a junction): at most one horn in HORN_GAP s within
+## HORN_NEAR m of me. A vehicle that would sound its horn sooner does not; it
+## sounds it later if I am still in its way.
+const HORN_GAP := 3.0
+const HORN_NEAR := 40.0
 ## D9: a vehicle looks this far ahead along its lane for me, and for a vehicle
 ## that waits in its line (m).
 const LOOK := 20.0
@@ -151,7 +157,7 @@ const PASS_BESIDE := 1.0
 ## of the two bodies and PASS_GAP (m), and it changes when I move more than
 ## PASS_LINE_STEP across its lane. It goes back to its own line when its back
 ## is PASS_PAST m past the front of my body; when its own line goes across my
-## line, also my speed for CUT_S s more (_keeps_pass_line()).
+## line, also my speed for CUT_S s more (_line_past_me()).
 const PASS_LINE_GAP := 0.4
 const PASS_LINE_STEP := 0.3
 const PASS_PAST := 1.0
@@ -225,6 +231,9 @@ class _Vehicle:
 	var limit := INF
 	## It slid on the curb or on a house in its last step.
 	var slid := false
+	## Its place across its lane after its last step (m from the middle of
+	## the lane; INF: none yet): the side of my band where it is (_out_of_my_band()).
+	var place := INF
 	## PT-94: its entry in the list of TrafficView.show_vehicles(), made one
 	## time and changed at each frame.
 	var shown := {}
@@ -248,6 +257,10 @@ var cost_usec := {}
 ## D11, PT-94: the time of the last update() on the main thread (µs): the wait
 ## for the step of the simulation, the vehicles, the bodies, and the view.
 var update_usec := 0
+## The game time of the traffic: the sum of the frames of update() (s).
+var clock := 0.0
+## Q7: the time of the last horn within HORN_NEAR of me (clock).
+var _last_horn := -INF
 ## The quality preset (low, medium, high, ultra).
 var preset := "low"
 ## The triangles of the last frame that the renderer drew (all the frame). A
@@ -294,6 +307,11 @@ var _player_vel := Vector3.ZERO
 var _riding := false
 ## My place for the steps in the thread (Vector2.INF: none), from the last frame.
 var _step_player := Vector2.INF
+## My velocity, my radius, and my reach along a line for the steps in the
+## thread, from the last frame (_out_of_my_band()).
+var _step_vel := Vector2.ZERO
+var _step_radius := PLAYER_RADIUS
+var _step_reach := PLAYER_RADIUS
 var _bodies: Array[AnimatableBody3D] = []
 var _body_count := 0
 var _list: Array = []
@@ -386,6 +404,7 @@ func update(eye: Vector3, forward: Vector3, delta: float) -> void:
 
 func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	var c := Time.get_ticks_usec()
+	clock += delta
 	sim.finish()
 	c = _cost("finish", c)
 	if float(LEVELS.get(level, 1.0)) <= 0.0 or (view != null and not _view_ready()):
@@ -424,6 +443,9 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	c = _cost("show", c)
 	# The steps see me where I am now.
 	_step_player = Vector2(_player.x, _player.z) if _player != Vector3.INF else Vector2.INF
+	_step_vel = Vector2(_player_vel.x, _player_vel.z)
+	_step_radius = RIDING_RADIUS if _riding else PLAYER_RADIUS
+	_step_reach = RIDING_REACH if _riding else PLAYER_RADIUS
 	sim.begin_advance(delta)
 	_cost("begin", c)
 
@@ -553,6 +575,8 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		pos = on
 		curbed += 1
 		s = routes.along_near(v.edge, pos, s, STEP_REACH)
+	if near_player and v.place != INF:
+		pos = _out_of_my_band(v, b, pos, s)
 	v.vel = b.vel
 	if s >= routes.length(v.edge) - 1.0 or _on_next(v, pos, s):
 		if v.next < 0:
@@ -572,8 +596,39 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 			b.set_option("rules", _rules(v))
 			b.set_option("max_speed", v.limit)
 	v.y_now = routes.height_at(v.edge, v.s)
+	v.place = routes.side_at(v.edge, pos, v.s)
 	if v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
+
+
+## D9, PT-91: a vehicle beside me, or in front of me with its back less than
+## PASS_PAST and my speed for CUT_S s past my front, does not come into my band
+## (the two bodies and PASS_GAP across its lane) from its side. When its step
+## takes it into the band, it goes back to the edge of the band, with no
+## velocity into the band, as on the curb. The rules of boids can take a
+## vehicle across my line in front of me (dodge, a line on my other side): in
+## my test of 40 rides on Ba Cu at 17:00, a vehicle went 28° to the left
+## across my line 2.7 m in front of my scooter, and I rode into it. A vehicle
+## that is in the band (I came to it) is not moved. The result: its place.
+func _out_of_my_band(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vector2:
+	var length := routes.length(v.edge)
+	var s_me := routes.along_near(v.edge, _step_player, s, NEAR_PLAYER + STEP_REACH)
+	if s_me <= 0.01 or s_me >= length - 0.01:
+		return pos
+	var past := (s - VEHICLE_REACH) - (s_me + _step_reach)
+	if s + VEHICLE_REACH < s_me - _step_reach or past >= PASS_PAST + _step_vel.length() * CUT_S:
+		return pos
+	var side := routes.side_at(v.edge, _step_player, s_me)
+	var band := VEHICLE_RADIUS + _step_radius + PASS_GAP
+	var was := v.place - side
+	var now := routes.side_at(v.edge, pos, s) - side
+	if absf(was) < band or (signf(now) == signf(was) and absf(now) >= band):
+		return pos
+	var d := routes.tangent_at(v.edge, s)
+	var out := Vector2(-d.y, d.x) * signf(was)
+	b.pos = pos + out * (band - now * signf(was))
+	b.vel += out * maxf(0.0, -b.vel.dot(out))
+	return b.pos
 
 
 ## True when the vehicle is on its next lane before the end of its lane: it
@@ -663,8 +718,10 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 		var s_at := routes.along_near(v.edge, at, s, far + STEP_REACH)
 		var ahead := s_at - s
 		if ahead <= -(VEHICLE_REACH + reach):
-			if other[2] == PLAYER_ID and _keeps_pass_line(v, routes.side_at(v.edge, at, s_at), radius, -ahead - VEHICLE_REACH - reach):
-				pass_line = v.pass_line
+			if other[2] == PLAYER_ID:
+				var keep := _line_past_me(v, routes.side_at(v.edge, at, s_at), radius, -ahead - VEHICLE_REACH - reach, routes.side_at(v.edge, pos, s))
+				if keep != INF:
+					pass_line = keep
 			continue
 		var side := routes.side_at(v.edge, at, s_at)
 		var in_line := absf(side - line) <= VEHICLE_RADIUS + radius + PASS_GAP
@@ -672,7 +729,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 			var way := _my_way(v, pos, s, s_at, ahead - VEHICLE_REACH - reach, side, radius, delta)
 			if not way[1]:
 				passing = minf(passing, way[0])
-				pass_line = _pass_line(v, side, radius, half)
+				pass_line = _pass_line(v, side, radius, half, routes.side_at(v.edge, pos, s))
 			elif ahead - reach - VEHICLE_REACH > 0.0:
 				# I go into its way: it stops behind me. When its box is at my
 				# body along the lane, it goes on, out of my way.
@@ -692,8 +749,11 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 	_set_pass_line(v, pass_line if stop == INF else INF)
 	if me_ahead < HORN_RANGE:
 		v.wait += delta
-		if v.wait >= HORN_WAIT and not v.honked:
+		var near := pos.distance_to(player) <= HORN_NEAR
+		if v.wait >= HORN_WAIT and not v.honked and (not near or clock - _last_horn >= HORN_GAP):
 			v.honked = true
+			if near:
+				_last_horn = clock
 			honked.emit(Vector3(pos.x, v.y_now, pos.y))
 	else:
 		v.wait = 0.0
@@ -736,16 +796,25 @@ func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side:
 ## that line while it is still up to LOOK m from me, so that it is parallel
 ## to my body when it is at my side. A turn near me (dodge) took the corner
 ## of its box into my scooter (CI: -0.29 m against the stream).
-func _pass_line(v: _Vehicle, side: float, radius: float, half: float) -> float:
+## "My side where it already is" is the side of its body ("place", m from
+## the middle of its lane) when its body is out of the band; in the band, the
+## side of its line. PT-91 (my run of 2026-12-10): a vehicle that turned into
+## Ba Cu from Lê Lợi came into the lane on my right, and its own line was on
+## my left. Its line to go around me went to my left, and it went across my
+## line 2 m in front of my scooter while I started from rest: a bump. Also
+## when I am not in its line, a vehicle whose body is on my other side from
+## its own line goes around me on the side of its body (it came straight
+## through the junction on my left, and its own line was on my right).
+func _pass_line(v: _Vehicle, side: float, radius: float, half: float, place: float) -> float:
 	var band := VEHICLE_RADIUS + radius + PASS_GAP
 	var line := v.spread * half
 	var now := line if v.pass_line == INF else v.pass_line
-	if absf(side - line) > band and absf(side - now) > band:
+	if absf(side - line) > band and absf(side - now) > band and not _goes_across(side, band, line, place):
 		return INF
 	var need := 2.0 * VEHICLE_RADIUS + PASS_GAP
 	var low_room := side - radius + half
 	var high_room := half - side - radius
-	var low := now < side
+	var low := (place if absf(place - side) > band else now) < side
 	if (low and low_room < need) or (not low and high_room < need):
 		low = not low
 	if (low and low_room < need) or (not low and high_room < need):
@@ -754,21 +823,38 @@ func _pass_line(v: _Vehicle, side: float, radius: float, half: float) -> float:
 	return clampf(to, -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
 
 
-## PT-91: true when a vehicle that went around me keeps its line to go around
-## me ("past": m from the front of my body to its back). It goes back to its
-## own line PASS_PAST m past my body; when its own line goes across my line
-## (in the band of the two bodies and PASS_GAP, or on my other side), my speed
+## PT-91: the line that a vehicle past me keeps ("past": m from the front of
+## my body to its back), or INF when it goes to its own line. A vehicle that
+## went around me keeps its line to go around me. It goes back to its own
+## line PASS_PAST m past my body; when its own line goes across my line (in
+## the band of the two bodies and PASS_GAP, or on my other side), my speed
 ## for CUT_S s more. In CI run 531 a vehicle went back to its own line at once
 ## when its back was past the front of my scooter: it went across my line at
-## an angle, slower than me along the lane, and I rode into it.
-func _keeps_pass_line(v: _Vehicle, side: float, radius: float, past: float) -> bool:
-	if v.pass_line == INF:
-		return false
-	var line := v.spread * routes.half_of(v.edge)
+## an angle, slower than me along the lane, and I rode into it. A vehicle with
+## no line to go around me, whose body is out of the band and whose own line
+## goes across my line, keeps a line at the side of its body (PASS_LINE_GAP
+## past the band) for the same time (PT-91, my run of 2026-12-10: a vehicle
+## that came from a junction on my left went to its line on my right 2 m in
+## front of my scooter).
+func _line_past_me(v: _Vehicle, side: float, radius: float, past: float, place: float) -> float:
+	var half := routes.half_of(v.edge)
+	var line := v.spread * half
 	var band := VEHICLE_RADIUS + radius + PASS_GAP
-	var across := absf(side - line) <= band or signf(line - side) != signf(v.pass_line - side)
+	var keep := v.pass_line
+	if keep == INF:
+		if not _goes_across(side, band, line, place):
+			return INF
+		keep = clampf(side + signf(place - side) * (band + PASS_LINE_GAP), -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
+	var across := absf(side - line) <= band or signf(line - side) != signf(keep - side)
 	var clear := PASS_PAST + (Vector2(_player_vel.x, _player_vel.z).length() * CUT_S if across else 0.0)
-	return past < clear
+	return keep if past < clear else INF
+
+
+## True when the body of a vehicle ("place") is out of my band and its way to
+## its own line ("line") goes across my line ("side"): its line is in my band
+## or on my other side.
+static func _goes_across(side: float, band: float, line: float, place: float) -> bool:
+	return absf(place - side) > band and (absf(line - side) <= band or signf(line - side) != signf(place - side))
 
 
 ## Gives the vehicle its line to go around me (or its own line again) when it

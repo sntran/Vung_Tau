@@ -210,11 +210,13 @@ func test_the_vehicles_go_around_me_and_one_sounds_its_horn() -> void:
 	t.close()
 
 
-func test_each_vehicle_that_goes_around_me_in_its_lane_sounds_its_horn() -> void:
+func test_the_vehicles_that_go_around_me_in_their_lane_sound_their_horns() -> void:
 	# D9, PT-91: a two-way street 26 m wide (as Ba Cu). I stand in the middle
-	# of the lane of +x, and the vehicles have room to go around me. Each
-	# vehicle of my lane that goes around me sounds its horn one time, also
-	# when I am not in its line. The vehicles of the other lane do not.
+	# of the lane of +x, and the vehicles have room to go around me. The
+	# vehicles of my lane that go around me sound their horns, also when I am
+	# not in their line, each at most one time; the vehicles of the other lane
+	# do not. Q7 (2026-12-10): at most one horn in 3 s, thus not each vehicle
+	# (test_the_horns_near_me_come_at_least_3_s_apart()).
 	var t := _traffic(600.0, "town", _road(true, 6.5), _busy_table())
 	var me := Vector3(0.0, 0.0, 6.5)
 	t.set_player(me, Vector3.ZERO, false)
@@ -229,9 +231,32 @@ func test_each_vehicle_that_goes_around_me_in_its_lane_sounds_its_horn() -> void
 	assert_gt(passed.size(), 3, "the vehicles of my lane go around me")
 	var other_lane := horns.filter(func(at: Vector3) -> bool: return at.z < 0.0)
 	assert_eq(other_lane.size(), 0, "no vehicle of the other lane sounds its horn")
-	assert_gte(horns.size(), passed.size() - 1, "each vehicle of my lane that goes around me sounds its horn: %d horns, %d vehicles" % [
+	assert_gte(horns.size(), 4, "the vehicles of my lane that go around me sound their horns, at least one in 10 s: %d horns in 40 s, %d vehicles" % [
 			horns.size(), passed.size()])
 	assert_lte(horns.size(), passed.size() + 2, "one horn for each vehicle")
+	t.close()
+
+
+func test_the_horns_near_me_come_at_least_3_s_apart() -> void:
+	# Plan 0032, Q7 (my answer of 2026-12-10; report 0032, D-0032-07): at most
+	# one horn in 3 s within 40 m of me. In the middle of a junction 66 horns
+	# sounded in 60 s: each vehicle that had me in its way sounded its horn. I
+	# stand in the middle of the lane of +x on a street as wide as Ba Cu, and
+	# each vehicle of my lane that goes around me has me in its way.
+	var t := _traffic(600.0, "town", _road(true, 6.5), _busy_table())
+	var me := Vector3(0.0, 0.0, 6.5)
+	t.set_player(me, Vector3.ZERO, false)
+	var times: Array[float] = []
+	t.honked.connect(func(at: Vector3) -> void:
+		if Vector2(at.x, at.z).distance_to(Vector2(me.x, me.z)) <= Traffic.HORN_NEAR:
+			times.append(t.clock))
+	_run(t, me, 60.0)
+	var least := INF
+	for i in range(1, times.size()):
+		least = minf(least, times[i] - times[i - 1])
+	gut.p("%d horns within 40 m in 60 s; the least time between two: %.2f s" % [times.size(), least])
+	assert_gte(times.size(), 3, "the vehicles sound their horns: %d in 60 s" % times.size())
+	assert_gte(least, Traffic.HORN_GAP, "at most one horn in 3 s within 40 m of me: the least time between two %.2f s" % least)
 	t.close()
 
 
@@ -755,6 +780,134 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 	gut.p("%d vehicles came back to my line after they went around me; the least gap ahead of my scooter %.2f m (%s)" % [came, least[0], least[1]])
 	assert_gt(came, 3, "the vehicles that went around me come back to my line")
 	assert_gte(float(least[0]), speed * cut_s, "a vehicle comes back to my line at least %.1f m ahead of my scooter: %.2f m (%s)" % [speed * cut_s, least[0], least[1]])
+	t.close()
+
+
+func test_i_start_from_rest_in_the_stream_and_no_body_touches_my_scooter() -> void:
+	# PT-91 (my local run of 2026-12-10): 16 m after I started from rest on
+	# the line of my lane, at 23.7 km/h, I rode into the back of a vehicle that
+	# came into my line from my right. As in the game, the physics steps (60
+	# each second) move me in a frame against the bodies of the last update()
+	# (the shown places), and I speed up as the scooter (ScooterMotion). I
+	# stand FOR_S s, speed up to 25 km/h, ride, brake, and stand again.
+	var t := _traffic(600.0, "town", _road(true, 6.5), _busy_table())
+	var top := 25.0 / 3.6
+	var frame := 0.21
+	var h := 1.0 / 60.0
+	var least := [INF, ""]
+	var touches := 0
+	var starts := 0
+	var passed := {}
+	for ride in 4:
+		var me := Vector2(-150.0, 6.5)
+		var speed := 0.0
+		var stand := 5.0
+		var from := me.x
+		while me.x < 150.0:
+			var bodies := t.vehicles()
+			for k in int(round(frame / h)):
+				if stand > 0.0:
+					stand -= h
+					if stand <= 0.0:
+						starts += 1
+						from = me.x
+				elif me.x - from < 60.0:
+					speed = minf(speed + ScooterMotion.ACCELERATION * h, top)
+				else:
+					speed = maxf(speed - ScooterMotion.BRAKE * h, 0.0)
+					if speed == 0.0:
+						stand = 5.0
+				me.x += speed * h
+				for v: Dictionary in bodies:
+					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+					if at.distance_to(me) < 6.0:
+						var before := float(least[0])
+						var one := [INF, ""]
+						_least_scooter_gap(one, me, Vector2(1.0, 0.0), v)
+						if float(one[0]) < 0.0:
+							touches += 1
+						if float(one[0]) < before:
+							least = [one[0], "%s, my speed %.1f m/s, %.1f m after the start" % [one[1], speed, me.x - from]]
+			t.set_player(Vector3(me.x, 0.0, me.y), Vector3(speed, 0.0, 0.0), true)
+			t.update(Vector3(me.x, 1.6, me.y), Vector3(1.0, 0.0, 0.0), frame)
+			for v: Dictionary in t.vehicles():
+				if (v.pos as Vector3).x > me.x + 3.0 and absf((v.pos as Vector3).z - me.y) < 3.0 and (v.vel as Vector2).x > 0.0:
+					passed[v.id] = true
+	gut.p("from rest in the stream: %d starts, %d vehicles passed me; the least gap %.2f m (%s), %d steps with a touch" % [
+			starts, passed.size(), least[0], least[1], touches])
+	assert_gt(starts, 8, "I start from rest more than 8 times")
+	assert_gt(passed.size(), 10, "the vehicles pass me")
+	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d steps with a touch" % [least[0], least[1], touches])
+	t.close()
+
+
+func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter() -> void:
+	# PT-91 (my local run of 2026-12-10: a bump 16 m after I started from
+	# rest) on the two lanes of Ba Cu that start at the junction of Lê Lợi, at
+	# 17:00: I stand 10 m after the junction for 5 s, speed up as the scooter
+	# to 25 km/h, and ride to 100 m (or 10 m before the end of the lane), 40
+	# times, in frames of 0.27 s. The physics steps move me in a frame against
+	# the bodies of the last update(). A vehicle that is at my place when I
+	# come there (I jump back to the start) cannot go around me: the first
+	# settle_s s of the stand are not in the measure (PT-91 waits 5 s after
+	# start_at()).
+	var settle_s := 2.0
+	var lanes: Array[int] = []
+	for e in routes.edges.size():
+		if routes.name_of(e) != "Ba Cu" or not routes.starts_at_junction(e):
+			continue
+		for o in routes.edges.size():
+			if routes.name_of(o) == "Lê Lợi" and routes.point_at(o, routes.length(o)).distance_to(routes.point_at(e, 0.0)) < 25.0:
+				if not lanes.has(e):
+					lanes.append(e)
+	assert_eq(lanes.size(), 2, "the two lanes of Ba Cu after Lê Lợi")
+	var t := _traffic(17.0 * 60.0)
+	var top := 25.0 / 3.6
+	var frame := 0.27
+	var h := 1.0 / 60.0
+	var least := [INF, ""]
+	var touches := 0
+	var passed := {}
+	for ride in 40:
+		var lane: int = lanes[ride % lanes.size()]
+		var s := 10.0
+		var speed := 0.0
+		var stand := 5.0
+		var end := minf(100.0, routes.length(lane) - 10.0)
+		while s < end:
+			var bodies := t.vehicles()
+			var me := routes.point_at(lane, s)
+			var forward := routes.tangent_at(lane, s)
+			for k in int(round(frame / h)):
+				if stand > 0.0:
+					stand -= h
+				else:
+					speed = minf(speed + ScooterMotion.ACCELERATION * h, top)
+				s += speed * h
+				me = routes.point_at(lane, s)
+				forward = routes.tangent_at(lane, s)
+				if stand > 5.0 - settle_s:
+					continue
+				for v: Dictionary in bodies:
+					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+					if at.distance_to(me) < 6.0:
+						var one := [INF, ""]
+						_least_scooter_gap(one, me, forward, v)
+						if float(one[0]) < 0.0:
+							touches += 1
+						if float(one[0]) < float(least[0]):
+							least = [one[0], "%s, my speed %.1f m/s, %.1f m along lane %d, ride %d" % [one[1], speed, s, lane, ride]]
+			var y := routes.height_at(lane, s)
+			t.set_player(Vector3(me.x, y, me.y), Vector3(forward.x, 0.0, forward.y) * speed, true)
+			t.update(Vector3(me.x, y + 1.6, me.y), Vector3(forward.x, 0.0, forward.y), frame)
+			for v: Dictionary in t.vehicles():
+				var rel := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z) - me
+				if rel.dot(forward) > 3.0 and rel.length() < 8.0 and (v.vel as Vector2).dot(forward) > 0.0:
+					passed[v.id] = true
+	gut.p("from rest on Ba Cu after Lê Lợi: %d vehicles passed me; the least gap %.2f m (%s), %d steps with a touch" % [
+			passed.size(), least[0], least[1], touches])
+	assert_gt(passed.size(), 10, "the vehicles pass me")
+	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d steps with a touch" % [least[0], least[1], touches])
 	t.close()
 
 

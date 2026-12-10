@@ -8,6 +8,10 @@ extends RefCounted
 # the vehicles that stand at one time there. The checks: vehicles of each of
 # the four ways pass through, no vehicle stands for more than STAND_MOST_S,
 # and no group of more than GROUP_MOST vehicles stands at one time.
+# Then I stand in the middle of the junction for HORN_WATCH_S seconds (plan
+# 0032, Q7, my answer of 2026-12-10; report 0032, D-0032-07: there 66 horns
+# sounded in 60 s): the vehicles sound their horns, and at most one horn in
+# HORN_GAP_S seconds is within HORN_NEAR_M of me.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
 
@@ -29,6 +33,10 @@ const WAY_DEG := 40.0
 const CURB_M := 1.5
 const IN_PICTURE := 2
 const PICTURE_WAIT_S := 20.0
+## Q7: the horns in the middle of the junction.
+const HORN_WATCH_S := 60.0
+const HORN_GAP_S := 3.0
+const HORN_NEAR_M := 40.0
 
 
 func run(d: PlaytestDriver) -> void:
@@ -75,6 +83,35 @@ func run(d: PlaytestDriver) -> void:
 				k, rad_to_deg(ways[k]), int(through[k])])
 	d.expect(float(c.longest) <= STAND_MOST_S, "no vehicle stands for more than %.0f s: the longest %.1f s" % [STAND_MOST_S, c.longest])
 	d.expect(int(c.group) <= GROUP_MOST, "no group of more than %d vehicles stands at one time: %d" % [GROUP_MOST, c.group])
+	await _horns(d, w)
+
+
+## Q7: I stand in the middle of the junction for HORN_WATCH_S s. The time of
+## each horn is the game time of the traffic (Traffic.clock).
+func _horns(d: PlaytestDriver, w: VungTau) -> void:
+	var middle := Vector3(JUNCTION.x, 0.0, JUNCTION.y)
+	await d.start_at(middle, 0.0)
+	var me := Vector2(JUNCTION.x, JUNCTION.y)
+	var times: Array[float] = []
+	var far := [0]
+	var on_horn := func(at: Vector3) -> void:
+		if Vector2(at.x, at.z).distance_to(me) <= HORN_NEAR_M:
+			times.append(w.traffic.clock)
+		else:
+			far[0] += 1
+	w.traffic.honked.connect(on_horn)
+	var from := w.traffic.clock
+	while w.traffic.clock - from < HORN_WATCH_S:
+		await d.wait_frames(1)
+	w.traffic.honked.disconnect(on_horn)
+	var least := INF
+	for i in range(1, times.size()):
+		least = minf(least, times[i] - times[i - 1])
+	d.step("in the middle of the junction for %.0f s: %d horns within %.0f m of me (%d farther); the least time between two %.2f s" % [
+			HORN_WATCH_S, times.size(), HORN_NEAR_M, far[0], least])
+	d.expect(times.size() >= 1, "the vehicles sound their horns when I stand in the middle of the junction: %d" % times.size())
+	d.expect(least >= HORN_GAP_S, "at most one horn in %.0f s within %.0f m of me: the least time between two %.2f s" % [
+			HORN_GAP_S, HORN_NEAR_M, least])
 
 
 ## The directions (rad, from +x on the ground) of the ways of the junction:
