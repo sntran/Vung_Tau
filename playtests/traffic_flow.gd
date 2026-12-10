@@ -37,10 +37,11 @@ const TRUNK_M := 0.8
 const PARKED_M := 0.7
 
 ## The time scale for the picture of a vehicle at 5 m, and the most that a
-## vehicle moves in a frame while it comes toward 5 m of my eye (m)
-## (_vehicle_at_5_m()).
+## vehicle near 5 m of my eye moves in a frame (m) (_vehicle_at_5_m()): the
+## margin of the check (3.5 m to 6.5 m) around the band where the step finds
+## the vehicle (4 m to 6 m).
 const SLOW := 0.001
-const STEP_M := 1.0
+const STEP_M := 0.5
 
 
 func run(d: PlaytestDriver) -> void:
@@ -195,9 +196,14 @@ func _along(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 ## the screenshot takes two more, and in CI a frame is about 1 s: a vehicle
 ## goes about 10 m in a frame. Thus the step looks for the vehicle after the
 ## traffic moved in a frame and before the frame is drawn (frame_pre_draw),
-## and then the time goes SLOW times as fast (it holds). While a vehicle comes
-## toward 5 m of my eye, the time goes slower, so that the vehicle moves at
-## most STEP_M in a frame and does not jump over the band of 4 m to 6 m. The
+## and then the time goes SLOW times as fast (it holds). While a vehicle is
+## near 5 m of my eye (it comes toward me or goes away), the time goes slower,
+## so that the vehicle moves at most STEP_M in a frame and does not jump over
+## the band of 4 m to 6 m. The step of the traffic that started before the
+## time holds (in the thread of the simulation) moves the vehicle one more
+## time: at most STEP_M, the margin of the check (2026-12-10: a vehicle that
+## went away from me was found under 6 m and was at 6.7 m in the picture; the
+## time went slower only for a vehicle that came toward me). The
 ## time scale changes only at frame_pre_draw, after the _process() of the
 ## frame: the delta of a frame has the scale of the start of the frame, and
 ## the limit of the time of the scenario divides the delta by the scale of
@@ -226,7 +232,7 @@ func _vehicle_at_5_m(d: PlaytestDriver, w: VungTau, night: bool) -> void:
 			if speed < 0.5 or rel.length() > 6.0 + 1.5 * speed * real_s + STEP_M:
 				continue
 			var dir := vel / speed
-			if rel.dot(dir) < 0.0 and absf(rel.cross(dir)) < 6.0:
+			if absf(rel.cross(dir)) < 6.0:
 				scale = minf(scale, STEP_M / (speed * real_s))
 		return clampf(scale, 0.02, 1.0)
 	# At 03:00 a vehicle at 5 m is not sure: no failure.
