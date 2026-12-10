@@ -54,8 +54,43 @@ const PROGRESS_M := 0.5
 ## stood, and one turned back (8 of 2 177 meetings in the probe).
 const MEET_LOOK_M := 5.0
 const MEET_GAP_M := 0.2
+## While a walker comes toward it (MEET_LOOK_M), a walker does not go past a
+## walker of its direction in its band nearer than FOLLOW_M (m) in front of it:
+## its most speed is FOLLOW_SPEED times the speed of that walker (_leader()).
+## Report 0032, D-0032-03: on the way to the west of the spot S2 (a room of
+## 0.7 m), a walker went past a slower walker on its right while a walker came.
+## The two were side by side in the width of the way, the walker in front was
+## in the middle of the way, and the walker that came had no room at the bench
+## at its side: it stood and turned back.
+const FOLLOW_M := 2.0
+const FOLLOW_SPEED := 0.9
+## A corner of a way turns more than CORNER_TURN (rad). A walker nearer than
+## CORNER_LOOK_M (m) before a corner of its way waits while a walker nearer to
+## the point of the corner than it, and nearer than CORNER_M (m), comes to the
+## point (or is on it): a walker that does not wait, and not one of its way in
+## its direction. It waits at most WAIT_MAX_S at a corner (_waits_at_corner()).
+## It does not wait for a walker that goes away from the point: the two meet
+## as on a straight way (in the probe of PT-93 a walker waited in the middle of
+## its way for a walker that came round the corner toward it, the walker that
+## came went into it, and it turned back). Report 0032, D-0032-03:
+## two ways of the map meet at one point (85.8, 100.7), one from the north that
+## turns back to the west-south-west, and one from the south that turns to the
+## east. Each walker goes across the lane of the other at the corner. Two
+## walkers came to the corner at one time: one pushed the other out of the
+## corner, the other did not go on along its way for HOLD_S, and it turned
+## back.
+const CORNER_TURN := PI / 4.0
+const CORNER_LOOK_M := 2.0
+const CORNER_M := 1.5
 ## A walker turns back this far before the end of its way (m).
 const END_M := 1.0
+## The front of a shown walker is at most this angle from the direction of its
+## walk (rad; report 0032, D-0032-03: after a turn, a walker faced back, and
+## two walkers side by side that pushed each other faced each other).
+const FACE_TURN := PI / 6.0
+## Report 0032, D-0032-03: a point of a footway of the map nearer than this to
+## the line of a spot is not on a way of the walkers (_off_spots()).
+const SPOT_NEAR_M := 1.5
 ## The rule follow looks this far ahead along the lane (m).
 const AHEAD_M := 1.5
 const MAX_DT := 0.4
@@ -167,6 +202,19 @@ class _Walk:
 	var wait_from := 0.0
 	## The time of its waits that ended while I am in front of it (s).
 	var waited := 0.0
+	## Its most speed now (m/s): 0 while it waits, less than the speed of
+	## the walker in front of it while it keeps behind it (FOLLOW_M).
+	var max_speed := 0.0
+	## The way (a hash of its line), and the points of its line where it turns
+	## more than CORNER_TURN.
+	var way := 0
+	var corners := PackedInt32Array()
+	## The corner where it waits or waited (-1: none), its time of waits there
+	## (s), if it waits there now, and the time of its last step.
+	var corner := -1
+	var corner_waited := 0.0
+	var corner_wait := false
+	var corner_mark := 0.0
 
 
 func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
@@ -469,6 +517,13 @@ func add_walker(model: WorldModel, line: PackedVector3Array, room: float, side: 
 		walk.flat.append(Vector2(line[i].x, line[i].z))
 		walk.dist.append(total)
 	walk.length = total
+	walk.way = hash(line)
+	for i in range(1, walk.flat.size() - 1):
+		var d0 := walk.flat[i] - walk.flat[i - 1]
+		var d1 := walk.flat[i + 1] - walk.flat[i]
+		if d0.length_squared() > 0.0 and d1.length_squared() > 0.0 \
+				and d0.normalized().dot(d1.normalized()) < cos(CORNER_TURN):
+			walk.corners.append(i)
 	walk.room = room
 	walk.side = clampf(side, -room, room)
 	walk.lane = walk.side
@@ -549,8 +604,9 @@ func _enter(w: Dictionary) -> void:
 	walk.at = _walk_along(walk, pos, float(w.at))
 	walk.mark = walk.at * walk.sign
 	walk.mark_time = sim.time
+	walk.max_speed = walk.speed * 1.4
 	sim.add({"id": int(w.id), "pos": pos, "vel": _tangent(walk, walk.at) * walk.sign * walk.speed,
-			"group": &"walker", "max_speed": walk.speed * 1.4, "max_force": 4.0, "perception": 4.0,
+			"group": &"walker", "max_speed": walk.max_speed, "max_force": 4.0, "perception": 4.0,
 			"body": {"radius": BODY_RADIUS, "blocked": true}, "data": walk, "rules": _rules(walk)})
 	w.in_sim = true
 
@@ -603,6 +659,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	var cross := false
 	var me_ahead := 0.0
 	var in_front := false
+	var follow := INF
 	var obstacle := _obstacle(b, walk, t * walk.sign, k, normal, off * walk.sign)
 	if not obstacle.is_empty():
 		var ahead_of: float = obstacle[2]
@@ -624,10 +681,34 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		# thing: only its body and MEET_GAP_M past the thing (PT-93: a walker
 		# at the edge of the way of S2 at the bench was in the lane of the
 		# walkers that came, and it waited, or the two stood).
+		# A walker that comes in its band (the two bodies and MEET_GAP_M to
+		# the side): each of the two goes to the right edge of its way (report
+		# 0032, D-0032-03). The two are then at the two edges, and no walker
+		# chooses a side again in the next step. Before, each chose the side
+		# where it was in each step: in a crowd and in the long steps of the
+		# slow frames, a walker went to the side of the walkers that came.
+		# With room to the side, each keeps the side where it is.
+		if walker and absf(now - mine) < radius + BODY_RADIUS + MEET_GAP_M:
+			away = 1.0
+		if walker:
+			var lead := _leader(b, walk, t * walk.sign, k, normal, now)
+			if lead != null:
+				follow = (lead.data as _Walk).speed * FOLLOW_SPEED
 		if kind == &"thing":
 			lane = clampf(mine + away * (clear + MEET_GAP_M), -walk.room, walk.room)
+			# It does not go past its lane on the side away from the thing: in
+			# a step of 0.4 s (a slow frame) the rule avoid took a walker at the
+			# bench of S2 1.3 m to the side, into the lane of the walker that
+			# came, and the two turned back (report 0032, D-0032-03).
+			var past := (now - lane) * away
+			if past > 0.0:
+				var out := normal * walk.sign * away
+				b.pos -= out * past
+				b.vel -= out * maxf(0.0, b.vel.dot(out))
+				now = lane
+				walk.now = now
 		else:
-			lane = away * walk.room
+			lane = _clear_of_things(b, walk, t * walk.sign, k, normal, away * walk.room)
 		# The rule avoid turns it to the side of my middle where it is. On
 		# the other side, its heading turns to the point of its lane at my
 		# side first (boids has no side for avoid: the list for boids).
@@ -639,13 +720,18 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 				and _coming(b, t * walk.sign, ahead_of, radius):
 			lane = walk.lane
 			wait = true
+	if not wait:
+		wait = _waits_at_corner(b, walk, at)
 	if wait != walk.waiting:
 		if walk.waiting:
 			walk.waited += _sim.time - walk.wait_from
 		walk.waiting = wait
 		if wait:
 			walk.wait_from = _sim.time
-		b.set_option("max_speed", 0.0 if wait else walk.speed * 1.4)
+	var max_speed := 0.0 if wait else minf(walk.speed * 1.4, follow)
+	if max_speed != walk.max_speed:
+		walk.max_speed = max_speed
+		b.set_option("max_speed", max_speed)
 	if wait:
 		walk.mark_time = _sim.time
 	if not in_front:
@@ -679,26 +765,38 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 
 ## What the walker b (in the direction "dir", on the segment k of its way,
 ## "now" m to the right of the line) goes around: me, when I am in front of
-## it nearer than YIELD_M along its way; else the nearest of:
+## it nearer than YIELD_M along its way and my body is in its way or at its
+## edge (report 0032, D-0032-03: in PT-93 run 6 I walked 40 m to the side of
+## a way, a walker went to the edge of the way away from me, and a walker that
+## came kept right, to the same edge; the two stood), and no walker that comes
+## is nearer than me (report 0032, D-0032-03: a walker turned at the end of
+## its way, a walker of the way came 1 m behind it, and I went past the first
+## along the line of the way; it went around me to the right edge of the
+## walker that came, and the two stood); else the nearest of:
 ## - a thing (add_keep_out()) in front of it nearer than YIELD_M that its lane
 ##   goes into (PT-93: a bench at the side of the way of S2 made a narrow
-##   place, and two walkers that met there turned back);
+##   place, and two walkers that met there turned back), before a walker;
 ## - a walker that comes toward it nearer than MEET_LOOK_M, with the two
 ##   bodies and MEET_GAP_M to the side of it, or between it and its lane.
 ## [the center, the radius, the distance in front of it along the way, the
 ## kind: &"me", &"thing", or &"walker"], or [] for nothing.
 func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2, now: float) -> Array:
+	var me: Array = []
 	if _player_pos != Vector2.INF:
 		var ahead_of := (_player_pos - b.pos).dot(dir)
-		if ahead_of > 0.0 and ahead_of < YIELD_M:
-			return [_player_pos, player_radius, ahead_of, &"me"]
+		var me_side := absf((_player_pos - walk.flat[k]).dot(normal))
+		if ahead_of > 0.0 and ahead_of < YIELD_M and me_side < walk.room + player_radius + BODY_RADIUS:
+			me = [_player_pos, player_radius, ahead_of, &"me"]
 	var best: Array = []
+	var thing: Array = []
 	var look := maxf(YIELD_M, MEET_LOOK_M)
 	for n: BoidsNeighbor in _sim.near(b.pos + dir * look / 2.0, look / 2.0 + walk.room + 1.0):
 		if n.body == null or BoidsBoid.same_id(n.id, b.id):
 			continue
 		var ahead_of := (n.pos - b.pos).dot(dir)
-		if ahead_of <= 0.0 or (not best.is_empty() and ahead_of >= float(best[2])):
+		if ahead_of <= 0.0:
+			continue
+		if n.group != &"thing" and not best.is_empty() and ahead_of >= float(best[2]):
 			continue
 		# In the frame of its walk (more than 0: to its right).
 		var mine := (n.pos - walk.flat[k]).dot(normal) * walk.sign
@@ -706,7 +804,8 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 			# Its lane goes by the thing: no change.
 			if ahead_of >= YIELD_M or absf(walk.side - mine) >= n.body.radius + BODY_RADIUS:
 				continue
-			best = [n.pos, n.body.radius, ahead_of, &"thing"]
+			if thing.is_empty() or ahead_of < float(thing[2]):
+				thing = [n.pos, n.body.radius, ahead_of, &"thing"]
 		elif n.group == &"walker":
 			var other := n.data as _Walk
 			if other == null or ahead_of >= MEET_LOOK_M or _tangent(other, other.at).dot(dir) * other.sign > -0.5:
@@ -715,7 +814,94 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 			if absf(now - mine) >= band and (mine - now) * (walk.side - mine) <= 0.0:
 				continue
 			best = [n.pos, n.body.radius, ahead_of, &"walker"]
+	if not me.is_empty() and (best.is_empty() or float(best[2]) >= float(me[2])):
+		return me
+	# A thing in its lane comes before a walker (report 0032, D-0032-03: at the
+	# bench of S2 a walker kept right for a walker that came, into the bench).
+	return thing if not thing.is_empty() else best
+
+
+## The walker of the direction of the walker b (in the direction "dir", on the
+## segment k of its way, "now" m to the right of the line) in front of it
+## nearer than FOLLOW_M, in its band (the two bodies and MEET_GAP_M to the
+## side), or null.
+func _leader(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2, now: float) -> BoidsNeighbor:
+	var best: BoidsNeighbor = null
+	var best_ahead := FOLLOW_M
+	for n: BoidsNeighbor in _sim.near(b.pos + dir * FOLLOW_M / 2.0, FOLLOW_M / 2.0 + 1.0):
+		if n.group != &"walker" or n.body == null or BoidsBoid.same_id(n.id, b.id):
+			continue
+		var other := n.data as _Walk
+		if other == null or _tangent(other, other.at).dot(dir) * other.sign < 0.5:
+			continue
+		var ahead_of := (n.pos - b.pos).dot(dir)
+		if ahead_of <= 0.0 or ahead_of >= best_ahead:
+			continue
+		var mine := (n.pos - walk.flat[k]).dot(normal) * walk.sign
+		if absf(now - mine) >= n.body.radius + BODY_RADIUS + MEET_GAP_M:
+			continue
+		best = n
+		best_ahead = ahead_of
 	return best
+
+
+## True when the walker b (at "at" m along its way) waits before a corner of
+## its way (CORNER_TURN): a walker that comes to the point of the corner, or is
+## on it, is nearer to the point than b, and nearer than CORNER_M.
+func _waits_at_corner(b: BoidsBoid, walk: _Walk, at: float) -> bool:
+	if walk.corner_wait:
+		walk.corner_waited += _sim.time - walk.corner_mark
+	walk.corner_mark = _sim.time
+	walk.corner_wait = false
+	var corner := -1
+	for i in walk.corners:
+		var ahead := (walk.dist[i] - at) * walk.sign
+		if ahead > 0.0 and ahead < CORNER_LOOK_M:
+			corner = i
+			break
+	if corner != walk.corner:
+		walk.corner = corner
+		walk.corner_waited = 0.0
+	if corner < 0 or walk.corner_waited >= WAIT_MAX_S:
+		return false
+	var point := walk.flat[corner]
+	var mine := b.pos.distance_to(point)
+	for n: BoidsNeighbor in _sim.near(point, CORNER_M):
+		if n.group != &"walker" or BoidsBoid.same_id(n.id, b.id):
+			continue
+		var other := n.data as _Walk
+		if other == null or other.waiting or (other.way == walk.way and other.sign == walk.sign):
+			continue
+		var theirs := n.pos.distance_to(point)
+		if theirs >= CORNER_M or theirs >= mine:
+			continue
+		if theirs < BODY_RADIUS or (point - n.pos).dot(n.vel) > 0.0:
+			walk.corner_wait = true
+			return true
+	return false
+
+
+## The lane "lane" of the walker b at the edge of its way (in the frame of its
+## walk: more than 0 is to its right), moved toward the line of its way until
+## its body and MEET_GAP_M pass each thing at that edge, in front of it nearer
+## than YIELD_M or at its side. Report 0032, D-0032-03: on the way to the west
+## of the spot S2 a bench is 1.5 m to the side of the line, out of the lane of
+## a walker but at the edge of the way. A walker that met a walker there went
+## to the edge, into the bench; in a step of 0.4 s the rule avoid took it
+## across the line, to the side of the walker that came, and the two turned
+## back.
+func _clear_of_things(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2, lane: float) -> float:
+	for n: BoidsNeighbor in _sim.near(b.pos + dir * YIELD_M / 2.0, YIELD_M / 2.0 + walk.room + 1.0):
+		if n.group != &"thing" or n.body == null:
+			continue
+		var gap: float = n.body.radius + BODY_RADIUS + MEET_GAP_M
+		var ahead_of := (n.pos - b.pos).dot(dir)
+		if ahead_of >= YIELD_M or ahead_of <= -gap:
+			continue
+		var mine := (n.pos - walk.flat[k]).dot(normal) * walk.sign
+		if signf(mine) == signf(lane) and absf(mine) > absf(lane) and absf(mine - lane) < gap:
+			lane = mine - signf(mine) * gap
+	return lane
 
 
 ## True when a walker that does not wait comes toward the walker b (in the
@@ -765,10 +951,12 @@ static func _tangent(walk: _Walk, at: float) -> Vector2:
 
 ## The walkers at their places: between their last two steps (a step each
 ## TownSim.TICK_MS), on the ground, with their fronts in the direction of
-## their walk.
+## their walk. A walker is never shown in my body (report 0032, D-0032-03):
+## see _out_of_me().
 func _show_walkers() -> void:
 	_sim.packed_snapshot(_ids, _values)
 	var tick := TownSim.TICK_MS / 1000.0
+	var touch := player_radius + BODY_RADIUS
 	for k in _ids.size():
 		var id: Variant = _ids[k]
 		if not id is int:
@@ -780,8 +968,17 @@ func _show_walkers() -> void:
 		var vel := Vector2(_values[i + 2], _values[i + 3])
 		var last := Vector2(_values[i + 4], _values[i + 5])
 		var p := last.lerp(pos, clampf((_sim.time - _values[i + 6]) / tick, 0.0, 1.0))
+		if _player_pos != Vector2.INF:
+			p = _out_of_me(p, pos, touch)
 		var model: WorldModel = w.model
 		var front := Vector3(vel.x, 0.0, vel.y)
+		# Its front is at most FACE_TURN from the direction of its walk: a
+		# walker that is pushed back or to the side, or steps to its lane,
+		# does not turn around (report 0032, D-0032-03).
+		var face := _tangent(walk, walk.at) * walk.sign
+		if vel.length() > 0.05:
+			face = face.rotated(clampf(face.angle_to(vel), -FACE_TURN, FACE_TURN))
+		front = Vector3(face.x, 0.0, face.y)
 		var basis := model.transform.basis
 		if front.length() > 0.05:
 			basis = Basis.looking_at(-front.normalized(), Vector3.UP)
@@ -794,6 +991,28 @@ func _show_walkers() -> void:
 		if stopped != bool(w.stopped):
 			w.stopped = stopped
 			model.set_animation_active(not stopped)
+
+
+## The place where a walker is shown ("shown", between its last two steps),
+## out of my body ("touch": the two radii). In a frame longer than a step the
+## walker is shown at its place before its last step: the simulation made
+## that place against my place of the frame before, and I moved after that.
+## My body then stopped at the walker where it was shown two steps before,
+## and it was in my body (report 0032, D-0032-03: 0.48 m in CI run 533; the
+## bodies touch at 0.53 m). Thus in my body the walker is shown at its place
+## now ("pos"), which the simulation keeps out of my body; if that is in my
+## body also (the band of its way), at the nearest place out of my body.
+func _out_of_me(shown: Vector2, pos: Vector2, touch: float) -> Vector2:
+	if shown.distance_squared_to(_player_pos) >= touch * touch:
+		return shown
+	if pos.distance_squared_to(_player_pos) >= touch * touch:
+		return pos
+	var away := pos - _player_pos
+	if away.length_squared() < 0.0001:
+		away = shown - _player_pos
+	if away.length_squared() < 0.0001:
+		away = Vector2.RIGHT
+	return _player_pos + away.normalized() * touch
 
 
 ## Report 0026, D-0026-28 and D-0026-38 (PT-73): the worst case of the budget
@@ -903,6 +1122,12 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 	var min_length := float(cfg.get("min_length_m", 20.0))
 	var lines: Array[PackedVector3Array] = []
 	var widths: Array[float] = []
+	var spot_flat: Array[PackedVector2Array] = []
+	for spot: Dictionary in cfg.get("spots", []):
+		var flat := PackedVector2Array()
+		for p: Array in spot.line:
+			flat.append(Vector2(float(p[0]), float(p[1])))
+		spot_flat.append(flat)
 	for road: Dictionary in world.data.roads:
 		var named := ways.has(int(road.id))
 		if not named and not str(road.type) in types:
@@ -916,9 +1141,10 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 				line.append(point)
 			elif line.size() >= 2:
 				break
-		if line.size() >= 2 and Showcase._line_length(line) >= min_length:
-			lines.append(line)
-			widths.append(float(road.get("width", 2.0)))
+		for part in _off_spots(line, spot_flat):
+			if part.size() >= 2 and Showcase._line_length(part) >= min_length:
+				lines.append(part)
+				widths.append(float(road.get("width", 2.0)))
 	if lines.is_empty():
 		return
 	var models := _with_files(cfg.get("models", []))
@@ -971,6 +1197,34 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 				str(spot[3]) if not spot.is_empty() else "")
 		await _pause()
 	_add_keep_outs(showcase)
+
+
+## Report 0032, D-0032-03: the parts of a line of the map that are farther
+## than SPOT_NEAR_M from the line of each spot. The line of the spot S2 lies on
+## a footway of the map: the four walkers of the spot and the walkers of the
+## footway were in one band, and in a crowd a walker did not go on for HOLD_S
+## and turned back in a meeting. There the walkers of the spot walk.
+static func _off_spots(line: PackedVector3Array, spots: Array[PackedVector2Array]) -> Array[PackedVector3Array]:
+	var parts: Array[PackedVector3Array] = []
+	var part := PackedVector3Array()
+	for point in line:
+		if _near_spot(Vector2(point.x, point.z), spots):
+			if not part.is_empty():
+				parts.append(part)
+				part = PackedVector3Array()
+		else:
+			part.append(point)
+	if not part.is_empty():
+		parts.append(part)
+	return parts
+
+
+static func _near_spot(q: Vector2, spots: Array[PackedVector2Array]) -> bool:
+	for flat in spots:
+		for k in flat.size() - 1:
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, flat[k], flat[k + 1])) < SPOT_NEAR_M:
+				return true
+	return false
 
 
 ## R8: the things of the showcase on the ways of the walkers: the benches, the

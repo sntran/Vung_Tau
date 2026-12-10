@@ -77,6 +77,73 @@ func test_a_walker_does_not_pass_through_the_player_in_a_long_frame() -> void:
 				"frames of %.2f s: the walker went around me or turned back: x %.1f" % [frame, p.x])
 
 
+func test_no_walker_is_shown_in_my_body_while_i_walk_among_walkers() -> void:
+	# Report 0032, D-0032-03 (CI run 533, PT-93 run 2, frames of 0.23 s of
+	# game time): a walker came into my body (0.48 m; the two bodies touch at
+	# 0.53 m). This is the loop of the game: my body moves and stops at the
+	# walkers where they are shown (the physics), then the walkers make their
+	# steps and are shown again. I walk at WALK_SPEED along a narrow way and
+	# across it, among six walkers. After each frame no walker is shown in my
+	# body: the physics of the next frame starts with no walker in me.
+	var touch := Player.RADIUS + ShowcasePeople.BODY_RADIUS
+	var goals: Array[Vector2] = [Vector2(36, 0.2), Vector2(22, -1.4), Vector2(22, 1.4), Vector2(4, -0.3),
+			Vector2(14, 1.4), Vector2(14, -1.4), Vector2(30, 0.5)]
+	for frame: float in [0.23, 0.33, 1.12, DT]:
+		for seed_value in 3:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 21
+			var people := _people()
+			var list: Array[Dictionary] = []
+			for i in 6:
+				list.append(_walker(people, rng.randf_range(2.0, 38.0), 1.0 if i % 2 == 0 else -1.0,
+						rng.randf_range(0.2, 0.7), 0.7, rng.randf_range(0.9, 1.4)))
+			var me := Vector2(8.0, 0.0)
+			var goal := 0
+			var nearest := INF
+			var t := 0.0
+			while t < 120.0:
+				var to := goals[goal] - me
+				if to.length() < 0.3:
+					goal = (goal + 1) % goals.size()
+					to = goals[goal] - me
+				me = _move_and_stop(me, to.limit_length(Player.WALK_SPEED * frame), list, touch)
+				people.step_walkers(Vector3(me.x, 0.0, me.y), frame)
+				t += frame
+				for w in list:
+					nearest = minf(nearest, _xz(w).distance_to(me))
+			people.close()
+			gut.p("frames of %.2f s, seed %d: the nearest walker %.3f m" % [frame, seed_value, nearest])
+			assert_gt(nearest, touch - 0.01, "frames of %.2f s, seed %d: no walker is shown in my body: the nearest %.3f m" % [
+					frame, seed_value, nearest])
+
+
+## My body (a circle) moves by "motion" from "me" and stops where it touches a
+## walker where the walker is shown ("touch": the two radii). From a place in
+## a walker, it first goes out of it (the physics does that).
+func _move_and_stop(me: Vector2, motion: Vector2, list: Array[Dictionary], touch: float) -> Vector2:
+	for w in list:
+		var s := _xz(w)
+		var gap := me.distance_to(s)
+		if gap < touch:
+			me = s + (me - s).normalized() * touch if gap > 0.0 else s + Vector2(touch, 0.0)
+	var most := 1.0
+	var length := motion.length()
+	if length <= 0.0:
+		return me
+	var dir := motion / length
+	for w in list:
+		var rel := _xz(w) - me
+		var along := rel.dot(dir)
+		if along <= 0.0:
+			continue
+		var side := rel.length_squared() - along * along
+		if side >= touch * touch:
+			continue
+		var hit := along - sqrt(touch * touch - side)
+		most = minf(most, maxf(0.0, hit) / length)
+	return me + motion * most
+
+
 func test_two_walkers_that_meet_pass_each_other() -> void:
 	# Two walkers in the middle of one way, the one to +x and the other to -x.
 	var people := _people()
@@ -187,6 +254,33 @@ func test_a_walker_goes_around_me_on_the_side_with_room() -> void:
 		assert_eq(holds, 0, "frames of %.2f s: it does not turn back" % frame)
 
 
+func test_a_walker_does_not_go_around_me_when_i_am_far_to_the_side_of_its_way() -> void:
+	# Report 0032, D-0032-03 (PT-93 run 6, 2026-12-10): I walked 40 m to the
+	# side of a way, 2 m in front of a walker along its way. The walker went to
+	# the edge of its way away from me, and a walker that came kept right, to
+	# the same edge: the two stood and turned back. I walk along the way 20 m
+	# to the right of the first walker, 2 m in front of it.
+	for frame: float in [1.12, 0.5, DT]:
+		var people := _people()
+		var a := _walker(people, 8.0, 1.0)
+		var b := _walker(people, 22.0, -1.0)
+		var off_side := 0
+		var t := 0.0
+		while t < 10.0:
+			var me := Vector3(_xz(a).x + 2.0, 0.0, 20.0)
+			people.step_walkers(me, frame)
+			t += frame
+			if not is_equal_approx(float(a.walk.lane), float(a.walk.side)) and _xz(a).distance_to(_xz(b)) > 3.0:
+				off_side += 1
+		var holds: int = int(a.walk.holds) + int(b.walk.holds)
+		var ax := _xz(a).x
+		var bx := _xz(b).x
+		people.close()
+		assert_eq(off_side, 0, "frames of %.2f s: the first walker keeps its side when no walker is near it" % frame)
+		assert_eq(holds, 0, "frames of %.2f s: no walker turns back" % frame)
+		assert_gt(ax, bx + 2.0, "frames of %.2f s: the two walkers pass each other: x %.1f and %.1f" % [frame, ax, bx])
+
+
 func test_a_walker_goes_around_a_thing_on_its_way() -> void:
 	# A bench (radius 0.6 m) on a way of 3 m (room 1.5 m), in the lane of the walker.
 	var people := _people()
@@ -228,6 +322,140 @@ func test_walkers_on_a_narrow_way_with_a_bench_pass_each_other_in_long_frames() 
 			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
 
 
+func test_walkers_that_meet_at_a_bench_at_the_edge_of_their_way_pass_each_other() -> void:
+	# Report 0032, D-0032-03: the probe of PT-93 with frames of 2 s of game time
+	# (PLAYTEST_MAX_FPS=3 at six times the speed). The way of the map from the
+	# spot S2 to the west (a room of 0.7 m), with its bench (radius 0.6 m) 1.5 m
+	# to the side of its line at a turn, a lamp on the other side, and its three
+	# walkers, with the points of the data. The bench is not in the lane of a
+	# walker (0.5 m), but it is at the edge of the way. Two walkers met at the
+	# bench, each went to the right edge of its way, the one at the side of the
+	# bench went into it and across the line, and the two turned back. Over
+	# 1 200 s each meeting passes.
+	var line := PackedVector3Array()
+	for p: Vector2 in [Vector2(-10.19, -200.81), Vector2(-12.44, -202.69), Vector2(-14.48, -203.79),
+			Vector2(-16.53, -204.89), Vector2(-18.57, -205.53), Vector2(-20.61, -206.17), Vector2(-24.32, -206.54),
+			Vector2(-28.03, -206.92), Vector2(-31.74, -207.29), Vector2(-34.79, -207.58), Vector2(-37.85, -207.88),
+			Vector2(-40.71, -207.94)]:
+		line.append(Vector3(p.x, 0.0, p.y))
+	for frame: float in [2.0, 1.12]:
+		for seed_value in 4:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 41
+			var people := _people()
+			people.add_keep_out(Vector2(-21.198, -204.765), 0.6)
+			people.add_keep_out(Vector2(-19.727, -207.413), ShowcasePeople.LAMP_RADIUS)
+			var list: Array[Dictionary] = []
+			for i in 3:
+				list.append(people.add_walker(WorldModel.make("walker_1"), line, 0.7, 0.5, [0.952, 1.107, 1.288][i],
+						1.0 if i != 1 else -1.0, rng.randf() * 30.0))
+			var result := _meetings(people, list, frame, 1200.0)
+			people.close()
+			assert_gt(result[0], 5, "frames of %.2f s, seed %d: the walkers meet: %d times" % [frame, seed_value, result[0]])
+			assert_eq(result[1], [], "frames of %.2f s, seed %d: each meeting of %d passes" % [frame, seed_value, result[0]])
+			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
+
+
+func test_a_walker_that_comes_nearer_than_me_comes_first() -> void:
+	# Report 0032, D-0032-03: the probe of PT-93 (frames of 1.12 s of game
+	# time). A walker turned at the end of its way, and a walker of the way came
+	# 1 m behind it. I came from behind the end of the way along its line, at
+	# 1.4 m/s, and went past the first. It went around me on its left, to the
+	# right edge of the walker that came, and that walker kept right for it:
+	# the two stood, and one turned back. The walker that comes is nearer than
+	# me: each keeps right for it, and each meeting passes (as PT-93 counts the
+	# meetings). My body stops at the body of a walker (the physics does that
+	# in the game).
+	var touch := Player.RADIUS + ShowcasePeople.BODY_RADIUS
+	for frame: float in [2.0, 1.12, 0.5]:
+		for shift in range(0, 5):
+			var people := _people()
+			var b := _walker(people, 38.5, 1.0, 0.85, 1.0, 0.937)
+			var a := _walker(people, 37.5, 1.0, 0.84, 1.0, 1.003)
+			var list: Array[Dictionary] = [a, b]
+			var walk_me := func(me: Vector3, dt: float) -> Vector3:
+				var at := _move_and_stop(Vector2(me.x, me.z), Vector2(-1.4 * dt, 0.0), list, touch)
+				return Vector3(at.x, 0.0, at.y)
+			var result := _meetings(people, list, frame, 40.0, Vector3(40.5 + 0.4 * shift, 0.0, 0.0), walk_me)
+			people.close()
+			assert_eq(result[1], [], "frames of %.2f s, me from %.1f m: each meeting of %d passes" % [
+					frame, 40.5 + 0.4 * shift, result[0]])
+
+
+func test_walkers_that_come_to_a_corner_from_the_two_sides_go_on() -> void:
+	# Report 0032, D-0032-03: the probe of PT-93 (frames of 1.12 s and 2 s of
+	# game time). Two ways of the map meet at one point, with the points of the
+	# data: the way A comes from the north and turns back to the west-north-west
+	# there, the way B comes from the south and turns to the east. Each walker
+	# goes across the lane of the other at the corner. Two walkers came to the
+	# corner at one time, stood side by side, and turned back. Over the times
+	# of arrival from 3 s before to 3 s after the other, each goes on along its
+	# way and no walker turns back.
+	var line_a := PackedVector3Array([Vector3(84.82, 0, 111.11), Vector3(85.16, 0, 107.63), Vector3(85.5, 0, 104.15),
+			Vector3(85.84, 0, 100.67), Vector3(82.76, 0, 102.05), Vector3(79.68, 0, 103.43), Vector3(76.59, 0, 104.81)])
+	var line_b := PackedVector3Array([Vector3(92.67, 0, 100.65), Vector3(89.25, 0, 100.66), Vector3(85.84, 0, 100.67),
+			Vector3(85.84, 0, 97.39), Vector3(85.84, 0, 94.10), Vector3(85.84, 0, 90.82)])
+	for frame: float in [2.0, 1.12, 0.5]:
+		for shift in range(-3, 4):
+			var people := _people()
+			people.add_keep_out(Vector2(87.29, 99.818), ShowcasePeople.LAMP_RADIUS)
+			people.add_keep_out(Vector2(84.23, 102.237), ShowcasePeople.LAMP_RADIUS)
+			# The corner is 10.5 m along A and 6.8 m along B.
+			var a := people.add_walker(WorldModel.make("walker_1"), line_a, 0.7, 0.5, 1.091, 1.0, 10.5 - 1.091 * (6.0 + shift))
+			var b := people.add_walker(WorldModel.make("walker_1"), line_b, 0.7, 0.5, 1.125, -1.0, 6.83 + 1.125 * 6.0)
+			var a_past := false
+			var b_past := false
+			var t := 0.0
+			while t < 20.0 and not (a_past and b_past) and a.walk.holds + b.walk.holds == 0:
+				people.step_walkers(Vector3.INF, frame)
+				t += frame
+				a_past = a_past or float(a.walk.at) > 13.5
+				b_past = b_past or float(b.walk.at) < 3.8
+			var holds: int = a.walk.holds + b.walk.holds
+			var a_at: float = a.walk.at
+			var b_at: float = b.walk.at
+			people.close()
+			var case := "frames of %.2f s, a %+d s after b" % [frame, shift]
+			assert_eq(holds, 0, "%s: no walker turns back (a at %.1f m, b at %.1f m)" % [case, a_at, b_at])
+			assert_true(a_past and b_past, "%s: the two go 3 m past the corner: a at %.1f m, b at %.1f m" % [case, a_at, b_at])
+
+
+func test_a_walker_does_not_wait_at_a_corner_for_a_walker_that_comes_round_it() -> void:
+	# Report 0032, D-0032-03: the probe of PT-93 (frames of 1.12 s of game
+	# time). Two walkers of the way A of the corner above met at its corner (a
+	# turn of 120 degrees). One came round the corner toward the other, and the
+	# other, 1.9 m before the corner, waited for it in the middle of the way:
+	# the first went into it, and turned back. The walker before the corner
+	# does not wait for a walker that goes away from the point of the corner:
+	# the two pass each other on the straight part, and no walker turns back.
+	var line := PackedVector3Array([Vector3(84.82, 0, 111.11), Vector3(85.16, 0, 107.63), Vector3(85.5, 0, 104.15),
+			Vector3(85.84, 0, 100.67), Vector3(82.76, 0, 102.05), Vector3(79.68, 0, 103.43), Vector3(76.59, 0, 104.81)])
+	for frame: float in [2.0, 1.12, 0.5]:
+		for past: float in [0.3, 0.6, 0.9, 1.2]:
+			for before: float in [1.0, 1.45, 1.9]:
+				var people := _people()
+				people.add_keep_out(Vector2(87.29, 99.818), ShowcasePeople.LAMP_RADIUS)
+				people.add_keep_out(Vector2(84.23, 102.237), ShowcasePeople.LAMP_RADIUS)
+				# The corner is 10.49 m along the way.
+				var a := people.add_walker(WorldModel.make("walker_1"), line, 0.7, 0.5, 1.091, -1.0, 10.49 - past)
+				var b := people.add_walker(WorldModel.make("walker_1"), line, 0.7, 0.5, 1.057, 1.0, 10.49 - before)
+				var a_past := false
+				var b_past := false
+				var t := 0.0
+				while t < 12.0 and not (a_past and b_past) and a.walk.holds + b.walk.holds == 0:
+					people.step_walkers(Vector3.INF, frame)
+					t += frame
+					a_past = a_past or float(a.walk.at) < 10.49 - before - 2.0
+					b_past = b_past or float(b.walk.at) > 12.49
+				var holds: int = a.walk.holds + b.walk.holds
+				var a_at: float = a.walk.at
+				var b_at: float = b.walk.at
+				people.close()
+				var case := "frames of %.2f s, a %.1f m past the corner, b %.2f m before it" % [frame, past, before]
+				assert_eq(holds, 0, "%s: no walker turns back (a at %.1f m, b at %.1f m)" % [case, a_at, b_at])
+				assert_true(a_past and b_past, "%s: the two pass each other: a at %.1f m, b at %.1f m" % [case, a_at, b_at])
+
+
 func test_walkers_on_two_ways_side_by_side_pass_each_other_in_long_frames() -> void:
 	# PT-93 probe: two footways of the map 0.5 m apart, side by side, with a
 	# room of 0.7 m. Each walker keeps to the right of its own way, and the
@@ -250,19 +478,74 @@ func test_walkers_on_two_ways_side_by_side_pass_each_other_in_long_frames() -> v
 			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
 
 
-## The walkers step for "seconds" s in frames of "frame" s. The meetings as
+func test_walkers_on_two_ways_on_one_line_pass_each_other_in_long_frames() -> void:
+	# Report 0032, D-0032-03: the meetings that did not pass in the probe of
+	# PT-93 (frames of 1.12 s and 2 s of game time) were all at one place of
+	# the showcase, where a line of the showcase (a room of 1 m) lies on a
+	# footway of the map (a room of 0.7 m): the points of the data. The two
+	# walkers chose their sides again in each step, went from edge to edge of
+	# their band, and one made no progress for HOLD_S and turned back. Over
+	# 1 200 s each meeting passes.
+	var line_a := PackedVector3Array([Vector3(0.65, 0, -175.25), Vector3(0.22, 0, -177.91), Vector3(-0.20, 0, -180.56),
+			Vector3(-0.88, 0, -183.61), Vector3(-1.55, 0, -186.65), Vector3(-2.23, 0, -189.69), Vector3(-3.36, 0, -192.17),
+			Vector3(-4.50, 0, -194.64), Vector3(-6.22, 0, -196.79), Vector3(-7.94, 0, -198.94)])
+	var line_b := PackedVector3Array([Vector3(-7.90, 0, -198.90), Vector3(-3.40, 0, -192.20), Vector3(-0.90, 0, -183.60),
+			Vector3(0.70, 0, -175.20)])
+	for frame: float in [1.12, 2.0]:
+		for seed_value in 4:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 31
+			var people := _people()
+			var list: Array[Dictionary] = []
+			for i in 7:
+				var on_a := i < 3
+				var line := line_a if on_a else line_b
+				var room := 0.7 if on_a else 1.0
+				list.append(people.add_walker(WorldModel.make("walker_1"), line, room,
+						0.5 if on_a else rng.randf_range(0.73, 1.0), rng.randf_range(0.9, 1.3),
+						1.0 if i % 2 == 0 else -1.0, rng.randf() * 25.0))
+			var result := _meetings(people, list, frame, 1200.0)
+			people.close()
+			assert_gt(result[0], 5, "frames of %.2f s, seed %d: the walkers meet: %d times" % [frame, seed_value, result[0]])
+			assert_eq(result[1], [], "frames of %.2f s, seed %d: each meeting of %d passes" % [frame, seed_value, result[0]])
+			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
+
+
+func test_a_footway_of_the_map_is_not_a_way_where_it_goes_along_the_line_of_a_spot() -> void:
+	# Report 0032, D-0032-03: the footway of the map (the points of the data)
+	# along the line of the spot S2. Its parts before and after the line of
+	# the spot stay; no part comes nearer than SPOT_NEAR_M to the line.
+	var footway := PackedVector3Array([Vector3(3.2, 0, -159.8), Vector3(1.5, 0, -169.9), Vector3(0.65, 0, -175.25),
+			Vector3(0.22, 0, -177.91), Vector3(-0.88, 0, -183.61), Vector3(-2.23, 0, -189.69), Vector3(-3.36, 0, -192.17),
+			Vector3(-6.22, 0, -196.79), Vector3(-7.94, 0, -198.94), Vector3(-10.4, 0, -201.6), Vector3(-17.7, 0, -204.7)])
+	var s2: Array[PackedVector2Array] = [PackedVector2Array([Vector2(-7.9, -198.9), Vector2(-3.4, -192.2),
+			Vector2(-0.9, -183.6), Vector2(0.7, -175.2)])]
+	var parts := ShowcasePeople._off_spots(footway, s2)
+	assert_eq(parts.size(), 2, "the parts before and after the line of the spot: %s" % [parts])
+	for part in parts:
+		for point in part:
+			assert_false(ShowcasePeople._near_spot(Vector2(point.x, point.z), s2), "%s is not on the line of the spot" % point)
+	assert_eq(ShowcasePeople._off_spots(footway, [] as Array[PackedVector2Array]), [footway], "with no spot the line stays")
+
+
+## The walkers step for "seconds" s in frames of "frame" s, with me at "me"
+## (Vector3.INF: not there), and after each frame at walk_me.call(me, frame)
+## (when it is valid). The meetings as
 ## PT-93 counts them: two walkers nearer than 2 m from the front, until they
 ## are 3 m apart (a turn at the end of a way does not count). The result:
 ## [the meetings, the meetings that did not pass ("a:b at t s"), the turns
 ## of a walker that did not go on].
-func _meetings(people: ShowcasePeople, list: Array[Dictionary], frame: float, seconds: float) -> Array:
+func _meetings(people: ShowcasePeople, list: Array[Dictionary], frame: float, seconds: float,
+		me := Vector3.INF, walk_me := Callable()) -> Array:
 	var open := {}
 	var met := 0
 	var not_passed: Array = []
 	var t := 0.0
 	while t < seconds:
-		people.step_walkers(Vector3.INF, frame)
+		people.step_walkers(me, frame)
 		t += frame
+		if walk_me.is_valid():
+			me = walk_me.call(me, frame)
 		for i in list.size():
 			for j in range(i + 1, list.size()):
 				var pa := _xz(list[i])
