@@ -589,4 +589,6 @@ So with no caches the first frame of plan 0031 was also two times over the limit
 
 Until then CI is red on `geo_chunks` run 1 only, and part A4 (the merge into `main`, which needs CI green two times) waits.
 
+**My decision (2026-12-10, report 0032, D-0032-01): way a, in its form that does not depend on CI.** The check of the first frame is the second start of the world in its part of CI. The limit of 26.4 s does not change.
+
 

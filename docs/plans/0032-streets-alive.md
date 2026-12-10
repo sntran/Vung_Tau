@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress (2026-12-07), on `feat/0032-streets-alive`, made from `main` with `feat/0009-lots-from-data` merged into it (that branch waits for my decision on PT-37, report 0009, section 11.5, before it goes into `main`). Approved (2026-12-06). Q2: yes, the apps of Android and iOS can have no traffic for now (my decision, 2026-12-06). Q1, Q3, and Q4 wait for my answers; until then the numbers of Q1 have the status Check, the traffic is on the streets with `look=data`, and each rider has a helmet. R1: way B, the port (`docs/sim/test.md`). R1 to R12 are built, with their play tests (section 9). The status stays "In progress": in CI, PT-37 (`geo_chunks`, of `feat/0009-lots-from-data`) fails, and it waits for my decision. |
+| Status | In progress (2026-12-07), on `feat/0032-streets-alive`, made from `main` with `feat/0009-lots-from-data` merged into it (that branch waits for my decision on PT-37, report 0009, section 11.5, before it goes into `main`). Approved (2026-12-06). Q2: yes, the apps of Android and iOS can have no traffic for now (my decision, 2026-12-06). Q6: the port stays, and Q7: yes, at most one horn in 3 s within 40 m of me (my decisions, 2026-12-10). PT-37: way a (my decision, 2026-12-10, report 0009, section 11.5). Q1, Q3, Q4, and Q5 wait for my answers; until then the numbers of Q1 have the status Check, the traffic is on the streets with `look=data`, each rider has a helmet, and Ba Cu keeps its width of the data. R1: way B, the port (`docs/sim/test.md`). R1 to R12 are built, with their play tests (section 9). Audit 1 (report 0032, 2026-12-08). The status stays "In progress" until the corrections of D-0032-01, D-0032-03, and Q7 are in `main`. |
 | Branch | `feat/0032-streets-alive`, made from `main` after `feat/0009-lots-from-data` is in `main`. |
 | Depends on | 0018 (the scooter that I ride), 0009 (the houses and the streets of the old center), 0023 (the models of World), 0026 (the walkers of the showcase), 0031 (the web build and its measures). |
 | Changes | 0018 (its later part "traffic" is this plan), 0026 (R10 and R11: the walkers move with boids, and the riders on fixed loops are not made), AGENTS.md section 5. |
@@ -93,6 +93,9 @@ The boids move on their own clocks, so two runs are not the same. Each check cou
 - **Q2.** With way A, the apps of Android and iOS cannot start a second program in the same way. May they have no traffic until a later plan? (I answer. The audit recommends yes: my test place is the web build.)
 - **Q3.** Are the houses of the data (`look=data`) the houses of the old center from now on, in place of the boxes of the town? (I answer.) The traffic of this plan is on those streets.
 - **Q4.** Did almost each rider wear a helmet in Vũng Tàu in 2019, and the children too? (I answer.)
+- **Q5.** (2026-12-08, report 0032, D-0032-04) Ba Cu is 26 m of asphalt with 2 lanes in the data (a tag of OpenStreetMap). How wide is the asphalt of Ba Cu, from curb to curb? (I answer.) The houses of the data and the traffic follow that number.
+- **Q6.** (2026-12-08, report 0032, D-0032-06) The library itself (way A) failed the test of D2 on two limits by a small part, and one limit was out of its reach (my error). Does the port stay, or does the builder try way A again with a tick of 90 ms and a smaller `town.com`? (I answer. The audit recommends that the port stays for now.) **Answer (2026-12-10):** the port stays. The builder does not try way A again.
+- **Q7.** (2026-12-08, report 0032, D-0032-07) In the middle of a junction, 66 horns sounded in 60 s. Is there a limit for the horns near me (for example at most one in 3 s)? (I answer.) **Answer (2026-12-10):** yes. At most one horn in 3 s within 40 m of me.
 
 ## 9. Notes of the build
 
