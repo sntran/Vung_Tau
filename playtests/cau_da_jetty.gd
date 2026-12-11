@@ -5,10 +5,15 @@ extends RefCounted
 # from the deck (the height stays at the deck, and the player stays inside its
 # width). Screenshots at the start, at the end, and back. The walk of about
 # 350 m takes more than the time limit of a run, so it is in parts (RUNS): 1
-# and 2 go out to the end, 3 to 5 come back to the shore (report 0009,
-# D-0009-21: in a part of CI the second half of the way back went over the
-# limit of 180 s of game time for one run, so it is in two runs).
+# to 4 go out to the end, 5 to 8 come back to the shore. Each run walks a
+# quarter of the way (report 0009, D-0009-21: in a part of CI the second half
+# of the way back went over the limit of 180 s of game time for one run; plan
+# 0032: on a slow computer of CI the first half of the way back also went over
+# it, and the waits count frames).
 # sizes: 1280x720
+# phase: --world=vung_tau --start-time=10:00
+# phase: --world=vung_tau --start-time=10:00
+# phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
@@ -17,7 +22,8 @@ extends RefCounted
 
 ## For each run: back to the shore (true) or out to the end, and the part of
 ## the way from and to (0 to 1).
-const RUNS := [[false, 0.0, 0.5], [false, 0.5, 1.0], [true, 0.0, 0.5], [true, 0.5, 0.75], [true, 0.75, 1.0]]
+const RUNS := [[false, 0.0, 0.25], [false, 0.25, 0.5], [false, 0.5, 0.75], [false, 0.75, 1.0],
+		[true, 0.0, 0.25], [true, 0.25, 0.5], [true, 0.5, 0.75], [true, 0.75, 1.0]]
 
 
 func run(d: PlaytestDriver) -> void:
