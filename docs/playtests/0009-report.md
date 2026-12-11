@@ -641,6 +641,20 @@ The first frame came later for two causes. The game built all 27 sides before th
 
 The other play tests with `look=data` pass on the change in my workspace: `le_loi_look`, `old_center_streets` (the ride: at most 289 657 triangles, the limit of Low is 300 000), PT-90, PT-91, PT-92, and PT-94; also `hem_walk` (the houses of today) and the 309 unit tests. The memory of the web (R16) is in the measure of PT-85 with the deploy (report 0032, D-0032-02).
 
+### 12.4 The first frame in CI
+
+CI on `2eec53dc` (run 48740362327, part 8) failed PT-95: the first frame with `look=data` came 41 % later (20.9 s and 14.8 s). PT-95 was the first play test of the part: phase 1 filled the caches of the driver with the pipelines of the houses of today, and phase 2 compiled the pipelines that only the look of the data has, before its first frame. I did the same in my workspace: I moved the shader cache of Godot and the cache of the driver aside, and ran the three phases one after the other. Phase 2 compiled 6 more shaders of Godot and 51 more pipelines of the driver than phase 1, and its first frame came 44 % later (19.6 s and 13.6 s). The materials of the far boxes of the data (their fade) and of the wires of the streets are not in the look of today; the sidewalks and the poles have the same flags as the merged far models of today.
+
+The change: the far boxes, the sidewalks, the poles, and the wires show after the first frame, as the houses of the data (`DataLots`, `StreetPoles`, `RenderingServer.frame_post_draw`). Their pipelines compile in the frames after the first frame, before "can move": the start and `is_settled()` wait for them (`DataLots.pending_near()`, `StreetPoles.pending()`). The limit and the check do not change.
+
+| PT-95 in my workspace | Phase 1, today (no caches) | Phase 2, `look=data` | Phase 3, today | The first frame of `look=data` |
+|---|---|---|---|---|
+| Before the change | 39.9 s | 19.6 s | 13.6 s | +44 % |
+| After the change | 39.7 s | 15.2 s | 14.9 s | +2 % |
+| After the change, with the caches | 14.3 s | 13.7 s | 14.5 s | −5 % |
+
+With the caches PT-95 passes all its checks after the change: the heap at the start −40 MB, the heap 20 s after the ground +50 MB, +905 nodes at the start and +2 810 after 20 s.
+
 ## 13. No house of the data in a road (report 0032, D-0032-05, 2026-12-11)
 
 Report 0032 found 57 lots of `data/geo/build/lots.json` that go more than 0.3 m into the asphalt of a road (the limit of report 0032, section 5.1). The cause: `tools/city/lots.py` cuts the lots along the line of their street and drops a lot on the asphalt of that street, but it did not look at the other roads. A lot went into a hẻm at its side (for example 0.80 m into Hẻm 60 Lê Lợi), into a cross street (0.47 m into Bà Triệu), or into the other carriageway of a divided street. The asphalt of a road is its half width on each side of its middle line, as the game draws it.

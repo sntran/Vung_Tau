@@ -687,8 +687,11 @@ func is_settled() -> bool:
 		return false
 	if places and places.pending_stairs() > 0:
 		return false
-	# Report 0032, D-0032-02: the houses of the data build after the first frame.
+	# Report 0032, D-0032-02: the houses of the data build after the first
+	# frame, and the poles and the wires show after it.
 	if data_lots and data_lots.pending() > 0:
+		return false
+	if street_poles and street_poles.pending() > 0:
 		return false
 	return true
 
@@ -726,6 +729,8 @@ func unsettled_reason() -> String:
 		parts.append("%d stairs of the known places" % places.pending_stairs())
 	if data_lots and data_lots.pending() > 0:
 		parts.append("%d builds of the houses of the data" % data_lots.pending())
+	if street_poles and street_poles.pending() > 0:
+		parts.append("the poles and the wires of the streets")
 	return ", ".join(parts)
 
 
@@ -1142,6 +1147,8 @@ func start_waits_for(point: Vector3) -> String:
 	# (the merged houses and the small parts of the near houses).
 	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.ranges_for(WorldModel.preset).y) > 0:
 		parts.append("the houses of the data")
+	if street_poles and street_poles.pending() > 0:
+		parts.append("the poles and the wires of the streets")
 	return ", ".join(parts)
 
 

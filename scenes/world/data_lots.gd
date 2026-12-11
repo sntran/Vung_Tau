@@ -113,6 +113,9 @@ var _boxes: Array[Rect2] = []
 var _world: VungTau
 var _wait := 0.0
 var _first := true
+## The tiles of the far boxes and of the sidewalks until they show after the
+## first frame: [far tiles, sidewalk tiles], or [].
+var _later: Array = []
 
 
 func _exit_tree() -> void:
@@ -161,9 +164,26 @@ func setup(w: VungTau) -> bool:
 			_add_far_boxes(far_tiles, piece.sides[side])
 		for sidewalk: Dictionary in street.get("sidewalks", []):
 			_add_sidewalk(walk_tiles, sidewalk, piece.line)
-	_commit_far_boxes(far_tiles)
-	_commit_sidewalks(walk_tiles)
+	_later = [far_tiles, walk_tiles]
+	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
+
+
+## Report 0032, D-0032-02 (CI run of 2eec53dc): the far boxes and the
+## sidewalks show after the first frame. The fade of the far boxes is a shader
+## that the houses of today do not have. With no cache of the driver, the
+## pipelines of the look of the data made the first frame 41 % later in CI
+## (20.9 s and 14.8 s; in my workspace with no caches 19.6 s and 13.6 s).
+func _after_first_draw() -> void:
+	_show_later.call_deferred()
+
+
+func _show_later() -> void:
+	if _later.is_empty() or not is_inside_tree():
+		return
+	_commit_far_boxes(_later[0])
+	_commit_sidewalks(_later[1])
+	_later = []
 
 
 ## Reads a piece: the line, the lots of each side with their ground height,
@@ -352,11 +372,12 @@ func pending() -> int:
 
 
 ## The number of the builds that wait within the distance of a point: the
-## sides that are not built, the side that builds now, and the houses with no
-## nodes nearer than the end of their small parts. The builds go by the
+## far boxes and the sidewalks until they show, the sides that are not built,
+## the side that builds now, and the houses with no nodes nearer than the end
+## of their small parts. The builds go by the
 ## camera, and the camera is less than DETAIL_MARGIN from the point.
 func pending_near(point: Vector2, distance: float) -> int:
-	var count := 0 if _job.is_empty() else 1
+	var count := (0 if _job.is_empty() else 1) + (0 if _later.is_empty() else 1)
 	var reach := minf(distance, ranges_for(WorldModel.preset).z)
 	var job_group: Node = null if _job.is_empty() else _job.group
 	for piece: Dictionary in pieces:
