@@ -655,6 +655,10 @@ The change: the far boxes, the sidewalks, the poles, and the wires show after th
 
 With the caches PT-95 passes all its checks after the change: the heap at the start −40 MB, the heap 20 s after the ground +50 MB, +905 nodes at the start and +2 810 after 20 s.
 
+### 12.5 The memory on the web (R16 of plan 0031)
+
+PT-85 on the web build of `ead2da5a` (https://fix-0032-report-1-vung-tau.fifo.workers.dev), two runs of the ride on Ba Cu with `look=data`, with the traffic and without it (`docs/web/load.md`): the heaps at the end of the ride are 785 MB to 846 MB. R16 (at most 1 000 MB) passes in the four pages. Before the change they were 1 449 MB and 1 465 MB (`800efc57`). R18 (the longest frame of the pack models) still fails, as before the change.
+
 ## 13. No house of the data in a road (report 0032, D-0032-05, 2026-12-11)
 
 Report 0032 found 57 lots of `data/geo/build/lots.json` that go more than 0.3 m into the asphalt of a road (the limit of report 0032, section 5.1). The cause: `tools/city/lots.py` cuts the lots along the line of their street and drops a lot on the asphalt of that street, but it did not look at the other roads. A lot went into a hẻm at its side (for example 0.80 m into Hẻm 60 Lê Lợi), into a cross street (0.47 m into Bà Triệu), or into the other carriageway of a divided street. The asphalt of a road is its half width on each side of its middle line, as the game draws it.
