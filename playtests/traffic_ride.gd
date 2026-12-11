@@ -30,6 +30,8 @@ const WRONG := 50.0
 ## this far ahead (m).
 const COMING_FROM := 25.0
 const COMING_TO := 60.0
+## At a timeout of that wait, the record has the vehicles this far along (m).
+const AROUND_M := 120.0
 ## The crossing on foot: this far along Ba Cu from Lê Lợi (m). The vehicles
 ## within NEAR_M of me while I cross are in the count.
 const CROSS_AT := 200.0
@@ -180,6 +182,8 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 				return true
 		return false
 	if not await d.wait_until(coming, 60.0, "a vehicle of the other way that comes toward me"):
+		# A record for the next look (CI run 48882016958: no vehicle came).
+		d.step("the vehicles within %.0f m of me along the road at the timeout: %s" % [AROUND_M, _around(w, player, along, right)])
 		return
 	var bumps_before: int = d.state().bumps
 	var touch_wrong := {"least": INF, "where": [], "count": 0}
@@ -353,6 +357,24 @@ static func _nearest(w: VungTau, player: Player) -> String:
 	return "at (%.1f, %.1f), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s; the hit: %s)" % [
 			me.x, me.z, near.id, best, rel.dot(along), rel.dot(Vector2(-along.y, along.x)), near.vel,
 			Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note]
+
+
+## The vehicles within AROUND_M m of me along the road and within the width of
+## the road across it: the count, and for each its id, its lane, its place
+## along and across (+ ahead, + to my right), and its speed along (+ ahead).
+static func _around(w: VungTau, player: Player, along: Vector3, right: Vector3) -> String:
+	var me := player.ride_middle()
+	var all: Array = w.traffic.vehicles()
+	var out: Array[String] = []
+	for v: Dictionary in all:
+		var rel := (v.pos as Vector3) - me
+		var a := rel.dot(along)
+		var r := rel.dot(right)
+		if absf(a) > AROUND_M or absf(r) > 20.0:
+			continue
+		var vel: Vector2 = v.vel
+		out.append("%d lane %d %s (%.0f, %.1f) %.1f m/s" % [v.id, v.edge, v.name, a, r, Vector3(vel.x, 0.0, vel.y).dot(along)])
+	return "%d of %d vehicles at (%.1f, %.1f): %s" % [out.size(), all.size(), me.x, me.z, out]
 
 
 ## Plan 0018, R9: the frames of the ride (no limit is set there yet).
