@@ -120,6 +120,10 @@ const BODY_RANGE := 30.0
 const BODIES := 16
 const BODY_SIZE := Vector3(0.7, 1.3, 1.9)
 const VEHICLE_REACH := BODY_SIZE.z / 2.0
+## PT-91: near me, the box of a vehicle (BODY_SIZE along its heading) keeps
+## the gap from my body that it has at the edge of my band, less this (m)
+## (_off_my_body()).
+const BODY_GAP_MARGIN := 0.02
 ## R6: the wheels of a vehicle nearer than this turn (m).
 const WHEEL_RANGE := 15.0
 ## The most new vehicles in a frame (not in a fill).
@@ -234,6 +238,8 @@ class _Vehicle:
 	## Its place across its lane after its last step (m from the middle of
 	## the lane; INF: none yet): the side of my band where it is (_out_of_my_band()).
 	var place := INF
+	## Its place after its last step (Vector2.INF: none yet) (_off_my_body()).
+	var at := Vector2.INF
 	## PT-94: its entry in the list of TrafficView.show_vehicles(), made one
 	## time and changed at each frame.
 	var shown := {}
@@ -305,6 +311,8 @@ var _reach_demand := 0.0
 var _player := Vector3.INF
 var _player_vel := Vector3.ZERO
 var _riding := false
+## The forward of my scooter on the ground (Vector2.ZERO: not known).
+var _player_forward := Vector2.ZERO
 ## My place for the steps in the thread (Vector2.INF: none), from the last frame.
 var _step_player := Vector2.INF
 ## My velocity, my radius, and my reach along a line for the steps in the
@@ -312,6 +320,9 @@ var _step_player := Vector2.INF
 var _step_vel := Vector2.ZERO
 var _step_radius := PLAYER_RADIUS
 var _step_reach := PLAYER_RADIUS
+## If I ride, and the forward of my scooter, for the steps (_off_my_body()).
+var _step_riding := false
+var _step_forward := Vector2.ZERO
 var _bodies: Array[AnimatableBody3D] = []
 var _body_count := 0
 var _list: Array = []
@@ -387,11 +398,18 @@ func clear_player() -> void:
 		sim.remove(PLAYER_ID)
 
 
-## My place, my velocity, and if I ride (D9).
-func set_player(pos: Vector3, vel: Vector3, riding: bool) -> void:
+## My place, my velocity, if I ride (D9), and the forward of my scooter. At
+## rest the scooter has no velocity: with no forward, the traffic keeps the
+## direction of my last velocity faster than 0.3 m/s.
+func set_player(pos: Vector3, vel: Vector3, riding: bool, forward := Vector3.ZERO) -> void:
 	_player = pos
 	_player_vel = vel
 	_riding = riding
+	var f := Vector2(forward.x, forward.z)
+	if f.length_squared() < 0.01:
+		var flat := Vector2(vel.x, vel.z)
+		f = flat if flat.length_squared() > 0.09 else _player_forward
+	_player_forward = f.normalized()
 
 
 ## One frame: the eye (the camera), the direction in which it looks, and the
@@ -446,6 +464,8 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	_step_vel = Vector2(_player_vel.x, _player_vel.z)
 	_step_radius = RIDING_RADIUS if _riding else PLAYER_RADIUS
 	_step_reach = RIDING_REACH if _riding else PLAYER_RADIUS
+	_step_riding = _riding
+	_step_forward = _player_forward
 	sim.begin_advance(delta)
 	_cost("begin", c)
 
@@ -577,6 +597,9 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		s = routes.along_near(v.edge, pos, s, STEP_REACH)
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
+	if near_player:
+		pos = _off_my_body(v, b, pos)
+	v.at = pos
 	v.vel = b.vel
 	if s >= routes.length(v.edge) - 1.0 or _on_next(v, pos, s):
 		if v.next < 0:
@@ -629,6 +652,90 @@ func _out_of_my_band(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vecto
 	b.pos = pos + out * (band - now * signf(was))
 	b.vel += out * maxf(0.0, -b.vel.dot(out))
 	return b.pos
+
+
+## PT-91: near me, the box of a vehicle (BODY_SIZE along its heading) keeps
+## in each direction the gap from my body (the capsule of my scooter, or my
+## body on foot) that it has at the edge of my band (_out_of_my_band():
+## across its lane only), less BODY_GAP_MARGIN. When its step takes its box
+## nearer to me than that and nearer than before the step, it keeps its
+## heading, brakes along it, and goes back to that gap (or to its gap before
+## the step), as on the curb. A vehicle that I come to does not move. The
+## rules see my body as a circle (RIDING_REACH is longer), and they see me
+## along the lanes. CI on af1f3c32: I stopped my scooter on Ba Cu 5 m after
+## the junction of Lý Thường Kiệt. A vehicle that turned into Ba Cu there
+## still turned when it came to me, and the end of its box went 0.01 m into
+## my scooter. In my test of 72 such stops, 19 had a touch, to 0.47 m. With a
+## gap of 0.15 m, a vehicle that stopped at that gap with its box at an angle
+## to my lane was still a touch in the check of PT-91 (it puts the box of a
+## vehicle at rest along +Z). The result: its place.
+func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
+	var near := VEHICLE_REACH + RIDING_REACH + 1.0
+	if pos.distance_squared_to(_step_player) > near * near:
+		return pos
+	var reach := 0.0
+	var radius := Player.RADIUS
+	if _step_riding:
+		radius = Player.RIDE_RADIUS
+		if _step_forward == Vector2.ZERO:
+			radius = RIDING_REACH
+		else:
+			reach = Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
+	var keep := VEHICLE_RADIUS + _step_radius + PASS_GAP - BODY_SIZE.x / 2.0 - radius - BODY_GAP_MARGIN
+	var heading := b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now
+	var now := float(gap_to_box(pos, heading, _step_player, _step_forward, reach, radius)[0])
+	if now >= keep:
+		return pos
+	var before := float(gap_to_box(v.at, v.h_now, _step_player, _step_forward, reach, radius)[0]) if v.at != Vector2.INF else INF
+	if now >= before:
+		return pos
+	keep = minf(keep, before)
+	# It does not turn near my body: it brakes along its heading of the last
+	# step. A velocity to the side turned its box at once, and the end of the
+	# box went into my scooter (the view shows the place between two steps).
+	b.vel = v.h_now * maxf(b.vel.dot(v.h_now), 0.0)
+	for i in 3:
+		var least := gap_to_box(pos, v.h_now, _step_player, _step_forward, reach, radius)
+		if float(least[0]) >= keep - 0.001:
+			break
+		var away: Vector2 = least[1]
+		if away == Vector2.ZERO:
+			away = (pos - _step_player).normalized() if pos != _step_player else -v.h_now
+		pos += away * (keep - float(least[0]))
+		if b.vel.dot(away) < 0.0:
+			b.vel = Vector2.ZERO
+	b.pos = pos
+	return pos
+
+
+## The least gap between a body (the points of the line from "me" - "along"
+## * reach to "me" + "along" * reach, with "radius" around them) and the box of
+## a vehicle at "center" along "heading" (BODY_SIZE), less than 0 when they
+## touch, and the direction in which the box goes away from the body at that
+## point: [gap, direction].
+static func gap_to_box(center: Vector2, heading: Vector2, me: Vector2, along: Vector2, reach: float, radius: float) -> Array:
+	var side := Vector2(-heading.y, heading.x)
+	var best := [INF, Vector2.ZERO]
+	var count := 9 if reach > 0.0 else 1
+	for n in count:
+		var k := -1.0 + 2.0 * n / (count - 1.0) if count > 1 else 0.0
+		var rel := me + along * reach * k - center
+		var x := rel.dot(side)
+		var z := rel.dot(heading)
+		var q := Vector2(absf(x) - BODY_SIZE.x / 2.0, absf(z) - BODY_SIZE.z / 2.0)
+		var outside := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0))
+		var gap := outside.length() + minf(maxf(q.x, q.y), 0.0) - radius
+		if gap >= float(best[0]):
+			continue
+		var away: Vector2
+		if outside != Vector2.ZERO:
+			away = -(side * signf(x) * outside.x + heading * signf(z) * outside.y).normalized()
+		elif q.x > q.y:
+			away = -side * signf(x)
+		else:
+			away = -heading * signf(z)
+		best = [gap, away]
+	return best
 
 
 ## True when the vehicle is on its next lane before the end of its lane: it

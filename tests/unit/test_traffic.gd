@@ -911,6 +911,100 @@ func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter
 	t.close()
 
 
+## PT-91 (CI on af1f3c32): the stop of PT-91 on Ba Cu at 17:00, 5 m after
+## the junction of Lý Thường Kiệt. I ride in from 30 m before the stop at
+## 25 km/h, slow down as ride_along() does (to 2.45 m/s, then the engine
+## slows the scooter at 1.5 m/s² in the last 2 m), and stand 20 s, in frames
+## of 0.175 s, 0.27 s, and 1/30 s, with 8 seeds. A vehicle that turns into Ba
+## Cu from Lý Thường Kiệt still turns when it comes to me. Before the change,
+## 10 of these 24 stops had a touch, to 0.47 m.
+func test_i_stop_my_scooter_after_the_junction_of_ly_thuong_kiet_and_no_vehicle_touches_it() -> void:
+	var stop_at := Vector2(287.93, -668.73)
+	var lane := -1
+	for e in routes.edges.size():
+		if routes.name_of(e) != "Ba Cu" or not routes.starts_at_junction(e):
+			continue
+		var s_e := routes.along(e, stop_at)
+		if routes.point_at(e, s_e).distance_to(stop_at) < 1.0 and (lane < 0 or s_e < routes.along(lane, stop_at)):
+			lane = e
+	assert_gte(lane, 0, "the lane of Ba Cu of the stop of PT-91")
+	var stop_s := routes.along(lane, stop_at)
+	var before := -1
+	for o in routes.edges.size():
+		if routes.name_of(o) == "Ba Cu" and routes.point_at(o, routes.length(o)).distance_to(routes.point_at(lane, 0.0)) < 1.0 \
+				and routes.tangent_at(o, routes.length(o)).dot(routes.tangent_at(lane, 0.0)) > 0.9:
+			before = o
+	assert_gte(before, 0, "the lane of Ba Cu before the junction")
+	var junction := false
+	for o in routes.edges.size():
+		if routes.name_of(o) == "Lý Thường Kiệt" and routes.point_at(o, routes.length(o)).distance_to(routes.point_at(lane, 0.0)) < 8.0:
+			junction = true
+	assert_true(junction, "Lý Thường Kiệt comes to the junction at the start of the lane")
+	var least := [INF, ""]
+	var touches := 0
+	var stops_with_touch := 0
+	var passed := 0
+	for frame: float in [0.175, 0.27, 1.0 / 30.0]:
+		for seed_value in range(1, 9):
+			var t := Traffic.new()
+			add_child_autofree(t)
+			assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
+			t.minute = 17.0 * 60.0
+			t.level = "town"
+			t.preset = "low"
+			var here := -30.0
+			var speed := 25.0 / 3.6
+			var stand := 0.0
+			var touched := false
+			var behind := {}
+			var around := {}
+			while stand < 20.0:
+				var to_end := -here
+				if to_end > 2.0:
+					speed = minf(speed, maxf(sqrt(2.0 * 3.0 * (to_end - 2.0)), 2.45))
+				else:
+					speed = maxf(0.0, speed - 1.5 * frame)
+				here = minf(here + speed * frame, 0.0)
+				if speed <= 0.0:
+					stand += frame
+				var s := stop_s + here
+				var on := lane if s >= 0.0 else before
+				var s_on := s if s >= 0.0 else routes.length(before) + s
+				var me := routes.point_at(on, s_on)
+				var forward := routes.tangent_at(on, s_on)
+				var y := routes.height_at(on, s_on)
+				var f3 := Vector3(forward.x, 0.0, forward.y)
+				t.set_player(Vector3(me.x, y, me.y), f3 * speed, true)
+				t.update(Vector3(me.x, y + 1.6, me.y), f3, frame)
+				if to_end > 2.0:
+					continue
+				for v: Dictionary in t.vehicles():
+					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+					var rel := at - me
+					var a := rel.dot(forward)
+					if absf(rel.dot(Vector2(-forward.y, forward.x))) < 8.0 and absf(a) < 25.0:
+						if a < -1.0:
+							behind[v.id] = true
+						elif a > 1.0 and behind.has(v.id):
+							around[v.id] = true
+					if rel.length() > 6.0:
+						continue
+					var one := [INF, ""]
+					_least_scooter_gap(one, me, forward, v)
+					if float(one[0]) < 0.0:
+						touches += 1
+						touched = true
+					if float(one[0]) < float(least[0]):
+						least = [one[0], "%s, frame %.3f s, seed %d, %.1f s of the stand" % [one[1], frame, seed_value, stand]]
+			if touched:
+				stops_with_touch += 1
+			passed += around.size()
+			t.close()
+	gut.p("the stops after Lý Thường Kiệt: %d vehicles went around me, %d stops with a touch, %d frames with a touch; the least gap %.2f m (%s)" % [
+			passed, stops_with_touch, touches, least[0], least[1]])
+	assert_gt(passed, 24, "the vehicles go around me")
+	assert_gte(float(least[0]), 0.0, "no box touches my scooter: the least gap %.2f m (%s), %d stops with a touch" % [least[0], least[1], stops_with_touch])
+
 ## The gap between the capsule of my scooter (Player.RIDE_RADIUS, along
 ## "forward", Player.RIDE_LENGTH long) and the box of a vehicle
 ## (Traffic.BODY_SIZE along its velocity), as PT-91 measures it. "least" gets

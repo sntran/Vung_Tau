@@ -637,7 +637,7 @@ func _update_traffic() -> void:
 	if at.y - vung_tau.ground_height(at.x, at.z) > Traffic.ABOVE_GROUND:
 		vung_tau.traffic.clear_player()
 		return
-	vung_tau.traffic.set_player(at, player.velocity, riding)
+	vung_tau.traffic.set_player(at, player.velocity, riding, player.ride.forward() if riding else Vector3.ZERO)
 	# R9: the caption of the engines near me on foot (on the scooter, the
 	# caption of my engine shows: Riding).
 	_traffic_caption_left -= get_process_delta_time()

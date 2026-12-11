@@ -58,7 +58,7 @@ Plan 0032 moves the traffic of Vũng Tàu with the rules of boids (commit `e0f78
 
 **Why a user needs it.** A scooter is 1.9 m long and 0.7 m wide. A circle with a radius of 0.95 m keeps two scooters side by side 1.9 m apart: a stream of scooters is much denser than that. A circle with a radius of 0.45 m lets two scooters in one line go into each other. Cars, boats, and animals are long too.
 
-**What I made.** The circle of a vehicle is 0.45 m. A vehicle that stops behind a body adds the half length of the two bodies (`Traffic.VEHICLE_REACH`, `Traffic.RIDING_REACH`).
+**What I made.** The circle of a vehicle is 0.45 m. A vehicle that stops behind a body adds the half length of the two bodies (`Traffic.VEHICLE_REACH`, `Traffic.RIDING_REACH`). Near me, the box of a vehicle along its heading keeps a gap from the capsule of my scooter in each direction: a step that takes it nearer brakes it along its heading and puts it back at the gap (`Traffic._off_my_body()`). A vehicle that turned into Ba Cu 5 m behind my scooter still turned when it came to me, and the end of its box went into my scooter (plan 0032, section 9, PT-91).
 
 **Request.** A body with a length along the heading of the boid (a capsule), used by `separation`, `dodge`, and the contacts of the movement.
 
