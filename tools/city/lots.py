@@ -93,6 +93,13 @@ STEP_HEIGHT_M = 2.5
 WIDE_M = 8.0
 DEPTH_MIN_M = 8.0
 DEPTH_MAX_M = 24.0
+# A lot stays at least ROAD_GAP_M out of the asphalt of each road (the half
+# width of the road from its middle line, as the game draws it): report 0032,
+# D-0032-05 (the limit is 0.3 m in). A lot that goes in is cut along the street
+# in steps of CUT_STEP_M, and its depth in steps of CUT_STEP_M, to the largest
+# part that stays out with at least LOT_MIN_M and DEPTH_MIN_M; else it is out.
+ROAD_GAP_M = 0.1
+CUT_STEP_M = 0.25
 FLOOR_M = 3.4
 # A building of more than TALL_FLOORS floors, or a lot wider than this, keeps
 # its box of the town (a hotel or an office, not a house of the kit).
@@ -266,6 +273,40 @@ def lot_polygon(line: LineString, side: int, s0: float, s1: float, front: float,
     ])
 
 
+def into_road(ctx: "Context", poly: Polygon) -> float:
+    """How far the lot goes into the asphalt of a road (m): the most of the half
+    width of a road less the distance of the lot from its middle line. Zero or
+    less: the lot is out of all the roads."""
+    worst = -math.inf
+    for i in ctx.line_tree.query(poly.buffer(ctx.widest / 2.0)):
+        worst = max(worst, ctx.road_widths[i] / 2.0 - poly.distance(ctx.road_lines[i]))
+    return worst
+
+
+def out_of_roads(ctx: "Context", line: LineString, side: int, s0: float, s1: float, front: float,
+                 depth: float) -> tuple[float, float, float] | None:
+    """The part of the lot that stays ROAD_GAP_M out of each road: (s0, s1,
+    depth) with the largest area, or None when no part of at least LOT_MIN_M
+    by DEPTH_MIN_M stays out."""
+    if into_road(ctx, lot_polygon(line, side, s0, s1, front, depth)) <= -ROAD_GAP_M:
+        return s0, s1, depth
+    best = None
+    steps = int((s1 - s0 - LOT_MIN_M) / CUT_STEP_M)
+    for a in range(steps + 1):
+        for b in range(steps + 1 - a):
+            c0, c1 = s0 + a * CUT_STEP_M, s1 - b * CUT_STEP_M
+            if best is not None and (c1 - c0) * depth <= best[0]:
+                continue
+            d = depth
+            while d >= DEPTH_MIN_M:
+                if into_road(ctx, lot_polygon(line, side, c0, c1, front, d)) <= -ROAD_GAP_M:
+                    if best is None or (c1 - c0) * d > best[0]:
+                        best = ((c1 - c0) * d, c0, c1, d)
+                    break
+                d -= CUT_STEP_M
+    return None if best is None else best[1:]
+
+
 class Context:
     """The data that all the pieces share, with search trees."""
 
@@ -277,6 +318,7 @@ class Context:
         self.road_shapes = [line.buffer(float(by_id[i].get("width", 4.0)) / 2.0, cap_style="flat")
                             for i, line in zip(self.road_ids, self.road_lines)]
         self.road_widths = [float(by_id[i].get("width", 8.0)) for i in self.road_ids]
+        self.widest = max(self.road_widths, default=8.0)
         self.road_tree = STRtree(self.road_shapes)
         self.line_tree = STRtree(self.road_lines)
         self.footprints = []
@@ -329,7 +371,7 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
     place_points = [(ctx.places[i], ctx.place_points[i]) for i in ctx.place_tree.query(line.buffer(half + 16.0))]
     lots = []
     sidewalks = []
-    dropped = {"empty": 0, "road": 0, "tall": 0, "open": 0, "corner": 0, "kept": 0}
+    dropped = {"empty": 0, "road": 0, "tall": 0, "open": 0, "corner": 0, "kept": 0, "cut": 0}
     for side in (1, -1):
         name = "left" if side > 0 else "right"
         samples = []
@@ -397,6 +439,20 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
                                      for i in other_tree.query(inner)):
                 dropped["road"] += 1
                 continue
+            # No part of the lot in the asphalt of a road (also the other
+            # carriageway of a divided street, which is a way of this street).
+            cut = out_of_roads(ctx, line, side, sp["s0"], sp["s1"], front, depth)
+            if cut is None:
+                dropped["road"] += 1
+                continue
+            if cut != (sp["s0"], sp["s1"], depth):
+                dropped["cut"] += 1
+                s0, s1, depth = cut
+                width = s1 - s0
+                poly = lot_polygon(line, side, s0, s1, front, depth)
+                inner = poly.buffer(-0.4)
+            else:
+                s0, s1 = sp["s0"], sp["s1"]
             if floors > TALL_FLOORS or width > 18.0:
                 dropped["tall"] += 1
                 continue
@@ -409,7 +465,7 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
                 dropped["corner"] += 1
                 continue
             ctx.take(inner)
-            (cx, cz), d = frame(line, (sp["s0"] + sp["s1"]) / 2.0)
+            (cx, cz), d = frame(line, (s0 + s1) / 2.0)
             nx, nz = normal(d, side)
             fx, fz = cx + nx * front, cz + nz * front
             # The front of a house of the kit is its +z: it faces the street (-normal).
@@ -448,7 +504,7 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
                 roof = "metal"
             changes = [raster.at(*poly.centroid.coords[0])[2]]
             lot = {
-                "id": lot_id, "side": name, "s": round(sp["s0"], 2), "front": [round(fx, 2), round(fz, 2)],
+                "id": lot_id, "side": name, "s": round(s0, 2), "front": [round(fx, 2), round(fz, 2)],
                 "yaw": round(yaw, 2), "width": round(width, 2), "depth": round(depth, 2),
                 "height": round(height, 1), "floors": floors, "floor_height": round(min(max(height / floors, 3.0), 3.9), 2),
                 "kind": kind, "ground": ground, "balcony": floors >= 2 and unit(lot_id + "balcony") < 0.6,

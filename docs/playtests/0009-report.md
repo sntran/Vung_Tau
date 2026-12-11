@@ -640,3 +640,19 @@ The first frame came later for two causes. The game built all 27 sides before th
 | The first frame | +10 % | +86 % (25.7 s and 13.8 s) | +5 % (14.7 s and 13.9 s) |
 
 The other play tests with `look=data` pass on the change in my workspace: `le_loi_look`, `old_center_streets` (the ride: at most 289 657 triangles, the limit of Low is 300 000), PT-90, PT-91, PT-92, and PT-94; also `hem_walk` (the houses of today) and the 309 unit tests. The memory of the web (R16) is in the measure of PT-85 with the deploy (report 0032, D-0032-02).
+
+## 13. No house of the data in a road (report 0032, D-0032-05, 2026-12-11)
+
+Report 0032 found 57 lots of `data/geo/build/lots.json` that go more than 0.3 m into the asphalt of a road (the limit of report 0032, section 5.1). The cause: `tools/city/lots.py` cuts the lots along the line of their street and drops a lot on the asphalt of that street, but it did not look at the other roads. A lot went into a hẻm at its side (for example 0.80 m into Hẻm 60 Lê Lợi), into a cross street (0.47 m into Bà Triệu), or into the other carriageway of a divided street. The asphalt of a road is its half width on each side of its middle line, as the game draws it.
+
+The change: a lot stays at least 0.1 m out of the asphalt of each road (`ROAD_GAP_M`). A lot that goes in is cut along the street and in depth, in steps of 0.25 m, to the largest part that stays out and is at least 3.6 m wide and 8 m deep (`LOT_MIN_M`, `DEPTH_MIN_M`); else the tool drops it. The test `tools/city/tests/test_lots.py` checks `lots.json` against `roads.json` (at most 0.3 m into a road). It failed on the file before the change (57 lots), and CI runs it with the tests of the geodata.
+
+| | Before | After |
+|---|---:|---:|
+| Lots | 1 440 | 1 412 |
+| Lots more than 0.3 m into a road | 57 | 0 |
+| Lots more than 1 m into a road | 31 | 0 |
+| Lots in a road (more than 0 m) | 67 | 0 |
+| The most into a road | 5.5 m | none (each lot is 0.1 m or more out) |
+| Lots that the tool cut to stay out | – | 42 |
+| Lots that the tool dropped on a road | 84 | 133 |
