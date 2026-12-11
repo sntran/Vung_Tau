@@ -28,7 +28,7 @@ func run(d: PlaytestDriver) -> void:
 	if data_look:
 		if not d.expect(w.data_lots != null, "the world has the houses of the data (data/geo/build/lots.json)"):
 			return
-		var built := w.data_lots.houses.size()
+		var built := w.data_lots.built_count()
 		d.expect(w.data_lots.lots.size() > 1000, "the file has the lots of the old center: %d" % w.data_lots.lots.size())
 		d.expect(built > 20, "the game built the houses near the player: %d" % built)
 		d.step("the sides of pieces built: %d, the slowest %.0f ms (at most %.0f ms in a frame); the street trees in lots left out: %d" % [

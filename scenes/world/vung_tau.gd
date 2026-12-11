@@ -461,6 +461,11 @@ func prepare_at(point: Vector3, radius := 64.0, with_showcase := true, town_radi
 	if town:
 		town.prepare_at(point, minf(town_radius, TownField.range_end))
 	_profile("prepare_at(): the town")
+	# Report 0032, D-0032-02: the houses of the data near the point, at once,
+	# after the start (the jump of a play test). At the start they build after
+	# the first frame, and "can move" waits for the near ones.
+	if data_lots and _profiled:
+		data_lots.build_near(point.x, point.z)
 	_profiled = true
 
 
@@ -682,6 +687,9 @@ func is_settled() -> bool:
 		return false
 	if places and places.pending_stairs() > 0:
 		return false
+	# Report 0032, D-0032-02: the houses of the data build after the first frame.
+	if data_lots and data_lots.pending() > 0:
+		return false
 	return true
 
 
@@ -716,6 +724,8 @@ func unsettled_reason() -> String:
 		parts.append("%d chunks of the town" % town.pending())
 	if places and places.pending_stairs() > 0:
 		parts.append("%d stairs of the known places" % places.pending_stairs())
+	if data_lots and data_lots.pending() > 0:
+		parts.append("%d builds of the houses of the data" % data_lots.pending())
 	return ", ".join(parts)
 
 
@@ -1005,6 +1015,13 @@ static func stairs_budget_ms(web: bool) -> float:
 	return STAIRS_FRAME_MS if web else INF
 
 
+## True while the world builds with the passes of the start: before "can move"
+## ("starting"), and on a computer until the world is settled one time. The
+## houses of the data take START_FRAME_MS of a frame then (report 0032, D-0032-02).
+func builds_start() -> bool:
+	return starting or rest_in_start_passes(GameState.web_start(), _settled_once)
+
+
 ## Plan 0031, D19: true when the world builds the rest after "can move" (the
 ## far tiles, the town, the far stairs) with the passes of the start: on a
 ## computer, until the world is settled one time, as before D19 (report 0031,
@@ -1121,6 +1138,10 @@ func start_waits_for(point: Vector3) -> String:
 		parts.append("the stairs of the known places")
 	if showcase_pending(point):
 		parts.append("the showcase")
+	# Report 0032, D-0032-02: the houses of the data that show from the start
+	# (the merged houses and the small parts of the near houses).
+	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.ranges_for(WorldModel.preset).y) > 0:
+		parts.append("the houses of the data")
 	return ", ".join(parts)
 
 

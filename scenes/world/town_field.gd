@@ -43,6 +43,8 @@ const ROOF_TILES := 2
 const KEEP_OUT_SHARE := 0.3
 ## About this number of points measures the cover of an outline.
 const COVER_SAMPLES := 64
+## The size of a cell of the grid of the kept parts (m, keep_out_grid()).
+const KEEP_OUT_CELL := 32.0
 ## The cell of the grid of the roofs that the count of the boxes that show uses.
 const TOP_CELL := 4.0
 
@@ -67,8 +69,9 @@ var _tasks := 0
 ## its tasks when it leaves the tree.
 var _task_ids: Array[int] = []
 var _material: StandardMaterial3D
-## The parts that draw their own buildings: [outline, its box, its middle].
-var _keep_out: Array = []
+## The parts that draw their own buildings ([outline, its box, its middle]) on
+## a grid (keep_out_grid()).
+var _keep_out: Dictionary = {}
 ## The roofs on a grid of TOP_CELL m: cell -> [the highest top, the tag of its building].
 var _tops: Dictionary = {}
 ## The tall buildings by square of TALL_TILE chunks (town/tall.json): tile ->
@@ -427,9 +430,51 @@ func _read_keep_out() -> void:
 			box = box.expand(p)
 			middle += p / ring.size()
 		kept.append([ring, box, middle])
-	# One assignment: a worker thread reads the old list or the new one.
-	_keep_out = kept
+	# One assignment: a worker thread reads the old grid or the new one.
+	_keep_out = keep_out_grid(kept)
 	_keep_out_ready = true
+
+
+## The kept parts ([outline, its box, its middle]) on a grid of KEEP_OUT_CELL
+## m: {"parts": the parts, "cells": {cell: PackedInt32Array of the indices of
+## the parts whose box meets the cell}}. Report 0032, D-0032-02: with the 1 440
+## lots of the data, a test of each box of the town against all the kept parts
+## made the town of the start 2.5 s longer.
+static func keep_out_grid(kept: Array) -> Dictionary:
+	var cells := {}
+	for i in kept.size():
+		var box: Rect2 = kept[i][1]
+		for cz in range(floori(box.position.y / KEEP_OUT_CELL), floori(box.end.y / KEEP_OUT_CELL) + 1):
+			for cx in range(floori(box.position.x / KEEP_OUT_CELL), floori(box.end.x / KEEP_OUT_CELL) + 1):
+				var cell := Vector2i(cx, cz)
+				if not cells.has(cell):
+					cells[cell] = PackedInt32Array()
+				var list: PackedInt32Array = cells[cell]
+				list.append(i)
+				cells[cell] = list
+	return {"parts": kept, "cells": cells}
+
+
+## The kept parts of the grid whose box meets the box (each one time, in the
+## order of the list).
+static func keep_out_near(grid: Dictionary, box: Rect2) -> Array:
+	var cells: Dictionary = grid.get("cells", {})
+	var parts: Array = grid.get("parts", [])
+	var found := {}
+	for cz in range(floori(box.position.y / KEEP_OUT_CELL), floori(box.end.y / KEEP_OUT_CELL) + 1):
+		for cx in range(floori(box.position.x / KEEP_OUT_CELL), floori(box.end.x / KEEP_OUT_CELL) + 1):
+			var cell := Vector2i(cx, cz)
+			if not cells.has(cell):
+				continue
+			for i: int in cells[cell]:
+				if not found.has(i) and (parts[i][1] as Rect2).intersects(box, true):
+					found[i] = true
+	var indices := found.keys()
+	indices.sort()
+	var near := []
+	for i: int in indices:
+		near.append(parts[i])
+	return near
 
 
 static func _circle(c: Vector2, r: float) -> PackedVector2Array:
@@ -444,7 +489,10 @@ func _kept(ring: PackedVector2Array, middle: Vector2) -> bool:
 	var on_walk := Callable()
 	if world.showcase and _showcase_area.size() >= 3:
 		on_walk = _on_walk
-	return is_left_out(ring, middle, _keep_out, on_walk)
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for p in ring:
+		box = box.expand(p)
+	return is_left_out(ring, middle, keep_out_near(_keep_out, box), on_walk)
 
 
 ## True on a part of the showcase that a player walks on: a lawn, the paving,

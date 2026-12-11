@@ -280,6 +280,7 @@ tools/playtest.sh traffic_ride     # PT-91: the ride in the stream, the stop and
 tools/playtest.sh traffic_junction # PT-92: the junction of Lê Lợi and Ba Cu
 tools/playtest.sh walkers_boids    # PT-93: the walkers of the showcase (runs 5 and 6 at 6 times the speed)
 tools/playtest.sh traffic_budget   # PT-94: the draw calls, the triangles, and the time of the main thread (four runs)
+tools/playtest.sh data_memory      # PT-95: the heap, the nodes, and the first frame at Ba Cu with and without --look=data
 # The arguments: --look=data (the houses of the data, report 0009; the traffic needs routes.json), --traffic=off|some|town
 # (on the web, the URL: traffic=...). Without --traffic, the switch "Traffic" of the Settings app gives the level.
 
@@ -401,7 +402,7 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 - **The traffic** (`scenes/world/traffic.gd`, D4, D5, D9, D11): the vehicles of the hour within `reach()` of the eye, at most `Traffic.MOST` of the preset (60 on Low and on the web); a new vehicle comes where I cannot see it, at the flow of its lane. The rules of each vehicle and the reactions to me (the stop and the horn, the pass at 3 m/s more than my speed, the stop when I walk into its way) are in the notes of plan 0032, section 9. `TrafficView` (`scenes/world/traffic_view.gd`): the three two-wheelers, each with a rider of World, in a few MultiMeshes (the riders of `data/world/orders.json` at the commit of World of the lock). `TrafficSounds` (`scenes/world/traffic_sounds.gd`, D12, R9): the engines of the four nearest vehicles within 40 m and the horn, made in code (`Tones`); the captions are in `data/sounds.json` ("traffic", "horn").
 - **The switch** (R11): "Traffic" in the Settings app: off, some (half of the vehicles of the hour), and as the town. The save keeps it (`settings.traffic`); an empty value is the first start: "some" on the web and "town" on a computer (`Traffic.level_for()`). The argument `--traffic` comes first.
 - **The walkers of the showcase** (R8, D10, `scenes/world/showcase_people.gd`): boids in a `TownSim` of their own. I am a boid with a blocked body there. A walker goes around me, or a thing on its way, on the side away from it, and gives way on its left (`_obstacle()`, `_coming()`).
-- **Play tests**: PT-90 `traffic_flow`, PT-91 `traffic_ride`, PT-92 `traffic_junction`, PT-93 `walkers_boids`, PT-94 `traffic_budget`, and PT-85 with the traffic on the web (`tools/web/pt85.js`: Ba Cu with `traffic=some` and with `traffic=off`).
+- **Play tests**: PT-90 `traffic_flow`, PT-91 `traffic_ride`, PT-92 `traffic_junction`, PT-93 `walkers_boids`, PT-94 `traffic_budget`, PT-95 `data_memory` (report 0032, D-0032-02: the houses of the data use at most 100 MB more heap at the first frame, 250 MB more 20 s after the ground, 5 000 more nodes, and their first frame is at most 10 % later), and PT-85 with the traffic on the web (`tools/web/pt85.js`: Ba Cu with `traffic=some` and with `traffic=off`).
 
 ## 6. Repository map
 
@@ -437,7 +438,7 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 | `docs/showcase/` | Plan 0026: the sheets of the shots of PT-72. |
 | `tests/data/world/` | The test file of the GPU instancing import (`instancing.glb`) and the script that makes it. |
 | `addons/` | `gut/` (the unit tests) and `gpu_instancing/` (the import of `EXT_mesh_gpu_instancing` for the GLB files of World). |
-| `playtests/` | Play-test scenarios PT-01, PT-03 to PT-17, PT-18 to PT-24 of plan 0003, PT-25 to PT-32 of plan 0004, PT-33 to PT-39 of plan 0005, PT-52 to PT-55 of plan 0020, PT-56 to PT-58 of plan 0023, PT-60 to PT-64 of plan 0008, PT-71 to PT-77 of plan 0026, PT-80 and PT-81 of plan 0018, PT-86 and PT-87 of plan 0031, and PT-90 to PT-94 of plan 0032 (PT-85 of plan 0031 is `tools/web/check.js --pt85`; PT-02 and PT-07 were removed in plan 0002). |
+| `playtests/` | Play-test scenarios PT-01, PT-03 to PT-17, PT-18 to PT-24 of plan 0003, PT-25 to PT-32 of plan 0004, PT-33 to PT-39 of plan 0005, PT-52 to PT-55 of plan 0020, PT-56 to PT-58 of plan 0023, PT-60 to PT-64 of plan 0008, PT-71 to PT-77 of plan 0026, PT-80 and PT-81 of plan 0018, PT-86 and PT-87 of plan 0031, PT-90 to PT-94 of plan 0032, and PT-95 of report 0032 (PT-85 of plan 0031 is `tools/web/check.js --pt85`; PT-02 and PT-07 were removed in plan 0002). |
 | `tools/` | `setup.sh`, `test.sh`, `playtest.sh`, `voices/` (the voice build and its tests), `trees/` (the tree build of plan 0020), `boids/` (the numbers of the library and the bench of plan 0032), `world/` (the models of World of plan 0023: `fetch.py`, `impostors.py`, `sheets.py`, and the tests; plan 0026: `drawings.py` and `look.gd`), `photos/` (the reference photos of plan 0026, R17), `showcase/` (the sheets of PT-72), `look/` (the texture sets of plan 0026), and `geo/` (the geodata pipeline: `fetch.py`, `build.py`, `tide.py`, the `geodata` package, and its tests). |
 | `assets/` | Fonts, icons, voices, and `CREDITS.md`. |
 | `docs/voices/` | The voice audition page (made by the voices workflow). |

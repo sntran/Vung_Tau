@@ -54,6 +54,39 @@ func test_a_walk_on_the_outline_leaves_its_box_out() -> void:
 	assert_false(TownField.is_left_out(building, _middle(building), [], paving_edge), "paving on 20 % of the outline")
 
 
+func test_the_grid_of_the_kept_parts_gives_the_same_parts_as_the_list() -> void:
+	# Report 0032, D-0032-02: with look=data the town tested each of its boxes
+	# against all the 1 440 lots of the data: the town of the start took 4.8 s
+	# and not 2.3 s, and the first frame was 21 % later.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 32
+	var kept: Array = []
+	for i in 400:
+		kept.append(_kept_part(_square(rng.randf_range(-200, 200), rng.randf_range(-200, 200), rng.randf_range(2, 70))))
+	var grid := TownField.keep_out_grid(kept)
+	var mismatches := 0
+	var tested := 0
+	for i in 600:
+		var building := _square(rng.randf_range(-220, 220), rng.randf_range(-220, 220), rng.randf_range(3, 30))
+		var box := Rect2(building[0], Vector2.ZERO)
+		for p in building:
+			box = box.expand(p)
+		var near := TownField.keep_out_near(grid, box)
+		var expected := 0
+		for part: Array in kept:
+			if (part[1] as Rect2).intersects(box, true):
+				expected += 1
+				assert_eq(near.count(part), 1, "the grid gives each part near the box one time")
+		assert_eq(near.size(), expected, "the grid gives only the parts near the box")
+		if TownField.is_left_out(building, _middle(building), near) != TownField.is_left_out(building, _middle(building), kept):
+			mismatches += 1
+		tested += 1
+	assert_eq(mismatches, 0, "the same boxes are left out with the grid: %d tested" % tested)
+	var touching := _kept_part(_square(TownField.KEEP_OUT_CELL, 0, 5))
+	var on_edge := TownField.keep_out_near(TownField.keep_out_grid([touching]), Rect2(0, 0, TownField.KEEP_OUT_CELL, 5))
+	assert_eq(on_edge.size(), 1, "a part that touches the box at the edge of a cell")
+
+
 func test_on_low_the_range_is_longer_when_the_camera_is_high() -> void:
 	var before := TownField.range_end
 	TownField.set_preset("low")

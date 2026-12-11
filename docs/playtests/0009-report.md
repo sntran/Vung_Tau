@@ -591,4 +591,52 @@ Until then CI is red on `geo_chunks` run 1 only, and part A4 (the merge into `ma
 
 **My decision (2026-12-10, report 0032, D-0032-01): way a, in its form that does not depend on CI.** The check of the first frame is the second start of the world in its part of CI. The limit of 26.4 s does not change.
 
+## 12. The memory of the houses of the data (report 0032, D-0032-02, 2026-12-11)
 
+Report 0032 found that with `look=data` at Ba Cu (17:00, Low, no traffic) the game used 645 MB more heap and 21 500 more nodes than with the houses of today, and that the first frame came 10 s later. The limits are in report 0032, section 5.1. The new play test PT-95 (`playtests/data_memory.gd`) measures them: phases 1 and 3 with the houses of today, phase 2 with `look=data`. It compares phase 2 with phase 3, because phase 3 also starts with full caches of the files (PT-37).
+
+### 12.1 What the nodes and the heap were
+
+I measured with a probe in my workspace (Ba Cu, 17:00, Low, `--traffic=off`), 20 s after the ground was ready. The probe freed each part of the houses of the data and measured the heap that came back. "After" is the same probe on the change of 12.2.
+
+| Part | Nodes before | Heap before (MB) | Nodes after | Heap after (MB) |
+|---|---:|---:|---:|---:|
+| A copy of all the vertices of each house (the `SurfaceTool` of each material in the `MeshBatch` of the house), with the node of the house and its groups | 2 225 | 484.7 | 140 | 0.5 |
+| The small meshes of each house: the shutter, the sign board, the lamps, the room of a shop | 5 969 | 28.2 | 380 | 1.8 |
+| The solid bodies of the houses and their collision shapes | 6 209 (1 076 bodies) | 22.3 | 409 (74 bodies) | 1.5 |
+| The models of World at the houses | 4 680 (468 models) | 15.2 | 300 (30 models) | 1.0 |
+| The signs (`Label3D`) | 320 | 4.4 | 13 | 0.2 |
+| The occluders | 538 (one for each house) | 2.1 | 27 (one for each side) | 0.3 |
+| The repeated small parts of each side (`HouseParts`: the rail bars, the balusters, the pots, the AC units) | 545 | 19.1 | 545 | 19.1 |
+| The merged meshes (one for each material and 40 m of a side) | 806 | 5.5 | 806 | 5.5 |
+| The groups of the 27 sides, and `DataLots` | 28 | – | 28 | – |
+| The far boxes and the sidewalks | 44 | 0.5 | 44 | not measured again |
+| The data of the 1 440 lots | – | 9.7 | – | not measured again |
+| The caches of `HouseMerge` and `HouseMaterials` | – | 1.8 | – | not measured again |
+| **`DataLots` in all** | **21 364** | | **2 692** | |
+| The poles and the wires of the streets (`StreetPoles`) | 112 | 0.8 | 112 | not measured again |
+
+The parts of the table give back 594 MB of the 645 MB. I did not find the other 51 MB part by part; after the change the other part is about 7 MB.
+
+The 538 houses were all the lots of the 27 sides near me: a side builds when the nearest part of its piece is nearer than 170 m (`BUILD_RANGE`). Only 222 lots are within 170 m of the start. On Low a house shows to 85 m, and its small parts to 30 m (`DataLots.ranges_for()`).
+
+The first frame came later for two causes. The game built all 27 sides before the first frame (about 10 s). Also the town tested each of its boxes against each of the 1 440 lots: the town of the start took 4.8 s, not 2.3 s.
+
+### 12.2 The change
+
+- `MeshBatch.commit()` keeps no shape after the commit (`tests/unit/test_mesh_batch.gd`, which failed before the change). This was 485 MB. The houses of today (the hẻm) use `MeshBatch` too.
+- A house of the data keeps its own nodes only nearer than the end of its small parts and 15 m (`DataLots.detail_range()`: 45 m on Low, 60 m on the other presets), and loses them 10 m farther. Farther, the house is only in the merged meshes, the parts, and the occluder of its side. When I come near, the game builds the house again with only its own nodes (`TubeHouse.merged`, `MeshBatch.skip`).
+- One occluder (`ArrayOccluder3D`) for the houses of a side, not one for each house.
+- No house builds before the first frame. The build takes `VungTau.START_FRAME_MS` (100 ms) of a frame while the world builds its start (`VungTau.builds_start()`), and else 4 ms. "Can move" waits for the sides within the range of the merged houses and for the near houses with their small parts (`DataLots.pending_near()`). `is_settled()` waits for all the sides within 170 m (`DataLots.pending()`). After a jump of a play test (`prepare_at()` after the start), the houses near the point build at once.
+- The town finds the lots near a box on a grid of 32 m (`TownField.keep_out_grid()`), with the same result as the list (the unit test `test_the_grid_of_the_kept_parts_gives_the_same_parts_as_the_list`, which failed before the change). The town of the start now takes 2.2 s with `look=data` and 2.2 s without it.
+
+### 12.3 The limits (PT-95)
+
+| Check (`look=data` less the houses of today) | Limit | Before (`4eb497d8`) | After |
+|---|---|---|---|
+| The heap at the start of the scenario (6 frames after the first frame) | +100 MB | +720 MB | +19 MB |
+| The heap 20 s after the ground is ready | +250 MB | +645 MB | +50 MB |
+| The nodes | +5 000 | +21 432 at the start, +21 483 after 20 s | +589 at the start, +2 811 after 20 s |
+| The first frame | +10 % | +86 % (25.7 s and 13.8 s) | +5 % (14.7 s and 13.9 s) |
+
+The other play tests with `look=data` pass on the change in my workspace: `le_loi_look`, `old_center_streets` (the ride: at most 289 657 triangles, the limit of Low is 300 000), PT-90, PT-91, PT-92, and PT-94; also `hem_walk` (the houses of today) and the 309 unit tests. The memory of the web (R16) is in the measure of PT-85 with the deploy (report 0032, D-0032-02).

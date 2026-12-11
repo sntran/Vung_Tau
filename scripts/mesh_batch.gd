@@ -7,6 +7,10 @@ extends RefCounted
 ## The vertex positions stay in the local space of the parent, so a shader can
 ## use them for the patterns of a wall.
 
+## With skip, the batch takes no shape: the main meshes of a house that the
+## game builds again near the camera are in the merged meshes of its side
+## (DataLots, report 0032, D-0032-02).
+var skip := false
 var _tools: Dictionary = {}
 var _counts: Dictionary = {}
 
@@ -27,6 +31,8 @@ func is_empty(key: String) -> bool:
 
 ## A box with the center and the size, turned by the basis.
 func box(key: String, size: Vector3, center: Vector3, color: Color, basis := Basis()) -> void:
+	if skip:
+		return
 	var tool := _tool(key)
 	_counts[key] += 1
 	var h := size / 2.0
@@ -50,6 +56,8 @@ func box(key: String, size: Vector3, center: Vector3, color: Color, basis := Bas
 
 ## A quad with four corners in counterclockwise order, seen from the front.
 func quad(key: String, points: Array[Vector3], color: Color) -> void:
+	if skip:
+		return
 	var tool := _tool(key)
 	_counts[key] += 1
 	var normal := (points[1] - points[0]).cross(points[2] - points[0]).normalized()
@@ -59,6 +67,8 @@ func quad(key: String, points: Array[Vector3], color: Color) -> void:
 ## An upright cylinder (or a cylinder along the basis Y axis).
 func cylinder(key: String, radius: float, height: float, center: Vector3, color: Color, segments := 10,
 		basis := Basis(), caps := true) -> void:
+	if skip:
+		return
 	var tool := _tool(key)
 	_counts[key] += 1
 	var half := height / 2.0
@@ -84,6 +94,8 @@ func cylinder(key: String, radius: float, height: float, center: Vector3, color:
 
 ## A tube along a line of points (for example a sagging cable).
 func tube(key: String, line: PackedVector3Array, radius: float, color: Color, segments := 4) -> void:
+	if skip:
+		return
 	var tool := _tool(key)
 	_counts[key] += 1
 	for i in line.size() - 1:
@@ -119,7 +131,9 @@ func _triangle(tool: SurfaceTool, points: Array[Vector3], normal: Vector3, color
 
 
 ## Makes one MeshInstance3D for each material key and adds it to the parent.
-## Returns them by key.
+## Returns them by key. The batch keeps no shape after it: report 0032,
+## D-0032-02, each house kept its SurfaceTools, 485 MB for the 538 houses of
+## the data at Ba Cu.
 func commit(parent: Node3D, materials: Dictionary, prefix := "Batch") -> Dictionary:
 	var result := {}
 	for key: String in _tools:
@@ -133,4 +147,6 @@ func commit(parent: Node3D, materials: Dictionary, prefix := "Batch") -> Diction
 			instance.material_override = materials[key]
 		parent.add_child(instance)
 		result[key] = instance
+	_tools = {}
+	_counts = {}
 	return result
