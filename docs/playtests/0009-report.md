@@ -656,3 +656,63 @@ The change: a lot stays at least 0.1 m out of the asphalt of each road (`ROAD_GA
 | The most into a road | 5.5 m | none (each lot is 0.1 m or more out) |
 | Lots that the tool cut to stay out | – | 42 |
 | Lots that the tool dropped on a road | 84 | 133 |
+
+## 14. The street at the busy hour (report 0032, D-0032-04, 2026-12-11)
+
+Report 0032 found 2 to 4 scooters in the view "along" of PT-90 (Ba Cu at 17:00 on Low, from the sidewalk). The limit of report 0032, section 5.1: at least 8 vehicles in the view on average over 60 s, with the cap of 60 as it is, and no vehicle comes or goes where I can see it.
+
+### 14.1 The measure
+
+A new step of PT-90 counts in the 60 s of its count, with the camera in the view "along": each 0.25 s, the vehicles in the view; at each frame, the vehicles that came and the vehicles that went. A vehicle is in the view when one of three points of it (its middle, and 0.9 m to its front and to its back, at 0.9 m over the road) is in the frame of the camera, not farther than the end of the cards of the traffic (250 m), and nothing hides that point: a lot of the data, a box of the town or the ground (`TownField.clear_line()`), or a trunk of a tree (nearer than 0.3 m to the line). The step also adds the vehicles of the hour on the lanes in the view: the density of the lane on each sample of 10 m of a lane in the view.
+
+First I counted without the boxes of the town and without the trunks: 16.2 vehicles in the view. In the picture, the vehicles at 90 m to 140 m were behind the trunks of the trees of my sidewalk and behind the houses at the bend of Ba Cu. With the boxes and the trunks, the count agrees with the picture: at the time of the picture, the step counted 8 vehicles, and I see 7 or 8 in it. The picture of a run at 17:00 is [`ba_cu_1700_along.jpg`](0009/report-0032/ba_cu_1700_along.jpg) (5 vehicles in the view at that time: at 38 m, 47 m, 84 m, 87 m, and 132 m).
+
+### 14.2 What I measured
+
+Branch `fix/0032-report-1` (the code of `4eb497d8` with sections 12 and 13), my workspace, PT-90 phase 1. The two probes changed one number for one run, and I put the number back after the run.
+
+| | Cap 60 (run 1) | Cap 60 (run 2) | Probe: cap 100 | Probe: 30 vehicles each minute |
+|---|---:|---:|---:|---:|
+| Vehicles in the view, on average | 5.1 | 4.9 | 5.5 | 8.7 |
+| In the view and within 100 m of my eye | 4.0 | 4.1 | 4.3 | 7.5 |
+| Out of the view (behind me or to a side) | 39.0 | 40.0 | 66.5 | 37.9 |
+| Behind a house | 11.3 | 10.0 | 21.6 | 5.6 |
+| Behind a tree | 4.6 | 5.0 | 6.4 | 7.8 |
+| The vehicles of the hour on the lanes in the view | – | 4.2 | 4.2 | 8.0 |
+| Vehicles that came in the view / went in the view | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 0 |
+| Vehicles that passed me in 60 s | 36 | 40 | 44 | 69 |
+| The reach | 180 m | 180 m | 220 m | 150 m |
+
+"30 vehicles each minute": the number of `data/traffic.json` for a secondary street at the busy hour, 30 in place of 15 in each direction. Three more runs with the cap of 60 before the trunks were in the measure also had no vehicle that came or went in the view.
+
+### 14.3 Findings
+
+- The cap is not the cause. With a cap of 100 in place of 60, the view has 5.5 vehicles in place of 4.9 to 5.1. The 40 more vehicles are out of the view and behind the houses.
+- The lanes in the view already have the density of the hour. At the density of the hour they hold 4.2 vehicles, and the view has 4.9 to 5.1 (the fill and the vehicles that turn in from the side streets give a little more). Of the 60 vehicles, 39 to 40 are behind me or to a side, and 15 to 16 behind a house or a tree. They are on the lanes near me with the density of the hour (D4). They do not take vehicles from the view.
+- The view along Ba Cu ends at the bend at about 100 m to 140 m, and the trunks of the trees of my sidewalk hide the far part of the street.
+- 8 vehicles in the view need about two times the numbers of today: with 30 vehicles each minute in each direction of a secondary street at the busy hour (now 15), the view has 8.7 on average. These numbers wait for Q1.
+- With 30 vehicles each minute, the reach is 150 m, and 2 vehicles came in the view, on Lê Lai at 127 m. A new vehicle comes at 120 m or farther, or behind me at 45 m or farther; this rule does not look at the houses. At Ba Cu with the numbers of today the reach is 180 m, and the houses at the bend hide the edge of the reach.
+
+### 14.4 What is left
+
+- The limit of 8 vehicles in the view is out of reach with the numbers of `data/traffic.json` (Q1). I did not change the traffic: more vehicles in the view than the density of the hour is against D4 ("the lanes near me have the density of the hour"), and the numbers wait for Q1.
+- The step of PT-90 that checks the limit fails with the numbers of today (4.9 to 5.1). It is not in the repository, because CI must be green; it waits for my decision.
+- When the numbers of Q1 go up, the reach becomes smaller, and a new vehicle can come in the view: then a new vehicle must come, and a vehicle must go, only where a house, the distance, or my back hides it.
+
+### 14.5 The width of Ba Cu (Q5)
+
+I did not change the width of Ba Cu. What the data says:
+
+- OpenStreetMap: three ways (35923590, 270015994, 975192899), `highway=secondary`, `width=26` (the source of the width in the data is this tag), `lanes=2`, 1 542 m in all.
+- The buildings of 2019 (`buildings_2019.tif`; a cell is a building when it is 50 % or more): the distance between the fronts of the buildings on the two sides of Ba Cu, each 2 m along the street, not within 15 m of another road:
+
+| Part of Ba Cu (from Lê Lợi) | Points | 25 % | Median | 75 % |
+|---|---:|---:|---:|---:|
+| 0 m to 300 m | 92 | 19.0 m | 19.75 m | 23.6 m |
+| 300 m to 800 m | 132 | 20.0 m | 23.0 m | 25.0 m |
+| 800 m to 1 600 m | 84 | 22.0 m | 24.0 m | 25.0 m |
+| All | 308 | 19.5 m | 22.5 m | 25.0 m |
+
+- The outlines of today at the same points give about the same: medians 22.7 m, 22.7 m, and 24.6 m. `data/geo/build/street_widths.json` gives 17.1 m, 17.9 m, and 18.3 m (the lower quartile).
+- The street photos (Mapillary, 2025-06-22, 14 photos: `docs/reference/mapillary/sheet_park_ba_cu_le_lai_1.jpg` and `sheet_park_ba_cu_cho_phuong_1_1.jpg`): two lanes with a dashed yellow middle line and no median; cars parked along the curb on the two sides; sidewalks of red tiles with a row of trees near the curb, and scooters parked on them. From the middle line to the curb, the asphalt is about three widths of a car. The photos are of 2025, at 10:38, with little traffic.
+- My proposal for the asphalt: 12 m from curb to curb (two lanes of about 3.5 m, and a strip of about 2.5 m for the parked cars on each side). Then the sidewalks are about 4 m wide near Lê Lợi (20 m from front to front) and about 5.5 m from 300 m to 800 m (23 m). Now the asphalt is 26 m, and the lots stand at 14.5 m from the middle line.
