@@ -166,6 +166,15 @@ const PASS_LINE_GAP := 0.4
 const PASS_LINE_STEP := 0.3
 const PASS_PAST := 1.0
 const CUT_S := 1.0
+## PT-91: a vehicle in front of me that is slower than me keeps out of my band
+## while I come to it in less than this (s) (_clear_past()).
+const CATCH_S := 4.0
+## PT-91: a vehicle is in my band (I came to it, and it does not move) when it
+## is this far in (m) (_out_of_my_band()). The rule puts a vehicle on the edge
+## of the band: that vehicle is not in it. In my test of the rides of PT-91,
+## a vehicle that went around me stayed on the edge of my band for two frames,
+## and then came back to my line 3 m in front of me.
+const IN_BAND := 0.05
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
@@ -625,8 +634,8 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 
 
 ## D9, PT-91: a vehicle beside me, or in front of me with its back less than
-## PASS_PAST and my speed for CUT_S s past my front, does not come into my band
-## (the two bodies and PASS_GAP across its lane) from its side. When its step
+## _clear_past() past my front, does not come into my band (the two bodies and
+## PASS_GAP across its lane) from its side. When its step
 ## takes it into the band, it goes back to the edge of the band, with no
 ## velocity into the band, as on the curb. The rules of boids can take a
 ## vehicle across my line in front of me (dodge, a line on my other side): in
@@ -636,16 +645,20 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 func _out_of_my_band(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vector2:
 	var length := routes.length(v.edge)
 	var s_me := routes.along_near(v.edge, _step_player, s, NEAR_PLAYER + STEP_REACH)
-	if s_me <= 0.01 or s_me >= length - 0.01:
-		return pos
+	# Before the start of its lane or past its end (I am on the lane before a
+	# junction or after it): along the tangent of that end of the lane.
+	if s_me <= 0.01:
+		s_me += minf((_step_player - routes.point_at(v.edge, 0.0)).dot(routes.tangent_at(v.edge, 0.0)), 0.0)
+	elif s_me >= length - 0.01:
+		s_me += maxf((_step_player - routes.point_at(v.edge, length)).dot(routes.tangent_at(v.edge, length)), 0.0)
 	var past := (s - VEHICLE_REACH) - (s_me + _step_reach)
-	if s + VEHICLE_REACH < s_me - _step_reach or past >= PASS_PAST + _step_vel.length() * CUT_S:
+	if s + VEHICLE_REACH < s_me - _step_reach or past >= _clear_past(v, _step_vel):
 		return pos
 	var side := routes.side_at(v.edge, _step_player, s_me)
 	var band := VEHICLE_RADIUS + _step_radius + PASS_GAP
 	var was := v.place - side
 	var now := routes.side_at(v.edge, pos, s) - side
-	if absf(was) < band or (signf(now) == signf(was) and absf(now) >= band):
+	if absf(was) < band - IN_BAND or (signf(now) == signf(was) and absf(now) >= band):
 		return pos
 	var d := routes.tangent_at(v.edge, s)
 	var out := Vector2(-d.y, d.x) * signf(was)
@@ -838,9 +851,10 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 				passing = minf(passing, way[0])
 				pass_line = _pass_line(v, side, radius, half, routes.side_at(v.edge, pos, s))
 			elif ahead - reach - VEHICLE_REACH > 0.0:
-				# I go into its way: it stops behind me. When its box is at my
-				# body along the lane, it goes on, out of my way.
-				stop = minf(stop, ahead - reach - VEHICLE_REACH - STOP_GAP)
+				# I go into its way: it stops behind me, and before the place
+				# where my way goes across its body (way[2]). When its box is
+				# at my body along the lane, it goes on, out of my way.
+				stop = minf(stop, ahead + minf(way[2], 0.0) - reach - VEHICLE_REACH - STOP_GAP)
 		if ahead <= 0.0:
 			continue
 		if other[2] == PLAYER_ID and (in_line or (absf(side) <= half + radius and _slow_for(v))):
@@ -873,8 +887,17 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 ## come into it before its body is past me (I walk or ride across its lane),
 ## it slows down (BRAKING) to PASS_SPEED faster than me at my body. The speed
 ## holds for all the frame (delta s): it is the speed at the gap at the end
-## of the frame. The result: [its highest speed (INF when it does not slow
-## down), true when I go across its lane into its way (I am not past it)].
+## of the frame. When I go across its lane, my way goes across the place of
+## its body at a distance along its lane from the point of the lane nearest
+## to me: at an angle to its lane, that point is not the place where I go
+## across. PT-91 (my runs of 2026-12-11): Trần Hưng Đạo goes across Ba Cu at
+## 104°. While I rode along Ba Cu, the point of its lane nearest to me was 2 m
+## past the place where I went across it. A vehicle on Trần Hưng Đạo stopped
+## for me with its box in my way, and I rode into it. The result: [its
+## highest speed (INF when it does not slow down), true when I go across its
+## lane into its way (I am not past it), the distance along its lane from the
+## point nearest to me to the place where I go across its body (0 when I do
+## not go across it)].
 func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side: float, radius: float, delta: float) -> Array:
 	var d := routes.tangent_at(v.edge, s_at)
 	var mine := Vector2(_player_vel.x, _player_vel.z)
@@ -889,10 +912,11 @@ func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side:
 	var hi := maxf(line, place) + band
 	var then := side + across * time
 	if maxf(side, then) < lo or minf(side, then) > hi:
-		return [INF, false]
+		return [INF, false, 0.0]
 	var into := absf(across) > absf(along) and ((across > 0.0 and side < hi) or (across < 0.0 and side > lo))
 	var gap_then := gap - closing * delta
-	return [maxf(along, 0.0) + sqrt(PASS_SPEED * PASS_SPEED + 2.0 * BRAKING * maxf(gap_then, 0.0)), into]
+	var to_body := along * (place - side) / across if into else 0.0
+	return [maxf(along, 0.0) + sqrt(PASS_SPEED * PASS_SPEED + 2.0 * BRAKING * maxf(gap_then, 0.0)), into, to_body]
 
 
 ## PT-91: the line of a vehicle that goes around me (m from the middle of
@@ -953,8 +977,23 @@ func _line_past_me(v: _Vehicle, side: float, radius: float, past: float, place: 
 			return INF
 		keep = clampf(side + signf(place - side) * (band + PASS_LINE_GAP), -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
 	var across := absf(side - line) <= band or signf(line - side) != signf(keep - side)
-	var clear := PASS_PAST + (Vector2(_player_vel.x, _player_vel.z).length() * CUT_S if across else 0.0)
+	var clear := _clear_past(v, Vector2(_player_vel.x, _player_vel.z)) if across else PASS_PAST
 	return keep if past < clear else INF
+
+
+## PT-91: how far the back of a vehicle in front of me must be past my front
+## before it comes into my band (m): PASS_PAST, my speed for CUT_S s, and the
+## speed with which I come nearer to it for CATCH_S s. A vehicle that turns at
+## the end of its lane goes at TURN_SPEED in the turn. PT-91 (my runs of
+## 2026-12-11): a vehicle went around me and came back to my line 10.5 m in
+## front of me. Then it went slower for its turn into Lý Thường Kiệt (5.2 m/s,
+## I rode at 6.9 m/s), and I rode into its back.
+func _clear_past(v: _Vehicle, mine: Vector2) -> float:
+	var its := v.limit
+	if v.next >= 0 and routes.length(v.edge) - v.s < NEAR_JUNCTION + LOOK and _turns(v.edge, v.next):
+		its = minf(its, TURN_SPEED * 1.15)
+	var me := mine.length()
+	return PASS_PAST + me * CUT_S + maxf(me - its, 0.0) * CATCH_S
 
 
 ## True when the body of a vehicle ("place") is out of my band and its way to
