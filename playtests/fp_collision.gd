@@ -7,10 +7,13 @@ extends RefCounted
 # the house walls of the hẻm (06:00), one wall in each run. Run 4: the beach wall and the palm
 # trees; run 12: the water (report 0031, round 4: run 4 with the water took 180.1 s of game time on a
 # slow computer of CI, run 491, and 131.5 s in run 488). Runs 5 and 6: the carts of 15:00 (nước mía, hột vịt lộn) and of
-# 18:30 (hủ tiếu gõ). Runs 7 and 8: the other walls. Run 9: the stools of the
+# 18:30 (hủ tiếu gõ). Runs 7, 8, and 13: the other walls. Runs 9 and 14: the stools of the
 # cà phê cóc (06:00); before each push the player taps the floor at the start of
 # the push, in front of the stool (STOOL_SIDE). Each run has few pushes, so that it is shorter than
-# 180 s at 2400×1080 on a slow computer (run 1 has the intro too, D-0004-01).
+# 180 s at 2400×1080 on a slow computer (run 1 has the intro too, D-0004-01). Report 0032: run 8
+# with the shutter and the open room took more than 180 s of game time on a slow computer of CI,
+# run 540, and 95.3 s in run 539; run 9 with the two stools took 153.0 s in run 539. The open room
+# is in run 13, and stool 2 is in run 14.
 # phase: --start-time=06:00
 # phase: --start-time=06:00 --fresh-save
 # phase: --start-time=06:00 --fresh-save
@@ -23,6 +26,8 @@ extends RefCounted
 # phase: --start-time=06:00 --fresh-save
 # phase: --start-time=06:00 --fresh-save
 # phase: --start-time=06:00 --fresh-save
+# phase: --start-time=12:00 --fresh-save
+# phase: --start-time=06:00 --fresh-save
 
 const CARTS := {1: ["banhmi"], 5: ["mia", "hvl"], 6: ["go"]}
 ## The house walls of the main row (not the open shops) in runs 10, 2, 11, and 3.
@@ -33,6 +38,8 @@ const WALL_RUNS := {10: [0, 1], 2: [1, 2], 11: [2, 3], 3: [3, 99]}
 ## front of the stool (the wall_min_slide_angle of Godot). From 0.38 m (14°) the player stops at the stool.
 ## stick_to() stops at 0.6 m or less from its point.
 const STOOL_SIDE := 0.15
+## The stools of the cà phê cóc in runs 9 and 14 (0: stool 1).
+const STOOL_RUNS := {9: [0], 14: [1]}
 
 
 func run(d: PlaytestDriver) -> void:
@@ -55,7 +62,7 @@ func run(d: PlaytestDriver) -> void:
 		for lot: Dictionary in walls.slice(part[0], part[1]):
 			var x: float = hem.lot_x[lot.id]
 			await _push(d, "wall of " + lot.id, Vector3(x + 0.8, 0, 0), Vector3(x + 0.8, 1.6, -half))
-	if d.phase == 9:
+	if STOOL_RUNS.has(d.phase):
 		# The stools of the cà phê cóc (open at 06:00): the player walks into
 		# them but does not step up on them (they are higher than a step).
 		var stall: Node3D = hem.get_node("StallOpen_coc")
@@ -63,7 +70,7 @@ func run(d: PlaytestDriver) -> void:
 		for lot: Dictionary in Content.layout.lots:
 			if lot.id == "coc":
 				width = float(lot.width)
-		for i in 2:
+		for i in STOOL_RUNS[d.phase]:
 			var stool := stall.global_position + Vector3(-width / 2.0 + 0.8 + i * 0.85, 0, 0.45)
 			var from := Vector3(stool.x, 0, 0.6)
 			# With the joystick to the free lane in front of the stool, then a tap at the start of the push.
@@ -81,11 +88,13 @@ func run(d: PlaytestDriver) -> void:
 		var opposite_x: float = hem.start_x + 6.0
 		await _push(d, "opposite wall", Vector3(opposite_x, 0, 0), Vector3(opposite_x, 1.6, half))
 		await _push(d, "end wall", Vector3(hem.start_x + 1.5, 0, 0), Vector3(hem.start_x - 1.0, 1.6, 0))
-	if d.phase != 8:
+	if d.phase == 8:
+		# A closed shutter.
+		var pho_x: float = hem.lot_x["pho_co_sau"]
+		await _push(d, "closed shutter", Vector3(pho_x - 1.0, 0, 0), Vector3(pho_x - 1.0, 1.6, -half))
+	if d.phase != 13:
 		return
-	# A closed shutter and the back wall of an open shop room.
-	var pho_x: float = hem.lot_x["pho_co_sau"]
-	await _push(d, "closed shutter", Vector3(pho_x - 1.0, 0, 0), Vector3(pho_x - 1.0, 1.6, -half))
+	# The back wall of an open shop room.
 	var banhkhot_x: float = hem.lot_x["banhkhot"]
 	await _push(d, "back of open room", Vector3(banhkhot_x - 0.6, 0, 0), Vector3(banhkhot_x - 0.6, 1.6, -half - 6.0))
 	# Look at a wall from 0.3 m: the camera does not go into the wall.

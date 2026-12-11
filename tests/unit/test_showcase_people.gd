@@ -356,6 +356,119 @@ func test_walkers_that_meet_at_a_bench_at_the_edge_of_their_way_pass_each_other(
 			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
 
 
+func test_walkers_that_meet_at_the_bench_of_s2_pass_each_other() -> void:
+	# Report 0032, D-0032-03: run 7 of the 20 runs of PT-93 at 3 frames each
+	# second (frames of 1.83 s of game time), and the probe with these frames.
+	# The way of the spot S2 (a room of 1 m) with its bench (radius 0.6 m) at
+	# the right edge of a walker that goes to +1, a lamp out of the way, and its
+	# four walkers, with the points of the data. A walker kept clear of the
+	# bench (its lane 0.06 m to the right of the line), and the rule avoid took
+	# it past its lane, into the lane of the walker that came. Over 1 200 s
+	# each meeting passes (before the change, 1 meeting did not pass: frames
+	# of 1.83 s, seed 5).
+	var line := PackedVector3Array([Vector3(-7.9, 0, -198.9), Vector3(-3.4, 0, -192.2), Vector3(-0.9, 0, -183.6),
+			Vector3(0.7, 0, -175.2)])
+	for frame: float in [1.83, 1.6, 2.0, 1.12]:
+		for seed_value in 8:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 51
+			var people := _people()
+			people.add_keep_out(Vector2(-3.296, -187.765), 0.6)
+			people.add_keep_out(Vector2(-0.217, -187.333), ShowcasePeople.LAMP_RADIUS)
+			var list: Array[Dictionary] = []
+			for i in 4:
+				list.append(people.add_walker(WorldModel.make("walker_1"), line, 1.0, [1.0, 0.728, 1.0, 0.739][i],
+						[1.204, 0.980, 0.932, 0.957][i], 1.0 if i % 2 == 0 else -1.0, rng.randf() * 25.0))
+			var result := _meetings(people, list, frame, 1200.0)
+			people.close()
+			assert_gt(result[0], 5, "frames of %.2f s, seed %d: the walkers meet: %d times" % [frame, seed_value, result[0]])
+			assert_eq(result[1], [], "frames of %.2f s, seed %d: each meeting of %d passes" % [frame, seed_value, result[0]])
+			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
+
+
+func test_the_walkers_of_two_ways_that_meet_at_a_corner_pass_each_other() -> void:
+	# Report 0032, D-0032-03: run 7 of the 20 runs of PT-93 at 3 frames each
+	# second (frames of 1.83 s of game time): walkers 15 and 17 at the corner
+	# (85.8, 100.7) did not pass. The parts of the two ways of the map at the
+	# corner, with the points of the data: way A (a room of 0.7 m) comes from
+	# the north and turns back to the west-south-west there, with its three
+	# walkers; way B comes from the east and turns to the south there, with
+	# its walker; a lamp at each side of the corner. With the two lines as
+	# they are, 64 meetings in the 32 cases did not pass (in 29 of them a
+	# walker turned back). The lines go straight through the point
+	# (_straight_through(), as in the game). Over 1 200 s each meeting passes.
+	var line_a := PackedVector3Array()
+	for p: Vector2 in [Vector2(84.14, 118.07), Vector2(84.48, 114.59), Vector2(84.82, 111.11), Vector2(85.16, 107.63),
+			Vector2(85.50, 104.15), Vector2(85.84, 100.67), Vector2(82.76, 102.05), Vector2(79.68, 103.43),
+			Vector2(76.59, 104.81), Vector2(73.51, 106.19)]:
+		line_a.append(Vector3(p.x, 0.0, p.y))
+	var line_b := PackedVector3Array()
+	for p: Vector2 in [Vector2(92.67, 100.65), Vector2(89.25, 100.66), Vector2(85.84, 100.67), Vector2(85.84, 97.39),
+			Vector2(85.84, 94.10), Vector2(85.84, 90.82), Vector2(85.84, 87.54)]:
+		line_b.append(Vector3(p.x, 0.0, p.y))
+	var lines: Array[PackedVector3Array] = [line_a, line_b]
+	var widths: Array[float] = [2.4, 2.4]
+	ShowcasePeople._straight_through(lines, widths)
+	for frame: float in [1.83, 1.6, 2.0, 1.12]:
+		for seed_value in 8:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value + 61
+			var people := _people()
+			people.add_keep_out(Vector2(87.29, 99.818), ShowcasePeople.LAMP_RADIUS)
+			people.add_keep_out(Vector2(84.23, 102.237), ShowcasePeople.LAMP_RADIUS)
+			var list: Array[Dictionary] = []
+			for i in 3:
+				list.append(people.add_walker(WorldModel.make("walker_1"), lines[0], 0.7, 0.5, [1.091, 1.057, 1.295][i],
+						1.0 if i != 1 else -1.0, rng.randf() * 30.0))
+			list.append(people.add_walker(WorldModel.make("walker_1"), lines[1], 0.7, 0.5, 1.125, -1.0, rng.randf() * 20.0))
+			people.mark_crossings()
+			var result := _meetings(people, list, frame, 1200.0)
+			people.close()
+			assert_gt(result[0], 5, "frames of %.2f s, seed %d: the walkers meet: %d times" % [frame, seed_value, result[0]])
+			assert_eq(result[1], [], "frames of %.2f s, seed %d: each meeting of %d passes" % [frame, seed_value, result[0]])
+			gut.p("frames of %.2f s, seed %d: %d meetings, %d turns of a walker that did not go on" % [frame, seed_value, result[0], result[2]])
+
+
+func test_two_lines_that_meet_in_their_middles_go_straight_through_the_point() -> void:
+	# Report 0032, D-0032-03: the two ways of the map at the corner (85.8,
+	# 100.7), with the points of the data. Way A comes from the north and turns
+	# back to the west-south-west there (120 degrees); way B comes from the
+	# east and turns to the south there (90 degrees). After
+	# _straight_through(), the part of A from the north goes on along the part
+	# of B to the south, and the part of B from the east goes on along the
+	# part of A to the west-south-west: no line turns more than CORNER_TURN at
+	# the point.
+	var line_a := PackedVector3Array([Vector3(85.16, 0, 107.63), Vector3(85.5, 0, 104.15), Vector3(85.84, 0, 100.67),
+			Vector3(82.76, 0, 102.05), Vector3(79.68, 0, 103.43)])
+	var line_b := PackedVector3Array([Vector3(92.67, 0, 100.65), Vector3(89.25, 0, 100.66), Vector3(85.84, 0, 100.67),
+			Vector3(85.84, 0, 97.39), Vector3(85.84, 0, 94.1)])
+	var lines: Array[PackedVector3Array] = [line_a, line_b]
+	var widths: Array[float] = [2.4, 3.0]
+	ShowcasePeople._straight_through(lines, widths)
+	assert_eq(lines[0], PackedVector3Array([Vector3(85.16, 0, 107.63), Vector3(85.5, 0, 104.15), Vector3(85.84, 0, 100.67),
+			Vector3(85.84, 0, 97.39), Vector3(85.84, 0, 94.1)]), "A from the north, then B to the south")
+	assert_eq(lines[1], PackedVector3Array([Vector3(92.67, 0, 100.65), Vector3(89.25, 0, 100.66), Vector3(85.84, 0, 100.67),
+			Vector3(82.76, 0, 102.05), Vector3(79.68, 0, 103.43)]), "B from the east, then A to the west-south-west")
+	assert_eq(widths, [2.4, 2.4] as Array[float], "the two new lines have the smaller width")
+	for line in lines:
+		var at := 2
+		var turn := ShowcasePeople._turn(ShowcasePeople._away(line, at, at - 1), ShowcasePeople._away(line, at, at + 1))
+		assert_lt(turn, ShowcasePeople.CORNER_TURN, "the line turns %.0f degrees at the point" % rad_to_deg(turn))
+	# Two lines that go across each other at a point with small turns (the
+	# second point of the two ways of the map, (49.4, -6.1)), and a line that
+	# ends on another line: no change.
+	var across: Array[PackedVector3Array] = [
+			PackedVector3Array([Vector3(46.28, 0, -0.58), Vector3(47.82, 0, -3.32), Vector3(49.36, 0, -6.06),
+				Vector3(50.34, 0, -8.5), Vector3(51.33, 0, -10.94)]),
+			PackedVector3Array([Vector3(54.19, 0, -0.75), Vector3(51.77, 0, -3.41), Vector3(49.36, 0, -6.06),
+				Vector3(45.94, 0, -7.54), Vector3(42.51, 0, -9.02)]),
+			PackedVector3Array([Vector3(85.84, 0, 100.67), Vector3(85.84, 0, 97.39), Vector3(85.84, 0, 94.1)])]
+	var before := across.duplicate(true)
+	var across_widths: Array[float] = [2.4, 2.4, 2.4]
+	ShowcasePeople._straight_through(across, across_widths)
+	assert_eq(across, before, "lines that go across each other, and a line that ends on another, stay")
+
+
 func test_a_walker_that_comes_nearer_than_me_comes_first() -> void:
 	# Report 0032, D-0032-03: the probe of PT-93 (frames of 1.12 s of game
 	# time). A walker turned at the end of its way, and a walker of the way came

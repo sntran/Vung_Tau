@@ -78,7 +78,9 @@ const FOLLOW_SPEED := 0.9
 ## east. Each walker goes across the lane of the other at the corner. Two
 ## walkers came to the corner at one time: one pushed the other out of the
 ## corner, the other did not go on along its way for HOLD_S, and it turned
-## back.
+## back. Now the lines go straight through that point (_straight_through()),
+## and a point where two ways go across each other is a corner of each
+## (mark_crossings()).
 const CORNER_TURN := PI / 4.0
 const CORNER_LOOK_M := 2.0
 const CORNER_M := 1.5
@@ -541,6 +543,38 @@ func add_walker(model: WorldModel, line: PackedVector3Array, room: float, side: 
 	return w
 
 
+## Report 0032, D-0032-03: a point in the middle of the way of a walker that
+## is also on the way of another walker (a crossing of two ways) is a corner
+## of its way for _waits_at_corner(): there a walker that comes waits while a
+## walker of the other way is nearer to the point. In the probe of the
+## crossing at (85.8, 100.7), with frames of 2 s of game time, a walker went
+## across the other way between two walkers 1.5 m apart, the first pushed it
+## back into the second, and the two turned back.
+func mark_crossings() -> void:
+	for w: Dictionary in walkers:
+		var walk: _Walk = w.walk
+		var marked := false
+		for i in range(1, walk.flat.size() - 1):
+			if walk.corners.has(i):
+				continue
+			for other: Dictionary in walkers:
+				var o: _Walk = other.walk
+				if o.way != walk.way and _has_point(o, walk.flat[i]):
+					walk.corners.append(i)
+					marked = true
+					break
+		if marked:
+			walk.corners.sort()
+
+
+## True when the point is on the line of the walk, at one of its points.
+static func _has_point(walk: _Walk, q: Vector2) -> bool:
+	for p in walk.flat:
+		if p.distance_to(q) <= 0.01:
+			return true
+	return false
+
+
 ## R8: a thing on the ground that the walkers go around (a circle on the
 ## ground: x and z).
 func add_keep_out(center: Vector2, radius: float) -> void:
@@ -651,6 +685,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		b.vel -= out * maxf(0.0, b.vel.dot(out))
 		off = clampf(off, -walk.room, walk.room)
 	walk.at = at
+	var before := walk.now
 	walk.now = off * walk.sign
 	# Me (or a thing on its way) in front of the walker: it walks on the side
 	# of its way away from me.
@@ -709,6 +744,20 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 				walk.now = now
 		else:
 			lane = _clear_of_things(b, walk, t * walk.sign, k, normal, away * walk.room)
+			# Kept clear of a thing at that edge: it does not go past that lane
+			# toward the middle of its way, or past the place where it was
+			# before the step (report 0032, D-0032-03: in frames of 1.83 s the
+			# rule avoid took a walker at the bench of S2 past its lane, into
+			# the lane of the walker that came, and the two stood).
+			if lane != away * walk.room:
+				var least := minf(lane * away, before * away)
+				var short := least - now * away
+				if short > 0.0:
+					var toward := normal * walk.sign * away
+					b.pos += toward * short
+					b.vel -= toward * minf(0.0, b.vel.dot(toward))
+					now += away * short
+					walk.now = now
 		# The rule avoid turns it to the side of my middle where it is. On
 		# the other side, its heading turns to the point of its lane at my
 		# side first (boids has no side for avoid: the list for boids).
@@ -1147,6 +1196,7 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 				widths.append(float(road.get("width", 2.0)))
 	if lines.is_empty():
 		return
+	_straight_through(lines, widths)
 	var models := _with_files(cfg.get("models", []))
 	var speed: Array = cfg.get("speed_m_s", [0.9, 1.3])
 	var keep_right: Array = cfg.get("keep_right_m", [0.0, 0.0])
@@ -1196,6 +1246,7 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 		add_walker(model, line, maxf(room, 0.7), side, walk_speed, walk_sign, start,
 				str(spot[3]) if not spot.is_empty() else "")
 		await _pause()
+	mark_crossings()
 	_add_keep_outs(showcase)
 
 
@@ -1217,6 +1268,86 @@ static func _off_spots(line: PackedVector3Array, spots: Array[PackedVector2Array
 	if not part.is_empty():
 		parts.append(part)
 	return parts
+
+
+## Report 0032, D-0032-03: two footways of the map meet at one point (85.8,
+## 100.7) in their middles, and each turns there. One comes from the north and
+## turns back to the west-south-west (120 degrees), and one comes from the east
+## and turns to the south (90 degrees). The walkers of the two ways came face
+## to face at the point, each went across the lane of the other, and then the
+## two went away from each other: some stood and turned back, and the others
+## did not pass as PT-93 counts a meeting (run 7 of the 20 runs of PT-93).
+## Where two lines meet at a point in their middles and one of them turns more
+## than CORNER_TURN there, the parts of the two lines at the point make new
+## pairs if their largest turn is less: there each line goes straight through
+## the point, and the walkers of the two lines go across each other. The two
+## new lines have the smaller of the two widths.
+static func _straight_through(lines: Array[PackedVector3Array], widths: Array[float]) -> void:
+	for _round in 4:
+		var changed := false
+		for i in lines.size():
+			for j in range(i + 1, lines.size()):
+				var pair := _through(lines[i], lines[j])
+				if pair.is_empty():
+					continue
+				lines[i] = pair[0]
+				lines[j] = pair[1]
+				var width := minf(widths[i], widths[j])
+				widths[i] = width
+				widths[j] = width
+				changed = true
+		if not changed:
+			return
+
+
+## The new pair of the lines a and b at a point in the middles of the two (see
+## _straight_through()), or [] when the pair does not change.
+static func _through(a: PackedVector3Array, b: PackedVector3Array) -> Array:
+	for i in range(1, a.size() - 1):
+		var p := Vector2(a[i].x, a[i].z)
+		for j in range(1, b.size() - 1):
+			if p.distance_to(Vector2(b[j].x, b[j].z)) > 0.01:
+				continue
+			# The four parts at the point, as directions away from it.
+			var a_in := _away(a, i, i - 1)
+			var a_out := _away(a, i, i + 1)
+			var b_in := _away(b, j, j - 1)
+			var b_out := _away(b, j, j + 1)
+			var now := maxf(_turn(a_in, a_out), _turn(b_in, b_out))
+			if now <= CORNER_TURN:
+				continue
+			# a in, then b out; and b in, then a out.
+			var cross := maxf(_turn(a_in, b_out), _turn(b_in, a_out))
+			# a in, then b back to its start; and a back from its end, then b out.
+			var back := maxf(_turn(a_in, b_in), _turn(a_out, b_out))
+			if cross < now and cross <= back:
+				var na := a.slice(0, i + 1)
+				na.append_array(b.slice(j + 1))
+				var nb := b.slice(0, j + 1)
+				nb.append_array(a.slice(i + 1))
+				return [na, nb]
+			if back < now:
+				var na := a.slice(0, i + 1)
+				var nb := a.slice(i)
+				nb.reverse()
+				var b_start := b.slice(0, j)
+				b_start.reverse()
+				na.append_array(b_start)
+				nb.append_array(b.slice(j + 1))
+				return [na, nb]
+	return []
+
+
+## The direction from the point i of the line to its point k, on the ground.
+static func _away(line: PackedVector3Array, i: int, k: int) -> Vector2:
+	var d := Vector2(line[k].x - line[i].x, line[k].z - line[i].z)
+	return d.normalized() if d.length_squared() > 0.0 else Vector2.ZERO
+
+
+## The turn of a walker that comes to a point along the part "from" and goes
+## away along the part "to" (directions away from the point; rad).
+static func _turn(from: Vector2, to: Vector2) -> float:
+	return acos(clampf(-from.dot(to), -1.0, 1.0))
 
 
 static func _near_spot(q: Vector2, spots: Array[PackedVector2Array]) -> bool:
