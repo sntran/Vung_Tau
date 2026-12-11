@@ -41,6 +41,10 @@ const PARKED_M := 0.7
 ## margin of the check (3.5 m to 6.5 m) around the band where the step finds
 ## the vehicle (4 m to 6 m).
 const SLOW := 0.001
+## The frames after the time holds before the step looks again for the
+## vehicle at 5 m (_vehicle_at_5_m()): the step of the traffic in the thread
+## lands in the next frame.
+const HOLD_FRAMES := 2
 const STEP_M := 0.5
 
 
@@ -243,8 +247,18 @@ func _vehicle_at_5_m(d: PlaytestDriver, w: VungTau, night: bool) -> void:
 		await RenderingServer.frame_pre_draw
 		if near.call():
 			d.set_time_scale(SLOW)
-			held = true
-			break
+			# The step of the traffic that started before the time holds (in
+			# the thread of the simulation) moves the vehicles one more time,
+			# with the scale of the frame before the hold. When that frame
+			# took longer than the frame before it, a vehicle moves more than
+			# STEP_M (CI run 48724424873, attempt 2: vehicle 118 was under 6 m
+			# when the step found it, and at 7.0 m in the picture). Thus the
+			# step looks again when that step has landed and the time holds.
+			for k in HOLD_FRAMES:
+				await RenderingServer.frame_pre_draw
+			if near.call():
+				held = true
+				break
 		var real_s := maxf(d.main().get_process_delta_time() / maxf(Engine.time_scale, SLOW), 0.01)
 		d.set_time_scale(slower.call(real_s))
 	if not held:
