@@ -9,8 +9,15 @@ extends GutTest
 ## lane in front of me while I was on the lane before the junction (0.175 s,
 ## seed 7); a vehicle that went around me came back into my line 3 m in front
 ## of me (0.27 s, seed 21); a vehicle in my line went slower for its turn in
-## front of me (0.175 s, seed 13).
-const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.27, 21], [0.175, 13]]
+## front of me (0.175 s, seed 13). A vehicle that turned in front of me went
+## onto its next lane, 8 m before the start of that lane in the junction, and
+## then went across my line (my probe of 80 rides, seeds 1 to 40: 0.175 s:
+## seed 14; 0.27 s: seeds 18, 22, 27, and 36). A vehicle that turned from a
+## side street into the lane of Ba Cu that I came to went into it just in
+## front of me (0.27 s: seeds 32, 33, and 39; 0.175 s: seed 39).
+const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.27, 21], [0.175, 13],
+		[0.175, 14], [0.27, 18], [0.27, 22], [0.27, 27], [0.27, 36],
+		[0.27, 32], [0.27, 33], [0.27, 39], [0.175, 39]]
 
 var routes: TrafficRoutes
 
