@@ -120,6 +120,13 @@ const BODY_RANGE := 30.0
 const BODIES := 16
 const BODY_SIZE := Vector3(0.7, 1.3, 1.9)
 const VEHICLE_REACH := BODY_SIZE.z / 2.0
+## PT-91: a body that is not in use waits here, far under the world. The
+## layer of a body changes at once, but the physics gets the new place of a
+## body one physics frame later. A body that the traffic used again was for
+## that frame at its last place, with its new layer: where I was, it pushed my
+## scooter under the ground, up on its roof, or away with it (CI run
+## 48905468068; tests/unit/test_traffic_body_push.gd).
+const BODY_PARK := Vector3(0.0, -10000.0, 0.0)
 ## PT-91: near me, the box of a vehicle (BODY_SIZE along its heading) keeps
 ## the gap from my body that it has at the edge of my band, less this (m)
 ## (_off_my_body()).
@@ -1412,7 +1419,11 @@ func _set_bodies(near: Array) -> void:
 		var body := AnimatableBody3D.new()
 		body.name = "Body%d" % _bodies.size()
 		body.sync_to_physics = false
+		body.collision_layer = 0
 		body.collision_mask = 0
+		# A new body starts at BODY_PARK, not at the origin of the world.
+		body.top_level = true
+		body.transform = Transform3D(Basis.IDENTITY, BODY_PARK)
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = BODY_SIZE
@@ -1426,5 +1437,6 @@ func _set_bodies(near: Array) -> void:
 		if k < _body_count:
 			body.collision_layer = Layers.MOVING
 			body.global_transform = near[k][1]
-		else:
+		elif body.collision_layer != 0:
 			body.collision_layer = 0
+			body.global_transform = Transform3D(Basis.IDENTITY, BODY_PARK)
