@@ -84,6 +84,30 @@ func wait_until(check: Callable, timeout_s := 10.0, what := "") -> bool:
 	return false
 
 
+## Waits until "check" returns true, for at most game_s seconds of game time
+## (the time of the frames: at a low frame rate a frame gives at most eight
+## physics steps, so the game time is slower than the real time), and at most
+## wall_s seconds of real time. Records a failure at the timeout.
+func wait_until_game(check: Callable, game_s: float, what := "", wall_s := 120.0) -> bool:
+	var game := 0.0
+	var end := Time.get_ticks_msec() + int(wall_s * 1000.0)
+	while game < game_s and Time.get_ticks_msec() < end:
+		if check.call():
+			return true
+		await _tree.process_frame
+		game += _tree.root.get_process_delta_time()
+	if check.call():
+		return true
+	fail("wait timed out after %.1f s of game time (%.1f s wanted)%s" % [game, game_s, (": " + what) if what else ""])
+	return false
+
+
+## The limit of real time of a wait in game time: the lines and the steps of a
+## talk run in game time, which is slower than the real time at a low frame rate.
+static func _guard(game_s: float) -> float:
+	return maxf(120.0, game_s * 6.0)
+
+
 ## Waits until the player stops walking and the view stops turning.
 ## The view must be still for 5 frames in a row: a new panel needs some
 ## frames for its height.
@@ -93,6 +117,19 @@ func wait_idle(timeout_s := 30.0) -> bool:
 		var s := state()
 		still[0] = still[0] + 1 if s.view_settled else 0
 		return still[0] >= 5, timeout_s, "the player and the view stop")
+
+
+## The wait between two turns of a loop that turns the view to a point: as
+## wait_idle(), but its time limit is not a failure. The loop checks the view
+## itself and fails when the view does not come to the point (report 0031,
+## D-0031-06: on a slow computer of CI, 5 still frames took more than 15 s in
+## the first turn of PT-80 run 1, and the next turn came to the scooter).
+func _wait_still(timeout_s: float) -> void:
+	var still := [0]
+	var end := Time.get_ticks_msec() + int(timeout_s * 1000.0)
+	while Time.get_ticks_msec() < end and still[0] < 5:
+		still[0] = still[0] + 1 if state().view_settled else 0
+		await _tree.process_frame
 
 
 # --- Input ---------------------------------------------------------------
@@ -176,8 +213,45 @@ func _point_on_path(points: Array[Vector2], distance: float) -> Vector2:
 	return points[points.size() - 1]
 
 
+## The middle of each grip in the frame of the scooter (the front to +Z): the
+## near level of scooter_tay_ga_1 has the ends of its grips at x ±0.34 m,
+## 1.04 m up, 0.19 m in front of its middle.
+const GRIPS := [Vector3(-0.28, 1.04, 0.19), Vector3(0.28, 1.04, 0.19)]
+
+
+## On a scooter: the grips of the handlebars in viewport coordinates, or an
+## empty array when the player does not ride. D3: the grips show at the
+## bottom of the view.
+func grips_on_screen() -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var player: Player = main().player
+	if player.ride_model == null:
+		return result
+	var camera := player.camera
+	for grip: Vector3 in GRIPS:
+		var point := player.ride_model.global_transform * grip
+		if camera.is_position_behind(point):
+			continue
+		result.append(camera.unproject_position(point))
+	return result
+
+
+## True when both ends of the handlebars are in the view (D3).
+func grips_in_view() -> bool:
+	var grips := grips_on_screen()
+	if grips.size() < 2:
+		return false
+	var rect := Rect2(Vector2.ZERO, viewport().get_visible_rect().size)
+	for g: Vector2 in grips:
+		if not rect.has_point(g):
+			return false
+	return true
+
+
 ## Touches a point on the left half, drags in the direction, holds, then
-## releases (plan 0002, R26). A direction of length 1 is full speed.
+## releases (plan 0002, R26). A direction of length 1 is full speed. On the
+## screen, up is -y: Vector2(0, -1) walks forward (on a scooter: the throttle),
+## and Vector2(0, 1) walks back (on a scooter: the brake).
 func hold_stick(direction: Vector2, seconds: float) -> void:
 	var start := await _free_point("stick")
 	var radius := Joystick.RADIUS
@@ -307,7 +381,7 @@ func look_at_point(point: Vector3, tolerance := 2.0, timeout_s := 30.0) -> bool:
 		# 15 s of real time: at about 3 frames per second (CI), with a slow
 		# frame when the world loads cells, 5 still frames took more than 5 s
 		# (PT-74 run 1 in the CI of 933b45f).
-		await wait_idle(15.0)
+		await _wait_still(15.0)
 	fail("the view does not turn to %s" % point)
 	return false
 
@@ -441,6 +515,8 @@ func _describe(node: Variant) -> String:
 	var n := node as Node
 	if n.has_meta("test_id"):
 		return "\"%s\"" % n.get_meta("test_id")
+	if n.get_parent() != null:
+		return "%s (%s) of %s" % [n.name, n.get_class(), n.get_parent().name]
 	return "%s (%s)" % [n.name, n.get_class()]
 
 
@@ -469,7 +545,24 @@ func try_tap_id(test_id: String) -> String:
 	var where: Dictionary = await _tap_point(test_id)
 	if where.error != "":
 		return where.error
+	var m: Node = main()
+	var taps: int = m.world_taps
+	# A control can go away with the tap (a button that closes its page).
+	var in_world: bool = where.node is Node3D
+	var target_id: int = (where.node as Object).get_instance_id() if is_instance_valid(where.node) else 0
 	await tap(to_screen(where.point))
+	# Report 0009, D-0009-33: the game picks in the frame after the tap. When it
+	# picks another object than the driver did, the log shows what and where.
+	if in_world and m.world_taps == taps:
+		step("tap %s: the game had no tap on the world" % test_id)
+	elif in_world:
+		var hit: Dictionary = m.last_world_tap
+		var picked: Variant = hit.get("node")
+		var picked_id := (picked as Object).get_instance_id() if is_instance_valid(picked) else 0
+		if picked_id != target_id:
+			step("tap %s: the game picked %s (%s) at %s, not the point of the driver %s" % [test_id,
+					hit.get("kind", ""), _describe(picked if is_instance_valid(picked) else null),
+					hit.get("position"), where.point])
 	return ""
 
 
@@ -492,6 +585,7 @@ func _tap_point(test_id: String) -> Dictionary:
 			if not is_instance_valid(where.node):
 				return {"error": "%s is gone" % test_id, "point": Vector2.ZERO}
 			if other == "":
+				step("tap %s: %s, so the tap goes to %s" % [test_id, cover, point])
 				where.point = point
 				cover = ""
 				break
@@ -521,15 +615,15 @@ func _other_points(node: Node3D) -> Array[Vector2]:
 
 
 ## Waits until a control is shown and its screen position does not change
-## in two frames (a new panel needs some frames for its layout). It waits
-## not more than 15 frames. It does not wait for a 3D node: a player taps a
-## shop also when the camera moves.
+## in two frames (a new panel needs some frames for its layout), and until
+## the point of a 3D node stops (the view turns). It waits not more than 15
+## frames, then the tap comes: a player taps a shop also when the camera moves.
 func _wait_stable(test_id: String) -> void:
+	# A 3D node waits too: at a low frame rate a turn of the view (as the turn
+	# to the face of a person in a talk) ends in one frame, and the point of
+	# the node moves with it (report 0031, D-0031-06: reply_modes in CI).
 	var last := Vector2(-1, -1)
 	for i in 15:
-		var node := find(test_id)
-		if node is Node3D:
-			return
 		var where := locate(test_id)
 		if where.error == "" and where.point.distance_to(last) < 0.5:
 			return
@@ -820,12 +914,12 @@ func audio_playing(npc_id: String) -> bool:
 ## line that the test waits for: with "skip_intro", it waits for the next line.
 func wait_line(npc_id: String, timeout_s := 15.0, skip_intro := true) -> String:
 	var m: Node = main()
-	if not await wait_until(func() -> bool: return m.is_speaking(npc_id), timeout_s, "%s speaks" % npc_id):
+	if not await wait_until_game(func() -> bool: return m.is_speaking(npc_id), timeout_s, "%s speaks" % npc_id, _guard(timeout_s)):
 		return ""
 	var line: String = m.speech[npc_id].line
 	if skip_intro and Content.line(line).has("introduces"):
-		if not await wait_until(func() -> bool: return m.is_speaking(npc_id) and m.speech[npc_id].line != line,
-				timeout_s, "%s speaks after the introduction" % npc_id):
+		if not await wait_until_game(func() -> bool: return m.is_speaking(npc_id) and m.speech[npc_id].line != line,
+				timeout_s, "%s speaks after the introduction" % npc_id, _guard(timeout_s)):
 			return ""
 		line = m.speech[npc_id].line
 	return line
@@ -834,8 +928,8 @@ func wait_line(npc_id: String, timeout_s := 15.0, skip_intro := true) -> String:
 ## Waits until the talk waits for an answer (the phrasebook shows the replies).
 func wait_answer(timeout_s := 20.0) -> bool:
 	var m: Node = main()
-	return await wait_until(func() -> bool: return not m.talk.is_empty() and m.talk.state == "answer",
-			timeout_s, "the person waits for an answer")
+	return await wait_until_game(func() -> bool: return not m.talk.is_empty() and m.talk.state == "answer",
+			timeout_s, "the person waits for an answer", _guard(timeout_s))
 
 
 ## Turns to the person, taps the person, and waits for the first line.
@@ -844,7 +938,13 @@ func talk_to(npc_id: String) -> String:
 	await bring_into_view("npc." + npc_id)
 	if not await tap_id("npc." + npc_id):
 		return ""
-	return await wait_line(npc_id, 30.0)
+	var line: String = await wait_line(npc_id, 30.0)
+	if line == "":
+		# Report 0009, D-0009-33: the state of the talk and of the walk.
+		var m: Node = main()
+		step("no line of %s: the talk %s, the walk target %s, the player at %s, walking %s" % [npc_id, m.talk,
+				m._pending, m.player.global_position, m.player.walking])
+	return line
 
 
 ## Answers with a reply of the phrasebook: "mode" is "play", "say", or
@@ -865,8 +965,8 @@ func answer(reply_id: String, mode: String) -> bool:
 ## Waits until no person speaks and the talk does not wait for a step.
 func wait_quiet(timeout_s := 20.0) -> bool:
 	var m: Node = main()
-	return await wait_until(func() -> bool: return m.speech.is_empty() and m._steps.is_empty(), timeout_s,
-			"the people are quiet")
+	return await wait_until_game(func() -> bool: return m.speech.is_empty() and m._steps.is_empty(), timeout_s,
+			"the people are quiet", _guard(timeout_s))
 
 
 ## Returns the collision objects that the player capsule goes into by more
@@ -879,6 +979,13 @@ func player_overlaps() -> Array:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
 	query.transform = Transform3D(Basis(), player.global_position + Vector3(0, Player.HEIGHT / 2.0, 0))
+	if player.is_riding():
+		# Plan 0018: the capsule along the scooter (a little smaller than the body).
+		capsule.radius = Player.RIDE_RADIUS - 0.02
+		capsule.height = Player.RIDE_LENGTH - 0.04
+		query.transform = player.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2.0),
+				Vector3(0, Player.RIDE_RADIUS + 0.03, -Player.RIDE_EYE_BACK))
+	query.exclude = [player.get_rid()]
 	query.collision_mask = Layers.SOLID | Layers.MOVING
 	var hits := player.get_world_3d().direct_space_state.intersect_shape(query, 8)
 	var names := []
@@ -1000,6 +1107,32 @@ func state() -> Dictionary:
 		"subtitle_rect": m.subtitles.get_global_rect() if m.subtitles.visible else Rect2(),
 		"stick_zone": m.stick_zone(),
 		"walked_total_m": GameState.walked_total_m,
+		# Plan 0018, R1: the clock in seconds, and the time of the frames of the run.
+		"clock_s": GameState.minutes * 60.0 + GameState.seconds,
+		"frame_s": Playtest.frame_s,
+		"clock_running": GameState.clock_running,
+		# Plan 0018: the scooter.
+		"riding": player.is_riding(),
+		"speed_kmh": player.ride_speed_kmh(),
+		"heading": player.ride.heading if player.is_riding() else 0.0,
+		"steer": player.ride.steer if player.is_riding() else 0.0,
+		"lean": player.ride.lean if player.is_riding() else 0.0,
+		"head_offset": player.head_offset,
+		"ground_pitch": player.ground_pitch,
+		"bumps": m.riding.bumps if m.riding != null else 0,
+		"hit_note": m.player.hit_note,
+		"climbing": m.player.is_climbing(),
+		"touch_mode": m.touch_mode,
+		"stick_visible": m.joystick.visible,
+		"stick_resting": m.joystick.resting,
+		"stick_center": m.joystick.center,
+		"stick_rect": Rect2(m.joystick.center - Vector2.ONE * Joystick.RADIUS, Vector2.ONE * Joystick.RADIUS * 2.0) if m.joystick.visible else Rect2(),
+		# Plan 0018, D12 and D13: the hint of the first rides and the name of the road.
+		"hint_text": m.ride_hint_text(),
+		"hint_rect": m.ride_hint_rect(),
+		"road_sign": m.road_name_text(),
+		"road_sign_rect": m.road_name_rect(),
+
 		"lights_in_view": m.lights_in_view(),
 		"view_settled": _view_settled(m),
 		"yaw": player.yaw + player.gyro_yaw,
@@ -1149,9 +1282,12 @@ func world() -> VungTau:
 ## Returns false at the timeout.
 func wait_ground(timeout_s := 30.0) -> bool:
 	await wait_frames(2)
-	return await wait_until(func() -> bool:
-		var w := world()
+	var w := world()
+	var ok := await wait_until(func() -> bool:
 		return w != null and w.is_settled(), timeout_s, "the ground is ready")
+	if not ok and w != null:
+		step("the ground waits for: %s" % w.unsettled_reason(), false)
+	return ok
 
 
 # --- Fixed views (plan 0004) --------------------------------------------------
@@ -1294,7 +1430,7 @@ func mouse_look_at(point: Vector3, tolerance := 2.0, timeout_s := 30.0) -> bool:
 		var per_pixel := float(s.settings.mouse_sensitivity) * DesktopControls.MOUSE_DEG_PER_PIXEL
 		var invert := -1.0 if s.settings.invert_y else 1.0
 		await mouse_move(Vector2(-error_yaw / per_pixel, -error_pitch / per_pixel * invert))
-		await wait_idle(5.0)
+		await _wait_still(5.0)
 	fail("the mouse does not turn the view to %s" % point)
 	return false
 
@@ -1331,7 +1467,7 @@ func pad_look_at(point: Vector3, tolerance := 3.0, timeout_s := 40.0) -> bool:
 			await pad_stick(true, Vector2(-signf(error_yaw) * push, 0), seconds)
 		else:
 			await pad_stick(true, Vector2(0, -signf(error_pitch) * invert * push), seconds)
-		await wait_idle(5.0)
+		await _wait_still(5.0)
 	fail("the right stick does not turn the view to %s" % point)
 	return false
 
@@ -1352,6 +1488,35 @@ func pad_select(test_id: String) -> bool:
 ## The player walks at the same speed in game time.
 func set_time_scale(scale: float) -> void:
 	Engine.time_scale = scale
+
+
+## Plan 0018, R2: a setup step for a play test that needs the world of one
+## minute (the clock runs with the frames): the clock stays at its time.
+func hold_clock() -> void:
+	GameState.clock_held = true
+
+
+## A setup step, as hold_clock(): the walkers of the showcase stop and go out
+## of the world (no model, no body), so that a walk on a fixed way does not
+## depend on where they are at the time of the test. They walk with the
+## frames, also with the clock held: in CI (report 0031, round 4, run 493) a
+## walker stood in opening 4 of PT-77 and waited for the player there. Gives
+## the count of the walkers.
+func clear_walkers() -> int:
+	var w := world()
+	if w == null or w.showcase == null or w.showcase.people == null:
+		return 0
+	var people: ShowcasePeople = w.showcase.people
+	people.process_mode = Node.PROCESS_MODE_DISABLED
+	for entry: Dictionary in people.walkers:
+		var model: WorldModel = entry.model
+		model.visible = false
+		model.set_animation_active(false)
+		if entry.has("shape"):
+			(entry.shape as CollisionShape3D).disabled = true
+		if entry.has("body"):
+			(entry.body as CollisionObject3D).collision_layer = 0
+	return people.walkers.size()
 
 
 ## A setup step at the start of a phase: puts the player at the point, makes
@@ -1432,11 +1597,164 @@ func _follow(lines: Array[PackedVector3Array], line: int, index: int, step: int,
 	return result
 
 
+## The length of a route on the ground (x, z).
+static func route_length(route: PackedVector3Array) -> float:
+	return _length(route)
+
+
 static func _length(line: PackedVector3Array) -> float:
 	var total := 0.0
 	for i in range(1, line.size()):
 		total += Vector2(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z).length()
 	return total
+
+
+## ride_along() with "stick_only": the up part of the stick in a tight turn.
+const STICK_ONLY_TURN_UP := 0.3
+
+
+## Plan 0018, R10: rides the route on the scooter with the joystick (real
+## input: one touch on the left half, its drag point moves in each frame), as
+## stick_along() walks one. The part of the drag that is up is the speed that
+## the rider wants (D10), down is the brake, and to the sides the handlebars.
+## The handlebars turn to a point ahead on the route (the pure pursuit of a
+## two-wheeler: the turn that takes the wheelbase to the point), and the speed
+## is the speed asked, less in a turn (at most 3 m/s² to the side) and, with
+## "stop", less near the end (a slowing of 3 m/s²); the brake only when the
+## engine (1.5 m/s²) does not slow the scooter enough.
+## "check" runs in each frame. Returns true when the scooter is within 1 m of
+## the distance "to" along the route, or when "until" returns true. With
+## "shot", the screenshot of that name is taken then, before the thumb lets
+## go of the stick. With "stick_only" (plan 0018, D10, D11): no brake; the
+## stick up gives the speed, and hard to the side makes a turn tight. A play
+## test of the town can use it to go far fast.
+func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check := Callable(),
+		stop := false, max_s := 170.0, until := Callable(), shot := "", stick_only := false) -> bool:
+	if not state().riding:
+		fail("ride_along: the player does not ride a scooter")
+		return false
+	var hook := func() -> void:
+		if check.is_valid():
+			check.call()
+	_tree.process_frame.connect(hook)
+	var start := await _free_point("stick")
+	var s_start := to_screen(start)
+	var press := InputEventScreenTouch.new()
+	press.index = 0
+	press.position = s_start
+	press.pressed = true
+	Input.parse_input_event(press)
+	await wait_frames(1)
+	var last := s_start
+	var timer := _tree.create_timer(max_s, false, true)
+	var best := route_distance(route, state().player)
+	var still_s := 0.0
+	var frame_before: float = Playtest.frame_s
+	var reached := false
+	while true:
+		var s := state()
+		if not s.riding:
+			fail("ride_along: the player got off the scooter")
+			break
+		var pos: Vector3 = s.player
+		var here := route_distance(route, pos)
+		if here >= to - 1.0 or (until.is_valid() and until.call()):
+			reached = true
+			if shot != "":
+				# The screenshot while the thumb still holds the stick (a turn
+				# shows its lean: report 0018, D-0018-04).
+				await screenshot(shot)
+			break
+		var v: float = s.speed_kmh / 3.6
+		var front := Basis(Vector3.UP, deg_to_rad(s.heading)) * Vector3(0, 0, -1)
+		var right := front.cross(Vector3.UP)
+		var ahead := clampf(v * 1.2, 5.0, 16.0)
+		var target := route_point(route, minf(here + ahead, to + 2.0))
+		var flat := Vector3(target.x - pos.x, 0.0, target.z - pos.z)
+		var alpha := atan2(flat.dot(right), flat.dot(front))
+		var curvature := 2.0 * sin(alpha) / maxf(flat.length(), 1.0)
+		var steer := rad_to_deg(atan(ScooterMotion.WHEELBASE * curvature))
+		var max_steer := ScooterMotion.max_steer_at(v)
+		var steer_input := clampf(steer / max_steer, -1.0, 1.0)
+		# The speed: less in the turns of the next 25 m, and near the end with "stop".
+		var want := speed_kmh / 3.6
+		var knob: Vector2
+		if stick_only:
+			# Plan 0018, D10, D11: up for the speed, then hard to the side for a
+			# turn that the speed now cannot make; no brake.
+			if absf(steer_input) >= ScooterMotion.TIGHT_FROM:
+				knob = Vector2(signf(steer_input), -STICK_ONLY_TURN_UP).normalized()
+			else:
+				knob = Vector2(steer_input, -want / ScooterMotion.TOP_SPEED).limit_length(1.0)
+		else:
+			var bend := _route_bend(route, here, minf(here + 25.0, to))
+			if bend > 0.001:
+				want = minf(want, sqrt(3.0 / bend))
+			if stop:
+				want = minf(want, sqrt(2.0 * 3.0 * maxf(to - here, 0.0)))
+			# D10: the up part of the stick is the speed that the rider wants; the
+			# engine slows the scooter at 1.5 m/s². The brake (down) only when the
+			# scooter must slow more than the engine does.
+			var up := clampf(want / ScooterMotion.TOP_SPEED, 0.0, 1.0)
+			var y := -up
+			if v > want + 1.5:
+				y = clampf((v - want) * 0.5, 0.0, 1.0)
+			# Under 0.8 to the side: the tight turn of D11 is for a turn that the
+			# speed now cannot make.
+			if absf(steer_input) < 1.0:
+				steer_input = clampf(steer_input, -0.79, 0.79)
+			knob = Vector2(steer_input, y)
+			if knob.length() > 1.0:
+				knob = knob.normalized()
+		var at := to_screen(start + knob * Joystick.RADIUS)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = at
+		drag.relative = at - last
+		drag.screen_relative = drag.relative
+		Input.parse_input_event(drag)
+		last = at
+		await wait_frames(1)
+		# A stop: no progress along the route for 4 s of game time.
+		var frame_now: float = Playtest.frame_s
+		if here > best + 0.3:
+			best = here
+			still_s = 0.0
+		else:
+			still_s += frame_now - frame_before
+		frame_before = frame_now
+		if still_s > 4.0:
+			fail("ride_along: the scooter does not go on along the route at %.0f m: it stands at %s" % [here, pos])
+			await screenshot("ride_stops")
+			break
+		if timer.time_left <= 0.0:
+			fail("ride_along: the ride takes more than %.0f s" % max_s)
+			break
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.position = last
+	release.pressed = false
+	Input.parse_input_event(release)
+	await wait_frames(1)
+	_tree.process_frame.disconnect(hook)
+	return reached
+
+
+## The turn of the route between two distances: the change of its direction
+## (rad) for each meter, the largest of its parts of 5 m.
+static func _route_bend(route: PackedVector3Array, from: float, to: float) -> float:
+	var most := 0.0
+	var d := from
+	while d + 5.0 <= to:
+		var a := route_point(route, d)
+		var b := route_point(route, d + 2.5)
+		var c := route_point(route, d + 5.0)
+		var one := Vector2(b.x - a.x, b.z - a.z)
+		var two := Vector2(c.x - b.x, c.z - b.z)
+		if one.length() > 0.1 and two.length() > 0.1:
+			most = maxf(most, absf(one.angle_to(two)) / 2.5)
+		d += 2.5
+	return most
 
 
 ## The point of the route at the distance from its start.

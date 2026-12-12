@@ -23,9 +23,9 @@ var errors: PackedStringArray = []
 
 
 ## Checks all content. "files" has the parsed JSON of each file: cards,
-## spots, dialogue, layout, ui, messages, voices, sounds, and manifest (the
-## voice manifest). "audio_exists" tells if an audio file exists (the tests
-## replace it).
+## spots, dialogue, layout, ui, messages, voices, sounds, manifest (the
+## voice manifest), and traffic. "audio_exists" tells if an audio file or a
+## model exists (the tests replace it).
 static func check_all(files: Dictionary, audio_exists := Callable()) -> PackedStringArray:
 	var checker := ContentChecker.new()
 	checker._check_all(files, audio_exists if audio_exists.is_valid() else ResourceLoader.exists)
@@ -35,7 +35,8 @@ static func check_all(files: Dictionary, audio_exists := Callable()) -> PackedSt
 func _check_all(files: Dictionary, audio_exists: Callable) -> void:
 	var names := {"cards": "cards.json", "spots": "spots.json", "dialogue": "dialogue/hem.json",
 			"layout": "world/hem_layout.json", "ui": "ui.json", "messages": "messages.json",
-			"voices": "voices.json", "sounds": "sounds.json", "manifest": "assets/voices/manifest.json"}
+			"voices": "voices.json", "sounds": "sounds.json", "manifest": "assets/voices/manifest.json",
+			"traffic": "traffic.json"}
 	for key: String in names:
 		if not _is_dict(files.get(key), names[key], "file"):
 			return
@@ -47,6 +48,7 @@ func _check_all(files: Dictionary, audio_exists: Callable) -> void:
 	_check_messages(files.messages, files.dialogue, card_ids)
 	_check_voices(files.voices, files.dialogue)
 	_check_sounds(files.sounds)
+	_check_traffic(files.traffic, audio_exists)
 	_check_audio(files.dialogue, files.voices, files.manifest, audio_exists)
 	for key: String in names:
 		if key != "manifest":
@@ -462,6 +464,81 @@ func _check_sounds(sounds: Dictionary) -> void:
 			_error(file, where, "required field \"caption\" is missing")
 		_require(sound, "range_m", TYPE_FLOAT, file, where)
 		_check_status(sound, file, where)
+
+
+## Checks data/traffic.json (plan 0032, D7, R5): the levels, the hours of the
+## whole day, the hours of the coast, the mix of the vehicles, and the speeds.
+func _check_traffic(traffic: Dictionary, exists: Callable) -> void:
+	var file := "traffic.json"
+	_check_status(traffic, file, "file")
+	if not _require(traffic, "levels", TYPE_DICTIONARY, file, "file"):
+		return
+	var kinds := {}
+	for level: String in traffic.levels:
+		if typeof(traffic.levels[level]) == TYPE_DICTIONARY:
+			for kind: String in traffic.levels[level]:
+				kinds[kind] = true
+	for level: String in traffic.levels:
+		var where := "level \"%s\"" % level
+		if not _is_dict(traffic.levels[level], file, where):
+			continue
+		for kind: String in kinds:
+			var value: Variant = traffic.levels[level].get(kind)
+			if value == null:
+				_error(file, where, "has no number for \"%s\"" % kind)
+			elif (typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT) or value < 0:
+				_error(file, where, "\"%s\" must be a number of vehicles each minute, 0 or more" % kind)
+	if _require(traffic, "hours", TYPE_ARRAY, file, "file"):
+		_check_traffic_hours(traffic.hours, traffic.levels, file, "hours", true)
+	if _require(traffic, "coast", TYPE_DICTIONARY, file, "file"):
+		_require(traffic.coast, "streets", TYPE_ARRAY, file, "coast")
+		if _require(traffic.coast, "hours", TYPE_ARRAY, file, "coast"):
+			_check_traffic_hours(traffic.coast.hours, traffic.levels, file, "coast.hours", false)
+	if _require(traffic, "mix", TYPE_DICTIONARY, file, "file"):
+		var total := 0.0
+		for vehicle: String in traffic.mix:
+			var share: Variant = traffic.mix[vehicle]
+			if (typeof(share) != TYPE_INT and typeof(share) != TYPE_FLOAT) or share <= 0:
+				_error(file, "mix", "the share of \"%s\" must be more than 0" % vehicle)
+				continue
+			total += share
+			if not exists.call("res://assets/world/%s.glb" % vehicle):
+				_error(file, "mix", "vehicle \"%s\" has no model (assets/world/%s.glb)" % [vehicle, vehicle])
+		if absf(total - 1.0) > 0.001:
+			_error(file, "mix", "the shares of \"mix\" must make 1, not %s" % total)
+	if _require(traffic, "speed_kmh", TYPE_DICTIONARY, file, "file"):
+		for road: String in ["street", "hem"]:
+			var speeds: Variant = traffic.speed_kmh.get(road)
+			var ok: bool = typeof(speeds) == TYPE_ARRAY and speeds.size() == 2
+			if ok:
+				for v: Variant in speeds:
+					ok = ok and (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) and v > 0
+				ok = ok and speeds[0] <= speeds[1]
+			if not ok:
+				_error(file, "speed_kmh", "\"speed_kmh.%s\" must be a list of 2 speeds in km/h, the lowest first" % road)
+
+
+func _check_traffic_hours(hours: Array, levels: Dictionary, file: String, field: String, whole_day: bool) -> void:
+	var before := 0.0
+	for i in hours.size():
+		var where := "%s[%d]" % [field, i]
+		if not _is_dict(hours[i], file, where):
+			return
+		var part: Dictionary = hours[i]
+		if not (part.has("from") and part.has("before")):
+			_error(file, where, "required fields \"from\" and \"before\" are missing")
+			return
+		_check_minute(part.from, file, where, "from")
+		_check_minute(part.before, file, where, "before")
+		if part.from >= part.before:
+			_error(file, where, "\"from\" must be before \"before\"")
+		if whole_day and not is_equal_approx(float(part.from), before):
+			_error(file, where, "the hours must follow each other with no gap (from %s, not %s)" % [before, part.from])
+		before = float(part.before)
+		if _require(part, "level", TYPE_STRING, file, where) and not levels.has(part.level):
+			_error(file, where, "level \"%s\" does not exist" % part.level)
+	if whole_day and not is_equal_approx(before, float(MINUTES_PER_DAY)):
+		_error(file, field, "the last hours must end at 1440, not %s" % before)
 
 
 ## Checks that each clip has an audio file with the correct hash (R4).

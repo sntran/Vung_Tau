@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import warnings
 from pathlib import Path
 
 import pytest
@@ -89,12 +90,28 @@ def test_the_two_sources_give_the_same_bytes(tmp_path):
     clone = tmp_path / "World"
     subprocess.run(["git", "clone", "-q", "https://github.com/sntran/World", str(clone)], check=True)
     subprocess.run(["git", "-C", str(clone), "checkout", "-q", commit], check=True)
+    # Report 0009, D-0009-25 and Q13: the factory has a guard of 60 MB on its
+    # memory (World #76), and refuses some levels (HTTP 422). The test compares
+    # the files that the factory gives, and writes each refused file in the log.
+    # When World gives the files of its catalog with no build, the test compares
+    # all the levels again.
+    compared = 0
+    all_refused = 0
     for model in ORDERS:
-        from_factory = fetch.factory_files(model)
+        refused: list[tuple[str, str, str]] = []
+        from_factory = fetch.factory_files(model, refused=refused)
         from_clone = fetch.checkout_files(model, clone, None)
-        assert sorted(from_factory) == sorted(from_clone)
+        for model_id, name, message in refused:
+            # A warning shows in the log of "pytest -q" (a print does not).
+            warnings.warn(f"R4: the factory refused {name} of {model['order']['options']['name']} for memory: {message}")
+            all_refused += 1
+        assert set(from_factory) <= set(from_clone)
+        assert set(from_clone) - set(from_factory) == {name for _id, name, _m in refused}
         for name in from_factory:
             assert from_factory[name] == from_clone[name], f"{model['order']['options']['name']}: {name} is not the same"
+            compared += 1
+    warnings.warn(f"R4: {compared} files of the factory are the same as the files of the clone; the factory refused {all_refused} for memory")
+    assert compared > 0, "the factory gave no file"
 
 
 def test_a_closed_connection_is_tried_again(monkeypatch):
@@ -182,7 +199,7 @@ def test_keep_going_builds_the_other_models(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(fetch, "checkout_files", lambda model, clone, mix: files(model))
     monkeypatch.setattr(fetch, "clone_commit", lambda clone: "abc")
-    monkeypatch.setattr(fetch, "write_import", lambda path: None)
+    monkeypatch.setattr(fetch, "write_import", lambda path, params=None: None)
     args = ["--source=checkout", f"--world={tmp_path}", f"--orders={orders}", f"--lock={lock}", f"--assets={assets}"]
     # With no --keep-going the run stops at the model that does not build.
     assert fetch.main(args) == 1
@@ -192,3 +209,44 @@ def test_keep_going_builds_the_other_models(tmp_path, monkeypatch, capsys):
     written = json.loads(lock.read_text(encoding="utf-8"))["models"]
     assert sorted(written) == ["a", "c"]
     assert "bad" in capsys.readouterr().out
+
+
+def test_a_level_that_the_factory_refuses_for_memory_goes_in_the_list(monkeypatch):
+    """Report 0009, D-0009-25: HTTP 422 for memory on a level is written, not an error."""
+    def fake(url, body=None, timeout=600.0, tries=3):
+        if url.endswith("/orders"):
+            return json.dumps({"hash": "h", "order": {}}).encode("utf-8")
+        if url.endswith("/o/h.glb") or url.endswith("/o/h.receipt.json"):
+            raise fetch.FetchError(f"{url}: HTTP 422: needs more memory than the factory has (60 MB)")
+        return b"bytes of " + url.encode("utf-8")
+    monkeypatch.setattr(fetch, "_http", fake)
+    model = {"id": "m", "order": {}, "levels": ["near", "mid", "far"]}
+    refused: list = []
+    files = fetch.factory_files(model, refused=refused)
+    assert sorted(files) == ["m.far.glb", "m.mid.glb", "m.parts.json"]
+    assert [name for _id, name, _m in refused] == ["m.glb", "m.receipt.json"]
+    # Without the list, the fetch fails as before.
+    with pytest.raises(fetch.FetchError):
+        fetch.factory_files(model)
+
+
+def test_another_error_of_the_factory_is_an_error(monkeypatch):
+    def fake(url, body=None, timeout=600.0, tries=3):
+        if url.endswith("/orders"):
+            return json.dumps({"hash": "h", "order": {}}).encode("utf-8")
+        raise fetch.FetchError(f"{url}: HTTP 500: the builder stopped")
+    monkeypatch.setattr(fetch, "_http", fake)
+    with pytest.raises(fetch.FetchError):
+        fetch.factory_files({"id": "m", "order": {}, "levels": ["mid"]}, refused=[])
+
+
+def test_the_pictures_of_a_person_import_as_basis_universal(tmp_path):
+    """Plan 0031, D13: the pictures of a person stay compressed (Basis Universal); the other models keep theirs."""
+    person = {"id": "p", "order": {"blueprint": "person", "options": {}}}
+    thing = {"id": "t", "order": {"blueprint": "drawing", "options": {}}}
+    assert fetch.import_params(person)["gltf/embedded_image_handling"] == "2"
+    assert fetch.import_params(thing)["gltf/embedded_image_handling"] == "3"
+    glb = tmp_path / "p.mid.glb"
+    glb.write_bytes(b"")
+    fetch.write_import(glb, fetch.import_params(person))
+    assert "gltf/embedded_image_handling=2" in (tmp_path / "p.mid.glb.import").read_text(encoding="utf-8")

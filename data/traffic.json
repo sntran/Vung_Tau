@@ -1,0 +1,31 @@
+{
+	"note": "The traffic of the town (plan 0032, D7). \"levels\" gives, for each level and each kind of road, the vehicles each minute in each direction of a lane. A hẻm has the numbers of \"alley\". \"hours\" gives the level at each time of the day, in minutes from 00:00 (\"from\" up to \"before\"). On the streets of \"coast\", the hours of \"coast\" come first. \"mix\" is the share of each kind of vehicle (the models of assets/world/). \"speed_kmh\" is the range of the speeds on a street and in a hẻm. All the numbers have the status check until I confirm them (plan 0032, Q1).",
+	"status": "check",
+	"levels": {
+		"empty": {"primary": 0.4, "secondary": 0.3, "tertiary": 0.15, "unclassified": 0.05, "residential": 0.05, "living_street": 0.02, "alley": 0.02},
+		"quiet": {"primary": 3.0, "secondary": 2.5, "tertiary": 1.2, "unclassified": 0.6, "residential": 0.6, "living_street": 0.2, "alley": 0.3},
+		"day": {"primary": 9.0, "secondary": 8.0, "tertiary": 4.0, "unclassified": 2.0, "residential": 2.0, "living_street": 0.5, "alley": 1.0},
+		"busy": {"primary": 18.0, "secondary": 15.0, "tertiary": 8.0, "unclassified": 4.0, "residential": 4.0, "living_street": 1.0, "alley": 2.0}
+	},
+	"hours": [
+		{"from": 0, "before": 270, "level": "empty", "about": "00:00 to 04:30: almost empty"},
+		{"from": 270, "before": 330, "level": "quiet", "about": "04:30 to 05:30"},
+		{"from": 330, "before": 390, "level": "day", "about": "05:30 to 06:30"},
+		{"from": 390, "before": 450, "level": "busy", "about": "06:30 to 07:30: to work and to school"},
+		{"from": 450, "before": 660, "level": "day", "about": "07:30 to 11:00"},
+		{"from": 660, "before": 690, "level": "busy", "about": "11:00 to 11:30: home for lunch"},
+		{"from": 690, "before": 990, "level": "day", "about": "11:30 to 16:30"},
+		{"from": 990, "before": 1080, "level": "busy", "about": "16:30 to 18:00: home from work"},
+		{"from": 1080, "before": 1260, "level": "day", "about": "18:00 to 21:00"},
+		{"from": 1260, "before": 1380, "level": "quiet", "about": "21:00 to 23:00"},
+		{"from": 1380, "before": 1440, "level": "empty", "about": "23:00 to 24:00: almost empty"}
+	],
+	"coast": {
+		"streets": ["Quang Trung", "Hạ Long", "Thùy Vân"],
+		"hours": [
+			{"from": 1140, "before": 1260, "level": "busy", "about": "19:00 to 21:00: the evening ride along the coast"}
+		]
+	},
+	"mix": {"dream_100": 0.45, "scooter_tay_ga_1": 0.35, "cub_50": 0.2},
+	"speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]}
+}

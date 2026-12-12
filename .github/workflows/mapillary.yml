@@ -4,7 +4,9 @@ name: Street photos
 # of Mapillary in the play area (tools/geo/photos.py, with the secret
 # MAPILLARY_TOKEN), writes the report and the map of the images by year, makes
 # the contact sheets of data/showcase/photo_points.json, and commits them to the
-# branch that it runs on with the message "Update the street photos". The
+# branch that it runs on with the message "Update the street photos". It also
+# gets the poles, the lamps, and the traffic lights that Mapillary found in its
+# images (data/geo/raw/mapillary_features.json). The
 # workspace cannot reach graph.mapillary.com or the artifacts of CI; CI can
 # reach Mapillary. A second run asks the API only for the new images. The
 # images are CC BY-SA 4.0: docs/reference/mapillary/CREDITS.md has the credit
@@ -49,6 +51,11 @@ jobs:
       - name: Test the tool
         run: python -m pytest -q tools/geo/tests/test_photos.py tools/geo/tests/test_privacy.py
 
+      - name: Get the poles and the lamps that Mapillary found
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: python tools/geo/photos.py features
+
       - name: Get the index of the images
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
@@ -75,6 +82,7 @@ jobs:
       - name: Commit the files
         run: |
           git add data/geo/raw/mapillary.json data/geo/build/photos_report.md data/geo/build/photos_map.png docs/reference/mapillary
+          if [ -f data/geo/raw/mapillary_features.json ]; then git add data/geo/raw/mapillary_features.json; fi
           if git diff --cached --quiet; then
             echo "The street photos are up to date."
             exit 0

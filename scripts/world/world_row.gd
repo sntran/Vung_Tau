@@ -13,6 +13,9 @@ extends Node3D
 ## ranges.y, then the impostor (or the far level) to ranges.z.
 
 const CELL := 6.0
+## Report 0009, D-0009-30: a joint of the merged mid level (merge_mid) that the
+## copies of a cell do not share snaps to this step (degrees).
+const MID_POSE_STEP := 25.0
 const IMPOSTORS := "res://assets/world/impostors.json"
 const SHADER := "res://shaders/world_impostor.gdshader"
 const ROW_LEVELS: Array[String] = ["near", "mid"]
@@ -26,18 +29,67 @@ static var _templates: Dictionary = {}  # model -> WorldModel, not in a tree
 ## The size of a cell (m): larger cells give fewer draw calls (a row of the
 ## pieces of a wall).
 var cell_size := CELL
+## The set of materials of the models of the row ("house": the houses of plan
+## 0009, R7a).
+var material_set := ""
 ## The ranges of the levels for each preset (preset name -> Vector3), over
 ## WorldModel.ranges. A near range of 0 hides the near level (the pieces of a
 ## wall on Low, as the buildings of plan 0026, D6).
 var custom_ranges: Dictionary = {}
+## Plan 0031, D14: false when the cells cast no shadow (also a cell made again).
+var shadow := true
+## Report 0009, D-0009-30: true when the mid level of each model of a cell is
+## one mesh for each pose (merged_mid()): the parts of the model in a few
+## surfaces, not a MultiMesh for each part with a surface for each material. A
+## row of the motorbikes of plan 0009 (R13) had 36 draw calls for each model
+## in a cell at the mid level.
+var merge_mid := false
+## For merge_mid: model -> joint -> true when each copy of the model in the
+## row has the same value of the joint (build()).
+var _shared_joints: Dictionary = {}
 var _items: Array[Dictionary] = []
-## The cells: {"near": [MultiMeshInstance3D], "mid": [...], "impostor": [...]}.
+## The cells: {"near": [MultiMeshInstance3D], "mid": [...], "mid_whole": [...], "impostor": [...]}.
 var cells: Array[Dictionary] = []
 
 
 ## Puts a model in the row. "at" is in the frame of the row.
 func add(model_id: String, at: Transform3D, paint := WorldMaterials.DEFAULT_PAINT, pose := {}) -> void:
-	_items.append({"id": model_id, "at": at, "paint": paint, "pose": pose})
+	_items.append({"id": model_id, "at": at, "paint": paint, "pose": pose, "index": _items.size(), "slots": []})
+
+
+## Plan 0018, R4: the models of the row with this id, each {"index", "at"
+## (in the world), "paint", "pose", "hidden"}.
+func items_of(model_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Dictionary in _items:
+		if item.id == model_id:
+			out.append({"index": item.index, "at": global_transform * (item.at as Transform3D),
+					"paint": item.paint, "pose": item.pose, "hidden": item.get("hidden", false)})
+	return out
+
+
+## Plan 0018, R4: hides a model of the row (a scooter that the player rides)
+## or shows it again. Each MultiMesh of its cell gives it a transform of size 0.
+func set_hidden(index: int, hidden: bool) -> void:
+	if index < 0 or index >= _items.size():
+		return
+	var item: Dictionary = _items[index]
+	item.hidden = hidden
+	for slot: Array in item.slots:
+		var multimesh: MultiMesh = slot[0]
+		var t: Transform3D = slot[2]
+		if hidden:
+			t = Transform3D(Basis().scaled(Vector3.ZERO), t.origin)
+		# The buffer, as _multimesh_node(): the headless renderer does not keep
+		# set_instance_transform() (AGENTS.md, section 5).
+		var buffer := multimesh.buffer
+		var at := 16 * int(slot[1])
+		for row in 3:
+			buffer[at + 4 * row] = t.basis.x[row]
+			buffer[at + 4 * row + 1] = t.basis.y[row]
+			buffer[at + 4 * row + 2] = t.basis.z[row]
+			buffer[at + 4 * row + 3] = t.origin[row]
+		multimesh.buffer = buffer
 
 
 ## The number of models in the row.
@@ -47,6 +99,7 @@ func count() -> int:
 
 ## Makes the MultiMeshes of the cells. Call it one time, after add().
 func build() -> void:
+	_shared_joints = shared_joints(_items)
 	var by_cell := {}
 	for item in _items:
 		var origin: Vector3 = item.at.origin
@@ -55,17 +108,75 @@ func build() -> void:
 			by_cell[key] = []
 		by_cell[key].append(item)
 	for key: Vector2i in by_cell:
-		_build_cell(key, by_cell[key])
-	# The templates are nodes outside the tree: free them, or they stay at the quit.
-	for model_id: String in _templates:
-		if is_instance_valid(_templates[model_id]):
-			(_templates[model_id] as Node).free()
-	_templates.clear()
+		cells.append(_build_cell(key, by_cell[key]))
+	_free_templates()
 	add_to_group(GROUP)
 	apply_ranges()
 
 
-func _build_cell(key: Vector2i, items: Array) -> void:
+## The templates are nodes outside the tree: free them, or they stay at the quit.
+static func _free_templates() -> void:
+	for model_id: String in _templates:
+		if is_instance_valid(_templates[model_id]):
+			(_templates[model_id] as Node).free()
+	_templates.clear()
+
+
+## Plan 0031, D14: true when a model of a cell has more levels now than when
+## the cell was made (a pack of the web build came).
+func cell_needs_upgrade(index: int) -> bool:
+	var built: Dictionary = cells[index].built
+	for model_id: String in built:
+		if WorldModel.levels_of(model_id).size() > int(built[model_id]):
+			return true
+	return false
+
+
+func needs_upgrade() -> bool:
+	for index in cells.size():
+		if cell_needs_upgrade(index):
+			return true
+	return false
+
+
+## Plan 0031, D14: makes a cell again with the levels that came, and then frees
+## the old cell (no frame with no cell). The hidden models stay hidden.
+func upgrade_cell(index: int) -> bool:
+	if index < 0 or index >= cells.size() or not cell_needs_upgrade(index):
+		return true
+	var old: Dictionary = cells[index]
+	# Plan 0031, D18: the files of the models load first, one model in a call
+	# (in other threads; on the web, with no threads, in the call), and the cell
+	# changes when they are there: the templates of the cell then make no load
+	# on the main thread (846 ms for one cell in the measure of the web build).
+	for item: Dictionary in old.items:
+		if WorldModel.request(str(item.id)) > 0:
+			return false
+	for item: Dictionary in old.items:
+		if not WorldModel.is_loaded(str(item.id)):
+			return false
+	for item: Dictionary in old.items:
+		item.slots = []
+	var entry := _build_cell(old.key, old.items)
+	_free_templates()
+	cells[index] = entry
+	for item: Dictionary in old.items:
+		if item.get("hidden", false):
+			set_hidden(int(item.index), true)
+	(old.node as Node).queue_free()
+	_apply_cell_ranges(entry, custom_ranges.get(WorldModel.preset, WorldModel.ranges))
+	return true
+
+
+## Makes the next cell that waits for its better levels (a unit test).
+func upgrade_next() -> bool:
+	for index in cells.size():
+		if cell_needs_upgrade(index):
+			return upgrade_cell(index)
+	return true
+
+
+func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 	var cell := Node3D.new()
 	cell.name = "cell_%d_%d" % [key.x, key.y]
 	var center := Vector3.ZERO
@@ -74,18 +185,41 @@ func _build_cell(key: Vector2i, items: Array) -> void:
 	center /= float(items.size())
 	cell.position = center
 	add_child(cell)
-	var entry := {"near": [], "mid": [], "impostor": [], "node": cell}
+	# "mid_whole": the mid level of a model with no near file (plan 0031, D4:
+	# the web pack has no near level of a building), from 0 m.
+	# "far_whole" (D14): the far level of a model whose mid and near levels are
+	# in a pack that is not there yet, from 0 m (no hole), with no card.
+	var entry := {"near": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "node": cell,
+			"key": key, "items": items, "built": {}}
+	var far_only := {}
 	# For each level and each mesh node: the transform of each model.
 	var batches := {}  # "level/model/node" -> {"mesh", "transforms", "colors"}
 	for item: Dictionary in items:
-		var template := _template(item.id)
+		var template := _template(item.id, material_set)
 		if template == null:
 			continue
+		entry.built[item.id] = WorldModel.levels_of(item.id).size()
+		if template.level("near") == null and template.level("mid") == null:
+			far_only[item.id] = true
 		template.set_pose(_rest_pose(template))
 		template.set_pose(item.pose)
 		var local_at := Transform3D(item.at.basis, item.at.origin - center)
 		var levels := ROW_LEVELS.duplicate()
-		if impostor_values(item.id).is_empty():
+		if merge_mid and template.level("near") != null and template.level("mid") != null:
+			levels.erase("mid")
+			var pose := _mid_pose(item, _shared_joints)
+			var pose_key := "%s/%s/%s" % [item.id, material_set, JSON.stringify(pose)]
+			for kind: String in ["paint", "rest"]:
+				var mesh: Mesh = merged_mid(item.id, material_set, pose)[0 if kind == "paint" else 1]
+				if mesh == null:
+					continue
+				var batch_key := "mid/merged/%s/%s" % [kind, pose_key]
+				if not batches.has(batch_key):
+					batches[batch_key] = {"level": "mid", "mesh": mesh, "transforms": [], "colors": [], "items": [], "whole": false}
+				batches[batch_key].transforms.append(local_at)
+				batches[batch_key].colors.append(item.paint if kind == "paint" else Color.WHITE)
+				batches[batch_key].items.append(item)
+		if impostor_values(item.id).is_empty() or far_only.has(item.id):
 			levels.append("far")
 		for level: String in levels:
 			var level_node := template.level(level)
@@ -93,19 +227,30 @@ func _build_cell(key: Vector2i, items: Array) -> void:
 				continue
 			for node in level_node.find_children("*", "MeshInstance3D", true, false):
 				var m := node as MeshInstance3D
-				var batch_key := "%s/%s/%s" % [level, item.id, template.level(level).get_path_to(m)]
+				var batch_key := "%s/%s/%s/%s" % [level, item.id, material_set, template.level(level).get_path_to(m)]
 				if not batches.has(batch_key):
-					batches[batch_key] = {"level": level, "mesh": _row_mesh(batch_key, m),
-							"transforms": [], "colors": []}
+					batches[batch_key] = {"level": level, "mesh": _row_mesh(batch_key, m, material_set),
+							"transforms": [], "colors": [], "items": [],
+							"whole": (level == "mid" and template.level("near") == null) or (level == "far" and far_only.has(item.id))}
 				batches[batch_key].transforms.append(local_at * template._global_of(m))
 				batches[batch_key].colors.append(item.paint)
+				batches[batch_key].items.append(item)
 	for batch_key: String in batches:
 		var batch: Dictionary = batches[batch_key]
 		var node := _multimesh_node(batch.mesh, batch.transforms, batch.colors)
 		node.name = batch_key.replace("/", "_")
+		if not shadow:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cell.add_child(node)
+		for i in batch.items.size():
+			(batch.items[i].slots as Array).append([node.multimesh, i, batch.transforms[i]])
 		# The far level of a model with no impostor takes the range of the cards.
-		entry["impostor" if batch.level == "far" else batch.level].append(node)
+		var part: String = batch.level
+		if batch.level == "far":
+			part = "far_whole" if batch.whole else "impostor"
+		elif batch.whole:
+			part = "mid_whole"
+		entry[part].append(node)
 	# The impostor: one card for each model.
 	var by_model := {}
 	for item: Dictionary in items:
@@ -114,7 +259,7 @@ func _build_cell(key: Vector2i, items: Array) -> void:
 		by_model[item.id].append(item)
 	for model_id: String in by_model:
 		var values := impostor_values(model_id)
-		if values.is_empty():
+		if values.is_empty() or far_only.has(model_id):
 			continue
 		var size := float(values.size)
 		var quad := QuadMesh.new()
@@ -127,11 +272,13 @@ func _build_cell(key: Vector2i, items: Array) -> void:
 			transforms.append(Transform3D(item.at.basis, item.at.origin - center))
 			colors.append(item.paint)
 		var card := _multimesh_node(quad, transforms, colors)
+		for i in by_model[model_id].size():
+			(by_model[model_id][i].slots as Array).append([card.multimesh, i, transforms[i]])
 		card.name = "impostor_" + model_id
 		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cell.add_child(card)
 		entry.impostor.append(card)
-	cells.append(entry)
+	return entry
 
 
 static func _rest_pose(template: WorldModel) -> Dictionary:
@@ -141,26 +288,209 @@ static func _rest_pose(template: WorldModel) -> Dictionary:
 	return pose
 
 
-static func _template(model_id: String) -> WorldModel:
-	if not _templates.has(model_id):
-		_templates[model_id] = WorldModel.make(model_id)
-	return _templates[model_id]
+## Report 0009, D-0009-30: for each model of the items, the joints that each
+## copy of the model has at the same value (the stand of a motorbike): model ->
+## joint -> true or false.
+static func shared_joints(items: Array) -> Dictionary:
+	var first := {}  # model -> joint -> the first value
+	var shared := {}
+	for item: Dictionary in items:
+		if not first.has(item.id):
+			first[item.id] = {}
+			shared[item.id] = {}
+		for joint: String in item.pose:
+			var value := float(item.pose[joint])
+			if not first[item.id].has(joint):
+				first[item.id][joint] = value
+				shared[item.id][joint] = true
+			elif not is_equal_approx(float(first[item.id][joint]), value):
+				shared[item.id][joint] = false
+	return shared
+
+
+## Report 0009, D-0009-30: the pose of the merged mid level of an item: a
+## joint that each copy of the model in the row has at the same value keeps it
+## (the stand of a motorbike), and the other joints snap to MID_POSE_STEP (the
+## turn of the front wheel), also for a copy alone in its cell, so that the
+## cells share a few merged meshes.
+static func _mid_pose(item: Dictionary, shared: Dictionary) -> Dictionary:
+	var pose := {}
+	var of_model: Dictionary = shared.get(item.id, {})
+	for joint: String in item.pose:
+		var value := float(item.pose[joint])
+		pose[joint] = value if bool(of_model.get(joint, false)) else snappedf(value, MID_POSE_STEP)
+	return pose
+
+
+## Report 0009, D-0009-30: the mid level of a model in a pose as two meshes in
+## the space of the model, [the paint, the rest] (null when a mesh has no
+## surface). The paint mesh has the painted surfaces of all the parts in one
+## surface (the paint of each copy is its instance color). The rest mesh has
+## the other opaque surfaces in one surface for each kind (metal or not), with
+## the color of each surface at its points, as the far level of a person
+## (WorldModel._merged_mesh()), the surfaces with alpha blending in one surface
+## (the glass and the lights, with the alpha at the points), and each other
+## transparent surface as it is.
+static func merged_mid(model_id: String, set_name: String, pose: Dictionary) -> Array:
+	var key := "merged_mid/%s/%s/%s" % [model_id, set_name, JSON.stringify(pose)]
+	if _meshes.has(key):
+		return _meshes[key]
+	var template := _template(model_id, set_name)
+	var out := [null, null]
+	if template == null or template.level("mid") == null:
+		_meshes[key] = out
+		return out
+	template.set_pose(_rest_pose(template))
+	template.set_pose(pose)
+	# group -> {"vertices", "normals", "colors", "indices", "material", "metallic", "roughness", "count"}
+	var groups := {}
+	var kept: Array = []  # [arrays, material]
+	for node in template.level("mid").find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var at := template._global_of(mi)
+		for i in mi.mesh.get_surface_count():
+			var material := mi.get_active_material(i)
+			var arrays := mi.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var moved := PackedVector3Array()
+			moved.resize(points.size())
+			for k in points.size():
+				moved[k] = at * points[k]
+			var normals := PackedVector3Array()
+			var n: Variant = arrays[Mesh.ARRAY_NORMAL]
+			if n != null:
+				var basis := at.basis.inverse().transposed()
+				normals.resize((n as PackedVector3Array).size())
+				for k in normals.size():
+					normals[k] = (basis * (n as PackedVector3Array)[k]).normalized()
+			var standard := material as StandardMaterial3D
+			var glass := standard != null and standard.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+			if standard == null or (standard.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not glass) \
+					or mi.mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+				var copy := arrays.duplicate()
+				copy[Mesh.ARRAY_VERTEX] = moved
+				copy[Mesh.ARRAY_NORMAL] = normals if not normals.is_empty() else null
+				copy[Mesh.ARRAY_TANGENT] = null
+				kept.append([copy, material])
+				continue
+			var painted := standard.resource_name != "" and WorldMaterials.shared().is_paint(standard.resource_name, set_name)
+			var group := "glass" if glass else ("paint" if painted else ("metal" if standard.metallic >= 0.5 else "matte"))
+			if not groups.has(group):
+				groups[group] = {"vertices": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray(),
+						"indices": PackedInt32Array(), "material": standard, "metallic": 0.0, "roughness": 0.0, "count": 0,
+						"cull": BaseMaterial3D.CULL_BACK}
+			var g: Dictionary = groups[group]
+			# A packed array out of a dictionary is a copy: each one goes back after the change.
+			var vertices: PackedVector3Array = g.vertices
+			var group_normals: PackedVector3Array = g.normals
+			var colors: PackedColorArray = g.colors
+			var indices: PackedInt32Array = g.indices
+			var start := vertices.size()
+			vertices.append_array(moved)
+			if normals.size() == moved.size():
+				group_normals.append_array(normals)
+			var base := standard.albedo_color.srgb_to_linear()
+			var c: Variant = arrays[Mesh.ARRAY_COLOR]
+			for k in moved.size():
+				var color := Color.WHITE if painted else base
+				if c != null and standard.vertex_color_use_as_albedo:
+					var v: Color = (c as PackedColorArray)[k]
+					color *= v.srgb_to_linear() if standard.vertex_color_is_srgb else v
+				colors.append(Color(color.r, color.g, color.b, standard.albedo_color.a if glass else 1.0).linear_to_srgb())
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			if index == null:
+				for k in moved.size():
+					indices.append(start + k)
+			else:
+				for k: int in index:
+					indices.append(start + k)
+			g.vertices = vertices
+			g.normals = group_normals
+			g.colors = colors
+			g.indices = indices
+			g.metallic += standard.metallic * moved.size()
+			g.roughness += standard.roughness * moved.size()
+			g.count += moved.size()
+			if standard.cull_mode == BaseMaterial3D.CULL_DISABLED:
+				g.cull = BaseMaterial3D.CULL_DISABLED
+	for group: String in groups:
+		var g: Dictionary = groups[group]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g.vertices
+		if (g.normals as PackedVector3Array).size() == (g.vertices as PackedVector3Array).size():
+			arrays[Mesh.ARRAY_NORMAL] = g.normals
+		arrays[Mesh.ARRAY_COLOR] = g.colors
+		arrays[Mesh.ARRAY_INDEX] = g.indices
+		var index := 0 if group == "paint" else 1
+		if out[index] == null:
+			out[index] = ArrayMesh.new()
+		var mesh: ArrayMesh = out[index]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var material: StandardMaterial3D
+		if group == "paint":
+			material = row_paint_material(g.material as StandardMaterial3D)
+		else:
+			material = StandardMaterial3D.new()
+			material.resource_name = "merged_mid_" + group
+			material.vertex_color_use_as_albedo = true
+			material.vertex_color_is_srgb = true
+			material.metallic = g.metallic / maxf(float(g.count), 1.0)
+			material.roughness = g.roughness / maxf(float(g.count), 1.0)
+			material.cull_mode = g.cull
+			if group == "glass":
+				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	for entry: Array in kept:
+		if out[1] == null:
+			out[1] = ArrayMesh.new()
+		var mesh: ArrayMesh = out[1]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, entry[0])
+		mesh.surface_set_material(mesh.get_surface_count() - 1, entry[1])
+	template.set_pose(_rest_pose(template))
+	_meshes[key] = out
+	return out
+
+
+static func _template(model_id: String, set_name := "") -> WorldModel:
+	var key := model_id + "/" + set_name
+	if not _templates.has(key):
+		_templates[key] = WorldModel.make(model_id, WorldMaterials.DEFAULT_PAINT, set_name)
+	return _templates[key]
 
 
 ## The mesh of a node of a template with the materials of the game for a
 ## MultiMesh: the paint takes the color of each instance.
-static func _row_mesh(key: String, node: MeshInstance3D) -> Mesh:
+static func _row_mesh(key: String, node: MeshInstance3D, set_name := "") -> Mesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	var mesh := node.mesh.duplicate() as Mesh
+	var painted: Array[int] = []
 	for i in mesh.get_surface_count():
 		var material := node.get_surface_override_material(i)
 		if material is StandardMaterial3D and material.resource_name != "" \
-				and WorldMaterials.shared().is_paint(material.resource_name):
+				and WorldMaterials.shared().is_paint(material.resource_name, set_name):
 			material = row_paint_material(material as StandardMaterial3D)
+			painted.append(i)
 		mesh.surface_set_material(i, material)
+	# A house of World (the set "house") has vertex colors that are not its
+	# paint: the painted surfaces drop them, so the paint of each copy shows.
+	if set_name == "house" and not painted.is_empty() and mesh is ArrayMesh:
+		mesh = _without_colors(mesh as ArrayMesh, painted)
 	_meshes[key] = mesh
 	return mesh
+
+
+## The mesh with no vertex colors on the surfaces of the list.
+static func _without_colors(mesh: ArrayMesh, surfaces: Array[int]) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		if surfaces.has(i):
+			arrays[Mesh.ARRAY_COLOR] = null
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(i), arrays)
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out
 
 
 ## The paint material of a row: white, times the color of each instance.
@@ -231,9 +561,15 @@ static func impostor_material(model_id: String) -> ShaderMaterial:
 func apply_ranges() -> void:
 	var r: Vector3 = custom_ranges.get(WorldModel.preset, WorldModel.ranges)
 	for entry in cells:
-		_set_range(entry.near, 0.0, r.x)
-		_set_range(entry.mid, r.x, r.y)
-		_set_range(entry.impostor, r.y, r.z)
+		_apply_cell_ranges(entry, r)
+
+
+static func _apply_cell_ranges(entry: Dictionary, r: Vector3) -> void:
+	_set_range(entry.near, 0.0, r.x)
+	_set_range(entry.mid, r.x, r.y)
+	_set_range(entry.mid_whole, 0.0, r.y)
+	_set_range(entry.far_whole, 0.0, r.z)
+	_set_range(entry.impostor, r.y, r.z)
 
 
 static func _set_range(nodes: Array, begin: float, end: float) -> void:

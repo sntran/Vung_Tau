@@ -1,0 +1,216 @@
+{
+	"note": "The Wikidata items that the OSM features of data/city/features.json name (tools/city/commons.py): labels, descriptions, sizes (amount and unit), dates, and links. Wikidata: CC0.",
+	"made": "2026-12-07",
+	"items": {
+		"Q10742301": {
+			"labels": {
+				"vi": "Bãi Trước",
+				"en": "Bãi Trước"
+			},
+			"descriptions": {
+				"vi": "bãi biển thuộc Thành phố Hồ Chí Minh"
+			},
+			"facts": {
+				"coordinate": [
+					[
+						10.343888888889,
+						107.07416666667
+					]
+				]
+			},
+			"wikipedia": {
+				"viwiki": "Bãi Trước"
+			},
+			"osm": [
+				"way/220821647"
+			]
+		},
+		"Q10801482": {
+			"labels": {
+				"vi": "Niết Bàn Tịnh Xá",
+				"en": "Nirvana Vihara"
+			},
+			"descriptions": {},
+			"facts": {
+				"commons_category": [
+					"Niệt Bàn Tĩnh Xá"
+				]
+			},
+			"wikipedia": {
+				"viwiki": "Niết Bàn Tịnh Xá"
+			},
+			"osm": [
+				"way/259518443"
+			]
+		},
+		"Q115327101": {
+			"labels": {
+				"en": "Bach Hoa XANH",
+				"vi": "Bách Hóa XANH"
+			},
+			"descriptions": {
+				"en": "Vietnamese convenience store chain",
+				"vi": "hệ thống cửa hàng tiện lợi tại Việt Nam"
+			},
+			"facts": {
+				"commons_category": [
+					"Bach Hoa Xanh"
+				]
+			},
+			"wikipedia": {},
+			"osm": [
+				"way/1494638997"
+			]
+		},
+		"Q1325448": {
+			"labels": {
+				"en": "Hòn Bà",
+				"vi": "Hòn Bà"
+			},
+			"descriptions": {
+				"en": "islet in Vietnam",
+				"vi": "Đảo thuộc phường 2, thành phố Vũng Tàu, tỉnh Bà Rịa – Vũng Tàu, Việt Nam"
+			},
+			"facts": {
+				"length": [
+					{
+						"amount": 0.13,
+						"unit": "Q828224"
+					}
+				],
+				"width": [
+					{
+						"amount": 0.09,
+						"unit": "Q828224"
+					}
+				],
+				"coordinate": [
+					[
+						10.32388889,
+						107.08916667
+					]
+				],
+				"commons_category": [
+					"Hòn Bà"
+				]
+			},
+			"wikipedia": {
+				"enwiki": "Hòn Bà",
+				"viwiki": "Hòn Bà (Vũng Tàu)"
+			},
+			"osm": [
+				"way/121194575"
+			]
+		},
+		"Q21194": {
+			"labels": {
+				"vi": "Vũng Tàu",
+				"en": "Vũng Tàu"
+			},
+			"descriptions": {
+				"en": "provincial city of Ba Ria-Vung Tau province, Vietnam",
+				"vi": "thành phố thuộc tỉnh Bà Rịa – Vũng Tàu cũ"
+			},
+			"facts": {
+				"coordinate": [
+					[
+						10.404166666667,
+						107.14166666667
+					]
+				],
+				"commons_category": [
+					"Vung Tau"
+				]
+			},
+			"wikipedia": {
+				"enwiki": "Vũng Tàu (city)",
+				"frwiki": "Vũng Tàu",
+				"viwiki": "Vũng Tàu (thành phố)"
+			},
+			"osm": [
+				"node/369487044"
+			]
+		},
+		"Q277837": {
+			"labels": {
+				"en": "Christ of Vung Tau",
+				"vi": "Tượng Chúa Kitô Vua"
+			},
+			"descriptions": {
+				"en": "sculpture"
+			},
+			"facts": {
+				"height": [
+					{
+						"amount": 32.0,
+						"unit": "Q11573"
+					},
+					{
+						"amount": 4.0,
+						"unit": "Q11573"
+					}
+				],
+				"inception": [
+					"+1974-00-00T00:00:00Z"
+				],
+				"coordinate": [
+					[
+						10.32639,
+						107.08444
+					]
+				],
+				"commons_category": [
+					"Christ of Vung Tau"
+				]
+			},
+			"wikipedia": {
+				"enwiki": "Christ of Vũng Tàu",
+				"frwiki": "Christ de Vũng Tàu",
+				"viwiki": "Tượng Chúa Kitô Vua (Vũng Tàu)"
+			},
+			"osm": [
+				"way/235008112"
+			]
+		},
+		"Q32176111": {
+			"labels": {
+				"en": "Cù Lao Ben Đình"
+			},
+			"descriptions": {
+				"en": "island in Vietnam"
+			},
+			"facts": {
+				"coordinate": [
+					[
+						10.380555555556,
+						107.08333333333
+					]
+				]
+			},
+			"wikipedia": {},
+			"osm": [
+				"node/5826307096"
+			]
+		},
+		"Q5335653": {
+			"labels": {
+				"en": "Lam Sơn stadium"
+			},
+			"descriptions": {
+				"en": "Vietnam"
+			},
+			"facts": {
+				"coordinate": [
+					[
+						10.35222,
+						107.07333
+					]
+				]
+			},
+			"wikipedia": {},
+			"osm": [
+				"way/119008638"
+			]
+		}
+	}
+}

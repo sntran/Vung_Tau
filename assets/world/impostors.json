@@ -2,8 +2,8 @@
 	"models": {
 		"bui_cay_tron": {
 			"glb": "2751af3e7ac9dae2425027c55f4277ad56c6110dd7b43c91da669aacdf156694",
-			"materials": "4e33c8ddb7893598165769f9db16ecd13f83d70585e8653e5215ea4941e32e25",
-			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.7721,
 			"views": 8,
@@ -15,8 +15,8 @@
 		},
 		"cay_hoa_tim_bon_hoa": {
 			"glb": "99ca21c1120840a914d94247d140e02ee9cf7e0cb4ea61f3b1a47e63de6ab10f",
-			"materials": "4e33c8ddb7893598165769f9db16ecd13f83d70585e8653e5215ea4941e32e25",
-			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 0.4284,
 			"views": 8,
@@ -26,10 +26,114 @@
 				"cay_hoa_tim_bon_hoa_impostor_normal.png": "f7acee014078fed75fd0fd40b7cb38110983ce8dd91cb8ad3443f7e790b550c2"
 			}
 		},
+		"cub_50": {
+			"glb": "a2caebcc7a22e7596da5dbaf4f1920c2cdbee4aa59aedbddeb63fdd5c2edf27f",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.9693,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"cub_50_impostor.png": "0d67abe2d179ea9043000bca910b1591b7b0830660ba60e1211be3676ed6a3c7",
+				"cub_50_impostor_normal.png": "b16d3c95f9828029e110d4d31facd2f265b16009c42e166982fc82c196cb9c36"
+			}
+		},
+		"dream_100": {
+			"glb": "8224c8208a0440a82eb2d9fb9112278fa57b10a259054018001cdfc32041c939",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 2.1372,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"dream_100_impostor.png": "df7e7398ec5d7264d46ff66d26f6ab7cfafd6730e600352ab502c52df9959548",
+				"dream_100_impostor_normal.png": "1c7bc48620300748e30f98e7e28716c77ec6f593df5e7945d4e2632ea543d9b2"
+			}
+		},
+		"rider_1": {
+			"glb": "804d078a4ef1d33b75590f28c54f28d336081f95b09438be88417475acbfc55f",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.3267,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"rider_1_impostor.png": "7649258b8e211476ff77572da353efb8aaa0c42f0ecbb1eda57372f1a8fe76e6",
+				"rider_1_impostor_normal.png": "008714e228d980acd700085bb78e0075ad418359222ed28704a2461f5967c436"
+			}
+		},
+		"rider_2": {
+			"glb": "44bcf0f4cc8188dd45cbc87abea3ca4b7d5458cf9c6766fb10f48050e8c4fbf6",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.3119,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"rider_2_impostor.png": "1533feb7dbee0a398a6fc1a17ee52bd05d345c7ecdc39093d4fdbc3c92347d6f",
+				"rider_2_impostor_normal.png": "0f16902d7b154f9026d1fc9574bbd3686be06f24bb89f86fa942941feb01f3fd"
+			}
+		},
+		"rider_3": {
+			"glb": "36eac074ef23206933efb2bcc1395ae7fa22da8d2f725bf4427a396eab16693e",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.3697,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"rider_3_impostor.png": "232592f20b667cf8172531c36ea382a77d1e50682c262063ac0e8b367a28a2b5",
+				"rider_3_impostor_normal.png": "caf24dec8ee0f0f83dd0010c878efe3e859e7169c79b20fd50ea07513fa43f2b"
+			}
+		},
+		"rider_4": {
+			"glb": "a19b15eb471a743994b3b49505b5f745aa64d3878729b6e0ea433ef981765367",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.192,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"rider_4_impostor.png": "148846a4849d64d084c67147d8923050c92a220330f7beb0d77864bd64e0b5ea",
+				"rider_4_impostor_normal.png": "a0ed03630d5f50918a477e8ddd2d1a3ebc8bf31f9a9e0801285adc8f5f239c04"
+			}
+		},
+		"rider_5": {
+			"glb": "cc968da28040e7e6098e1b2d393529fbd4da9bc320aaf3fd61b60bf77ae0bbe1",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.1818,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"rider_5_impostor.png": "d8bcd7f481a63ab647059f47fe893b748ca38eaa28a7df857b935e4bd2bedca9",
+				"rider_5_impostor_normal.png": "6dff76f29ef753b7f232421541d513a289cc4529bd5aba4e84c320e4e46db4e3"
+			}
+		},
+		"rider_6": {
+			"glb": "a3a0191fd9df0abe095b54d962b9a827a5d21254cb4639681472b51bef7930c1",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"version": 1,
+			"size": 1.1722,
+			"views": 8,
+			"cell_px": 128,
+			"files": {
+				"rider_6_impostor.png": "cc4d127cfc246f1f32d8e7f464dceadca48fce043f67951b01c97cfc93208b10",
+				"rider_6_impostor_normal.png": "b29332e50ed49ef3062562b97913a2fc6b950844fd1eaa5d27fcd5c37928ef28"
+			}
+		},
 		"scooter_tay_ga_1": {
 			"glb": "c7aaded4ef4a664bdd297404a2fc0e1f708223ef82073ae43fe982693e9fc0ff",
-			"materials": "4e33c8ddb7893598165769f9db16ecd13f83d70585e8653e5215ea4941e32e25",
-			"script": "47e3afa47c92f831451c32e9bbc6f8e04f8b69fb10e3006977c57e0d54771aaf",
+			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 2.0002,
 			"views": 8,

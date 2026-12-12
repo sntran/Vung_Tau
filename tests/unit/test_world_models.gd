@@ -45,6 +45,9 @@ func test_each_model_loads_with_the_axes_of_gltf() -> void:
 			continue
 		var receipt := model.receipt()
 		var size: Array = receipt.get("size", [0.0, 0.0, 0.0])
+		var options: Dictionary = WorldModel.order(model_id).get("order", {}).get("options", {})
+		# A traveler in a scene ("ride": on a vehicle) is in a pose too.
+		var posed := str(options.get("pose", "stand")) not in ["stand", "rest"] or options.has("scene")
 		for level in WorldModel.levels_of(model_id):
 			var box := model.level_aabb(level)
 			assert_almost_eq(box.position.y, 0.0, 0.01, "%s %s: the lowest point is at y = 0" % [model_id, level])
@@ -53,8 +56,7 @@ func test_each_model_loads_with_the_axes_of_gltf() -> void:
 				# person is 1 cm to 2 cm shorter at the soles (plan 0023, builder
 				# notes): a model with no near level in the game has 2 %.
 				var part := 0.01 if level == "near" else 0.02
-				var options: Dictionary = WorldModel.order(model_id).get("order", {}).get("options", {})
-				if str(options.get("pose", "stand")) in ["stand", "rest"]:
+				if not posed:
 					assert_almost_eq(box.size.y, float(size[2]), float(size[2]) * part,
 							"%s %s: the height is the height of the receipt (%s)" % [model_id, level, size])
 				else:
@@ -64,7 +66,9 @@ func test_each_model_loads_with_the_axes_of_gltf() -> void:
 					assert_between(box.size.y, float(size[2]) * (1.0 - part), MAX_PERSON_HEIGHT,
 							"%s %s: the height is between the height of the pose (%s) and %.1f m" % [
 								model_id, level, size, MAX_PERSON_HEIGHT])
-		if receipt.get("kind", "") == "vehicle":
+		# The person of a traveler alone ("part": "person", plan 0032, R6) has
+		# the receipt of the vehicle, but not its joints.
+		if receipt.get("kind", "") == "vehicle" and str(options.get("part", "")) != "person":
 			var steer := model.joints_with_role("steer")
 			assert_false(steer.is_empty(), "%s: the vehicle steers" % model_id)
 			if not steer.is_empty():
@@ -284,3 +288,85 @@ func test_the_far_level_of_a_person_is_one_surface_with_the_colors_of_its_parts(
 	assert_almost_eq(got.g, want.g, 0.02, "the green of the first point")
 	assert_almost_eq(got.b, want.b, 0.02, "the blue of the first point")
 	source.free()
+
+
+# Report 0009, D-0009-30: a row of motorbikes with merge_mid draws the mid
+# level of a model with a few surfaces in each cell: the paint, and the other
+# opaque surfaces of all its parts by kind (metal or not), with the color of
+# each surface at its points. Each pose of the joints that the copies of the
+# cell do not share snaps to WorldRow.MID_POSE_STEP. The near level stays.
+func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
+	var row := WorldRow.new()
+	row.merge_mid = true
+	for i in 4:
+		row.add("cub_50", Transform3D(Basis(), Vector3(i * 1.0, 0, 0)), Color("#B0302A"),
+				{"stand": Parked.stand_angle("cub_50"), "fork": 20.0 if i % 2 == 0 else -18.0})
+	row.build()
+	var cell: Dictionary = row.cells[0]
+	var source := WorldModel.scene("cub_50", "mid").instantiate() as Node3D
+	var mid_triangles := 0
+	var mid_surfaces := 0
+	for node in source.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			mid_surfaces += 1
+			mid_triangles += mesh.surface_get_array_index_len(i) / 3
+	var surfaces := 0
+	var by_pose := {}
+	for node: MultiMeshInstance3D in cell.mid:
+		var mesh := node.multimesh.mesh
+		surfaces += mesh.get_surface_count()
+		var triangles := 0
+		for i in mesh.get_surface_count():
+			triangles += mesh.surface_get_array_index_len(i) / 3
+		by_pose[node.multimesh.instance_count] = by_pose.get(node.multimesh.instance_count, 0) + triangles
+	assert_gt(mid_surfaces, 20, "the mid level of World has a surface for each material of each part")
+	assert_lte(surfaces, 2 * 5, "at most 5 surfaces for each of the two poses of the fork")
+	assert_eq(by_pose.size(), 1, "each pose has the same copies in its two MultiMeshes")
+	assert_eq(by_pose.values()[0], 2 * mid_triangles, "each pose has all the triangles of the mid level")
+	assert_gt(cell.near.size(), 4, "the near level keeps a MultiMesh for each part")
+	source.free()
+	row.free()
+
+
+# Report 0009, D-0009-30: a parked row has the merged mid level, and on Low
+# the near level to 6 m and the mid level to 25 m (ParkedRows.LOW_RANGES): the
+# motorbikes of the streets of the old center made 100 000 triangles of a
+# frame of the ride on Ba Cu. The other presets keep the ranges of World.
+func test_a_parked_row_has_short_ranges_on_low() -> void:
+	var row := ParkedRows.new_row("Parked_test")
+	assert_true(row.merge_mid, "the mid level of each motorbike is merged")
+	row.add("cub_50", Transform3D(), Color("#B0302A"), {"stand": Parked.stand_angle("cub_50"), "fork": 20.0})
+	row.build()
+	WorldModel.set_ranges("low")
+	row.apply_ranges()
+	var cell: Dictionary = row.cells[0]
+	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near level ends at 6 m")
+	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 25.0, "on Low the mid level ends at 25 m")
+	WorldModel.set_ranges("high")
+	row.apply_ranges()
+	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")
+	WorldModel.set_ranges("low")
+	row.free()
+
+
+# Report 0009, D-0009-30: the pose of the merged mid level snaps for each copy
+# of a model whose copies in the row do not share the value of the joint,
+# also alone in its cell: the cells share a few merged meshes. With the rule
+# of the cell, nearly each cell of the parked rows made a mesh of its own (272
+# merges, 1.9 s before the first frame).
+func test_the_cells_of_a_row_share_the_merged_mid_level() -> void:
+	var row := WorldRow.new()
+	row.merge_mid = true
+	var stand := Parked.stand_angle("cub_50")
+	row.add("cub_50", Transform3D(Basis(), Vector3(0, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 21.0})
+	row.add("cub_50", Transform3D(Basis(), Vector3(20, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 23.0})
+	row.add("cub_50", Transform3D(Basis(), Vector3(40, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": -17.0})
+	row.build()
+	assert_eq(row.cells.size(), 3)
+	var a: Mesh = (row.cells[0].mid[0] as MultiMeshInstance3D).multimesh.mesh
+	var b: Mesh = (row.cells[1].mid[0] as MultiMeshInstance3D).multimesh.mesh
+	var c: Mesh = (row.cells[2].mid[0] as MultiMeshInstance3D).multimesh.mesh
+	assert_same(a, b, "two steers of 21° and 23° snap to one pose")
+	assert_ne(a, c, "a steer to the other side is another pose")
+	row.free()

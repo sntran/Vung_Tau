@@ -49,7 +49,7 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0029 | [Small Vũng Tàu: the illustrated map](0029-small-vung-tau.md) | Draft |
 | 0030 | [The phone looks and works like a real phone](0030-the-phone.md) | Approved |
 | 0031 | [The web build loads in steps](0031-web-load.md) | In progress. Steps 1, 2, and 4 and D11 to D15 are built (report 0031, audit 2). CI is not green (D-0031-06). Q6, the threads, and the start of the game wait for my decisions. |
-| 0032 | [The streets are alive: traffic and walkers with boids](0032-streets-alive.md) | Approved (2026-12-06) and built on `feat/0032-streets-alive` (report 0032, audit 1 of 2026-12-08). It is not in `main`: PT-37 waits for my decision, and two play tests of the walkers are not stable. |
+| 0032 | [The streets are alive: traffic and walkers with boids](0032-streets-alive.md) | In progress (2026-12-07). Approved (2026-12-06). R1 took way B, the port of boids in GDScript (`docs/sim/test.md`). R1 to R12 are built (report 0032, audit 1 of 2026-12-08). Before the merge into `main`: PT-37 (way a, my decision of 2026-12-10), the walkers (D-0032-03), and the horns (Q7). Q1, Q3, Q4, and Q5 wait for my answers. |
 
 ## Proposed order of the next plans
 

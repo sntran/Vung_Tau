@@ -6,7 +6,8 @@ extends RefCounted
 # 17:30, on day 1 (22 January 2019) and on 3 June 2019, on Low. The High runs
 # are in tree_gallery_high.gd. Each run is in phases of a group of types, so
 # that a phase takes less than the time limit under lavapipe.
-# Checks: each screenshot of a tree has leaf-colored pixels in the crown area.
+# Checks: each screenshot of a tree has leaf-colored pixels in the crown area,
+# between the top of the tree and the horizon.
 # At 12:00, at each change of form (the end of the near and of the middle form
 # of the preset), the mean color of the crown area changes by 8 % or less
 # (R6): the same view with the form before the end and with the form after it. The last phase makes one sheet for each type (sheet_TYPE.png): a row
@@ -91,6 +92,8 @@ func run(d: PlaytestDriver) -> void:
 				d.step("%s at %d m: no far form, farther than its middle range" % [type, int(distance)])
 				continue
 			var share := _leaf_share(d, crown)
+			# The share in the log shows the margin to MIN_LEAF_SHARE.
+			d.step("%s at %d m: %.1f %% of the crown area has a leaf color" % [type, int(distance), share * 100.0])
 			d.expect(share >= MIN_LEAF_SHARE, "%s at %d m: %.0f %% of the crown area has a leaf color, it must be %.0f %% or more" % [
 					type, int(distance), share * 100.0, MIN_LEAF_SHARE * 100.0])
 		if run_name.begins_with("1200"):
@@ -108,7 +111,8 @@ static func _base(type_index: int, variant: int) -> Vector3:
 static func _crown(type_index: int, info: Dictionary) -> Dictionary:
 	var height := float(info.height)
 	var radius := float(info.radius)
-	return {"center": _base(type_index, 1) + Vector3(0, height * 0.62, 0), "rx": radius, "ry": maxf(radius, height * 0.35) * 0.9}
+	return {"center": _base(type_index, 1) + Vector3(0, height * 0.62, 0), "rx": radius, "ry": maxf(radius, height * 0.35) * 0.9,
+			"top": _base(type_index, 1) + Vector3(0, height, 0)}
 
 
 ## The camera at a distance from the middle variant, at eye height, toward the crown.
@@ -152,15 +156,33 @@ static func _crown_box(d: PlaytestDriver, crown: Dictionary) -> Rect2:
 	return box.intersection(d.viewport().get_visible_rect())
 
 
-## The part of the crown box with a leaf color: green or olive (green is the
+## The part of the leaf box with a leaf color: green or olive (green is the
 ## largest channel, or near it), or the red and orange of the dry season.
 static func _leaf_share(d: PlaytestDriver, crown: Dictionary) -> float:
-	var stats := _crown_stats(d, crown)
+	var stats := _crown_stats(d, crown, true)
 	return stats.leaf_share
 
 
-static func _crown_stats(d: PlaytestDriver, crown: Dictionary) -> Dictionary:
+## The crown box between the top of the tree and the horizon: report 0009,
+## section 11 (D-0009-32). The crown box of a flat crown (the flame tree, the
+## rain tree) goes down below the horizon, where the floor of the gallery shows
+## behind the tree, and up above the top of the tree, where only the sky shows.
+## The floor of before was near the olive rule: the floor, not the crown, gave
+## most of the leaf share of the flame tree at 120 m and 400 m.
+static func _leaf_box(d: PlaytestDriver, crown: Dictionary) -> Rect2:
 	var box := _crown_box(d, crown)
+	var camera := d.viewport().get_camera_3d()
+	var ahead := -camera.global_basis.z
+	ahead.y = 0.0
+	var horizon := camera.unproject_position(camera.global_position + ahead.normalized() * 100000.0).y
+	var top := camera.unproject_position(crown.top).y
+	var from := maxf(box.position.y, top)
+	var to := maxf(minf(box.end.y, horizon), from)
+	return Rect2(box.position.x, from, box.size.x, to - from)
+
+
+static func _crown_stats(d: PlaytestDriver, crown: Dictionary, leaf_box := false) -> Dictionary:
+	var box := _leaf_box(d, crown) if leaf_box else _crown_box(d, crown)
 	var image := d.viewport().get_texture().get_image()
 	var scale := Vector2(image.get_size()) / d.viewport().get_visible_rect().size
 	var from := Vector2i((box.position * scale).floor())

@@ -51,7 +51,16 @@ World gives tools, as Media Molecule gives the tools of Dreams. When this game c
 
 For example: "a garment `swim_trunks` for the person blueprint, as the other garments", not "a swimmer of Bãi Trước".
 
-## 6. What World does
+## 6. The models that this game makes
+
+World has no motorbike with gears. Until it has one, this game makes two such models itself with Blender (`tools/bikes/build.py`): `cub_50` and `dream_100`, for the parked rows of the town (plan 0009, R13).
+
+- Their orders in `data/world/orders.json` have `"maker": "tools/bikes/build.py"`. `tools/world/fetch.py` does not get these models from World, but `fetch.py --check` checks their files with the lock.
+- The shape of each model is in a file of `tools/bikes/` (`cub_50.py`, `dream_100.py`). The joints come from the scooter of World, so the game poses them as it poses that scooter.
+- After a change, run `python tools/bikes/build.py`, then `python tools/world/impostors.py --only cub_50 dream_100`. `python tools/bikes/build.py --check` makes them again and compares them with the lock.
+- When World has a blueprint for these motorbikes, I ask World for the tool (section 5) and remove `tools/bikes/`.
+
+## 7. What World does
 
 - It keeps its tools working: the evaluator of the edits, the shapes, the finishes, the levels, the maps, the people, the checks, and the factory.
 - It corrects its faults (a wrong file, a check that passes a wrong order, a level that loses a color).

@@ -1,0 +1,13 @@
+{
+  "note": "The routes of the test extract (plan 0032, R4).",
+  "status": "Check",
+  "groups": [{"about": "All the test extract.", "box": [-100000.0, 100000.0, -100000.0, 100000.0],
+              "streets": ["Quang Trung", "Lê Lợi", "Trần Phú"]}],
+  "kinds": {"primary": 4.0, "secondary": 3.0, "tertiary": 2.0, "residential": 1.0, "alley": 0.5},
+  "hem": 0.5,
+  "side_m": 80.0,
+  "connect_m": 200.0,
+  "straight_deg": 30.0,
+  "straight": 3.0,
+  "same_name": 2.0
+}

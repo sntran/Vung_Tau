@@ -10,6 +10,11 @@ extends RefCounted
 # After each action, the test waits until the player stops walking (not for a
 # number of frames), so a slow computer makes the same walk (report 0003,
 # D-0003-05). Not more than 40 % of all 200 taps can be impossible.
+# Report 0009, D-0009-26: in run 2 the cart of mía came at its opening hour
+# (10:00) where the player stood (action 36), and the player was in its solid.
+# The last run has a step for it: the player walks to the place of the cart
+# before 10:00, the clock goes to 10:00 (a setup step), and the player is not in
+# a solid; the cart waits, and comes when the player steps to its stand point.
 # phase: --start-time=06:00 --seed=1
 # phase: --seed=1
 # phase: --seed=1
@@ -95,7 +100,7 @@ func run(d: PlaytestDriver) -> void:
 			await d.drag(start, start + Vector2(rng.randf_range(-150, 150), rng.randf_range(-60, 60)), 0.2)
 			counts.look += 1
 		await _wait_walk_end(d)
-		if not _check_body(d, i):
+		if not await _check_body(d, i):
 			break
 		if (i + 1) % 25 == 0:
 			await d.screenshot("tap_%03d" % (i + 1))
@@ -114,12 +119,17 @@ func run(d: PlaytestDriver) -> void:
 	totals.store_string(str(skipped))
 	totals.close()
 	if d.phase == RUNS:
+		# After the random taps, so that their sequence stays the same.
+		await _cart_comes_where_the_player_stands(d)
 		d.expect(skipped <= TAPS * 2 / 5, "more than 40 %% of the random taps were not possible: %d of %d" % [skipped, TAPS])
 
 
 ## Waits until the player stops walking, but not more than WALK_WAIT_S of game time.
+## The timer counts physics time, as the walk does: a slow computer runs at most
+## 16 physics steps in a frame (project.godot), so a timer of frame time ended before the walk
+## (CI part 11 of a8f0032 ran at half the speed, and the cart of mía did not come).
 func _wait_walk_end(d: PlaytestDriver) -> void:
-	var timer := d.main().get_tree().create_timer(WALK_WAIT_S)
+	var timer := d.main().get_tree().create_timer(WALK_WAIT_S, true, true)
 	while d.state().walking and timer.time_left > 0.0:
 		await d.wait_frames(1)
 
@@ -193,6 +203,71 @@ func _check_body(d: PlaytestDriver, i: int) -> bool:
 		probe.transform = Transform3D(Basis(), p + Vector3(0, Player.HEIGHT / 2.0, 0))
 		for hit: Dictionary in space.intersect_shape(probe):
 			under += ", near %s" % (hit.collider as Node).get_path()
-		d.fail("action %d: the player left the floor or is in a wall at %s %s, on %s" % [i + 1, p, overlaps, under])
+		# The facts for the next look: the clock, and the height some physics
+		# frames later (a lift that falls back, or a floor under the player).
+		var time := GameClock.format_time(GameState.minutes)
+		for k in 10:
+			await d.main().get_tree().physics_frame
+		d.fail("action %d at %s: the player left the floor or is in a wall at %s %s, on %s; 10 physics frames later at %s" % [
+				i + 1, time, p, overlaps, under, d.state().player])
 		return false
 	return true
+
+
+## The half sizes of the solid of a cart of the hẻm (Hem._build_cart()).
+const CART_HALF_WIDTH := 0.7
+const CART_HALF_DEPTH := 0.375
+
+
+## Report 0009, D-0009-26: a cart comes at its opening hour, also where the
+## player stands. The cart waits while the player is in its place.
+func _cart_comes_where_the_player_stands(d: PlaytestDriver) -> void:
+	var hem: Hem = d.main().hem
+	var cart: Node3D = hem.carts["mia"]
+	var open := int(Content.spot("mia").hours.open)
+	await d.lower_phone()
+	# Setup: the clock before the hour of the cart (as start_at() puts the player).
+	GameState.set_minutes(open - 2)
+	await d.wait_frames(3)
+	while hem.is_baking():
+		await d.wait_frames(1)
+	d.expect(not cart.visible, "the cart of mía is not there before %s" % GameClock.format_time(open))
+	var place := cart.global_position
+	# Setup: the random taps end at another place on each computer (in CI at
+	# 2400x1080, on the beach), so the step starts in the hẻm, 3 m from the cart.
+	var player: Player = d.main().player
+	player.global_position = Vector3(place.x - 3.0, 0.01, 0.2)
+	player.velocity = Vector3.ZERO
+	await d.wait_frames(5)
+	# A point in the box of the cart near its front: the step of the house is
+	# behind the cart, and in CI the player stopped 0.6 m short of the middle.
+	if not await d.walk_toward(place.x, place.z + CART_HALF_DEPTH - 0.05):
+		return
+	await _wait_walk_end(d)
+	var at: Vector3 = d.state().player
+	d.step("the player stands at %s, in the place of the cart of mía (%.2f, %.2f)" % [at, place.x, place.z])
+	if not d.expect(absf(at.x - place.x) <= CART_HALF_WIDTH + Player.RADIUS and absf(at.z - place.z) <= CART_HALF_DEPTH + Player.RADIUS,
+			"the player stands where the solid of the cart comes (%.2f, %.2f from its middle)" % [at.x - place.x, at.z - place.z]):
+		return
+	GameState.set_minutes(open)
+	await d.wait_frames(3)
+	d.expect(d.player_overlaps().is_empty(), "at %s the player is not in a solid: %s" % [
+			GameClock.format_time(open), d.player_overlaps()])
+	d.expect(not cart.visible, "the cart of mía waits while the player stands in its place")
+	await d.look_at_point(place + Vector3(0, 0.8, 0), 6.0, 20.0)
+	await d.wait_frames(3)
+	await d.screenshot("cart_waits")
+	var stand: Vector3 = hem.stand_points["mia"]
+	if not await d.walk_toward(stand.x, stand.z):
+		return
+	await _wait_walk_end(d)
+	d.step("the player stands at %s, away from the cart of mía" % d.state().player)
+	# Plan 0018, R2: the clock runs with the frames, so it can be at open + 1
+	# already: the next minute from now gives the update of the hẻm.
+	GameState.set_minutes(maxi(open + 1, GameState.minutes + 1))
+	await d.wait_frames(3)
+	d.expect(cart.visible, "the cart of mía comes when the player steps away")
+	d.expect(d.player_overlaps().is_empty(), "the player is not in a solid when the cart comes: %s" % [d.player_overlaps()])
+	await d.look_at_point(place + Vector3(0, 0.8, 0), 6.0, 20.0)
+	await d.wait_frames(3)
+	await d.screenshot("cart_comes")

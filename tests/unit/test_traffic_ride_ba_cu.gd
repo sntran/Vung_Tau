@@ -1,0 +1,190 @@
+extends GutTest
+## PT-91 (plan 0032, R7, D9): the ride of PT-91 on Ba Cu at 17:00, through the
+## junctions of Lê Văn Tám and Lý Thường Kiệt.
+
+## The rides [frame, seed] of my probe (44 rides: seeds 1 to 22, the two
+## frames) that had a touch before a change of the traffic: a vehicle that
+## crossed Ba Cu (on Trần Hưng Đạo, on Lê Văn Tám) stopped with its box in my
+## way (0.27 s: seeds 9, 15, 17; 0.175 s: seed 12); a vehicle turned into my
+## lane in front of me while I was on the lane before the junction (0.175 s,
+## seed 7); a vehicle that went around me came back into my line 3 m in front
+## of me (0.27 s, seed 21); a vehicle in my line went slower for its turn in
+## front of me (0.175 s, seed 13). A vehicle that turned in front of me went
+## onto its next lane, 8 m before the start of that lane in the junction, and
+## then went across my line (my probe of 80 rides, seeds 1 to 40: 0.175 s:
+## seed 14; 0.27 s: seeds 18, 22, 27, and 36). A vehicle that turned from a
+## side street into the lane of Ba Cu that I came to went into it just in
+## front of me (0.27 s: seeds 32, 33, and 39; 0.175 s: seed 39).
+const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.27, 21], [0.175, 13],
+		[0.175, 14], [0.27, 18], [0.27, 22], [0.27, 27], [0.27, 36],
+		[0.27, 32], [0.27, 33], [0.27, 39], [0.175, 39]]
+
+var routes: TrafficRoutes
+
+
+func before_all() -> void:
+	routes = TrafficRoutes.load_file()
+
+
+## PT-91 (my runs of 2026-12-11 on 4eb497d8: 3 of 5 runs had a bump): the
+## ride of PT-91. I stand on my scooter on the right lane of Ba Cu 10 m after
+## Lê Lợi for 5 s, speed up to 25 km/h, and ride to 310 m, through the
+## junctions of Lê Văn Tám and Lý Thường Kiệt. At the end I slow down as
+## ride_along() does. The bumps were at the junctions: a vehicle that turned
+## across my lane, or came into it from the side street. The frames are of
+## 0.175 s (the median of PT-91 in my workspace) and of 0.27 s, with 6 seeds,
+## and the rides of my probe of 44 rides that had a touch before a change of
+## the traffic (RIDES). The physics steps move me in a frame against the
+## bodies of the last update().
+func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() -> void:
+	var chain := _ba_cu_chain(330.0)
+	assert_gt(chain.size(), 1, "the lanes of Ba Cu from Lê Lợi")
+	var total := 0.0
+	for e: int in chain:
+		total += routes.length(e)
+	assert_gte(total, 320.0, "Ba Cu is %.0f m long from Lê Lợi" % total)
+	var top := 25.0 / 3.6
+	var h := 1.0 / 60.0
+	var least := [INF, ""]
+	var touches := 0
+	var rides_with_touch := 0
+	var passed := {}
+	var rides: Array = []
+	for frame: float in [0.175, 0.27]:
+		for seed_value in range(1, 7):
+			rides.append([frame, seed_value])
+	rides.append_array(RIDES)
+	for ride: Array in rides:
+		var frame: float = ride[0]
+		for seed_value: int in [ride[1]]:
+			var t := Traffic.new()
+			add_child_autofree(t)
+			assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
+			t.minute = 17.0 * 60.0
+			t.level = "town"
+			t.preset = "low"
+			var s := 10.0
+			var speed := 0.0
+			var stand := 5.0
+			var touched := false
+			# The traffic of the hour around me before the ride (PT-91 waits
+			# for the models and 5 s).
+			var me0 := _chain_point(chain, s)
+			var f0 := _chain_tangent(chain, s)
+			t.set_player(Vector3(me0.x, 0.0, me0.y), Vector3.ZERO, true)
+			for k in 20:
+				t.update(Vector3(me0.x, 1.6, me0.y), Vector3(f0.x, 0.0, f0.y), frame)
+			while s < 310.0 - 0.3 or speed > 0.0:
+				var bodies := t.vehicles()
+				var me := _chain_point(chain, s)
+				var forward := _chain_tangent(chain, s)
+				for k in int(round(frame / h)):
+					if stand > 0.0:
+						stand -= h
+					else:
+						var want := minf(top, sqrt(2.0 * 3.0 * maxf(310.0 - s, 0.0)))
+						if speed < want:
+							speed = minf(speed + ScooterMotion.ACCELERATION * h, want)
+						else:
+							speed = maxf(speed - 3.0 * h, want)
+					s += speed * h
+					me = _chain_point(chain, s)
+					forward = _chain_tangent(chain, s)
+					if stand > 3.0:
+						continue
+					for v: Dictionary in bodies:
+						var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+						if at.distance_to(me) < 6.0:
+							var one := [INF, ""]
+							_least_scooter_gap(one, me, forward, v)
+							if float(one[0]) < 0.0:
+								touches += 1
+								touched = true
+							if float(one[0]) < float(least[0]):
+								least = [one[0], "%s, my speed %.1f m/s, %.1f m along Ba Cu, frame %.3f s, seed %d" % [
+										one[1], speed, s, frame, seed_value]]
+				if stand <= 0.0 and speed <= 0.0:
+					break
+				t.set_player(Vector3(me.x, 0.0, me.y), Vector3(forward.x, 0.0, forward.y) * speed, true)
+				t.update(Vector3(me.x, 1.6, me.y), Vector3(forward.x, 0.0, forward.y), frame)
+				for v: Dictionary in t.vehicles():
+					var rel := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z) - me
+					if rel.dot(forward) > 3.0 and rel.length() < 8.0 and (v.vel as Vector2).dot(forward) > 0.0:
+						passed["%d_%d_%s" % [seed_value, v.id, frame]] = true
+			if touched:
+				rides_with_touch += 1
+			t.close()
+	gut.p("the rides of PT-91 on Ba Cu: %d vehicles passed me, %d rides of %d with a touch, %d steps with a touch; the least gap %.2f m (%s)" % [
+			passed.size(), rides_with_touch, rides.size(), touches, least[0], least[1]])
+	assert_gt(passed.size(), 10, "the vehicles pass me")
+	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## The lanes of Ba Cu from Lê Lợi on the right side, the straightest next
+## lane of Ba Cu at each junction, to "length" m.
+func _ba_cu_chain(length: float) -> Array[int]:
+	var chain: Array[int] = []
+	var first := -1
+	for e in routes.edges.size():
+		if routes.name_of(e) != "Ba Cu" or not routes.starts_at_junction(e):
+			continue
+		for o in routes.edges.size():
+			if routes.name_of(o) == "Lê Lợi" and routes.point_at(o, routes.length(o)).distance_to(routes.point_at(e, 0.0)) < 25.0:
+				if first < 0 or routes.length(e) > routes.length(first):
+					first = e
+	if first < 0:
+		return chain
+	chain.append(first)
+	var total := routes.length(first)
+	while total < length:
+		var last: int = chain[chain.size() - 1]
+		var best := -1
+		var best_dot := 0.7
+		for n: int in routes.next_of(last):
+			if routes.name_of(n) != "Ba Cu":
+				continue
+			var dot := routes.tangent_at(last, routes.length(last)).dot(routes.tangent_at(n, 0.0))
+			if dot > best_dot:
+				best_dot = dot
+				best = n
+		if best < 0:
+			break
+		chain.append(best)
+		total += routes.length(best)
+	return chain
+
+
+func _chain_at(chain: Array[int], s: float) -> Array:
+	var left := s
+	for i in chain.size():
+		var e: int = chain[i]
+		if left <= routes.length(e) or i == chain.size() - 1:
+			return [e, left]
+		left -= routes.length(e)
+	return [chain[0], s]
+
+
+func _chain_point(chain: Array[int], s: float) -> Vector2:
+	var at := _chain_at(chain, s)
+	return routes.point_at(at[0], at[1])
+
+
+func _chain_tangent(chain: Array[int], s: float) -> Vector2:
+	var at := _chain_at(chain, s)
+	return routes.tangent_at(at[0], at[1])
+
+
+## The gap between the capsule of my scooter and the box of a vehicle, as in
+## test_traffic.gd.
+func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictionary) -> void:
+	var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
+	var vel: Vector2 = v.vel
+	var h := vel.normalized() if vel.length() > 0.05 else Vector2(0.0, 1.0)
+	var c := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+	for k: float in [0.0, -1.0, -0.5, 0.5, 1.0]:
+		var rel := me + forward * reach * k - c
+		var q := Vector2(absf(rel.dot(Vector2(-h.y, h.x))) - Traffic.BODY_SIZE.x / 2.0, absf(rel.dot(h)) - Traffic.BODY_SIZE.z / 2.0)
+		var g := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - Player.RIDE_RADIUS
+		if g < float(least[0]):
+			least[0] = g
+			least[1] = "vehicle %d at %s, velocity %s, me at %s" % [v.id, c, vel, me]

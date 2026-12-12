@@ -1,0 +1,3 @@
+%{
+  "boids": {:git, "https://github.com/sntran/boids", "e0f78a65c7715cfc21866498f07d5dab5b6744c7", [ref: "e0f78a65c7715cfc21866498f07d5dab5b6744c7"]},
+}

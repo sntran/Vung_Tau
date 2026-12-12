@@ -46,10 +46,14 @@ static func wall(rng: RandomNumberGenerator, avoid: Variant = null, bold_allowed
 
 
 ## The paints of a row of houses: neighbors differ, and not more bold walls
-## than the share of the area ("homes" or "beach").
+## than the share of the area ("homes", "beach", or "street").
 static func row(count: int, rng: RandomNumberGenerator, area := "homes") -> Array[Dictionary]:
 	var d := data()
-	var max_share := float(d.bold_max_beach) if area == "beach" else float(d.bold_max_homes)
+	var max_share := float(d.bold_max_homes)
+	if area == "beach":
+		max_share = float(d.bold_max_beach)
+	elif area == "street":
+		max_share = float(d.get("bold_max_street", d.bold_max_homes))
 	var max_bold := floori(count * max_share + 0.001)
 	var result: Array[Dictionary] = []
 	var bold := 0

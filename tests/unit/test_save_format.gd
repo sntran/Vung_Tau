@@ -11,12 +11,12 @@ func after_each() -> void:
 
 func _state() -> Dictionary:
 	return {
-		"day": 3, "minutes": 725, "walk_m": 2.5, "cards": ["anSang", "coc"],
+		"day": 3, "minutes": 725, "seconds": 42.5, "cards": ["anSang", "coc"],
 		"flags": {"intro_done": true}, "sound": false, "player": Vector3(13.25, 0, -0.6),
 		"yaw": 35.5, "pitch": -12.0,
 		"settings": {"look_sensitivity": 1.5, "invert_y": true, "gyro": false, "fov": 80.0, "tap_walk": false,
 				"subtitles": "both", "subtitle_size": 1.25, "subtitle_box": 0.5,
-				"quality": "high", "mouse_sensitivity": 1.5, "fullscreen": true},
+				"quality": "high", "mouse_sensitivity": 1.5, "fullscreen": true, "traffic": "some"},
 		"met": ["batu"], "phrases": [{"vi": "Dạ, chưa ạ.", "en": "Not yet."}],
 		"messages": [{"id": "welcome", "text": "Chào con!", "day": 1, "minutes": 360}], "unread": 1,
 	}
@@ -26,7 +26,7 @@ func test_round_trip() -> void:
 	var data := SaveFormat.from_json(SaveFormat.to_json(_state()))
 	assert_eq(data.day, 3)
 	assert_eq(data.minutes, 725)
-	assert_almost_eq(data.walk_m, 2.5, 0.001)
+	assert_almost_eq(data.seconds, 42.5, 0.001, "the seconds of the clock are saved (plan 0018, R1)")
 	assert_eq(data.cards, ["anSang", "coc"] as Array[String])
 	assert_eq(data.flags, {"intro_done": true})
 	assert_eq(data.sound, false)
@@ -69,6 +69,21 @@ func test_save_of_plan_0003_loads_with_the_defaults_of_plan_0004() -> void:
 	data = SaveFormat.from_json(JSON.stringify(json))
 	assert_eq(data.settings.quality, "", "an unknown preset takes the default")
 	assert_almost_eq(data.settings.mouse_sensitivity, SaveFormat.MOUSE_SENSITIVITY_RANGE.y, 0.001)
+
+
+## Plan 0032, R11: the switch of the traffic. An empty value is the first
+## start: the game takes "some" on the web and "town" on a computer.
+func test_the_switch_of_the_traffic_is_saved() -> void:
+	var json: Dictionary = JSON.parse_string(SaveFormat.to_json(_state()))
+	assert_eq(SaveFormat.from_json(JSON.stringify(json)).settings.traffic, "some")
+	json.settings.erase("traffic")
+	assert_eq(SaveFormat.from_json(JSON.stringify(json)).settings.traffic, "", "a save of before has no value")
+	json.settings.traffic = "jam"
+	assert_eq(SaveFormat.from_json(JSON.stringify(json)).settings.traffic, "", "a bad value takes the default")
+	assert_eq(Traffic.level_for("", true), "some", "the web starts on some")
+	assert_eq(Traffic.level_for("", false), "town")
+	assert_eq(Traffic.level_for("off", true), "off")
+	assert_eq(Traffic.level_for("jam", false), "town")
 
 
 func test_version_1_save_is_not_loaded() -> void:

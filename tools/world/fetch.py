@@ -91,18 +91,37 @@ def factory_commit(base: str = FACTORY) -> str:
     return str(commit)
 
 
-def factory_files(model: dict, base: str = FACTORY) -> dict[str, bytes]:
-    """The files of an order from the factory, by their names in assets/world/."""
+def _refused_for_memory(error: FetchError) -> bool:
+    """HTTP 422 of the guard of the memory of the factory (World #76, 2026-11-22)."""
+    return "HTTP 422" in str(error) and "memory" in str(error)
+
+
+def factory_files(model: dict, base: str = FACTORY, refused: list | None = None) -> dict[str, bytes]:
+    """The files of an order from the factory, by their names in assets/world/.
+    refused: when given, a file that the factory refuses for memory (HTTP 422)
+    goes in it as (id, name, message), and the other files come (the test of
+    R4, report 0009, D-0009-25); any other error is an error."""
     placed = json.loads(_http(f"{base}/orders", json.dumps(model["order"]).encode("utf-8")))
     hash_ = placed["hash"]
     files: dict[str, bytes] = {}
+
+    def get(name: str, url: str) -> None:
+        try:
+            files[name] = _http(url)
+        except FetchError as error:
+            if refused is None or not _refused_for_memory(error):
+                raise
+            refused.append((model["id"], name, str(error)))
     for level, suffix in wf.LEVEL_SUFFIX.items():
         if level in model["levels"]:
-            files[model["id"] + suffix] = _http(f"{base}/o/{hash_}.{LEVEL_FILES[level]}")
-    files[model["id"] + ".parts.json"] = _http(f"{base}/o/{hash_}.parts.json")
+            get(model["id"] + suffix, f"{base}/o/{hash_}.{LEVEL_FILES[level]}")
+    get(model["id"] + ".parts.json", f"{base}/o/{hash_}.parts.json")
     try:
         files[model["id"] + ".receipt.json"] = _http(f"{base}/o/{hash_}.receipt.json")
     except FetchError as error:
+        if refused is not None and _refused_for_memory(error):
+            refused.append((model["id"], model["id"] + ".receipt.json", str(error)))
+            return files
         if "near" in model["levels"] or "HTTP 503" not in str(error):
             raise
         # The factory makes the receipt from the near level. The near level of a
@@ -202,16 +221,28 @@ IMPORT_PARAMS = {
 }
 
 
-def write_import(path: Path) -> None:
-    """Writes or corrects the .import file of a GLB with IMPORT_PARAMS."""
+def import_params(model: dict) -> dict[str, str]:
+    """The import settings of the GLBs of a model. Plan 0031, D13: the pictures
+    of a person stay compressed in its scenes (Basis Universal): with no
+    compression the scenes of the people were three times their files, and
+    their pictures took 263 MB of the memory of the textures (docs/web/load.md)."""
+    params = dict(IMPORT_PARAMS)
+    if model.get("order", {}).get("blueprint") == "person":
+        params["gltf/embedded_image_handling"] = "2"
+    return params
+
+
+def write_import(path: Path, params: dict[str, str] | None = None) -> None:
+    """Writes or corrects the .import file of a GLB with its params (IMPORT_PARAMS by default)."""
+    params = IMPORT_PARAMS if params is None else params
     import_path = path.with_name(path.name + ".import")
     if not import_path.exists():
         lines = ["[remap]", "", 'importer="scene"', "importer_version=1", "", "[params]", ""]
-        lines += [f"{key}={value}" for key, value in IMPORT_PARAMS.items()]
+        lines += [f"{key}={value}" for key, value in params.items()]
         import_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return
     text = import_path.read_text(encoding="utf-8")
-    for key, value in IMPORT_PARAMS.items():
+    for key, value in params.items():
         if f"\n{key}=" in text:
             text = re.sub(rf"(?m)^{re.escape(key)}=.*$", f"{key}={value}", text)
         else:
@@ -244,6 +275,9 @@ def run(args: argparse.Namespace) -> int:
             raise FetchError(f"no model {sorted(missing)} in orders.json")
     else:
         chosen = models
+    # A model with "maker" is made by a tool of this game (tools/bikes/build.py),
+    # not by World: --check checks its files, but this tool does not get them.
+    chosen = [m for m in chosen if not m.get("maker")]
 
     if args.check:
         problems = wf.check(models, lock, assets)
@@ -299,7 +333,7 @@ def run(args: argparse.Namespace) -> int:
         for name, data in files.items():
             (assets / name).write_bytes(data)
             if name.endswith(".glb"):
-                write_import(assets / name)
+                write_import(assets / name, import_params(model))
         lock["models"][model["id"]] = {
             "hash": receipt["hash"],
             "files": {name: wf.sha256(data) for name, data in sorted(files.items())},

@@ -1,0 +1,142 @@
+extends GutTest
+## Tests for the vehicles of the traffic (plan 0032, D8, R6): TrafficView.
+##
+## The riders of the traffic come from World (rider_1 to rider_6). The tests
+## use a person of the showcase in their place when those files are not in
+## the game yet.
+
+var view: TrafficView
+
+
+func _riders() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in TrafficView.RIDERS:
+		if ResourceLoader.exists(WorldModel.ROOT + id + ".far.glb"):
+			out.append(id)
+	if out.is_empty():
+		out.append("sitter_1")
+	return out
+
+
+func before_each() -> void:
+	view = TrafficView.new()
+	add_child_autofree(view)
+	assert_true(view.setup(TrafficView.VEHICLES, _riders(), 40))
+
+
+## A vehicle each 4 m along +x from 2 m, with the eye at the origin.
+func _line(count: int, wheel := 0.0) -> Array:
+	var out := []
+	for i in count:
+		var at := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(2.0 + 4.0 * i, 0.0, 0.0))
+		out.append({"kind": i % TrafficView.VEHICLES.size(), "rider": i % view.rider_ids.size(),
+				"paint": Color(0.8, 0.2, 0.2), "at": at, "wheel": wheel})
+	return out
+
+
+func test_the_nearest_vehicles_have_meshes_and_the_others_cards() -> void:
+	view.show_vehicles(_line(30), Vector3.ZERO, "low")
+	var counts := view.counts()
+	assert_eq(counts.meshes, TrafficView.MESH_COUNT.low)
+	assert_eq(counts.cards, 30 - TrafficView.MESH_COUNT.low)
+	# Each vehicle has a rider: as a mesh or as a card.
+	assert_eq(counts.rider_meshes, counts.meshes)
+	if view.rider_ids[0] == "sitter_1":
+		pending("the riders of World are not in the game yet: the person in their place has no card")
+	else:
+		assert_eq(counts.rider_cards, counts.cards)
+	assert_eq(counts.patches, 30, "each vehicle has a patch on Low (the traffic casts no shadow)")
+	# The nearest ones: the first five of the line.
+	assert_eq(view.mesh_vehicles(), [0, 1, 2, 3, 4])
+
+
+func test_the_traffic_keeps_the_budget_of_low() -> void:
+	# D11: the traffic adds at most 40 draw calls and 40 000 triangles on Low.
+	view.show_vehicles(_line(40), Vector3.ZERO, "low")
+	var cost := view.cost()
+	assert_lte(cost.draw_calls, 40, "draw calls: %s" % cost)
+	assert_lte(cost.triangles, 40000, "triangles: %s" % cost)
+	assert_eq(cost.shadow_casters, 0, "on Low the traffic casts no shadow (a patch in its place)")
+
+
+func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level_low() -> void:
+	# D11, PT-69: the streets of the data leave about 13 000 triangles of the
+	# budget of Low (286 872 in CI with no traffic). On Low the vehicles with
+	# meshes have the level "low" (the far level with fewer triangles).
+	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES, TrafficView.LOW_MESH_TRIANGLES,
+			"a vehicle with its rider on Low")
+	assert_gt(view.mesh_triangles("medium"), view.mesh_triangles("low"), "the other presets keep their levels")
+	view.show_vehicles(_line(60), Vector3.ZERO, "low")
+	assert_eq(int(view.counts().meshes), TrafficView.MESH_COUNT.low)
+	assert_lte(int(view.cost().triangles), TrafficView.MESH_COUNT.low * TrafficView.LOW_MESH_TRIANGLES + 55 * TrafficView.CARD_TRIANGLES,
+			"the traffic of Low: %s" % view.cost())
+
+
+func test_with_a_budget_of_triangles_only_the_nearest_vehicles_that_fit_have_meshes() -> void:
+	# D11, PT-69 (old_center_streets in CI: 300 406 triangles with the five
+	# meshes of Low): with a budget of triangles, the nearest vehicles have
+	# meshes while their triangles and the cards of the others fit in it.
+	var one := view.mesh_triangles("low")
+	assert_gt(one, 0, "a vehicle with meshes has triangles")
+	for budget: int in [0, one - 1, one + 400, 3 * one + 400, 100000]:
+		view.show_vehicles(_line(30), Vector3.ZERO, "low", budget)
+		var counts := view.counts()
+		var expected := mini(TrafficView.MESH_COUNT.low, maxi(0, (budget - 30 * TrafficView.CARD_TRIANGLES) / one))
+		assert_eq(int(counts.meshes), expected, "a budget of %d triangles: %s" % [budget, counts])
+		assert_eq(int(counts.meshes) + int(counts.cards), 30, "each vehicle shows")
+		if budget >= 30 * TrafficView.CARD_TRIANGLES:
+			assert_lte(int(view.cost().triangles), budget, "a budget of %d triangles: %s" % [budget, view.cost()])
+
+
+func test_a_vehicle_past_the_end_of_the_cards_is_not_drawn() -> void:
+	var far := _line(1)
+	far[0].at = Transform3D(Basis(), Vector3(TrafficView.CARD_END + 5.0, 0.0, 0.0))
+	view.show_vehicles(far, Vector3.ZERO, "low")
+	var counts := view.counts()
+	assert_eq(counts.meshes + counts.cards, 0)
+
+
+func test_the_wheels_of_a_near_vehicle_turn() -> void:
+	view.show_vehicles(_line(1, 0.0), Vector3.ZERO, "low")
+	var a := view.wheel_transform(0, "front")
+	view.show_vehicles(_line(1, 90.0), Vector3.ZERO, "low")
+	var b := view.wheel_transform(0, "front")
+	# The middle of the wheel stays, and the wheel turns about its axle by 90 degrees.
+	assert_almost_eq(a.origin.distance_to(b.origin), 0.0, 0.001)
+	var turn := (a.basis.inverse() * b.basis).get_rotation_quaternion().get_angle()
+	assert_almost_eq(rad_to_deg(turn), 90.0, 0.5)
+	assert_gt(view.wheel_radius(0), 0.2)
+	assert_lt(view.wheel_radius(0), 0.4)
+
+
+func test_the_rider_sits_on_the_seat_of_each_two_wheeler() -> void:
+	for kind in TrafficView.VEHICLES.size():
+		var lift := view.seat_lift(kind)
+		# The seats of the three two-wheelers are within 10 cm of the seat of the scooter of World.
+		assert_lt(absf(lift), 0.1, TrafficView.VEHICLES[kind])
+	assert_eq(view.seat_lift(0), 0.0, "the riders sit on the scooter of World")
+
+
+func test_each_rider_sits_in_the_pose_ride() -> void:
+	if view.rider_ids[0] == "sitter_1":
+		pending("the riders of World are not in the game yet")
+		return
+	for r in view.rider_ids.size():
+		for level: String in TrafficView.LEVELS:
+			var box := view.rider_box(r, level)
+			var id := "%s %s: %s" % [view.rider_ids[r], level, box]
+			# The feet are on the floor of the scooter (0.2 m and more), not on the
+			# ground, and the head is lower than the head of a person who stands.
+			assert_between(box.position.y, 0.2, 0.5, id)
+			assert_between(box.end.y, 1.1, 1.8, id)
+			# The back of the rider is over the seat (behind its point at z = -0.33),
+			# and the hands are in front of the seat (at the grips).
+			assert_between(box.position.z, -0.6, TrafficView.SEAT_POINT.y, id)
+			assert_between(box.end.z, 0.15, 0.6, id)
+
+
+func test_high_shows_the_mid_level_near_and_casts_shadows() -> void:
+	view.show_vehicles(_line(12), Vector3.ZERO, "high")
+	var counts := view.counts()
+	assert_gt(counts.mid, 0)
+	assert_gt(view.cost().shadow_casters, 0)

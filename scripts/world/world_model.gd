@@ -19,6 +19,8 @@ const ROOT := "res://assets/world/"
 const ORDERS := "res://data/world/orders.json"
 const LEVELS: Array[String] = ["near", "mid", "far"]
 const SUFFIX := {"near": ".glb", "mid": ".mid.glb", "far": ".far.glb"}
+## The levels of each id with a file (levels_of()).
+static var _levels_cache := {}
 ## The end of the near level, the mid level, and the far level, for each
 ## preset (R8: on Low, the near level to 15 m and the mid level to 40 m).
 const RANGES := {
@@ -88,12 +90,31 @@ static func ids() -> Array[String]:
 	return result
 
 
-## The levels of an id that the game uses.
+## The levels of an id that the game uses: the levels of its order whose file
+## is in the game. Plan 0031, D4: the web pack has no near level of a
+## building, and there the mid level shows also from near (Q2). On a computer
+## each file is there.
 static func levels_of(model_id: String) -> Array[String]:
+	if _levels_cache.has(model_id):
+		return _levels_cache[model_id]
 	var result: Array[String] = []
-	for level: String in order(model_id).get("levels", ["near"]):
+	var wanted: Array = order(model_id).get("levels", ["near"])
+	for level: String in wanted:
+		# D14: a level in a pack that is not there yet (WebPacks.hides(): a play test on a computer).
+		var path: String = ROOT + model_id + SUFFIX[level]
+		if wanted.size() > 1 and (not ResourceLoader.exists(path) or WebPacks.hides(path)):
+			continue
 		result.append(level)
+	if result.is_empty() and not wanted.is_empty():
+		result.append(str(wanted[0]))
+	_levels_cache[model_id] = result
 	return result
+
+
+## Forgets the levels of levels_of(): a pack of the web build (plan 0031, D5)
+## brings files that were not there.
+static func forget_levels() -> void:
+	_levels_cache.clear()
 
 
 ## The scene of a level of a model, loaded one time.
@@ -144,13 +165,18 @@ static func levels_shown(model_id: String, model_ranges := {}) -> Array[String]:
 
 ## Starts the load of the files of the levels of a model in other threads, so
 ## that make() does not wait for them (report 0026, D-0026-12).
-static func request(model_id: String, model_ranges := {}) -> void:
+static func request(model_id: String, model_ranges := {}) -> int:
+	# Plan 0031, D18: the count of the new loads (on the web, with no threads,
+	# a load is done in this call).
+	var count := 0
 	for level: String in levels_shown(model_id, model_ranges):
 		var path: String = ROOT + model_id + SUFFIX[level]
 		if _scenes.has(model_id + "/" + level) or _requested.has(path):
 			continue
 		if ResourceLoader.load_threaded_request(path) == OK:
 			_requested[path] = true
+			count += 1
+	return count
 
 
 ## True when no file of a level of the model is still in the load of request().
@@ -508,6 +534,27 @@ func apply_ranges() -> void:
 			g.visibility_range_end_margin = FADE
 			g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		begin = end
+
+
+## Plan 0031, D14: true when a level that the preset shows came after the
+## model was made (a pack of the web build), and the model does not have it.
+func missing_levels() -> bool:
+	for level: String in levels_shown(id, custom_ranges):
+		if not _levels.has(level):
+			return true
+	return false
+
+
+## Plan 0031, D14: gives the model the levels that came with a pack. The files
+## load in other threads first: false while they load (WebPacks tries again).
+func upgrade() -> bool:
+	if not missing_levels():
+		return true
+	request(id, custom_ranges)
+	if not is_loaded(id, custom_ranges):
+		return false
+	apply_ranges()
+	return true
 
 
 ## The node of a level ("near", "mid", "far").

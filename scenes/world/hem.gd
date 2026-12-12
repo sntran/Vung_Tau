@@ -32,6 +32,8 @@ const HELPER_SPEED := 0.9
 const NAV_CELL := 0.15
 
 var hem_width := 2.8
+## Plan 0018, R4: the parked scooters of World of the test street (the player can ride them).
+var scooters: Array[WorldModel] = []
 ## The places across the hẻm, from its width (plan 0004, R11a): the carts on
 ## the street in front of the steps, and where the player stands.
 var cart_z := -0.68
@@ -52,6 +54,11 @@ var npc_stand_points: Dictionary = {}
 ## The focus point of each spot (where the center dot must point).
 var focus_points: Dictionary = {}
 var carts: Dictionary = {}
+## Report 0009, D-0009-26: the position of the player (Main sets it). A cart
+## does not come where the player stands: it waits, and comes at the next
+## update after the player steps away (soak run 2 put the player in the solid
+## of the cart of mía at its opening hour).
+var player_at := Callable()
 var npcs: Dictionary = {}
 var helper: Npc
 ## The TV upstairs at Phở Cô Sáu. It is on after the shop closes (plan 0003, R2).
@@ -82,10 +89,26 @@ var _bake_again := false
 
 
 func _ready() -> void:
+	StartProfile.mark("the engine, the autoloads, and the main scene")
+	# Plan 0031, D17: on the web (and with --web-start, R20) the Vũng Tàu world
+	# does not build the test street that it removes (1.7 s to 2.2 s). Main builds it when the Vũng Tàu
+	# world cannot start. On a computer it stays: without it the Mobile renderer
+	# made other pipelines for the world (66 pipelines of new meshes, not 40),
+	# and each frame of the world was about 20 % slower in the workspace (report
+	# 0031, D-0031-06: PT-62 run 3 went over 180 s in CI run 486). I do not know why.
+	if GameState.arg_value("world") == "vung_tau" and GameState.web_start():
+		return
 	build()
+	StartProfile.mark("the test street (the hẻm)")
+
+
+## Plan 0031, D17: the count of builds of the test street in this run (PT-37:
+## the Vũng Tàu world does not build it).
+static var builds := 0
 
 
 func build() -> void:
+	builds += 1
 	var layout: Dictionary = Content.layout
 	hem_width = float(layout.hem_width)
 	house_depth = float(layout.house_depth)
@@ -432,19 +455,28 @@ func _build_ground() -> void:
 
 ## A parked scooter of World in front of a gate of the row at +Z: on its
 ## center stand, at an angle to the wall, with the front wheel turned (R9a).
+## A person rides these scooters (plan 0018), and the ride is made for the
+## scooter of World: the old motorbikes of plan 0009, R13 stand only in the rows
+## of the town (report 0009, section 11). With a model from Parked.pick_model(),
+## the scooter of the start of PT-81 was a dream_100 at another angle, and the
+## ride went into the boxes of the next house.
 func _add_scooter(body: StaticBody3D, wall: Vector3, rng: RandomNumberGenerator) -> void:
-	var scooter := WorldModel.make(Parked.MODEL, Parked.pick_color(rng))
+	var model_id := Parked.MODEL
+	var scooter := WorldModel.make(model_id, Parked.pick_color(rng, model_id))
 	if scooter == null:
 		return
 	# The hẻm is 2.8 m wide: a scooter stands parallel to the wall (plan 0023, Q9).
 	var angle := Parked.pick_angle(rng, Parked.PARALLEL_ANGLE)
 	scooter.transform = Parked.transform(wall, Vector3.RIGHT, Vector3.FORWARD, angle)
 	scooter.name = "Scooter"
-	scooter.set_pose(Parked.pose(rng))
+	scooter.set_pose(Parked.pose(rng, model_id))
 	add_child(scooter)
 	# The body of the scooter, 0.45 m wide: the handlebars (0.68 m) are above the hips.
 	var shape := Greybox.solid_shape(body, Vector3(0.45, 1.1, 1.8), scooter.position + Vector3(0, 0.55, 0))
 	shape.basis = scooter.basis
+	# Plan 0018, R4: the player can ride it.
+	scooter.set_meta("solid", shape)
+	scooters.append(scooter)
 
 
 ## Concrete poles with thick, sagging bundles of many cables along the hẻm and
@@ -648,6 +680,9 @@ func update_time(minutes: int) -> void:
 			_stall_bodies[spot_id][1].collision_layer = 0 if open else Layers.SOLID
 	for spot_id: String in carts:
 		var present := is_present(spot_id, minutes)
+		var body: StaticBody3D = _cart_bodies[spot_id]
+		if present and (_present_key == "" or body.collision_layer == 0) and _stands_in(body):
+			present = false
 		present_key += "1" if present else "0"
 		carts[spot_id].visible = present
 		_cart_areas[spot_id].collision_layer = TOUCH_LAYER if present else 0
@@ -681,6 +716,22 @@ func update_time(minutes: int) -> void:
 		var first := _present_key == ""
 		_present_key = present_key
 		bake_navigation.call_deferred(first)
+
+
+## True when the player stands in a box of the body (with the radius of the player).
+func _stands_in(body: StaticBody3D) -> bool:
+	if not player_at.is_valid():
+		return false
+	var at: Vector3 = player_at.call()
+	for child in body.get_children():
+		var shape := child as CollisionShape3D
+		if shape == null or not shape.shape is BoxShape3D:
+			continue
+		var local := shape.global_transform.affine_inverse() * at
+		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
+		if absf(local.x) <= half.x + Player.RADIUS and absf(local.z) <= half.z + Player.RADIUS:
+			return true
+	return false
 
 
 ## Returns all dynamic lights in the hẻm that are on.

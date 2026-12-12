@@ -7,7 +7,10 @@
 
 Blender 5.2.3 as a Python module (tools/trees/requirements.txt) renders the
 near level of the model (assets/world/ID.glb) from 8 directions, as the
-impostors of the trees (plan 0020, D3):
+impostors of the trees (plan 0020, D3). A model with no near level in the
+game (a rider of the traffic, plan 0032) renders its mid level (ID.mid.glb).
+A person renders in the pose of its skeleton (the pose "ride" of a rider),
+not in the pose of its skin (standing):
 
 - ID_impostor.png: the color of the game material of each role (sRGB, with
   no light), and the cover in the alpha. The paint is white: the game
@@ -69,7 +72,10 @@ def role_colors(materials: dict) -> dict:
             return None
         hex_ = values.get("color", "#FFFFFF").lstrip("#")
         rgb = tuple(int(hex_[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
-        return rgb, bool(values.get("paint", False)), bool(values.get("keep", False))
+        # The game keeps the color of the GLB for "keep", and for the colors,
+        # the maps, and the mean colors of people ("texture", "vertex_mean").
+        keep = any(bool(values.get(k, False)) for k in ("keep", "texture", "vertex_mean"))
+        return rgb, bool(values.get("paint", False)), keep
 
     return color
 
@@ -157,9 +163,10 @@ def emission(name: str, rgb=None, mode: str = "color"):
 def source_emission(name: str, source):
     """An emission material with the base color of the material of the GLB (its
     texture, or its color): for a role whose material of the game keeps the
-    material of the GLB ("keep": the parts part_*, plan 0026, D4). With the flat
-    color of the table, the impostors of the round bush and of the flowers were
-    white (report 0026, the sheet of S2 on Low)."""
+    material of the GLB ("keep": the parts part_*, plan 0026, D4; "texture" and
+    "vertex_mean": the skin, the clothes, and the helmet of a person). With the
+    flat color of the table, the impostors of the round bush and of the flowers
+    were white (report 0026, the sheet of S2 on Low), and so were the riders."""
     m = emission(name, (1.0, 1.0, 1.0))
     if source is None or source.node_tree is None:
         return m
@@ -175,8 +182,10 @@ def source_emission(name: str, source):
         em.inputs["Color"].default_value = (*(_to_srgb(c) for c in base.default_value[:3]), 1.0)
         return m
     node = base.links[0].from_node
-    if node.type != "TEX_IMAGE" or node.image is None:
-        return m
+    if node.type != "TEX_IMAGE" or node.image is None or bsdf.inputs["Alpha"].is_linked:
+        bpy = _bpy()
+        bpy.data.materials.remove(m)
+        return graph_emission(name, source)
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = node.image
     # The sRGB values of the texture go to the picture as they are (Raw view).
@@ -190,15 +199,62 @@ def source_emission(name: str, source):
     return m
 
 
+def graph_emission(name: str, source):
+    """An emission material with the nodes of the material of the GLB that give
+    its base color and its alpha: the colors at the points of a garment of a
+    person (Color Attribute), a map times the color of the order (Mix: the
+    hair), and the alpha of a map (the edges of the hair, the eyebrows). The
+    nodes give linear values, and the picture needs sRGB values (the view
+    transform is Raw): a gamma of 1 / 2.2 comes before the emission."""
+    m = source.copy()
+    m.name = name
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 1.0
+    gamma = nt.nodes.new("ShaderNodeGamma")
+    gamma.inputs["Gamma"].default_value = 1.0 / 2.2
+    nt.links.new(bsdf.inputs["Base Color"].links[0].from_socket, gamma.inputs["Color"])
+    nt.links.new(gamma.outputs[0], em.inputs["Color"])
+    shader = em.outputs[0]
+    alpha = bsdf.inputs["Alpha"]
+    if alpha.is_linked:
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+        nt.links.new(alpha.links[0].from_socket, mix.inputs["Fac"])
+        nt.links.new(clear.outputs[0], mix.inputs[1])
+        nt.links.new(em.outputs[0], mix.inputs[2])
+        shader = mix.outputs[0]
+    nt.nodes.remove(bsdf)
+    nt.links.new(shader, out.inputs["Surface"])
+    return m
+
+
 def _to_srgb(c: float) -> float:
     return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1.0 / 2.4) - 0.055
 
 
+def source_glb(model_id: str) -> Path:
+    """The level that the impostor shows: the near level, else the mid level."""
+    near = wf.ASSETS / f"{model_id}.glb"
+    return near if near.exists() else wf.ASSETS / f"{model_id}.mid.glb"
+
+
 def import_model(glb: Path):
-    """The model as one mesh object, with the transforms of its nodes applied."""
+    """The model as one mesh object, with the transforms of its nodes and the
+    pose of its skeleton applied."""
     bpy = _bpy()
     bpy.ops.import_scene.gltf(filepath=str(glb))
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for obj in meshes:
+        if any(m.type == "ARMATURE" for m in obj.modifiers):
+            # The mesh in the pose of its skeleton, with its materials.
+            posed = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), preserve_all_data_layers=True,
+                                                    depsgraph=depsgraph)
+            obj.modifiers.clear()
+            obj.data = posed
     for obj in meshes:
         matrix = obj.matrix_world.copy()
         if obj.data.users > 1:
@@ -241,7 +297,7 @@ def make_impostor(model_id: str, color_of, out_dir: Path) -> dict:
 
     reset_scene()
     render_setup(CELL_PX * VIEWS, CELL_PX)
-    model = import_model(wf.ASSETS / f"{model_id}.glb")
+    model = import_model(source_glb(model_id))
     points = [v.co for v in model.data.vertices]
     radius = max(math.hypot(p.x, p.y) for p in points)
     low = min(p.z for p in points)
@@ -406,7 +462,7 @@ def main(argv=None) -> int:
     changed = False
     for model in models:
         mid = model["id"]
-        source = file_hash(wf.ASSETS / f"{mid}.glb")
+        source = file_hash(source_glb(mid))
         key = {"glb": source, "materials": materials_hash, "script": script, "version": VERSION}
         entry = manifest["models"].get(mid, {})
         fresh = all(entry.get(k) == v for k, v in key.items()) and all(

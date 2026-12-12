@@ -136,7 +136,8 @@ func mesh(type: String, variant: int, form: String) -> Mesh:
 			"leaf":
 				result.surface_set_material(i, mats.leaf)
 			"card":
-				result.surface_set_material(i, mats.card_shadow if form == "shadow" else mats.card)
+				# The near form of a type with "near_cards" has cards too (tools/trees/build.py).
+				result.surface_set_material(i, {"near": mats.card_near, "mid": mats.card}.get(form, mats.card_shadow))
 			_:
 				result.surface_set_material(i, {"near": mats.wood_near, "mid": mats.wood_mid}.get(form, mats.wood_shadow))
 	_meshes[key] = result
@@ -165,14 +166,14 @@ func far_mesh(type: String) -> Mesh:
 	return result
 
 
-## The materials of a type: "leaf", "card", "wood_near", "wood_mid", "far", and
+## The materials of a type: "leaf", "card", "card_near" (the cards of a near form), "wood_near", "wood_mid", "far", and
 ## the shadow materials "card_shadow" and "wood_shadow".
 func materials(type: String) -> Dictionary:
 	if _materials.has(type):
 		return _materials[type]
 	var v: Dictionary = types[type]
 	var made := {}
-	for key: String in ["leaf", "card", "wood_near", "wood_mid", "far", "card_shadow", "wood_shadow"]:
+	for key: String in ["leaf", "card", "card_near", "wood_near", "wood_mid", "far", "card_shadow", "wood_shadow"]:
 		var shader_key := key.get_slice("_", 0)
 		var material := ShaderMaterial.new()
 		material.shader = load(SHADERS[shader_key])
@@ -193,11 +194,13 @@ func materials(type: String) -> Dictionary:
 	made.wood_mid.set_shader_parameter("form", 1)
 	made.wood_shadow.set_shader_parameter("form", -1)
 	made.card_shadow.set_shader_parameter("form", -1)
+	made.card_near.set_shader_parameter("form", 0)
 	made.wood_near.set_shader_parameter("rings", float(v.get("rings", 0.0)))
 	made.wood_mid.set_shader_parameter("rings", float(v.get("rings", 0.0)))
 	var files: Dictionary = manifest.types[type]
 	made.card.set_shader_parameter("cards", load(ROOT.path_join(str(files.cards.file))))
 	made.card_shadow.set_shader_parameter("cards", load(ROOT.path_join(str(files.cards.file))))
+	made.card_near.set_shader_parameter("cards", load(ROOT.path_join(str(files.cards.file))))
 	made.far.set_shader_parameter("impostor", load(ROOT.path_join(str(files.impostor.file))))
 	made.far.set_shader_parameter("impostor_normal", load(ROOT.path_join(str(files.impostor.normal))))
 	made.far.set_shader_parameter("views", float(files.impostor.views))

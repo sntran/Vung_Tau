@@ -339,8 +339,9 @@ def template_tuft(seed, needles) -> Template:
     return t
 
 
-def template_bipinnate(seed, leaves, pairs) -> Template:
-    """A group of fern-like flame tree leaves around the end of a twig."""
+def template_bipinnate(seed, leaves, pairs, width=1.0) -> Template:
+    """A group of fern-like flame tree leaves around the end of a twig. width
+    makes the leaflets wider (the rain tree has broader leaflets)."""
     r = random.Random(seed)
     t = Template((-0.5, 0.5, -0.5, 0.5))
     for i in range(leaves):
@@ -355,7 +356,7 @@ def template_bipinnate(seed, leaves, pairs) -> Template:
             pl = 0.13 * math.sin(math.pi * (k + 1) / (pairs + 1))
             for sg in (-1, 1):
                 pd = (side * sg + d * 0.35).normalized()
-                t.strip([p, p + pd * pl], [0.02, 0.006], d, (0, 0, 1), rnd)
+                t.strip([p, p + pd * pl], [0.02 * width, 0.006 * width], d, (0, 0, 1), rnd)
     return t
 
 
@@ -426,7 +427,8 @@ def templates_for(gen, v):
     if gen == "casuarina":
         return [template_tuft(140 + i, v.get("needles_per_tuft", 26)) for i in range(3)]
     if gen == "flame":
-        return [template_bipinnate(150 + i, v.get("leaves_per_group", 6), v.get("leaflet_pairs", 8)) for i in range(3)]
+        return [template_bipinnate(150 + i, v.get("leaves_per_group", 6), v.get("leaflet_pairs", 8),
+                                   v.get("leaflet_width", 1.0)) for i in range(3)]
     if gen == "araucaria":
         return [template_plume(160 + i, v.get("needles_per_plume", 10)) for i in range(3)]
     raise ValueError(gen)
@@ -882,7 +884,10 @@ def add_card(surf: Surface, tree: Tree, g: Group, t: Template, cell, cells, rng:
         surf.tri(ids[0], ids[2], ids[3])
 
 
-def build_forms(tree: Tree, templates, seed, max_cards, card_scale=1.0):
+def build_forms(tree: Tree, templates, seed, max_cards, card_scale=1.0, near_cards=None):
+    """The near and the middle form. With near_cards (a scale), the near form
+    has a card for each leaf group in place of the leaves, and "near_leaves"
+    keeps the leaves for the pictures of the far form only."""
     rng = random.Random(seed * 7 + 1)
     near_wood, near_leaf = Surface(), Surface()
     mid_wood, mid_card = Surface(), Surface()
@@ -908,7 +913,15 @@ def build_forms(tree: Tree, templates, seed, max_cards, card_scale=1.0):
         if i % keep:
             continue
         add_card(mid_card, tree, g, templates[g.template], g.template, len(templates), rng, scale)
-    return {"near": [("wood", near_wood), ("leaf", near_leaf)], "mid": [("wood", mid_wood), ("card", mid_card)]}
+    forms = {"near": [("wood", near_wood), ("leaf", near_leaf)], "mid": [("wood", mid_wood), ("card", mid_card)]}
+    if near_cards is not None:
+        near_card = Surface()
+        card_rng = random.Random(seed * 7 + 2)
+        for g in tree.groups:
+            add_card(near_card, tree, g, templates[g.template], g.template, len(templates), card_rng, near_cards)
+        forms["near_leaves"] = forms["near"]
+        forms["near"] = [("wood", near_wood), ("card", near_card)]
+    return forms
 
 
 # --- Blender ---------------------------------------------------------------------
@@ -1163,12 +1176,15 @@ def build_type(name, v, settings, out_dir, script_hash):
     near_for_impostor = []
     for i, seed in enumerate(v["seeds"][:settings["variants"]]):
         tree = GENERATORS[gen](v, seed, i)
-        forms = build_forms(tree, templates, seed, max_cards, float(v.get("card_scale", 1.0)))
+        near_cards = v.get("near_cards")
+        forms = build_forms(tree, templates, seed, max_cards, float(v.get("card_scale", 1.0)),
+                            None if near_cards is None else float(near_cards))
+        leaves = forms.pop("near_leaves", forms["near"])
         path = os.path.join(out_dir, "%s_%d.glb" % (name, i + 1))
         export_glb(path, forms)
-        radius, top = surfaces_extent(forms["near"])
+        radius, top = surfaces_extent(leaves)
         size = max(2 * radius, top) * 1.03
-        near_for_impostor.append((forms["near"], size))
+        near_for_impostor.append((leaves, size))
         entry["variants"].append({
             "file": os.path.basename(path),
             "near_triangles": sum(s.triangles for _, s in forms["near"]),

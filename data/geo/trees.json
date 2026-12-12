@@ -25,6 +25,12 @@
 			"flame": 0.2,
 			"frangipani": 0.1
 		},
+		"mix_by_road": {
+			"comment": "The roads with a known kind of tree. The trees stay on the tree tops of the canopy map. Lê Lợi: rain trees (me tây); Son confirmed the kind on 3 December 2026 from the photos of Lê Lợi of 2014.",
+			"Lê Lợi": {
+				"rain_tree": 1.0
+			}
+		},
 		"comment": "Plan 0020, Q1: until the species of the main roads are known, a mix of bàng, flame trees, and shade."
 	},
 	"coast_roads": {

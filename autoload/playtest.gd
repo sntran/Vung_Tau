@@ -46,6 +46,10 @@ func _ready() -> void:
 	var day := GameState.arg_value("day")
 	if day.is_valid_int():
 		GameState.day = maxi(day.to_int(), 1)
+	# Plan 0031, R12: a run can limit the frame rate (a phase of PT-87 at 3 frames each second).
+	var max_fps := GameState.arg_value("max-fps")
+	if max_fps.is_valid_int():
+		Engine.max_fps = max_fps.to_int()
 	var seed_text := GameState.arg_value("seed")
 	if seed_text.is_valid_int():
 		seed(seed_text.to_int())
@@ -108,6 +112,7 @@ func _run() -> void:
 ## more in the same time. A SceneTreeTimer with ignore_time_scale counts the
 ## real time, which is longer than the game time at a low frame rate.
 func _process(delta: float) -> void:
+	frame_s += delta
 	if not _limit_on or _finished:
 		return
 	_limit_time += delta / maxf(Engine.time_scale, 0.001)
@@ -119,6 +124,9 @@ func _process(delta: float) -> void:
 
 var _limit_on := false
 var _limit_time := 0.0
+## Plan 0018, R1: the time of the frames since the start (with Engine.time_scale,
+## as the clock counts it).
+var frame_s := 0.0
 
 
 var _finished := false
@@ -137,7 +145,9 @@ func _finish() -> void:
 			data = old
 	var passed := driver.failures.is_empty()
 	data.phases.append({"phase": driver.phase, "result": "pass" if passed else "fail",
-			"failures": driver.failures, "steps": driver.steps})
+			"failures": driver.failures, "steps": driver.steps,
+			# The game time of the run against TIME_LIMIT_S: the margin of a slow computer.
+			"game_s": snappedf(_limit_time, 0.1)})
 	data.result = "pass"
 	for item: Dictionary in data.phases:
 		if item.result != "pass":

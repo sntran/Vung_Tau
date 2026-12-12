@@ -63,6 +63,10 @@ uniform float roof_far = 220.0;
 // and teal roofs made patches on the slope of Núi Nhỏ from the beach).
 uniform vec2 roof_even_range = vec2(250.0, 600.0);
 uniform float roof_far_even = 0.8;
+// Report 0009, D-0009-14: past the range of the boxes of the town (TownField
+// sets it), the far town has the mean color of the boxes, so that no line shows.
+uniform vec3 town_box_color : source_color = vec3(0.5);
+uniform float town_box_range = 1.0e9;
 // The air between the eye and the far land (report 0026, D-0026-15): from
 // far_haze_range.x to .y m, far_haze of the color of the land goes to
 // far_haze_color (the far forest of the photo of S1 is a pale blue green). The
@@ -269,7 +273,16 @@ void fragment() {
 	for (int k = 0; k < 8; k++) {
 		roof_mean += roof_colors[k] * 0.53 / 8.0;
 	}
+	// Past the range of the boxes: the pattern of roofs and shade (D-0005-09)
+	// with its mean at the mean color of the boxes at the edge, so that no line
+	// shows (report 0009, D-0009-23: one flat color made a grey plain from the
+	// hills). The mean of the pattern: the roofs with their shade, and the
+	// streets (1 - 0.86 * 0.86 of a lot) with the mean of the town texture.
+	vec3 street_mean = textureLod(town_texture, vec2(0.5), 12.0).rgb * 0.55;
+	vec3 pattern_mean = mix(roof_mean, street_mean, 1.0 - 0.86 * 0.86);
+	vec3 far_pattern = lot_color * town_box_color / max(pattern_mean, vec3(0.02));
 	lot_color = mix(lot_color, roof_mean, roof_far_even * smoothstep(roof_even_range.x, roof_even_range.y, camera_distance));
+	lot_color = mix(lot_color, far_pattern, smoothstep(town_box_range - 200.0, town_box_range, camera_distance));
 	lot_color = mix(lot_color, town_crowns, town_tree);
 	float town = town_ground * (1.0 - hill_ground);
 	color = mix(color, lot_color, town * smoothstep(roof_near, roof_far, camera_distance));
@@ -443,6 +456,11 @@ void fragment() {
 	vec3 haze_color = mix(far_haze_color, mix(vec3(luminance(far_haze_color)), far_haze_color, far_saturation), forest * far);
 	EMISSION = haze_color * haze_part * far_haze_light * forest_haze;
 	ROUGHNESS = mix(roughness, 0.6, under);
+	// The crowns of the forest have less shine than the open ground. With
+	// the default specular (0.5), the domes took the color of the pale sky of
+	// the day, and the forest of Núi Lớn from Núi Nhỏ did not show against the
+	// grass (PT-33, geo_views).
+	SPECULAR = mix(0.5, 0.42, forest);
 	// The domes of the crowns of the far forest (report 0026, D-0026-23).
 	NORMAL = normalize((VIEW_MATRIX * vec4(shaded_normal, 0.0)).xyz);
 }

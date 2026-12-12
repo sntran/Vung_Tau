@@ -31,9 +31,11 @@ const FAR_TILE := 4
 ## The ground detail of each quality preset (D-0005-10): the distances (m) to
 ## which a near patch has a grid of 2 m and of 4 m (then 8 m), the distance of
 ## the mid chunks (a grid of 8 m), and the distances to which a far tile has a
-## grid of 16 m and of 32 m (then 64 m). Low uses the coarser grids sooner.
+## grid of 16 m and of 32 m (then 64 m). Low uses the coarser grids sooner,
+## and has a third far limit: past it, a far tile has a grid of 128 m. The far
+## ground was the largest part of the triangles on the streets of Ba Cu.
 const GROUND_DETAIL := {
-	"low": {"near": [50.0, 140.0], "mid": 400.0, "far": [700.0, 1500.0]},
+	"low": {"near": [50.0, 140.0], "mid": 400.0, "far": [400.0, 1000.0, 2500.0]},
 	"medium": {"near": [100.0, 250.0], "mid": 800.0, "far": [2000.0, 4000.0]},
 	"high": {"near": [150.0, 400.0], "mid": 1000.0, "far": [2500.0, 5000.0]},
 	"ultra": {"near": [150.0, 400.0], "mid": 1000.0, "far": [3000.0, 6000.0]},
@@ -71,7 +73,10 @@ const FOREST_COVER := 0.5
 const CALM_BAY_RADIUS := 1200.0
 const NIGHT_AMBIENT := Color("#2B3754")
 const TWILIGHT_AMBIENT := Color("#C8A48E")
-const DAY_AMBIENT := Color("#BCD0E2")
+## The ambient light of the day: a warm grey (the warm and sunny look of
+## data/look/grading.json). With the blue #BCD0E2, the trees in the shade were
+## blue green.
+const DAY_AMBIENT := Color("#CECDC8")
 const MARKER_HEIGHT := 30.0
 const MARKER_SPACING := 120.0
 const MARKER_STACK := 16.0
@@ -117,6 +122,8 @@ var _road_materials: Dictionary = {}
 ## The band of rocks around the Hòn Bà path (R8h): polygons in game X, Z.
 var band_polygons: Array[PackedVector2Array] = []
 var street_trees: StreetTrees
+## The poles, the wires, and the lamps of the old center (--look=data), or null.
+var street_poles: StreetPoles
 ## All trees in their three forms (plan 0020).
 var trees: TreeField
 ## The far form of the hill trees (D-0005-01).
@@ -150,11 +157,52 @@ var parked: ParkedRows
 var exercise: MorningExercise
 ## The showcase of Bãi Trước (plan 0026): the median, the sidewalks, the walls, and the stand-ins.
 var showcase: Showcase
+## Plan 0009, phase 2: the boxes of the buildings of the town.
+var town: TownField
+## Report 0009, D-0009-16: the water of the land.
+var inland_water: InlandWater
+## Plan 0009, phase 3: the houses of World on the streets.
+var houses: StreetHouses
+## The houses of the test streets from the data of 2019 (--look=data).
+var data_lots: DataLots
+## Plan 0032, R7: the traffic of the streets of the data (--look=data).
+var traffic: Traffic
+## Report 0009, Q14: the land around the play area on the horizon.
+var mainland: MainlandFar
 ## The showcase builds its parts when the view is nearer than this to its area
 ## (m), some in each frame (ms), so that the start of the world does not wait
 ## for them (report 0026, D-0026-12).
 const SHOWCASE_NEAR_M := 600.0
+## Plan 0031, D19 (D7): the player can move when the start within this
+## distance is ready (start_ready()); the rest of the world builds after.
+const START_M := 150.0
+## Plan 0031, D19: the time of each frame for the far stairs after "can move"
+## in the start of the web build (ms). A computer makes a whole stairs in a
+## frame, as before (stairs_budget_ms()).
+const STAIRS_FRAME_MS := 8.0
 const SHOWCASE_FRAME_MS := 8.0
+## Plan 0031, D12: the load by time. While the player cannot move (Main sets
+## "starting"), the world builds the start with at least this time of each
+## frame (ms): the ground and the steps of the showcase (D19: the town, the far
+## tiles, and the far stairs come after "can move"). Then the world builds the
+## rest with a small part of each frame, as before.
+const START_FRAME_MS := 100.0
+## Plan 0031, D19: the start of the web build takes the time of the last frame
+## for its work (all the time of each frame, D12), at most this (ms). On the web
+## of the workspace a frame took about 1.4 s, and 100 ms of work in each frame
+## made the start mostly frames. A computer keeps START_FRAME_MS: in CI the
+## first frames of a run with no shader cache took 28 s to 37 s more with the
+## time of the last frame (report 0031, round 4, run 492).
+const START_FRAME_MAX_MS := 1000.0
+## The end of the work of the start in the last frame (Time.get_ticks_usec()), or -1.
+var _start_frame_usec := -1
+## Plan 0031, D19: true when the world was settled one time after the start
+## (a computer builds the rest of the world with the passes of the start until then).
+var _settled_once := false
+var starting := false
+## The count of the things that the world started or applied (the ground and
+## the town), so that the start knows when a pass did nothing.
+var _work := 0
 ## The season values of the game day (R12a), from Season.of_day().
 var season: Dictionary = {}
 var _season_day := -1
@@ -168,9 +216,15 @@ var _far_tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
 var _far_strides: Dictionary = {}  # Vector2i -> the grid step of the tile now, in overview samples
 ## The preset of the far clumps of the hill trees now.
 var _canopy_preset := ""
+## The preset of the mesh of the mainland now (report 0009, Q14).
+var _mainland_preset := ""
 var _done: Array = []
 var _mutex := Mutex.new()
 var _tasks := 0
+## Plan 0031, D17: the first prepare_at() (the start) marks its parts.
+var _profiled := false
+## The handles of the tasks in other threads (D-0031-06).
+var _task_ids: Array[int] = []
 var _focus := Vector3.ZERO
 
 
@@ -208,50 +262,124 @@ func setup(folder := GeoData.ROOT) -> bool:
 			bounds = bounds.expand(p)
 		_islands.append(outline)
 		_island_bounds.append(bounds)
+	StartProfile.mark("setup(): the data of the build")
 	_make_environment()
+	StartProfile.mark("setup(): the environment")
 	_read_cover()
+	StartProfile.mark("setup(): the cover")
 	_make_materials()
+	StartProfile.mark("setup(): the materials")
 	_make_sea()
+	StartProfile.mark("setup(): the sea")
 	_make_far_ground()
+	StartProfile.mark("setup(): the far ground")
 	_make_markers()
+	StartProfile.mark("setup(): the markers")
 	canopy = HillCanopy.new()
 	canopy.name = "HillCanopy"
 	add_child(canopy)
 	canopy.setup(self)
 	set_canopy(true)
+	StartProfile.mark("setup(): the canopy of the hills")
 	trees = TreeField.new()
 	trees.name = "Trees"
 	add_child(trees)
 	trees.setup(TreeLibrary.shared())
 	_read_hill_settings()
+	StartProfile.mark("setup(): the tree field")
+	# The lots of the data (--look=data) come before the street trees: no tree
+	# stands in a house.
+	if DataLots.wanted():
+		data_lots = DataLots.new()
+		data_lots.name = "DataLots"
+		add_child(data_lots)
+		if not data_lots.setup(self):
+			data_lots.queue_free()
+			data_lots = null
+		StartProfile.mark("setup(): the houses of the data")
+	if data_lots:
+		street_poles = StreetPoles.new()
+		street_poles.name = "StreetPoles"
+		add_child(street_poles)
+		if not street_poles.setup(self):
+			street_poles.queue_free()
+			street_poles = null
+		StartProfile.mark("setup(): the poles and the wires of the streets")
 	street_trees = StreetTrees.new()
+	if data_lots:
+		street_trees.skip = data_lots.has_lot_at
 	street_trees.setup(data.root.path_join("trees.json"), trees)
+	StartProfile.mark("setup(): the street trees")
 	sea_objects = SeaObjects.new()
 	sea_objects.name = "SeaObjects"
 	add_child(sea_objects)
 	sea_objects.setup(data.root.path_join("sea_objects.json"))
+	StartProfile.mark("setup(): the sea objects")
 	roadworks = Roadworks.new()
 	roadworks.name = "Roadworks"
 	add_child(roadworks)
 	if not roadworks.setup(data.root.path_join("roadworks.json")):
 		roadworks.queue_free()
 		roadworks = null
+	StartProfile.mark("setup(): the roadworks")
 	places = KnownPlaces.new()
 	places.name = "KnownPlaces"
 	add_child(places)
-	places.setup(self)
+	# Plan 0031, D17: the stairs come in prepare_at() (near the point) and in the passes of the start.
+	places.setup(self, KnownPlaces.CONFIG, true)
+	StartProfile.mark("setup(): the known places")
 	parked = ParkedRows.new()
 	parked.name = "ParkedRows"
 	add_child(parked)
 	parked.setup(self)
+	StartProfile.mark("setup(): the parked rows")
+	# Plan 0032, R7: the traffic on the streets of the data (Q3: with
+	# --look=data only, until I have the answer).
+	if data_lots:
+		_make_traffic()
+		StartProfile.mark("setup(): the traffic")
 	exercise = MorningExercise.new()
 	exercise.name = "MorningExercise"
 	add_child(exercise)
 	exercise.setup(self)
+	StartProfile.mark("setup(): the morning exercise")
 	showcase = Showcase.new()
 	showcase.name = "Showcase"
 	add_child(showcase)
 	showcase.setup(self)
+	StartProfile.mark("setup(): the showcase")
+	# Plan 0009, phase 3: the houses of World on the streets, before the town
+	# (the town leaves out its boxes under their lots).
+	houses = StreetHouses.new()
+	houses.name = "StreetHouses"
+	add_child(houses)
+	if not houses.setup(self):
+		houses.queue_free()
+		houses = null
+	elif parked:
+		parked.add_houses(self, houses)
+	StartProfile.mark("setup(): the street houses")
+	town = TownField.new()
+	town.name = "Town"
+	add_child(town)
+	if not town.setup(self):
+		town.queue_free()
+		town = null
+	StartProfile.mark("setup(): the town")
+	inland_water = InlandWater.new()
+	inland_water.name = "InlandWater"
+	add_child(inland_water)
+	if not inland_water.setup(self):
+		inland_water.queue_free()
+		inland_water = null
+	StartProfile.mark("setup(): the water of the land")
+	mainland = MainlandFar.new()
+	mainland.name = "MainlandFar"
+	add_child(mainland)
+	if not mainland.setup(self):
+		mainland.queue_free()
+		mainland = null
+	StartProfile.mark("setup(): the mainland")
 	return true
 
 
@@ -274,10 +402,15 @@ func markers_visible() -> bool:
 ## Builds the near chunks around the point at once (not in a worker thread), so
 ## that the ground has collision before the player stands on it. Near the
 ## showcase, also all its parts when "with_showcase" (they have collision too).
-func prepare_at(point: Vector3, radius := 64.0, with_showcase := true) -> void:
+func prepare_at(point: Vector3, radius := 64.0, with_showcase := true, town_radius := INF) -> void:
 	_focus = point
 	if with_showcase and _showcase_wanted(point):
 		showcase.build_all()
+	# Plan 0031, D17: the stairs of the known places near the point (they show
+	# nearer than KnownPlaces.NEAR_END); the others come after the first frame.
+	if places:
+		places.build_stairs_near(point, maxf(radius, KnownPlaces.NEAR_END))
+	_profile("prepare_at(): the stairs near the point")
 	# Each chunk in the radius at the detail that the world wants for it now: a
 	# near chunk with its patches, a mid chunk with its mid grid. (A near build of
 	# all chunks in the radius was built again at the mid detail after it; on
@@ -294,6 +427,7 @@ func prepare_at(point: Vector3, radius := 64.0, with_showcase := true) -> void:
 		var detail := int(state.wanted)
 		_build_chunk(key, detail, _patch_strides(key) if detail == Detail.NEAR else {})
 	_apply_all_done()
+	_profile("prepare_at(): the chunks")
 	# The patches of a chunk that was near before have the grids of the point
 	# before. The world built them again one in each frame: 71 patches took 73
 	# frames, more than 60 s on High in CI (PT-76, the CI of 52e373a).
@@ -311,6 +445,7 @@ func prepare_at(point: Vector3, radius := 64.0, with_showcase := true) -> void:
 			_tasks += 1
 			_build_patch(key, at, stride, state.heights)
 	_apply_all_done()
+	_profile("prepare_at(): the patches")
 	# The far tiles with the grids of the point. The world makes one again in
 	# each frame, so a measure soon after a fly saw the finer grids of the
 	# point before (S2 of PT-73: 323 000 triangles, not 288 000).
@@ -319,6 +454,14 @@ func prepare_at(point: Vector3, radius := 64.0, with_showcase := true) -> void:
 		if stride != _far_strides[tile]:
 			_far_strides[tile] = stride
 			_rebuild_far_tile(tile)
+	_profile("prepare_at(): the far tiles")
+	# Plan 0009, phase 2: the boxes of the town in the range of the preset.
+	# Plan 0031, D17: at the start only the chunks in town_radius; the other
+	# chunks come after the first frame in the tasks of the town (D12).
+	if town:
+		town.prepare_at(point, minf(town_radius, TownField.range_end))
+	_profile("prepare_at(): the town")
+	_profiled = true
 
 
 ## Shows each finished build now, not some in each frame.
@@ -386,7 +529,14 @@ func road_at(point: Vector3) -> Dictionary:
 
 
 ## The start point of the player: on the coast road near Bãi Trước, facing the beach.
-func spawn() -> Dictionary:
+## The start point: a start of data/geo/starts.json (plan 0009, R16), else
+## the point of the coast road nearest to the middle of the box.
+func spawn(start_id := "") -> Dictionary:
+	if start_id != "":
+		var start := start_point(start_id)
+		if not start.is_empty():
+			return start
+		push_warning("VungTau: no start %s in data/geo/starts.json" % start_id)
 	var coast: String = data.homestay.get("coast_road", "")
 	var best := Vector3.ZERO
 	var best_distance := INF
@@ -404,6 +554,74 @@ func spawn() -> Dictionary:
 		look = Vector2(beach.position[0], beach.position[1])
 	var to := look - Vector2(best.x, best.z)
 	var yaw := rad_to_deg(atan2(-to.x, -to.y)) if to.length() > 1.0 else 0.0
+	best.y = ground_height(best.x, best.z) + 0.05
+	return {"position": best, "yaw": yaw}
+
+
+## The roads that a start can stand on.
+const START_ROAD_TYPES := ["primary", "secondary", "tertiary", "residential", "unclassified",
+		"living_street", "pedestrian", "service", "alley"]
+
+
+## A start of data/geo/starts.json: on the nearest point of its road (or of
+## any street) to its landmark, facing the landmark; or on the middle of its
+## road (or of its OSM way), facing along the road; or, with "at" (game x, z),
+## on the point of its road nearest to "at", facing along the road. {} when
+## the start or its parts are not there.
+func start_point(start_id: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(GeoData.read_text("res://data/geo/starts.json"))
+	if not parsed is Dictionary:
+		return {}
+	var start: Dictionary = {}
+	for record: Dictionary in parsed.get("starts", []):
+		if record.id == start_id:
+			start = record
+	if start.is_empty():
+		return {}
+	var road_name: String = start.get("road", "")
+	var way := int(start.get("way", 0))
+	var target := Vector2.INF
+	if start.has("at"):
+		target = Vector2(float(start.at[0]), float(start.at[1]))
+	elif start.has("landmark"):
+		var mark := data.landmark(start.landmark)
+		if mark.is_empty():
+			return {}
+		target = Vector2(mark.position[0], mark.position[1])
+	var best := Vector3.INF
+	var best_distance := INF
+	var ahead := Vector3.ZERO
+	for road: Dictionary in data.roads:
+		if road_name != "" and road.name != road_name:
+			continue
+		if way != 0 and int(road.id) != way:
+			continue
+		if road_name == "" and not START_ROAD_TYPES.has(road.type):
+			continue
+		var points: Array = road.points
+		if target == Vector2.INF:
+			# The middle of the road.
+			var i := points.size() / 2
+			var p: Array = points[i]
+			var q: Array = points[mini(i + 1, points.size() - 1)]
+			best = Vector3(p[0], p[1], p[2])
+			ahead = Vector3(q[0], q[1], q[2])
+			break
+		for i in points.size():
+			var p: Array = points[i]
+			var d := target.distance_to(Vector2(p[0], p[2]))
+			if d < best_distance:
+				best_distance = d
+				best = Vector3(p[0], p[1], p[2])
+				if start.has("at"):
+					var q: Array = points[mini(i + 1, points.size() - 1)]
+					ahead = Vector3(q[0], q[1], q[2])
+	if start.has("at") and best != Vector3.INF:
+		target = Vector2.INF
+	if best == Vector3.INF:
+		return {}
+	var to := (target - Vector2(best.x, best.z)) if target != Vector2.INF else Vector2(ahead.x - best.x, ahead.z - best.z)
+	var yaw := rad_to_deg(atan2(-to.x, -to.y)) if to.length() > 0.5 else 0.0
 	best.y = ground_height(best.x, best.z) + 0.05
 	return {"position": best, "yaw": yaw}
 
@@ -460,7 +678,45 @@ func is_settled() -> bool:
 	for tile: Vector2i in _far_tiles:
 		if _far_strides[tile] != _far_stride(tile):
 			return false
+	if town and town.pending() > 0:
+		return false
+	if places and places.pending_stairs() > 0:
+		return false
 	return true
+
+
+## What is_settled() still waits for, in words (empty when it is settled), for
+## the message of a play test (report 0031, D-0031-06: in CI the ground of a
+## view of PT-54 did not settle in 90 s, and the screenshot showed it whole).
+func unsettled_reason() -> String:
+	var parts: Array[String] = []
+	if _tasks > 0:
+		parts.append("%d tasks of the ground" % _tasks)
+	var chunks := 0
+	var patches := 0
+	for key: Vector2i in _chunks:
+		var state: Dictionary = _chunks[key]
+		if state.wanted != state.detail:
+			chunks += 1
+		var chunk_patches: Dictionary = state.get("patches", {})
+		for at: Vector2i in chunk_patches:
+			if chunk_patches[at].stride != _patch_stride(key, at, chunk_patches[at].stride):
+				patches += 1
+	var tiles := 0
+	for tile: Vector2i in _far_tiles:
+		if _far_strides[tile] != _far_stride(tile):
+			tiles += 1
+	if chunks > 0:
+		parts.append("%d chunks" % chunks)
+	if patches > 0:
+		parts.append("%d patches" % patches)
+	if tiles > 0:
+		parts.append("%d far tiles" % tiles)
+	if town and town.pending() > 0:
+		parts.append("%d chunks of the town" % town.pending())
+	if places and places.pending_stairs() > 0:
+		parts.append("%d stairs of the known places" % places.pending_stairs())
+	return ", ".join(parts)
 
 
 func loaded_counts() -> Dictionary:
@@ -489,6 +745,8 @@ func update_time(minutes: int, day: int) -> void:
 		_apply_season(day)
 	if roadworks:
 		roadworks.update_time(minutes)
+	if traffic:
+		traffic.minute = minutes
 	if parked:
 		parked.update_time(minutes)
 	if exercise:
@@ -536,6 +794,7 @@ func update_time(minutes: int, day: int) -> void:
 		environment.adjustment_enabled = true
 		environment.adjustment_saturation = float(grade.saturation)
 		environment.adjustment_contrast = float(grade.contrast)
+		environment.adjustment_color_correction = Grading.tint_texture(grade)
 		sun.light_color = sun.light_color.lerp(grade.sun_color, clampf(float(grade.sun_warmth), 0.0, 1.0))
 		var mix := clampf(float(grade.sky_mix), 0.0, 1.0)
 		colors[0] = colors[0].lerp(grade.sky_top, mix)
@@ -554,7 +813,7 @@ func update_time(minutes: int, day: int) -> void:
 				if each:
 					each.set_shader_parameter("far_saturation", far_saturation)
 		environment.fog_light_color = environment.fog_light_color.lerp(grade.haze_color, mix)
-		# The sea is green grey, not cyan (report 0026, D-0026-06).
+		# The sea is a grey blue, not cyan (report 0026, D-0026-06).
 		if _sea_material:
 			var sea := clampf(float(grade.sea_mix), 0.0, 1.0)
 			_sea_material.set_shader_parameter("deep_color", SEA_DEEP.lerp(grade.sea_deep, sea))
@@ -580,13 +839,16 @@ func _apply_season(day: int) -> void:
 
 
 ## The colors of the sky (the top and the horizon) for the sun elevation in degrees.
+## The sky of the day is a soft blue, paler at the horizon (the warm and sunny
+## look). The old top #4C8BD0 was too strong a blue, and the pale #9FC0E2 of
+## the hazy photos of 2025 made the town grey.
 static func sky_colors(elevation: float) -> Array[Color]:
 	var keys := [
 		[-12.0, Color("#03070F"), Color("#0A1324")],
 		[-6.0, Color("#16234A"), Color("#4B4A6A")],
 		[-1.0, Color("#33528A"), Color("#E0875A")],
 		[6.0, Color("#4D7DBE"), Color("#F0B07C")],
-		[20.0, Color("#4C8BD0"), Color("#BCD6EA")],
+		[20.0, Color("#6FA4DC"), Color("#D8E5EE")],
 	]
 	if elevation <= keys[0][0]:
 		return [keys[0][1], keys[0][2]]
@@ -600,6 +862,28 @@ static func sky_colors(elevation: float) -> Array[Color]:
 static func _point_light(light: DirectionalLight3D, toward_light: Vector3) -> void:
 	var up := Vector3.UP if absf(toward_light.y) < 0.99 else Vector3.FORWARD
 	light.basis = Basis.looking_at(-toward_light, up)
+
+
+## Plan 0032, R7: the traffic, when the routes of the traffic are there.
+func _make_traffic() -> void:
+	var routes := TrafficRoutes.load_file()
+	if routes == null:
+		push_warning("VungTau: no routes of the traffic (%s)" % TrafficRoutes.PATH)
+		return
+	traffic = Traffic.new()
+	traffic.name = "Traffic"
+	add_child(traffic)
+	traffic.minute = GameState.minutes
+	traffic.preset = ground_preset
+	if not traffic.setup(routes, Content.traffic, {"seed": GameState.day}):
+		traffic.queue_free()
+		traffic = null
+		return
+	# Some lots of the data go into a road: their houses are solid.
+	traffic.keep_out = data_lots.outside_point
+	# R7: the arguments (on the web, the URL: traffic=off|some|town) can give the level.
+	if Traffic.LEVELS.has(GameState.arg_value("traffic")):
+		traffic.level = GameState.arg_value("traffic")
 
 
 # --- Streaming ---------------------------------------------------------------
@@ -616,6 +900,9 @@ func _process(delta: float) -> void:
 	if canopy and _canopy_preset != ground_preset:
 		_canopy_preset = ground_preset
 		canopy.set_preset(ground_preset)
+	if mainland and _mainland_preset != ground_preset:
+		_mainland_preset = ground_preset
+		mainland.set_preset(ground_preset)
 	if _boulder_preset != ground_preset:
 		_boulder_preset = ground_preset
 		for key: Vector2i in _chunks:
@@ -625,6 +912,22 @@ func _process(delta: float) -> void:
 	# The steps of the showcase wait while the ground builds chunks: the loads
 	# of the models of World in other threads made the first ground of PT-33
 	# slower than 30 s in CI.
+	if starting:
+		_build_start()
+		return
+	_start_frame_usec = -1
+	if traffic and camera:
+		traffic.preset = ground_preset
+		traffic.update(camera.global_position, -camera.global_basis.z, delta)
+	# Plan 0031, D19: on a computer the rest of the world builds with the passes
+	# of the start until the world is settled, as before D19; only the clock and
+	# the scooter do not wait for it.
+	var web := GameState.web_start()
+	if not web and not _settled_once:
+		_settled_once = is_settled()
+	if rest_in_start_passes(web, _settled_once):
+		_build_start()
+		return
 	if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0:
 		showcase.build_some(SHOWCASE_FRAME_MS)
 	_update_wanted()
@@ -632,6 +935,193 @@ func _process(delta: float) -> void:
 	_update_patches()
 	_update_far_strides()
 	_apply_done()
+	# Plan 0031, D17 and D19: the stairs that wait, after "can move". The web
+	# build makes them in steps of STAIRS_FRAME_MS in each frame (a whole stairs
+	# took 0.7 s on a computer); a computer makes a whole stairs in a frame.
+	if places and Engine.get_frames_drawn() > 0:
+		places.build_next_stairs(stairs_budget_ms(GameState.web_start()))
+
+
+func _profile(part: String) -> void:
+	if not _profiled:
+		StartProfile.mark(part)
+
+
+## Report 0031, D-0031-06: starts a task in another thread and keeps its
+## handle, so that the world can wait for it (a task of a world that the game
+## frees ran on freed memory: an abort at the quit in CI).
+func add_task(task: Callable, description: String) -> void:
+	_task_ids = _task_ids.filter(func(id: int) -> bool:
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+			return false
+		return true)
+	# The web build has no threads: --no-threads does the same on a computer.
+	if GameState.has_arg("no-threads"):
+		task.call()
+		return
+	_task_ids.append(WorkerThreadPool.add_task(task, false, description))
+
+
+## The tasks of the world that are not waited for yet.
+func task_count() -> int:
+	return _task_ids.size()
+
+
+func _exit_tree() -> void:
+	for id in _task_ids:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_task_ids.clear()
+
+
+## Plan 0031, D12: the passes of the start in one frame, for START_FRAME_MS at
+## least (80 % of the frame with a limit of the frame rate). When a pass does nothing while work of other threads goes on (the
+## ground, the town, the files of a model of the showcase), the frame waits for
+## it, to the end of START_FRAME_MS: at 1 frame each second, a frame that ends
+## at once costs one second. On the web the tasks run on the main thread, so
+## each pass builds a part.
+func _build_start() -> void:
+	_build_start_passes()
+	_start_frame_usec = Time.get_ticks_usec()
+
+
+## Plan 0031, D12 and D19: the time of the work of the start in a frame (ms).
+## In the start of the web build ("web"): the time of the last frame (the frame
+## of the work before and its draw), START_FRAME_MS at least and
+## START_FRAME_MAX_MS at most. On a computer: START_FRAME_MS, as before. With a
+## limit of the frame rate the engine sleeps for the rest of each frame: the
+## start takes that time too (80 % of a frame at least).
+static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> float:
+	var budget := clampf(last_frame_ms, START_FRAME_MS, START_FRAME_MAX_MS) if web else START_FRAME_MS
+	if max_fps > 0:
+		budget = maxf(budget, 0.8 * 1000.0 / max_fps)
+	return budget
+
+
+## Plan 0031, D19: the time of each frame for the far stairs after "can move"
+## (ms): STAIRS_FRAME_MS in the start of the web build ("web"), INF on a
+## computer (a whole stairs in a frame, as before).
+static func stairs_budget_ms(web: bool) -> float:
+	return STAIRS_FRAME_MS if web else INF
+
+
+## Plan 0031, D19: true when the world builds the rest after "can move" (the
+## far tiles, the town, the far stairs) with the passes of the start: on a
+## computer, until the world is settled one time, as before D19 (report 0031,
+## round 4: with one pass in each frame, 28 far tiles held PT-38 for 60 s in
+## CI). The start of the web build ("web") makes them with a small part of each frame.
+static func rest_in_start_passes(web: bool, settled_once: bool) -> bool:
+	return not web and not settled_once
+
+
+func _build_start_passes() -> void:
+	var now := Time.get_ticks_usec()
+	var last_frame_ms := (now - _start_frame_usec) / 1000.0 if _start_frame_usec >= 0 else 0.0
+	var web := GameState.web_start()
+	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, web)
+	var end := Time.get_ticks_msec() + budget
+	while true:
+		var before := _work
+		var steps := showcase.steps_left() if showcase != null else 0
+		# Plan 0031, D19: the start of the web build builds only what the player
+		# needs to move (the ground and the showcase near the start). Its far
+		# tiles, town, and far stairs build after "can move", with a small part
+		# of each frame. A computer builds them in these passes, as before D19.
+		_update_wanted()
+		_start_tasks()
+		_update_patches()
+		if not web:
+			_update_far_strides()
+		_apply_all_done()
+		if not web:
+			if town:
+				_work += town.build_start()
+			# Plan 0031, D17: one stairs of the known places in each pass, after the first frame.
+			if places and Engine.get_frames_drawn() > 0 and places.build_next_stairs():
+				_work += 1
+		var left := end - Time.get_ticks_msec()
+		if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0 and left > 0:
+			showcase.build_some(left)
+		var moved := _work != before or (showcase != null and showcase.steps_left() != steps)
+		if Time.get_ticks_msec() >= end:
+			return
+		if not moved:
+			var others := _tasks > 0 or (not web and town != null and town.busy()) \
+					or (showcase != null and showcase.waits_for_files() and _showcase_wanted(_focus))
+			if not others:
+				return
+			OS.delay_usec(2000)
+
+
+## True when the point is on stairs: the stairs of the known places and the
+## steps in the openings of the low wall of the beach (plan 0018, D5).
+func on_stairs(point: Vector3) -> bool:
+	if places != null and places.stairs_at(point):
+		return true
+	return showcase != null and showcase.on_steps(point)
+
+
+## The level of the water of the land at a point, or -INF (plan 0018, D5).
+func inland_level_at(x: float, z: float) -> float:
+	return inland_water.level_at(x, z) if inland_water != null else -INF
+
+
+## True when the sand of the surface mask is at the point and the fine mask
+## of the showcase has no paving, lawn, or bed there (the walk of the sea
+## next to the beach is on cells of sand of the coarse mask: report 0018,
+## D-0018-04).
+func sand_at(x: float, z: float) -> bool:
+	if surface_at(x, z).r < 0.5:
+		return false
+	if showcase != null:
+		var fine := showcase.ground_at(x, z)
+		if fine.r >= 0.5 or fine.g >= 0.5 or fine.b >= 0.5:
+			return false
+	return true
+
+
+## True while the showcase near the point is not built yet: its parts come
+## in steps after the first frame (plan 0018, report 0018, D-0018-03: a
+## scooter waits for them).
+func showcase_pending(point: Vector3) -> bool:
+	# Plan 0031, D19: only the steps of the showcase within START_M of the point.
+	return showcase != null and not showcase.is_built() and showcase.pending_near(point, START_M)
+
+
+## Plan 0031, D19 (D7): true when the start at the point is ready: the ground
+## and the roads of each chunk within START_M (at the detail that the world
+## wants, with its patches), the stairs of the known places and the steps of
+## the showcase within START_M. The town, the far tiles, the far stairs, and
+## the far part of the showcase build after it. The play tests keep
+## is_settled() for their waits.
+func start_ready(point: Vector3) -> bool:
+	return start_waits_for(point).is_empty()
+
+
+## What start_ready() still waits for, in words (empty when it is ready).
+func start_waits_for(point: Vector3) -> String:
+	var parts: Array[String] = []
+	var chunks := 0
+	var patches := 0
+	for key: Vector2i in _chunks:
+		if _distance_from(key, point) >= START_M:
+			continue
+		var state: Dictionary = _chunks[key]
+		if state.busy or state.wanted != state.detail:
+			chunks += 1
+		var chunk_patches: Dictionary = state.get("patches", {})
+		for at: Vector2i in chunk_patches:
+			if chunk_patches[at].busy or chunk_patches[at].stride != _patch_stride(key, at, chunk_patches[at].stride):
+				patches += 1
+	if chunks > 0:
+		parts.append("%d chunks of the ground" % chunks)
+	if patches > 0:
+		parts.append("%d patches" % patches)
+	if places and places.stairs_pending_near(point, START_M):
+		parts.append("the stairs of the known places")
+	if showcase_pending(point):
+		parts.append("the showcase")
+	return ", ".join(parts)
 
 
 ## True when the showcase has parts to build and the point is near its area.
@@ -640,9 +1130,13 @@ func _showcase_wanted(point: Vector3) -> bool:
 
 
 func _distance_to_chunk(key: Vector2i) -> float:
+	return _distance_from(key, _focus)
+
+
+func _distance_from(key: Vector2i, point: Vector3) -> float:
 	var size := data.chunk_size
-	var dx := maxf(maxf(key.x * size - _focus.x, _focus.x - (key.x + 1) * size), 0.0)
-	var dz := maxf(maxf(key.y * size - _focus.z, _focus.z - (key.y + 1) * size), 0.0)
+	var dx := maxf(maxf(key.x * size - point.x, point.x - (key.x + 1) * size), 0.0)
+	var dz := maxf(maxf(key.y * size - point.z, point.z - (key.y + 1) * size), 0.0)
 	return Vector2(dx, dz).length()
 
 
@@ -681,8 +1175,9 @@ func _start_tasks() -> void:
 	state.busy = true
 	state.asked = Time.get_ticks_msec()
 	_tasks += 1
+	_work += 1
 	var strides := _patch_strides(best) if state.wanted == Detail.NEAR else {}
-	WorkerThreadPool.add_task(_build_chunk.bind(best, int(state.wanted), strides), false, "ground chunk")
+	add_task(_build_chunk.bind(best, int(state.wanted), strides), "ground chunk")
 
 
 ## Runs in a worker thread: decodes the heights and makes the mesh arrays. A
@@ -718,6 +1213,7 @@ func _apply_done() -> void:
 	_mutex.unlock()
 	for result: Dictionary in ready:
 		_tasks -= 1
+		_work += 1
 		if result.has("patch"):
 			_show_patch(result)
 			continue
@@ -865,7 +1361,8 @@ func _update_patches() -> void:
 	var state: Dictionary = _chunks[best_key]
 	state.patches[best_at].busy = true
 	_tasks += 1
-	WorkerThreadPool.add_task(_build_patch.bind(best_key, best_at, best_stride, state.heights), false, "ground patch")
+	_work += 1
+	add_task(_build_patch.bind(best_key, best_at, best_stride, state.heights), "ground patch")
 
 
 ## Runs in a worker thread.
@@ -1251,18 +1748,18 @@ func _extra_types() -> Array:
 func _read_cover() -> void:
 	var cover: Dictionary = data.world.get("cover", {})
 	var cover_path := data.root.path_join(str(cover.get("file", "cover.png")))
-	if not FileAccess.file_exists(cover_path):
+	if not GeoData.has_file(cover_path):
 		push_warning("VungTau: no %s. Run tools/geo/landcover.py and tools/geo/build.py." % cover_path)
 		return
 	_cover_image = Image.new()
 	_cover_image.load_png_from_buffer(FileAccess.get_file_as_bytes(cover_path))
 	_canopy_place = cover.get("canopy", {})
 	var canopy_path := data.root.path_join(str(_canopy_place.get("file", "canopy.png")))
-	if FileAccess.file_exists(canopy_path):
+	if GeoData.has_file(canopy_path):
 		_canopy_image = Image.new()
 		_canopy_image.load_png_from_buffer(FileAccess.get_file_as_bytes(canopy_path))
 	var trees_path := data.root.path_join(str(cover.get("trees", "canopy_trees.json")))
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(trees_path)) if FileAccess.file_exists(trees_path) else null
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(trees_path)) if GeoData.has_file(trees_path) else null
 	if not parsed is Dictionary:
 		push_warning("VungTau: no tree tops in %s." % trees_path)
 		return
@@ -1339,7 +1836,7 @@ func _make_environment() -> void:
 
 func _make_materials() -> void:
 	var mask_path := data.root.path_join("surface.png")
-	if FileAccess.file_exists(mask_path):
+	if GeoData.has_file(mask_path):
 		_surface_image = Image.new()
 		_surface_image.load_png_from_buffer(FileAccess.get_file_as_bytes(mask_path))
 	var mask_texture: Texture2D = ImageTexture.create_from_image(_surface_image) if _surface_image else null
@@ -1356,7 +1853,7 @@ func _make_materials() -> void:
 	_ground_material.set_shader_parameter("surface_mask", mask_texture)
 	var rock_path := data.root.path_join(str(data.surface.get("rock", "rock.png")))
 	var rock_texture: Texture2D = null
-	if FileAccess.file_exists(rock_path):
+	if GeoData.has_file(rock_path):
 		_rock_image = Image.new()
 		_rock_image.load_png_from_buffer(FileAccess.get_file_as_bytes(rock_path))
 		rock_texture = ImageTexture.create_from_image(_rock_image)
@@ -1412,8 +1909,9 @@ func _make_materials() -> void:
 				material.uv1_scale = Vector3(repeat, repeat, 1.0)
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			"sidewalk":
-				material.albedo_texture = _texture_or_color("concrete", "concrete")
-				material.albedo_color = Color("#C9B9A6")
+				# A flat color. The concrete texture (mean #6A6358) times
+				# #C9B9A6 gave a dark brown band (#544839) along the streets.
+				material.albedo_color = DataLots.SIDEWALK_COLOR
 			"lines":
 				material.albedo_color = Color("#E8E6DC")
 				material.roughness = 0.7
@@ -1427,7 +1925,7 @@ func _make_materials() -> void:
 static func roof_colors() -> Array[Color]:
 	var result: Array[Color] = []
 	var file := "res://data/world/palette.json"
-	var palette: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	var palette: Variant = JSON.parse_string(GeoData.read_text(file)) if GeoData.has_file(file) else null
 	if palette is Dictionary:
 		for hex: String in (palette.roof_tiles.colors as Array).slice(0, 2):
 			result.append(Color(hex))
@@ -1489,7 +1987,8 @@ static func _noise_texture(seed_value: int, frequency: float, normal_map: bool) 
 
 func _make_sea() -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(40000, 40000)
+	# To the coast of the mainland on the horizon (report 0009, Q14: to 32 km).
+	plane.size = Vector2(80000, 80000)
 	plane.material = _sea_material
 	sea = MeshInstance3D.new()
 	sea.name = "Sea"
@@ -1510,9 +2009,9 @@ func _make_far_ground() -> void:
 	for key: Vector2i in data.chunks:
 		var col0 := int(roundf((key.x * data.chunk_size - float(overview.x0)) / step))
 		var row0 := int(roundf((key.y * data.chunk_size - float(overview.z0)) / step))
-		# The far mesh with a grid of 1, 2, and 4 overview samples (16 m, 32 m, 64 m).
+		# The far mesh with a grid of 1, 2, 4, and 8 overview samples (16 m to 128 m).
 		var arrays := {}
-		for stride: int in [1, 2, 4]:
+		for stride: int in [1, 2, 4, 8]:
 			arrays[stride] = TerrainBuilder.arrays(overview.heights, overview.width, overview.height, col0, row0,
 					per / stride + 1, stride, step)
 		var tile := Vector2i(floori(float(key.x) / FAR_TILE), floori(float(key.y) / FAR_TILE))
@@ -1530,7 +2029,7 @@ func _make_far_ground() -> void:
 		_rebuild_far_tile(tile)
 
 
-## The grid of a far tile (in overview samples: 1, 2, or 4) for its distance from the view.
+## The grid of a far tile (in overview samples: 1, 2, 4, or 8) for its distance from the view.
 func _far_stride(tile: Vector2i) -> int:
 	var size := FAR_TILE * data.chunk_size
 	var dx := maxf(maxf(tile.x * size - _focus.x, _focus.x - (tile.x + 1) * size), 0.0)
@@ -1540,7 +2039,7 @@ func _far_stride(tile: Vector2i) -> int:
 	for level in limits.size():
 		if distance < float(limits[level]):
 			return 1 << level
-	return 4
+	return 1 << limits.size()
 
 
 ## Makes the far tiles again whose grid must change (one each frame).
@@ -1550,6 +2049,7 @@ func _update_far_strides() -> void:
 		if stride != _far_strides[tile]:
 			_far_strides[tile] = stride
 			_rebuild_far_tile(tile)
+			_work += 1
 			return
 
 
@@ -1603,7 +2103,7 @@ func _make_markers() -> void:
 		label.fixed_size = true
 		label.pixel_size = 0.0006
 		label.set_meta("test_id", "marker." + str(record.id))
-		label.visible = OS.get_cmdline_user_args().has("--debug")
+		label.visible = GameState.all_args().has("--debug")
 		markers.append(label)
 		var pos: Array = record.position
 		var height := float(record.get("height", data.overview_height(pos[0], pos[1])))

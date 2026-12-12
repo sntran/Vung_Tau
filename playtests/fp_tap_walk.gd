@@ -60,8 +60,19 @@ func run(d: PlaytestDriver) -> void:
 	d.expect(Vector2(s.player.x - goal.x, s.player.z - goal.z).length() > 3.0, "the player did not walk to the goal: %s" % s.player)
 	# A look drag also stops a tap walk.
 	at = s.player
-	goal = Vector3(at.x + 12.0, 0, 0)
-	await d.look_at_point(goal, 5.0)
+	# A person can stand at the goal: in CI run 514 the point 12 m ahead was
+	# at the feet of Bác Hà, in her touch area (report 0009, D-0009-33). The
+	# goal is a point of the floor that is free, 9 to 13 m ahead.
+	goal = Vector3.INF
+	for ahead: float in [12.0, 11.0, 13.0, 10.0, 9.0]:
+		var point := Vector3(at.x + ahead, 0, 0)
+		await d.look_at_point(point, 5.0)
+		var cover: String = await d.check_floor_point(point)
+		if cover == "":
+			goal = point
+			break
+		d.step("the goal %.1f m ahead is not free: %s" % [ahead, cover])
+	d.expect(goal != Vector3.INF, "a point of the floor 9 to 13 m ahead is free")
 	await d.tap_floor(goal)
 	await d.wait_until(func() -> bool: return d.state().walking, 10.0, "the second tap walk starts")
 	var start := d.to_screen(await d._free_point("look"))

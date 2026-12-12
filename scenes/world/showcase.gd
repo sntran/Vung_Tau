@@ -161,6 +161,10 @@ var _near_roads_read := false
 const MODEL_BODY_MIN_HEIGHT := 2.5
 ## The steps of the build that are not done yet (Callables).
 var _steps: Array[Callable] = []
+## Plan 0031, D19 (report 0031, D-0031-09): the place of each step of _steps,
+## a box of x and z of the game. The start waits only for the steps whose box
+## is within VungTau.START_M of the start (pending_near()).
+var _step_boxes: Array[Rect2] = []
 var _built := false
 ## The last clock time of update_time(), or -1.
 var _minutes := -1
@@ -182,7 +186,7 @@ var _materials: Dictionary = {}
 
 func setup(w: VungTau, path := CONFIG) -> bool:
 	world = w
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	if not parsed is Dictionary:
 		push_error("Showcase: cannot read %s." % path)
 		return false
@@ -200,34 +204,76 @@ func setup(w: VungTau, path := CONFIG) -> bool:
 	# The other parts are steps that the world does when the player comes
 	# near the area (report 0026, D-0026-12).
 	_steps.clear()
+	_step_boxes.clear()
 	_place_steps(PLACES)
 	if data.has("median"):
-		_steps.append(_median.bind(data.median))
+		_add_step(_median.bind(data.median), _ways_box(data.median.get("ways", [])))
 	for sidewalk: Dictionary in data.get("sidewalks", []):
-		_steps.append(_sidewalk.bind(sidewalk))
+		_add_step(_sidewalk.bind(sidewalk), _ways_box([sidewalk.get("way", 0)]))
 	if data.has("path_borders"):
-		_steps.append(_path_borders.bind(data.path_borders))
+		_add_step(_path_borders.bind(data.path_borders), _bounds)
 	for wall: Dictionary in data.get("walls", []):
-		_steps.append(_walls.bind(wall))
+		_add_step(_walls.bind(wall), _ways_box(wall.get("ways", [])))
 	for sea_wall: Dictionary in data.get("sea_walls", []):
-		_steps.append(_sea_wall.bind(sea_wall))
+		_add_step(_sea_wall.bind(sea_wall), _ways_box(sea_wall.get("ways", [])))
 	for fence: Dictionary in data.get("fences", []):
-		_steps.append(_fence.bind(fence))
+		_add_step(_fence.bind(fence), _points_box(fence.get("line", [])))
 	for row: Dictionary in data.get("lamp_rows", []):
-		_steps.append(_lamp_row.bind(row))
+		_add_step(_lamp_row.bind(row), _ways_box([row.get("way", 0)]))
 	if data.has("path_lamps"):
-		_steps.append(_path_lamps.bind(data.path_lamps))
+		_add_step(_path_lamps.bind(data.path_lamps), _bounds)
 	if data.has("park_plants"):
-		_steps.append(_park_plants.bind(data.park_plants))
+		_add_step(_park_plants.bind(data.park_plants), _bounds)
 	if data.has("stand_ins"):
-		_steps.append(_stand_ins.bind(data.stand_ins))
+		_add_step(_stand_ins.bind(data.stand_ins), _bounds)
 	var beached: Variant = data.get("beached", [])
 	for cfg: Dictionary in (beached if beached is Array else [beached]):
-		_steps.append(_beached.bind(cfg))
-	_steps.append(_commit)
+		_add_step(_beached.bind(cfg), _points_box(cfg.get("points", [])))
+	# The commit shows the parts of all the steps before it, and the people walk
+	# in the whole area: their place is the whole area.
+	_add_step(_commit, _bounds)
 	# R10: the people, after the parts (they sit on the raised lawns).
-	_steps.append(_add_people)
+	_add_step(_add_people, _bounds)
 	return true
+
+
+## Plan 0031, D19: a step of the build and its place (a box of x and z).
+func _add_step(step: Callable, box: Rect2) -> void:
+	_steps.append(step)
+	_step_boxes.append(box)
+
+
+## True while a step whose place is within "radius" of the point is not done
+## (plan 0031, D19). The steps are done in their order, so the steps before it
+## are not done too.
+func pending_near(point: Vector3, radius: float) -> bool:
+	var p := Vector2(point.x, point.z)
+	for box: Rect2 in _step_boxes:
+		var nearest := Vector2(clampf(p.x, box.position.x, box.end.x), clampf(p.y, box.position.y, box.end.y))
+		if nearest.distance_to(p) < radius:
+			return true
+	return false
+
+
+## The box of the roads of OSM with these ids, or the box of the area when the
+## data has none of them.
+func _ways_box(ids: Array) -> Rect2:
+	var points: Array = []
+	for id: Variant in ids:
+		if _roads.has(int(id)):
+			for q: Array in _roads[int(id)].points:
+				points.append([q[0], q[2]])
+	return _points_box(points)
+
+
+## The box of points [x, z, ...], or the box of the area when there are none.
+func _points_box(points: Array) -> Rect2:
+	if points.is_empty():
+		return _bounds
+	var box := Rect2(Vector2(float(points[0][0]), float(points[0][1])), Vector2.ZERO)
+	for q: Array in points:
+		box = box.expand(Vector2(float(q[0]), float(q[1])))
+	return box
 
 
 ## The distance (m) from the point to the box of the area (0 in the box).
@@ -259,6 +305,7 @@ func build_some(budget_ms: float) -> void:
 			# The files of the model load in other threads: the next frame.
 			break
 		_steps.pop_front()
+		_step_boxes.pop_front()
 		if Time.get_ticks_msec() >= end:
 			break
 	if _steps.is_empty() and not _built:
@@ -269,6 +316,17 @@ func build_some(budget_ms: float) -> void:
 		built.emit()
 
 
+## The count of the steps of the build that are left (plan 0031, D12).
+func steps_left() -> int:
+	return _steps.size()
+
+
+## True when the next step waits for the files of a model that load in other
+## threads (plan 0031, D12).
+func waits_for_files() -> bool:
+	return _waiting and not _steps.is_empty()
+
+
 ## Does all the steps of the build that are left.
 func build_all() -> void:
 	_forced = true
@@ -277,12 +335,57 @@ func build_all() -> void:
 
 
 func _add_people() -> void:
-	if not FileAccess.file_exists(ShowcasePeople.PATH):
+	if not GeoData.has_file(ShowcasePeople.PATH):
 		return
+	# Plan 0031, D5: on the web the people come in a pack of their own, when the
+	# player is near; the showcase is there before them.
+	if WebPacks.waiting("people"):
+		WebPacks.when_ready("people", _add_people_later)
+		return
+	_make_people()
+
+
+## Plan 0031, D18: the time of one step of the people when their pack comes late (ms).
+const PEOPLE_STEP_MS := 60.0
+
+
+## Plan 0031, D18: the pack of the people came after the start (the web). Its
+## scenes load one in each frame (the load of all of them in one frame took
+## 8.7 s in the measure of the web build), then the people come.
+func _add_people_later() -> void:
+	var longest := [0, ""]
+	for pair: Array in ShowcasePeople.scenes_of(ShowcasePeople.PATH):
+		if not is_inside_tree():
+			return
+		var l0 := Time.get_ticks_msec()
+		WorldModel.scene(str(pair[0]), str(pair[1]))
+		if Time.get_ticks_msec() - l0 > int(longest[0]):
+			longest = [Time.get_ticks_msec() - l0, "%s.%s" % [pair[0], pair[1]]]
+		await get_tree().process_frame
+	# D18: the longest load of one scene, for the measure of the web build.
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.vungTau.peopleLoadMax = %s" % JSON.stringify({"ms": longest[0], "scene": longest[1]}), true)
+	if is_inside_tree() and people == null:
+		var t0 := Time.get_ticks_msec()
+		people = ShowcasePeople.new()
+		people.name = "People"
+		add_child(people)
+		# The people come in steps of PEOPLE_STEP_MS, one in each frame.
+		await people.setup(world, self, ShowcasePeople.PATH, PEOPLE_STEP_MS)
+		if _built and _minutes >= 0:
+			people.redo_time(_minutes)
+		# D18: the time of the build of the people for the measure of the web build.
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window.vungTau.peopleMakeMs = %d" % (Time.get_ticks_msec() - t0), true)
+
+
+func _make_people() -> void:
 	people = ShowcasePeople.new()
 	people.name = "People"
 	add_child(people)
 	people.setup(world, self)
+	if _built and _minutes >= 0:
+		people.update_time(_minutes)
 
 
 ## The clock time: the people of the hour (R10).
@@ -322,16 +425,16 @@ func contains(x: float, z: float) -> bool:
 ## the raised lawns of the walk of the sea, and the low wall of granite along
 ## the beach, from data/geo/build/showcase.json (tools/geo/build.py).
 func _ground(path: String) -> void:
-	if not FileAccess.file_exists(path):
+	if not GeoData.has_file(path):
 		push_warning("Showcase: %s is not there. Run tools/geo/build.py." % path)
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	if not parsed is Dictionary:
 		push_error("Showcase: cannot read %s." % path)
 		return
 	var info: Dictionary = parsed.get("ground", {})
 	var file: String = world.data.root.path_join(str(info.get("file", "")))
-	if not info.is_empty() and FileAccess.file_exists(file):
+	if not info.is_empty() and GeoData.has_file(file):
 		ground_mask = Image.new()
 		ground_mask.load_png_from_buffer(FileAccess.get_file_as_bytes(file))
 		ground_step = float(info.get("step", 0.5))
@@ -1319,7 +1422,7 @@ static func _limit_grade(line: PackedVector3Array, values: PackedFloat32Array, g
 
 ## R7: a stand-in for each building of OSM in the area: its outline and its storeys.
 func _stand_ins(cfg: Dictionary) -> void:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BUILDINGS))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(BUILDINGS))
 	if not parsed is Dictionary:
 		return
 	var storey := float(cfg.get("storey_m", 3.3))
@@ -1372,9 +1475,9 @@ func _stand_ins(cfg: Dictionary) -> void:
 ## storeys from a photo; the others stay in footprints_check with the reason.
 func _footprint_stand_ins(cfg: Dictionary) -> void:
 	var known: Dictionary = cfg.get("footprints", {})
-	if known.is_empty() or not FileAccess.file_exists(FOOTPRINTS):
+	if known.is_empty() or not GeoData.has_file(FOOTPRINTS):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOOTPRINTS))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(FOOTPRINTS))
 	if not parsed is Dictionary:
 		return
 	var storey := float(cfg.get("storey_m", 3.3))
@@ -1450,9 +1553,9 @@ func _band(a: Vector2, b: Vector2, half: float) -> PackedVector2Array:
 
 ## R7, D3: the models of World at their places, with the ranges of D6.
 func _place_steps(path: String) -> void:
-	if not FileAccess.file_exists(path):
+	if not GeoData.has_file(path):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	if not parsed is Dictionary:
 		push_error("Showcase: cannot read %s." % path)
 		return
@@ -1467,7 +1570,22 @@ func _place_steps(path: String) -> void:
 		# So does an order whose files wait for the job "Models of World".
 		if _has_model(str(place.id)):
 			_place_ids.append(str(place.id))
-			_steps.append(_place.bind(place, ranges))
+			_add_step(_place.bind(place, ranges), _place_box(place))
+
+
+## Plan 0031, D19: the box of a place (x and z of the game), from its front,
+## its facing, and the box of the model in its own frame.
+static func _place_box(place: Dictionary) -> Rect2:
+	var facing := Vector2(float(place.facing[0]), float(place.facing[1])).normalized()
+	var basis := Basis(Vector3.UP, atan2(facing.x, facing.y))
+	var front := Vector3(float(place.front[0]), 0.0, float(place.front[1]))
+	var t := Transform3D(basis, front - basis * Vector3(float(place.get("front_middle_x", 0.0)), 0, 0))
+	var b: Array = place.get("box", [0.0, 0.0, 0.0, 0.0])
+	var box := Rect2(Vector2(front.x, front.z), Vector2.ZERO)
+	for c: Vector3 in [Vector3(b[0], 0, b[2]), Vector3(b[1], 0, b[2]), Vector3(b[1], 0, b[3]), Vector3(b[0], 0, b[3])]:
+		var q := t * c
+		box = box.expand(Vector2(q.x, q.z))
+	return box
 
 
 ## One model of World at its place: one step of the build, because the load
@@ -2579,7 +2697,7 @@ func _textured(cfg: Dictionary) -> ShaderMaterial:
 
 ## The texture sets of assets/textures/look/manifest.json (tools/look/textures.py).
 func _texture_sets() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEXTURES.path_join("manifest.json")))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(TEXTURES.path_join("manifest.json")))
 	return parsed.get("sets", {}) if parsed is Dictionary else {}
 
 
@@ -2629,3 +2747,22 @@ class _Mesh:
 		result[Mesh.ARRAY_TEX_UV] = uvs
 		result[Mesh.ARRAY_TEX_UV2] = flags
 		return result
+
+
+## True when the point is on the steps of an opening of the low wall of the
+## beach: from the wall to the foot of the steps on the sand, in the width of
+## the opening (plan 0018, D5: a scooter does not go down stairs).
+func on_steps(point: Vector3) -> bool:
+	for opening: Dictionary in wall_openings:
+		if not bool(opening.get("steps", false)):
+			continue
+		var at: Vector3 = opening.at
+		var sand: Vector3 = opening.sand
+		var along: Vector3 = opening.along
+		var foot: Vector3 = opening.get("foot", at)
+		var rel := Vector3(point.x - at.x, 0.0, point.z - at.z)
+		var out := rel.dot(sand)
+		if absf(rel.dot(along)) <= float(opening.half) and out >= -0.3 \
+				and out <= Vector3(foot.x - at.x, 0.0, foot.z - at.z).dot(sand) + 0.3:
+			return true
+	return false

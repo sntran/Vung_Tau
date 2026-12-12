@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 import shapely.ops
+from scipy import ndimage
 from shapely.geometry import Polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,8 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
-from geodata import roadworks as roadworks_module, sea as sea_module, seafloor, trees as trees_module  # noqa: E402
-from geodata import showcase as showcase_module  # noqa: E402
+from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
+from geodata import trees as trees_module  # noqa: E402
+from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
 
@@ -40,10 +42,13 @@ SEA_ROCK_TAGS = {"rock", "reef", "bare_rock"}
 # scree areas, and cliff lines with CLIFF_ROCK_M on each side.
 LAND_ROCK_TAGS = {"scree"}
 CLIFF_ROCK_M = 6.0
-# tide.py, footprints.py, and photos.py (the street photos, plan 0009, R5e)
-# write these files before build.py runs. build.py keeps them.
-TIDE_FILES = ("tide.json", "tide_report.md", "footprints.json", "photos_report.md", "photos_map.png",
-              "photos_map.png.import")
+# tide.py, buildings.py, lidar.py (plan 0009, R1, R5a, R5c), footprints.py, and
+# photos.py (the street photos, plan 0009, R5e) write these files before build.py
+# runs. build.py keeps them.
+TIDE_FILES = ("tide.json", "tide_report.md", "buildings_report.md", "buildings_r5d.json", "buildings_all.png",
+              "buildings_2019.png", "buildings_out.png", "buildings_no_outline.png", "buildings_unseen.png",
+              "lidar_report.md", "lidar_seafloor.png", "lidar_tracks.json", "footprints.json", "photos_report.md",
+              "photos_map.png")
 BUILT_LANDUSE = {"residential", "commercial", "retail", "industrial", "construction", "military", "religious"}
 # A place where the roads cover more than this part of the ground (in a
 # Gaussian of TOWN_ROAD_SIGMA_M) is town.
@@ -129,7 +134,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         if any(a.tags.get(k) == v for k, v in WOOD_TAGS):
             woods.append(shape)
         if a.tags.get("natural") == "water" or "water" in a.tags:
-            water.append(shape)
+            water.append((f"{a.kind}/{a.id}", a.tags, shape))
         if a.tags.get("natural") in SEA_ROCK_TAGS:
             rocks.append(shape)
         if a.tags.get("natural") in LAND_ROCK_TAGS:
@@ -180,15 +185,35 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     # The ground.
     grid = terrain.make_grid(box.bounds, area["chunk_size_m"], area["grid_m"])
     log(f"grid {grid.shape[1]} x {grid.shape[0]} samples")
-    terrain.load_dem(grid, raw / "dem.tif", projection)
+    # The land of the coastline takes the land values of the DEM, not its sea (plan 0009, R5b).
+    terrain.load_dem(grid, raw / "dem.tif", projection, terrain.rasterize(grid, polygons_of(land)))
+    # Plan 0009, R5b: one zero for the land and the sea (the mean sea level).
+    ground_config = load_json(geo / "ground.json")
+    mdt = float(ground_config["mean_dynamic_topography_m"])
+    grid.heights -= mdt
+    # Report 0009, D-0009-16: Copernicus over the mean sea level, for the level of the water of the land.
+    copernicus = grid.heights.copy()
     dem_max = float(grid.heights.max())
     building_mask = terrain.rasterize(grid, buildings)
     town_mask = building_mask | terrain.rasterize(grid, [p for _k, s in landuse for p in polygons_of(s)])
+    # Plan 0009, R5b: the bare earth under the trees and the roofs.
+    ground_stats = bare_earth(grid, raw, out, ground_config, projection, config,
+                              terrain.rasterize(grid, polygons_of(land)), town_mask)
     # Small islands keep the heights of the DEM: the filter would make them flat.
     islands = [p for p in polygons_of(land) if p.area < ISLAND_MAX_M2]
     island_mask = terrain.rasterize(grid, [p.buffer(ISLAND_MARGIN_M) for p in islands])
-    town_change = terrain.remove_buildings(grid, town_mask, island_mask)
+    # Report 0009, D-0009-20: no filter where the bare earth is used, and a round window that keeps the slope.
+    bare_weight = ground_stats.pop("weight") if ground_stats is not None else None
+    # The "before" of the town profile: the filter of plans 0005 to 0026 on Copernicus.
+    square = terrain.square_opening(terrain.Grid(grid.x0, grid.z0, grid.step, copernicus.copy()), town_mask,
+                                    island_mask)
+    town_change = terrain.remove_buildings(grid, town_mask, island_mask, bare_weight, copernicus,
+                                           showcase_weight(grid))
     land_mask = terrain.rasterize(grid, polygons_of(land))
+    town_profile = None
+    if ground_stats is not None and "town_profile" in ground_config:
+        town_profile = groundreport.town_profile(grid, square, ground_config["town_profile"], found_landmark_point(
+            config, data, projection, ground_config["town_profile"]["landmark"]), land_mask)
     beach_mask = terrain.rasterize(grid, [p for b in beaches for p in polygons_of(b)]) & land_mask
     terrain.shape_coast(grid, land_mask, beach_mask)
     terrain.roughen_islands(grid, island_mask & land_mask)
@@ -256,6 +281,15 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     terrain.flatten_roads(grid, roads, ROAD_POINT_STEP_M)
     for road in roads:
         road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
+    # Report 0009, D-0009-16: the water of the land, flat at its level; a road keeps its ground.
+    water_config = load_json(geo / "inland_water.json")
+    inland = inland_water.areas(water, land, float(water_config["min_area_m2"]))
+    inland_water.levels(grid, copernicus, inland, terrain.rasterize)
+    road_cells = terrain.rasterize(grid, [shapely.LineString(r.points).buffer(r.width / 2.0) for r in roads
+                                          if r.points is not None and len(r.points) >= 2])
+    water_cells = inland_water.cut(grid, inland, float(water_config["depth_m"]), terrain.rasterize, road_cells)
+    on_water = inland_water.contains(inland)
+    log(f"water of the land: {len(inland)} areas, {water_cells} cells under their level")
     log("ground done")
 
     found = landmarks.find_all(config, data, projection, grid)
@@ -295,6 +329,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     # The known places of plan 0008 (R5).
     places += clearings.known_place_shapes(config.landmarks, found_by_id, roads,
                                            float(config.clearings.get("known_places_margin_m", 3.0)))
+    # No trees and no bushes on the water of the land (D-0009-16).
+    places += [a["polygon"] for a in inland]
     place_mask = terrain.rasterize(grid, [p for shape in places for p in polygons_of(shape)])
     road_mask = terrain.rasterize(grid, clearings.road_shapes(roads, config.clearings))
     canopy = None
@@ -335,21 +371,33 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                 return 0 <= row < walk_mask.shape[0] and 0 <= col < walk_mask.shape[1] and bool(walk_mask[row, col])
             if len(showcase_data.get("outline", [])) >= 3:
                 data_only = shapely.Polygon([(float(x), -float(z)) for x, z in showcase_data["outline"]])
+        walk_keep_out = keep_out
+
+        def keep_out(x: float, y: float) -> bool:
+            # D-0009-16: no tree of a rule on the water of the land.
+            return on_water(x, y) or (walk_keep_out is not None and walk_keep_out(x, y))
         tree_record, tree_counts, tree_groups = trees_module.make(
             config.trees, roads, land, beaches, parks, osm_trees, osm_rows, home.get("coast_road", ""), beach_outline,
             near_point, lambda x, y: grid.sample(np.asarray(x), -np.asarray(y)), tops, keep_out, data_only)
         log(f"{sum(len(v) for v in tree_record['types'].values())} trees: {tree_counts}")
 
     # Write the files. Keep the files of tide.py and footprints.py.
-    kept = {name: (out / name).read_bytes() for name in TIDE_FILES if (out / name).exists()}
+    # (A map keeps its import file, report 0009, D-0009-10.)
+    kept = {name: (out / name).read_bytes() for base in TIDE_FILES for name in (base, base + ".import")
+            if (out / name).exists()}
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     for name, content in kept.items():
         (out / name).write_bytes(content)
+    if ground_stats is not None:
+        ground_stats.pop("write")(out)
+        if town_profile is not None:
+            groundreport.write_town_profile(out, town_profile)
     # Plan 0008, R2 and D7: the ground under each known place is level, at the
     # lowest point of its outline; the base of the place is 0.1 m over it.
     level_places(grid, config.landmarks, found_by_id)
+    level_approaches(grid, config.landmarks, found_by_id, roads)
     # Report 0026, D-0026-11: the ground under and beside the sidewalks and the
     # walk on the sea wall of the showcase is at their tops.
     showcase_path = ROOT / "data" / "showcase" / "bai_truoc.json"
@@ -380,6 +428,19 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                                       area["height_step_m"], out / "height" / "overview.png")
     for png in (out / "height").glob("*.png"):
         write_keep_import(png)
+    # Plan 0009, phase 2 (R6): the boxes of the buildings of 2019, on the final ground.
+    town_numbers = write_town(grid, raw, out, area, on_water, roads)
+    water_numbers = inland_water.write(out / "inland_water.json", inland, water_config)
+    # Report 0009, Q14: the land around the play area on the horizon.
+    mainland_numbers = None
+    if (raw / "mainland.tif").exists():
+        mainland_spec = load_json(geo / "mainland.json")
+        box_game = (grid.x0, grid.z0, grid.x0 + (grid.shape[1] - 1) * grid.step, grid.z0 + (grid.shape[0] - 1) * grid.step)
+        record = mainland.make(raw / "mainland.tif", projection, box_game, mainland_spec, mdt)
+        mainland.write(out / "mainland.json", record, mainland_spec)
+        mainland_numbers = record["numbers"]
+        log(f"mainland: {mainland_numbers['cells']} cells, {mainland_numbers['triangles']} triangles, "
+            f"the highest {mainland_numbers['highest_m']} m")
     rock_mask = terrain.rasterize(grid, [p for r in rocks + land_rocks + [rock_band] + islands if r is not None
                                          for p in polygons_of(r)])
     pebble_mask = terrain.rasterize(grid, [p for r in pebble_shapes + [rock_band] if r is not None
@@ -460,6 +521,18 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         for b in beach_records]}, None)
     paved = paved_paths(roads, parks)
     write_json(out / "roads.json", {"roads": [road_record(r, r.id in paved) for r in roads]}, None)
+    # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
+    routes_config = geo / "routes.json"
+    if routes_config.exists():
+        route_record = routes_module.make(load_json(routes_config), roads)
+        write_json(out / "routes.json", route_record, None)
+        log(f"routes: {len(route_record['edges'])} lanes, {len(route_record['nodes'])} nodes, "
+            f"{sum(n['exit'] for n in route_record['nodes'])} exits")
+    # Plan 0009, phase 3: the houses of World on the streets of data/geo/streets.json.
+    house_numbers = write_houses(out, raw, geo, projection, grid, on_water)
+    if house_numbers is not None:
+        log(f"houses: {house_numbers['houses']} on {house_numbers['streets']} streets "
+            f"({house_numbers['check']} of Q12, status Check), {house_numbers['replaced']} boxes of the town replaced")
     write_json(out / "blocks.json", {"blocks": [
         dict(id=i, buildings=b["buildings"], has_buildings=b["buildings"] > 0, landuse=b["landuse"],
              area_m2=round(b["polygon"].area, 1), **blocks_module.polygon_to_game(b["polygon"]))
@@ -491,9 +564,12 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     write_json(out / "anchors.json", {"anchors": [{k: v for k, v in a.items() if k != "map"} for a in anchor_list]})
     if cover_record is not None:
         cover_record.pop("canopy_values", None)
+    world["inland_water"] = {"file": "inland_water.json", "areas": water_numbers["areas"]}
+    if mainland_numbers is not None:
+        world["mainland"] = {"file": "mainland.json", **mainland_numbers}
     write_report(out / "report.md", world, data, roads, block_list, buildings, found, home, problems,
                  town_change, dem_max, raw, rock_cells, out, anchor_list, works, sea_objects, tree_record, tree_counts,
-                 cover_record)
+                 cover_record, water_numbers)
     log(f"done in {time.time() - started:.0f} s")
     return 0
 
@@ -559,6 +635,8 @@ def road_record(road, paved: bool = False) -> dict:
         record["bridge"] = True
     if road.tunnel:
         record["tunnel"] = True
+    if road.oneway_reverse:
+        record["oneway_reverse"] = True
     if road.source != "osm":
         record["source"] = road.source
     return record
@@ -625,11 +703,254 @@ COVER_HILLS = {"nui_lon": (1100.0, 20.0), "nui_nho": (700.0, 20.0)}
 # Round a base (plan 0008, R2): the ground climbs at most this grade from the base, in this band.
 BASE_SIDE_GRADE = 0.6
 BASE_SIDE_M = 6.0
+# Report 0009, D-0009-19: the cells past the band of the stairs over which it joins the ground.
+STAIRS_BLEND_CELLS = 2.0
 # The level ground round the box of a model of World (plan 0026, D3).
 LEVEL_MARGIN_M = 2.5
 # Under a model against a hill, the cells within this distance of the edge of
 # another road keep their height (one cell of the grid).
 ROAD_KEEP_M = 2.0
+
+
+def bare_earth(grid, raw: Path, out: Path, settings: dict, projection, config: Config, land: np.ndarray,
+               town: np.ndarray) -> dict | None:
+    """Plan 0009, R5b (D9): changes the ground of the grid (Copernicus over the
+    mean sea level) to the bare earth, and writes ground_report.md with its
+    maps. None when the files of the models or the lidar are not there."""
+    mdt = float(settings["mean_dynamic_topography_m"])
+    tracks = out / "lidar_tracks.json"
+    files = {name: raw / m["file"] for name, m in settings["models"].items()}
+    if not tracks.exists() or not all(f.exists() for f in files.values()):
+        log("bare earth: the models or the lidar are not there; Copernicus stays")
+        return None
+    models = {bareearth.COPERNICUS: grid.heights.copy()}
+    for name, path in files.items():
+        # Cubic, as the DEM (D7): a bilinear sample of 30 m cells makes facets on the slopes.
+        models[name] = bareearth.msl(terrain.load_raster(grid, path, projection, terrain.Resampling.cubic), mdt)
+
+    classes = np.nan_to_num(terrain.load_raster(grid, raw / "worldcover.tif", projection, terrain.Resampling.nearest),
+                            nan=0.0).astype(np.uint8)
+    canopy = terrain.load_raster(grid, raw / "canopy.tif", projection, terrain.Resampling.max)
+    masks = landcover.cover_masks(classes, np.nan_to_num(canopy, nan=0.0), land)
+    class_cells = bareearth.class_map(land, masks["tree"], masks["bush"], town | ((classes == landcover.BUILT) & land))
+    del canopy
+    by_id = {l["id"]: l for l in config.landmarks}
+    hills = {}
+    for hill_id, hill in settings["hills"].items():
+        hint = by_id[hill_id]["hint"]
+        hills[hill_id] = hill | {"position": [float(v) for v in projection.to_game(hint["lon"], hint["lat"])]}
+    zones, zone_names = bareearth.zone_map(grid.shape, grid.step, grid.x0, grid.z0, grid.heights, hills)
+    bins = load_json(tracks)
+    columns = bins["columns"]
+    ix, iz, ig = columns.index("x"), columns.index("z"), columns.index("ground")
+    points = np.array([[b[ix], b[iz], b[ig] - mdt] for b in bins["bins"] if b[ig] is not None], dtype=np.float64)
+    result = bareearth.compare(models, points, class_cells, zones, zone_names, grid.x0, grid.z0, grid.step)
+    choice = bareearth.choose(result, int(settings["min_points"]), {h: tuple(v["position"]) for h, v in hills.items()})
+    before = grid.heights.copy()
+    keep = bareearth.coast_keep(land, grid.step, float(settings["coast_band_m"]))
+    # Report 0009, audit 4: a model of the low land (DeltaDTM, clipped at 30 m) is not used where
+    # Copernicus is over its clip: there its values are not the ground (round pits on Núi Nhỏ).
+    # The comparison above keeps all the points, so that each model has the same points.
+    used_models = dict(models)
+    for name in files:
+        under = settings["models"][name].get("valid_under_m")
+        if under is not None:
+            used_models[name] = np.where(models[bareearth.COPERNICUS] > float(under), np.nan, models[name])
+    applied = bareearth.apply(grid.heights, used_models, class_cells, zones, zone_names, choice, keep, grid.step,
+                              float(settings["min_difference_m"]), float(settings["difference_mean_m"]),
+                              float(settings["blend_m"]))
+    log(f"bare earth: {applied['numbers']['changed_ha']} ha change, a mean of {applied['numbers']['mean_change_m']:+.2f} m")
+    def write(out: Path) -> None:
+        # The report: the places before and after, the map of the change, and the models side by side.
+        places = []
+        world_places = {}
+        for path in sorted((GEO.parent / "world" / "places").glob("*.json")):
+            for p in load_json(path).get("places", []):
+                world_places[p["id"]] = p
+        marks = []
+        for place in settings["places"]:
+            if "landmark" in place:
+                hint = by_id[place["landmark"]]["hint"]
+                point = [float(v) for v in projection.to_game(hint["lon"], hint["lat"])]
+            else:
+                point = [float(v) for v in world_places[place["world_place"]]["level_at"]]
+            area = groundreport.window(grid.shape, grid.step, grid.x0, grid.z0, point, float(place["radius_m"]))
+            inside = land[area]
+            if not inside.any():
+                continue
+            places.append({"id": place["id"], "name": place["name"], "point": point,
+                           "before_egm": float(before[area][inside].mean() + mdt),
+                           "before_msl": float(before[area][inside].mean()),
+                           "after": float(grid.heights[area][inside].mean())})
+            marks.append((place["name"], (point[1] - grid.z0) / grid.step, (point[0] - grid.x0) / grid.step))
+        maps = {"change": "ground_change.png"}
+        groundreport.draw_change(out / maps["change"], applied["change"], land, 8, marks)
+        write_keep_import(out / maps["change"])
+        names = {bareearth.COPERNICUS: "Copernicus"} | {k: m["name"] for k, m in settings["models"].items()}
+        for key, view in settings["views"].items():
+            center = hills[key]["position"] if key in hills else next(p["point"] for p in places if p["id"] == "beach")
+            area = groundreport.window(grid.shape, grid.step, grid.x0, grid.z0, center, float(view["radius_m"]))
+            crops = {names[k]: v[area] for k, v in models.items()} | {"The ground of the game": grid.heights[area].copy()}
+            maps[key] = f"ground_models_{key}.png"
+            groundreport.draw_models(out / maps[key], f"{view['name']}: each model over the mean sea level", crops,
+                                     land[area], grid.step)
+            write_keep_import(out / maps[key])
+        report_settings = {"mdt": mdt} | {k: settings[k] for k in ("min_points", "min_difference_m", "difference_mean_m",
+                                                                    "blend_m")}
+        (out / "ground_report.md").write_text(
+            groundreport.report(result, choice, applied, zone_names, hills, {k: m["name"] for k, m in settings["models"].items()},
+                                report_settings, places, maps), encoding="utf-8")
+    return {"mdt_m": mdt, "changed_ha": applied["numbers"]["changed_ha"],
+            "choice": {g: c["model"] for g, c in choice.items()}, "write": write, "weight": applied["weight"]}
+
+
+def found_landmark_point(config, data, projection, landmark_id: str):
+    """The map point (x, y) of a landmark of landmarks.json, before the build finds all of them."""
+    landmark = next(l for l in config.landmarks if l["id"] == landmark_id)
+    found = landmarks.choose(landmark, landmarks.candidates(landmark, data))
+    lon, lat = found["lonlat"] if found else (landmark["hint"]["lon"], landmark["hint"]["lat"])
+    x, y = projection.to_map(np.array([lon]), np.array([lat]))
+    return float(x[0]), float(y[0])
+
+
+# Report 0009, D-0009-20: the ground of phase 1b in the area of the showcase, with a blend of this width (m) at its edge.
+SHOWCASE_BLEND_M = 60.0
+
+
+def showcase_weight(grid) -> np.ndarray | None:
+    """1 in the outline of the showcase of plan 0026 (data/showcase/bai_truoc.json),
+    0 SHOWCASE_BLEND_M past it: there the ground keeps the filter of phase 1b
+    (terrain.remove_buildings(), old)."""
+    path = ROOT / "data" / "showcase" / "bai_truoc.json"
+    if not path.exists():
+        return None
+    outline = load_json(path).get("outline", [])
+    if len(outline) < 3:
+        return None
+    inside = terrain.rasterize(grid, [shapely.Polygon([(float(x), -float(z)) for x, z in outline])])
+    distance = ndimage.distance_transform_edt(~inside) * grid.step
+    return np.clip(1.0 - distance / SHOWCASE_BLEND_M, 0.0, 1.0).astype(np.float32)
+
+
+def road_cut_of(roads: list):
+    """Report 0009, D-0009-27: a function that takes the surfaces of the roads
+    (each road its width) away from a polygon in map coordinates (x, -z)."""
+    from shapely.strtree import STRtree
+    # The points of a Road are in map coordinates (x, -z), as the outlines of the town.
+    surfaces = [shapely.LineString(r.points).buffer(float(r.width) / 2.0, cap_style="flat")
+                for r in roads if r.points is not None and len(r.points) >= 2]
+    tree = STRtree(surfaces)
+
+    def cut(polygon):
+        near = [surfaces[i] for i in tree.query(polygon)]
+        return polygon.difference(shapely.union_all(near)) if near else polygon
+    return cut
+
+
+def write_houses(out: Path, raw: Path, geo: Path, projection, grid, on_water=None) -> dict | None:
+    """Plan 0009, phase 3 (R7 to R9): data/geo/build/houses.json, the lots and
+    the houses of World of the streets of data/geo/streets.json
+    (geodata/street_houses.py), on the boxes of the town and on the free
+    fronts (Q12). None when there is no street or no town."""
+    from geodata import street_houses
+    streets_path = geo / "streets.json"
+    if not streets_path.exists() or not (out / "town" / "index.json").exists():
+        return None
+    roads = load_json(out / "roads.json")["roads"]
+    boxes = []
+    for path in sorted((out / "town").glob("*.json")):
+        if path.name == "index.json":
+            continue
+        data = load_json(path)
+        records = data["buildings"] if "buildings" in data else [r for chunk in data.get("chunks", []) for r in chunk[2]]
+        for r in records:
+            boxes.append({"id": r[0], "ring": list(zip(r[6][0::2], r[6][1::2])), "height": r[2] - r[1], "base": r[1]})
+    # The models of World of the showcase stand on their places: no lot there.
+    blocked = []
+    for path in sorted((ROOT / "data" / "world" / "places").glob("*.json")):
+        for p in load_json(path).get("places", []):
+            if "box" not in p or "front" not in p:
+                continue
+            fx, fz = p["front"]
+            ax, az = p["facing"]
+            x0, x1, z0, z1 = p["box"]
+            blocked.append(shapely.Polygon([(fx - az * x + ax * z, fz + ax * x + az * z)
+                                            for x, z in [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]]))
+    photos = []
+    index_path = raw / "mapillary.json"
+    if index_path.exists():
+        index = load_json(index_path)
+        col = {c: i for i, c in enumerate(index["columns"])}
+        for im in index["images"]:
+            x, z = projection.to_game(im[col["lon"]], im[col["lat"]])
+            photos.append((im[col["id"]], x, z, im[col["date"]]))
+    houses = []
+    replaced = []
+    streets = []
+    for street in load_json(streets_path)["streets"]:
+        result = street_houses.houses_of_street(street, roads, boxes, blocked, photos)
+        for house in result["houses"]:
+            if on_water is not None and on_water(house["x"], house["z"]):
+                continue
+            # The base: the ground at the middle of the front (the step from the sidewalk is in the model).
+            house["base"] = round(float(grid.sample(np.array([house["front"][0]]), np.array([house["front"][1]]))[0]), 2)
+            houses.append(house)
+        replaced.extend(result["replaced"])
+        streets.append({"id": street["id"], "name": street["name"], "ways": street["ways"], "length_m": result["length_m"],
+                        "width_m": result["width_m"], "houses": len(result["houses"])})
+    models = sorted({h["model"] for h in houses})
+    write_json(out / "houses.json", {
+        "note": "Plan 0009, phase 3 (geodata/street_houses.py): the houses of World on the lots of the streets of "
+                "data/geo/streets.json. Each house: the lot (outline, front, width, depth), the model and its scale, the "
+                "yaw (its front faces the street), the base (the ground at the front), the source (box: a box of the town, "
+                "status Source; q12: a free front, status Check, with the nearest street photos of Mapillary), and the "
+                "boxes of the town that it replaces.",
+        "streets": streets, "models": models, "houses": houses, "replaced": sorted(set(replaced))})
+    return {"streets": len(streets), "houses": len(houses), "check": sum(1 for h in houses if h["status"] == "Check"),
+            "replaced": len(set(replaced))}
+
+
+def write_town(grid, raw: Path, out: Path, area: dict, on_water=None, roads=None) -> dict | None:
+    """Plan 0009, phase 2 (R6, R10): data/geo/build/town/ (geodata/town.py) from
+    buildings_2019 of the store of the release. None when the store is not there."""
+    manifest_path = raw / "buildings" / "manifest.json"
+    if not manifest_path.exists():
+        return None
+    import geostore
+    from geodata import town
+    store = geostore.load(manifest_path)
+    if "buildings_2019" not in store.get("files", {}):
+        return None
+    buildings = geostore.get(store, "buildings_2019")["buildings"]
+    # Report 0009, D-0009-22: the boxes of the groups of the 2.5D raster of 2019
+    # with no outline that touch a street (tools/geo/buildings.py raster). Their
+    # id starts with "raster-" (the source "raster": phase 3 knows them).
+    raster_path = raw / "buildings" / "raster_2019.json"
+    raster_count = 0
+    if raster_path.exists():
+        raster = load_json(raster_path)["buildings"]
+        buildings = buildings + raster
+        raster_count = len(raster)
+    if on_water is not None:
+        # D-0009-16: no box on the water of the land (an outline whose middle is on it).
+        dry = []
+        for b in buildings:
+            middle = shapely.Polygon(b["outline"]).representative_point() if len(b["outline"]) >= 3 else None
+            if middle is None or not on_water(middle.x, middle.y):
+                dry.append(b)
+        log(f"town: {len(buildings) - len(dry)} buildings on the water of the land are out")
+        buildings = dry
+    palette = load_json(ROOT / "data" / "world" / "palette.json")
+    chunks, tall, numbers = town.make(buildings, lambda x, z: grid.sample(x, z), palette, float(area["chunk_size_m"]),
+                                      road_cut_of(roads) if roads else None)
+    numbers["raster"] = raster_count
+    numbers["written"] = town.write(out / "town", chunks, float(area["chunk_size_m"]), tall, numbers["far_color"],
+                                    numbers["foot_shade"])
+    index = load_json(out / "town" / "index.json")
+    write_json(out / "town" / "index.json", index | {"numbers": numbers})
+    log(f"town: {numbers['written']} boxes in {numbers['chunks']} chunks ({numbers['tall']} tall), far color {numbers['far_color']}, roofs {numbers['roofs']}, "
+        f"{numbers['hidden_walls']} of {numbers['walls']} walls hidden by a neighbor")
+    return numbers
 
 
 def level_places(grid, landmarks_config, found_by_id) -> None:
@@ -669,6 +990,45 @@ def level_places(grid, landmarks_config, found_by_id) -> None:
         record["base_height"] = round(lowest + 0.1, 2)
         log(f"{landmark['id']}: the ground under it is level at {lowest:.2f} m ({int(mask.sum())} cells)")
 
+
+
+def level_approaches(grid, landmarks_config, found_by_id, roads) -> None:
+    """Report 0009, D-0009-19: from the top of the stairs of a place to the
+    place, the ground is not higher than the base of the place (a crest of
+    ground on the islet of Hòn Bà hid the lower half of the temple from the
+    stairs). The area is the convex hull of the top end of each way of the
+    stairs (half its width and 1 m round it) and the outline of the place; past
+    it the ground is not higher than a slope of BASE_SIDE_GRADE up from the
+    base, as level_places() cuts round a base. It runs after level_places()
+    (the base) and before cut_stairs() (the stairs follow the new ground)."""
+    by_id = {road.id: road for road in roads}
+    for landmark in landmarks_config:
+        place = landmark.get("place")
+        record = found_by_id.get(landmark["id"])
+        if not place or not record or "base_height" not in record or not record.get("outline"):
+            continue
+        outline = Polygon([(x, -z) for x, z in record["outline"]])
+        middle = outline.centroid
+        level = float(record["base_height"]) - 0.1
+        for way_id in place.get("stairs", []):
+            road = by_id.get(int(way_id))
+            if road is None or road.points is None or len(road.points) < 2:
+                continue
+            ends = [road.points[0], road.points[-1]]
+            top = min(ends, key=lambda p: math.hypot(p[0] - middle.x, p[1] - middle.y))
+            area = shapely.Point(float(top[0]), float(top[1])).buffer(road.width / 2.0 + 1.0).union(outline).convex_hull
+            cells = terrain.rasterize(grid, [area])
+            high = cells & (grid.heights > level)
+            grid.heights[high] = level
+            side = terrain.rasterize(grid, [area.buffer(BASE_SIDE_M)]) & ~cells
+            rows, cols = np.nonzero(side)
+            if rows.size:
+                x = grid.x0 + cols * grid.step
+                z = grid.z0 + rows * grid.step
+                d = shapely.distance(area, shapely.points(x, -z))
+                grid.heights[rows, cols] = np.minimum(grid.heights[rows, cols], level + BASE_SIDE_GRADE * d)
+            log(f"{landmark['id']}: the ground from the top of the stairs {way_id} to the place is at most at its base "
+                f"({level:.2f} m, {int(high.sum())} cells lower)")
 
 
 def beach_wall_lines(areas, roads, buildings, projection, config_path: Path) -> list[list[list[float]]]:
@@ -911,14 +1271,20 @@ def cut_stairs(grid, landmarks_config, found_by_id, roads) -> None:
             gx, gz = np.meshgrid(grid.x0 + np.arange(c0, c1 + 1) * grid.step, grid.z0 + np.arange(r0, r1 + 1) * grid.step)
             d2 = (gx[..., None] - x) ** 2 + (gz[..., None] - z) ** 2
             nearest = np.argmin(d2, axis=-1)
-            inside = np.take_along_axis(d2, nearest[..., None], axis=-1)[..., 0] <= band * band
+            distance = np.sqrt(np.take_along_axis(d2, nearest[..., None], axis=-1)[..., 0])
+            # Report 0009, D-0009-19: the band joins the ground over STAIRS_BLEND_CELLS
+            # cells past its edge (a hard edge cell by cell had the edge of a saw).
+            blend = grid.step * STAIRS_BLEND_CELLS
+            weight = np.clip((band + blend - distance) / blend, 0.0, 1.0)
+            weight = weight * weight * (3.0 - 2.0 * weight)
             # A cell past an end of the line keeps its ground: the ground after the end joins it.
             for end, before in ((0, 1), (len(x) - 1, len(x) - 2)):
                 out_x, out_z = x[end] - x[before], z[end] - z[before]
                 past = ((gx - x[end]) * out_x + (gz - z[end]) * out_z) > 0.0
-                inside &= ~((nearest == end) & past)
+                weight[(nearest == end) & past] = 0.0
+            inside = weight >= 1.0
             block = grid.heights[r0:r1 + 1, c0:c1 + 1]
-            block[inside] = profile[nearest[inside]]
+            block[:] = block * (1.0 - weight) + profile[nearest] * weight
             change = float(np.max(np.abs(profile - ground)))
             log(f"{landmark['id']}: the ground under the way {way_id} climbs {terrain.MAX_STEPS_GRADE} at most"
                 f" ({int(inside.sum())} cells, {change:.1f} m of change at most)")
@@ -1064,7 +1430,7 @@ def homestay_record(home: dict) -> dict:
 
 def write_report(path, world, data, roads, block_list, buildings, found, home, problems, town_change, dem_max, raw,
                  rock_cells=0, out=None, anchor_list=None, works=None, sea_objects=None, tree_record=None,
-                 tree_counts=None, cover_record=None):
+                 tree_counts=None, cover_record=None, water_numbers=None):
     manifest = load_json(raw / "manifest.json") if (raw / "manifest.json").exists() else {"files": []}
     lines = ["# Geodata report", "", f"Made by `tools/geo/build.py` on {datetime.date.today().isoformat()}.", ""]
     lines += ["## Extents", "", "| Item | Value |", "|---|---|",
@@ -1080,6 +1446,14 @@ def write_report(path, world, data, roads, block_list, buildings, found, home, p
     for r in roads:
         counts.setdefault(r.type, []).append(r)
     total = sum(r.length for r in roads)
+    if water_numbers is not None:
+        lines += ["## The water of the land (report 0009, D-0009-16)", "",
+                  f"{water_numbers['areas']} water areas of OpenStreetMap on the land ({water_numbers['area_m2'] / 1e4:.1f} ha), "
+                  "flat at their level: the median of Copernicus in the outline, over the mean sea level "
+                  "(`inland_water.json`). The ground goes 1 m under the level, not under a road. No tree and no box "
+                  "of the town stands on the water.", "", "| Name | Area (m²) | Level (m) |", "|---|---|---|"]
+        lines += [f"| {name} | {area_m2} | {level:+.2f} |" for name, area_m2, level in water_numbers["named"]]
+        lines.append("")
     lines += ["## Roads", "", f"Total road length: {total / 1000:.1f} km. Roads with a width tag: "
               f"{sum(1 for r in roads if r.width_source == 'tag')} of {len(roads)}. Hẻm: {sum(1 for r in roads if r.hem)}.", "",
               "| Type | Roads | Length (km) |", "|---|---|---|"]

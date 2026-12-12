@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>town test</title>
+<script type="importmap">{ "imports": {
+  "node:net": "./browser/net.js",
+  "./beam.wasm": "./browser/beam-wasm.js",
+  "./release.bin": "./browser/none.js",
+  "./snapshot.bin": "./browser/none.js" } }</script>
+<script type="module">
+import { start } from './browser.js';
+const result = window.result = { phase: 'boot', samples: [], snapshots: [] };
+const t0 = performance.now();
+try {
+  const env = Object.fromEntries(new URLSearchParams(location.search));
+  const beam = await start({ app: './town.com', env });
+  result.startMs = performance.now() - t0;
+  // Wait until the HTTP listener of the program answers.
+  for (;;) {
+    try { const r = await beam.fetch('/stats'); if (r.ok) { await r.json(); break; } } catch (e) {}
+    await new Promise((d) => setTimeout(d, 100));
+  }
+  result.readyMs = performance.now() - t0;
+  result.phase = 'run';
+  const end = performance.now() + (window.MEASURE_S || 40) * 1000;
+  let next = performance.now();
+  while (performance.now() < end) {
+    const a = performance.now();
+    const stats = await (await beam.fetch('/stats')).json();
+    result.samples.push({ t: performance.now(), stats });
+    const b = performance.now();
+    const bytes = (await (await beam.fetch('/snapshot')).arrayBuffer()).byteLength;
+    result.snapshots.push({ statsMs: b - a, snapshotMs: performance.now() - b, bytes });
+    next += 1000;
+    await new Promise((d) => setTimeout(d, Math.max(0, next - performance.now())));
+  }
+  result.phase = 'done';
+} catch (e) {
+  result.phase = 'error';
+  result.error = String((e && e.stack) || e);
+}
+</script>
