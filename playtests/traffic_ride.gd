@@ -79,20 +79,22 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 	player.bumped.connect(on_bump)
 	var touch := {"least": INF, "where": [], "count": 0}
 	var frames: Array[float] = []
+	var off_line := {"most": 0.0, "where": ""}
 	var last := [Time.get_ticks_usec()]
 	var record := func() -> void:
 		var now := Time.get_ticks_usec()
 		frames.append((now - last[0]) / 1000.0)
 		last[0] = now
 		_touch(w, player, touch)
+		_off_line(player, lane, off_line)
 	d.step("the traffic at the start of the ride: %d vehicles (the target %.1f, the most %d)" % [
 			w.traffic.vehicles().size(), w.traffic.target(at), w.traffic.most()])
 	var bumps_before: int = d.state().bumps
 	var ok := await d.ride_along(lane, from + RIDE, RIDE_KMH, record, true, 90.0)
 	d.expect(ok, "I ride %.0f m along Ba Cu on the right lane" % RIDE)
 	var s := d.state()
-	d.step("the ride: bumps %d (%s); the least gap between my scooter and a vehicle %.2f m, %d frames with a touch %s" % [
-			s.bumps - bumps_before, bumps_at, touch.least, touch.count, touch.where])
+	d.step("the ride: bumps %d (%s); the least gap between my scooter and a vehicle %.2f m, %d frames with a touch %s; the most distance from the line of the lane %.2f m %s" % [
+			s.bumps - bumps_before, bumps_at, touch.least, touch.count, touch.where, off_line.most, off_line.where])
 	d.expect(s.bumps == bumps_before, "no bump on the ride of %.0f m in the stream: %d" % [RIDE, s.bumps - bumps_before])
 	_frames(d, frames)
 	await d.screenshot("ride_end")
@@ -354,9 +356,10 @@ static func _nearest(w: VungTau, player: Player) -> String:
 	var rel := Vector2((near.pos as Vector3).x - me.x, (near.pos as Vector3).z - me.z)
 	# The contacts of the hit (CI run 532: a bump while the nearest vehicle had
 	# a gap of 0.26 m).
-	return "at (%.1f, %.1f), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s; the hit: %s)" % [
-			me.x, me.z, near.id, best, rel.dot(along), rel.dot(Vector2(-along.y, along.x)), near.vel,
-			Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note]
+	# CI run 48905468068: after a bump the scooter was under the ground.
+	return "at (%.1f, %.2f, %.1f) (the ground at %.2f m), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s; the hit: %s)" % [
+			me.x, player.global_position.y, me.z, w.ground_height(me.x, me.z), near.id, best, rel.dot(along),
+			rel.dot(Vector2(-along.y, along.x)), near.vel, Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note]
 
 
 ## The vehicles within AROUND_M m of me along the road and within the width of
@@ -375,6 +378,19 @@ static func _around(w: VungTau, player: Player, along: Vector3, right: Vector3) 
 		var vel: Vector2 = v.vel
 		out.append("%d lane %d %s (%.0f, %.1f) %.1f m/s" % [v.id, v.edge, v.name, a, r, Vector3(vel.x, 0.0, vel.y).dot(along)])
 	return "%d of %d vehicles at (%.1f, %.1f): %s" % [out.size(), all.size(), me.x, me.z, out]
+
+
+## A record for the next look (CI run 48905468068: at 263 m the scooter was
+## 13 m from the line of its lane, on the line of the other way): the most
+## distance of my scooter from the line, and where.
+static func _off_line(player: Player, lane: PackedVector3Array, off_line: Dictionary) -> void:
+	var me := player.ride_middle()
+	var here := PlaytestDriver.route_distance(lane, me)
+	var on := PlaytestDriver.route_point(lane, here)
+	var off := Vector2(me.x - on.x, me.z - on.z).length()
+	if off > float(off_line.most):
+		off_line.most = off
+		off_line.where = "at %.0f m (%.1f, %.2f, %.1f)" % [here, me.x, me.y, me.z]
 
 
 ## Plan 0018, R9: the frames of the ride (no limit is set there yet).
