@@ -1247,7 +1247,8 @@ func _rest(choice: Dictionary) -> void:
 		return
 	var target := GameClock.wait_target(choice, GameState.minutes)
 	if target >= 0:
-		GameState.set_minutes(target)
+		# The wait starts its last minute at 0 s (the clock of plan 0018, R1).
+		GameState.wait_until(target)
 
 
 func is_at_home() -> bool:
