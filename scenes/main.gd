@@ -627,13 +627,21 @@ func _on_arrived() -> void:
 const TRAFFIC_CAPTION_S := Riding.ENGINE_CAPTION_S
 var _traffic_caption_left := 0.0
 
+## My place for the traffic: the middle of my scooter, or my feet. The bodies
+## of the vehicles read it in each physics step (PT-91, Traffic.my_place).
+func _traffic_place() -> Vector3:
+	return player.ride_middle() if player.is_riding() else player.global_position
+
+
 ## D9: the traffic sees me, on foot or on the scooter. Off the ground (a play
 ## test flies the camera), I am not in the street.
 func _update_traffic() -> void:
 	if vung_tau == null or vung_tau.traffic == null:
 		return
 	var riding := player.is_riding()
-	var at := player.ride_middle() if riding else player.global_position
+	var at := _traffic_place()
+	if not vung_tau.traffic.my_place.is_valid():
+		vung_tau.traffic.my_place = _traffic_place
 	if at.y - vung_tau.ground_height(at.x, at.z) > Traffic.ABOVE_GROUND:
 		vung_tau.traffic.clear_player()
 		return

@@ -127,6 +127,15 @@ const VEHICLE_REACH := BODY_SIZE.z / 2.0
 ## scooter under the ground, up on its roof, or away with it (CI run
 ## 48905468068; tests/unit/test_traffic_body_push.gd).
 const BODY_PARK := Vector3(0.0, -10000.0, 0.0)
+## PT-91: between two frames, each body moves in each physics step with the
+## velocity of its vehicle, for at most this time after the frame (s). CI run
+## 48921767587: frames of 333 ms, and about 20 physics steps in each frame. A
+## vehicle crossed in front of me and went 2.9 m to my left in a frame, but
+## its body stayed, and my scooter hit it (_physics_process()).
+const BODY_LEAD_MAX := 0.5
+## A body does not move to within this distance of my body (m), and not
+## nearer to me than it was at the frame: it does not push into me.
+const BODY_HOLD := 0.05
 ## PT-91: near me, the box of a vehicle (BODY_SIZE along its heading) keeps
 ## the gap from my body that it has at the edge of my band, less this (m)
 ## (_off_my_body()).
@@ -355,6 +364,15 @@ var _step_reach := PLAYER_RADIUS
 var _step_riding := false
 var _step_forward := Vector2.ZERO
 var _bodies: Array[AnimatableBody3D] = []
+## The place and the velocity of the vehicle of each body at the last frame,
+## and the time since that frame (s).
+var _body_base: Array[Transform3D] = []
+var _body_vel: Array[Vector3] = []
+var _body_time := 0.0
+## My place now, in each physics step (the middle of my scooter, or my feet):
+## a Callable that gives a Vector3. With none, my place of the frame, moved
+## with my velocity.
+var my_place := Callable()
 var _body_count := 0
 var _list: Array = []
 ## The vehicles that I can hear in this frame: [id, place, speed] each (R9).
@@ -1384,7 +1402,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		v.shown["wheel"] = v.wheel
 		_list.append(v.shown)
 		if d < BODY_RANGE:
-			near.append([d, at])
+			near.append([d, at, Vector3(v.vel.x, 0.0, v.vel.y)])
 	if view != null and view.built:
 		var meshes := _meshes_now(delta)
 		view.show_vehicles(_list, eye, preset, triangle_budget, meshes)
@@ -1432,11 +1450,51 @@ func _set_bodies(near: Array) -> void:
 		body.add_child(shape)
 		add_child(body)
 		_bodies.append(body)
+	_body_base.resize(_body_count)
+	_body_vel.resize(_body_count)
+	_body_time = 0.0
 	for k in _bodies.size():
 		var body := _bodies[k]
 		if k < _body_count:
 			body.collision_layer = Layers.MOVING
 			body.global_transform = near[k][1]
+			_body_base[k] = near[k][1]
+			_body_vel[k] = near[k][2] if near[k].size() > 2 else Vector3.ZERO
 		elif body.collision_layer != 0:
 			body.collision_layer = 0
 			body.global_transform = Transform3D(Basis.IDENTITY, BODY_PARK)
+
+
+## PT-91: between two frames, each body moves with the velocity of its
+## vehicle (BODY_LEAD_MAX). A body that would come to within BODY_HOLD of my
+## body (my_place), and nearer to me than at the frame, stays where it is.
+func _physics_process(delta: float) -> void:
+	if _body_count == 0:
+		return
+	_body_time += delta
+	var time := minf(_body_time, BODY_LEAD_MAX)
+	var me := Vector2.INF
+	var reach := 0.0
+	var radius := Player.RADIUS
+	if _player != Vector3.INF:
+		var place: Vector3 = my_place.call() if my_place.is_valid() else _player + _player_vel * time
+		me = Vector2(place.x, place.z)
+		if _riding:
+			radius = Player.RIDE_RADIUS
+			if _player_forward == Vector2.ZERO:
+				radius = Player.RIDE_LENGTH / 2.0
+			else:
+				reach = Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
+	for k in _body_count:
+		if _body_vel[k] == Vector3.ZERO:
+			continue
+		var at := _body_base[k]
+		at.origin += _body_vel[k] * time
+		if me != Vector2.INF:
+			var heading := Vector2(at.basis.z.x, at.basis.z.z).normalized()
+			var gap := float(gap_to_box(Vector2(at.origin.x, at.origin.z), heading, me, _player_forward, reach, radius)[0])
+			if gap < BODY_HOLD:
+				var base := _body_base[k].origin
+				if gap < float(gap_to_box(Vector2(base.x, base.z), heading, me, _player_forward, reach, radius)[0]):
+					continue
+		_bodies[k].global_transform = at
