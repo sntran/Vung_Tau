@@ -40,16 +40,16 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0007 | [Who you are: the passport and the forms of address](0007-who-you-are.md) | Approved |
 | 0020 | [Real trees](0020-real-trees.md) | Built |
 | 0008 | [Known structures](0008-known-structures.md) | In progress |
-| 0009 | [Houses on the lots](0009-houses-on-the-lots.md) | Approved |
+| 0009 | [Houses on the lots](0009-houses-on-the-lots.md) | In progress. Phases 1a, 1b, and 2 are done, and phase 3 started (the status of the plan). The lots and the houses of the data (`look=data`, report 0009, section 11) are in `main` since 2026-12-12 (the merge `3adc0ac9`, with plan 0032). PT-37: way a (my decision, 2026-12-10, report 0009, section 11.5). The corrections of D-0032-02 and D-0032-05 of report 0032 are on `fix/0032-report-1`. |
 | 0026 | [Showcase: Bãi Trước](0026-showcase-bai-truoc.md) | Built (2026-11-21). Open (report 0026, section 12.5): D-0026-46 to D-0026-48, my review of the sheets (Q29), and R19 (with plan 0021). |
 | 0023 | [Models from World](0023-models-from-world.md) | In progress |
 | 0027 | [The construction is in the game](0027-construction-in-the-game.md) | Approved |
-| 0018 | [The scooter, part 1: ride, the real clock, and the controls on a touch screen](0018-scooter.md) | Built (report 0018). D10 to D13 (the stick gives the speed, the tight turn, the hint, the name of the road) are built, and audit 3 of 2026-11-26 found no defect. It waits for my ride on my phone. |
+| 0018 | [The scooter, part 1: ride, the real clock, and the controls on a touch screen](0018-scooter.md) | Built (report 0018). D10 to D13 (the stick gives the speed, the tight turn, the hint, the name of the road) are built, and audit 3 of 2026-11-26 found no defect. In `main` since 2026-12-12 (the merge `3adc0ac9`). It waits for my ride on my phone. The traffic of the later parts starts in plan 0032. |
 | 0028 | [The weather of 2019](0028-weather-of-2019.md) | Approved |
 | 0029 | [Small Vũng Tàu: the illustrated map](0029-small-vung-tau.md) | Draft |
 | 0030 | [The phone looks and works like a real phone](0030-the-phone.md) | Approved |
-| 0031 | [The web build loads in steps](0031-web-load.md) | In progress. Steps 1, 2, and 4 and D11 to D15 are built (report 0031, audit 2). CI is not green (D-0031-06). Q6, the threads, and the start of the game wait for my decisions. |
-| 0032 | [The streets are alive: traffic and walkers with boids](0032-streets-alive.md) | In progress (2026-12-07). Approved (2026-12-06). R1 took way B, the port of boids in GDScript (`docs/sim/test.md`). R1 to R12 are built (report 0032, audit 1 of 2026-12-08). Before the merge into `main`: PT-37 (way a, my decision of 2026-12-10), the walkers (D-0032-03), and the horns (Q7). Q1, Q3, Q4, and Q5 wait for my answers. |
+| 0031 | [The web build loads in steps](0031-web-load.md) | In progress. Steps 1, 2, and 4, D11 to D16, and D19 are built (report 0031); D17 and D18 are in progress. In `main` since 2026-12-12 (the merge `3adc0ac9`); CI was green two times on the head of the branch before the merge (D-0031-06). On the web R18 and R19 are out of reach (section 9, round 4); R16 passes on Ba Cu with `look=data` on `fix/0032-report-1` (`docs/web/load.md`). Q6, the threads, and the start of the game wait for my decisions. |
+| 0032 | [The streets are alive: traffic and walkers with boids](0032-streets-alive.md) | In progress (2026-12-07). Approved (2026-12-06). R1 took way B, the port of boids in GDScript (`docs/sim/test.md`). R1 to R12 are built (report 0032, audit 1 of 2026-12-08). In `main` since 2026-12-12 (the merge `3adc0ac9`), with the corrections of PT-37 (way a, D-0032-01), the walkers (D-0032-03), and the horns (Q7). The corrections of D-0032-02 and D-0032-05, and the measures of D-0032-04 (its limit of 8 vehicles in view is out of reach), are on `fix/0032-report-1`. Q1, Q3, Q4, Q5, and Q8 wait for my answers. |
 
 ## Proposed order of the next plans
 
