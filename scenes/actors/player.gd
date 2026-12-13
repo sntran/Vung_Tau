@@ -21,6 +21,8 @@ const RADIUS := 0.25
 const HEIGHT := 1.7
 ## The player steps up on a curb or a doorstep of this height or less.
 const STEP_HEIGHT := 0.25
+## A body this far (m) or less into the top of a part comes up onto it after a step.
+const OUT_OF_PART_M := 0.1
 const GRAVITY := 9.8
 const PITCH_LIMIT := 80.0
 ## The view turns not faster than this, so that the look is smooth (D7).
@@ -114,6 +116,8 @@ var _drop_note := ""
 ## The view and the model are this far under the body after a step up (m, 0 or less).
 var _step_view := 0.0
 var _walk_shape: CollisionShape3D
+## The query of up_out_of_parts(): the capsule 2 cm smaller, against the parts.
+var _part_query: PhysicsShapeQueryParameters3D
 var _ride_shape: CollisionShape3D
 
 
@@ -585,6 +589,7 @@ func _physics_process(delta: float) -> void:
 		var moved := Vector3(global_position.x - start.x, 0, global_position.z - start.z)
 		if moved.length() < wanted.length() * 0.1:
 			_try_step(wanted - moved)
+	up_out_of_parts()
 	var walked := Vector2(global_position.x - start.x, global_position.z - start.z).length()
 	if walked > 0.0001:
 		stepped.emit(walked)
@@ -662,8 +667,56 @@ func _contacts_are_walkable() -> bool:
 	return true
 
 
+## The floor snap of a step can put the body a few cm into the flat top of a
+## part where the part meets a steep slope of the ground (PT-74, CI run
+## 49122663822: on the land end of the jetty of Cầu Đá the ground is a slope of
+## 35° under the deck, and the body was 2.5 cm to 4 cm under the top of the deck
+## for one step). Then the body comes up onto the top. A body in a wall at its
+## side, or deeper in a part than OUT_OF_PART_M, stays where it is.
+func up_out_of_parts() -> void:
+	if not _in_part(global_position):
+		return
+	var up := Vector3(0, OUT_OF_PART_M, 0)
+	var raised := global_transform.translated(up)
+	if _in_part(raised.origin):
+		return
+	var hit := KinematicCollision3D.new()
+	if not test_move(raised, -up, hit):
+		return
+	var top := raised.origin + hit.get_travel()
+	if top.y <= global_position.y or _in_part(top):
+		return
+	global_position = top
+
+
+## True when the body at the point, 2 cm smaller than its capsule, is in a part
+## (not the ground, not a person or a vehicle).
+func _in_part(point: Vector3) -> bool:
+	if _part_query == null:
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = RADIUS - 0.02
+		capsule.height = HEIGHT - 0.04
+		_part_query = PhysicsShapeQueryParameters3D.new()
+		_part_query.shape = capsule
+		_part_query.exclude = [get_rid()]
+		_part_query.collision_mask = Layers.SOLID
+	_part_query.transform = Transform3D(Basis(), point + Vector3(0, HEIGHT / 2.0, 0))
+	return not get_world_3d().direct_space_state.intersect_shape(_part_query, 1).is_empty()
+
+
 func _try_step(motion: Vector3) -> void:
-	var up := Vector3(0, STEP_HEIGHT, 0)
+	# The body goes up to the top of the step, not higher: the floor under the
+	# front of the body, over the feet and not more than STEP_HEIGHT over them.
+	# Before, the body went up STEP_HEIGHT and the snap after it did nothing
+	# (apply_floor_snap() does nothing while the body is on the floor of the last
+	# move), so the body was in the air up to 0.25 m over the floor for some
+	# frames (PT-09, CI run 49122663822: 0.26 m in the hẻm). With no higher floor
+	# in front (a person or a post stops the body), there is no step.
+	var ahead := global_position + Vector3(motion.x, 0.0, motion.z).normalized() * (RADIUS + 0.05)
+	var rise := _floor_under(ahead, global_position.y + STEP_HEIGHT + 0.05) - global_position.y + safe_margin
+	if rise < 0.02 or rise > STEP_HEIGHT + safe_margin:
+		return
+	var up := Vector3(0, rise, 0)
 	if test_move(global_transform, up):
 		return
 	var raised := global_transform.translated(up)
@@ -672,7 +725,7 @@ func _try_step(motion: Vector3) -> void:
 	if walk_limit.is_valid() and not walk_limit.call(global_position + motion, global_position):
 		return
 	global_position += up + motion
-	apply_floor_snap()
+	velocity.y = 0.0
 
 
 func _process(delta: float) -> void:
