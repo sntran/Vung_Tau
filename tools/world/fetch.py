@@ -19,6 +19,12 @@ The sources:
 
 The lock (data/world/lock.json) has the commit of World and, for each id,
 the hash of the order and the SHA-256 of each file.
+
+A set of orders.json (plan 0033, D3: the people, with one atlas) comes from
+a clone (World has no task for a set: tools/world/set.exs with `mix run`,
+CI only), after its members. The level files of each member are then the
+files of the set, and refer to the pictures of the set (SET.LEVEL.MAP.png),
+which the lock has under "sets".
 """
 
 from __future__ import annotations
@@ -43,6 +49,8 @@ FACTORY = "https://world.mkfifo.com"
 ## The files of World on GitHub, by commit (the version of the app, for a receipt that fetch.py makes).
 WORLD_RAW = "https://raw.githubusercontent.com/sntran/World"
 LEVEL_FILES = {"near": "glb", "mid": "mid.glb", "far": "far.glb"}
+## The script that builds the files of a set in a clone of World (`mix run`).
+SET_SCRIPT = Path(__file__).resolve().parent / "set.exs"
 
 
 class FetchError(Exception):
@@ -203,6 +211,42 @@ def checkout_files(model: dict, clone: Path, mix: str | None) -> dict[str, bytes
     return files
 
 
+def set_files(entry: dict, members: list[dict], clone: Path, mix: str | None) -> tuple[str, dict[str, bytes]]:
+    """The hash of a set of orders.json and its files from a clone of World (tools/world/set.exs), by their
+    names in assets/world/: the level files of each member, and the pictures of the atlas."""
+    if not mix:
+        raise FetchError(f"{entry['id']}: a set needs `mix run tools/world/set.exs` (give --mix=COMMAND, in CI only).")
+    with tempfile.TemporaryDirectory() as tmp:
+        set_path = Path(tmp) / "set.json"
+        set_path.write_text(json.dumps({"orders": [m["order"] for m in members], "atlas": True}), encoding="utf-8")
+        out = Path(tmp) / "out"
+        out.mkdir()
+        command = shlex.split(mix) + ["run", str(SET_SCRIPT), str(set_path), str(out)] + list(entry["levels"])
+        result = subprocess.run(command, cwd=clone, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise FetchError(f"{entry['id']}: {' '.join(command)} failed:\n{result.stdout}\n{result.stderr}")
+        placed = list(out.glob("*.set.json"))
+        if len(placed) != 1:
+            raise FetchError(f"{entry['id']}: set.exs wrote {len(placed)} sets")
+        hash_ = placed[0].name.split(".")[0]
+        files: dict[str, bytes] = {}
+        for level in entry["levels"]:
+            suffix = "" if level == "near" else f".{level}"
+            for i, member in enumerate(members):
+                glb = out / hash_ / f"{i}{suffix}.glb"
+                if not glb.exists():
+                    raise FetchError(f"{entry['id']}: set.exs wrote no {glb.name} for {member['id']}")
+                try:
+                    files[member["id"] + wf.LEVEL_SUFFIX[level]] = wf.set_variant_glb(glb.read_bytes(), hash_, entry["id"])
+                except ValueError as error:
+                    raise FetchError(f"{entry['id']}: {member['id']} at {level}: {error}") from error
+            for map_name in wf.SET_MAPS:
+                picture = out / f"{hash_}{suffix}.{map_name}.png"
+                if picture.exists():
+                    files[wf.set_picture_name(entry["id"], level, map_name)] = picture.read_bytes()
+    return hash_, files
+
+
 # --- The run -------------------------------------------------------------------------
 
 
@@ -232,12 +276,33 @@ def import_params(model: dict) -> dict[str, str]:
     return params
 
 
+## Plan 0033, D3: the pictures of a set import compressed (Basis Universal,
+## as the pictures of a person in its scenes, plan 0031, D13), with mipmaps:
+## each GLB of a member refers to them, and Godot loads each one time.
+PICTURE_PARAMS = {
+    "compress/mode": "4",
+    "compress/high_quality": "false",
+    "mipmaps/generate": "true",
+    "detect_3d/compress_to": "0",
+}
+
+
+def write_picture_import(path: Path) -> None:
+    """Writes or corrects the .import file of a picture of a set (PICTURE_PARAMS; a normal map is one)."""
+    params = dict(PICTURE_PARAMS)
+    params["compress/normal_map"] = "1" if ".normal." in path.name else "2"
+    _write_import(path, params, ['importer="texture"', 'type="CompressedTexture2D"'])
+
+
 def write_import(path: Path, params: dict[str, str] | None = None) -> None:
     """Writes or corrects the .import file of a GLB with its params (IMPORT_PARAMS by default)."""
-    params = IMPORT_PARAMS if params is None else params
+    _write_import(path, IMPORT_PARAMS if params is None else params, ['importer="scene"', "importer_version=1"])
+
+
+def _write_import(path: Path, params: dict[str, str], head: list[str]) -> None:
     import_path = path.with_name(path.name + ".import")
     if not import_path.exists():
-        lines = ["[remap]", "", 'importer="scene"', "importer_version=1", "", "[params]", ""]
+        lines = ["[remap]", ""] + head + ["", "[params]", ""]
         lines += [f"{key}={value}" for key, value in params.items()]
         import_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return
@@ -279,8 +344,9 @@ def run(args: argparse.Namespace) -> int:
     # not by World: --check checks its files, but this tool does not get them.
     chosen = [m for m in chosen if not m.get("maker")]
 
+    sets = wf.load_sets(Path(args.orders))
     if args.check:
-        problems = wf.check(models, lock, assets)
+        problems = wf.check(models, lock, assets, sets)
         for problem in problems:
             print(f"ERROR: {problem}")
         if problems:
@@ -289,6 +355,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"The {len(models)} models of World agree with the lock (commit {lock['world']['commit']}).")
         return 0
 
+    get_set = None
     if args.source == "factory":
         commit = factory_commit(args.factory)
         get = lambda m: factory_files(m, args.factory)  # noqa: E731
@@ -298,6 +365,7 @@ def run(args: argparse.Namespace) -> int:
         clone = Path(args.world).resolve()
         commit = clone_commit(clone)
         get = lambda m: checkout_files(m, clone, args.mix)  # noqa: E731
+        get_set = lambda e, ms: set_files(e, ms, clone, args.mix)  # noqa: E731
     else:
         raise FetchError("give --source=factory or --source=checkout")
 
@@ -345,12 +413,86 @@ def run(args: argparse.Namespace) -> int:
     for model_id in list(lock["models"]):
         if model_id not in {m["id"] for m in models}:
             del lock["models"][model_id]
+    sets_built = _run_sets(args, sets, models, lock, assets, get_set, failed)
     wf.write_lock(lock, Path(args.lock))
-    print(f"Got the files of {count} models from World {commit}.")
+    print(f"Got the files of {count} models and {sets_built} sets from World {commit}.")
     if failed:
         print(f"ERROR: {len(failed)} models did not build: {', '.join(failed)}")
         return 1
     return 0
+
+
+def _set_needs(entry: dict, lock: dict, assets: Path) -> bool:
+    """A set of orders.json needs a build: it is not in the lock, its members or their hashes are not the
+    ones of the lock, a picture does not agree, or a level file of a member does not refer to its pictures."""
+    got = lock.get("sets", {}).get(entry["id"])
+    if got is None or got.get("members") != entry["members"]:
+        return True
+    if got.get("hash") != wf.set_hash([lock["models"][m]["hash"] for m in entry["members"]]):
+        return True
+    for name, digest in got.get("files", {}).items():
+        path = assets / name
+        if not path.exists() or wf.sha256(path.read_bytes()) != digest:
+            return True
+    for member in entry["members"]:
+        for level in entry["levels"]:
+            path = assets / (member + wf.LEVEL_SUFFIX[level])
+            if not path.exists() or not set(wf.set_pictures(path.read_bytes())) <= set(got.get("files", {})):
+                return True
+    return False
+
+
+def _run_sets(args: argparse.Namespace, sets: list[dict], models: list[dict], lock: dict, assets: Path,
+              get_set, failed: list[str]) -> int:
+    """Builds each set that needs it (_set_needs()), after its members. Gives the count of the sets built."""
+    by_id = {m["id"]: m for m in models}
+    built = 0
+    for entry in sets:
+        if args.only and not set(entry["members"]) & set(args.only):
+            continue
+        missing = [m for m in entry["members"] if m not in lock["models"] or m in failed]
+        if missing:
+            print(f"ERROR: {entry['id']}: the members {missing} did not build", flush=True)
+            failed.append(entry["id"])
+            continue
+        if not args.update and not _set_needs(entry, lock, assets):
+            continue
+        if get_set is None:
+            raise FetchError(f"{entry['id']}: a set needs --source=checkout with --mix (CI only)")
+        expected = wf.set_hash([lock["models"][m]["hash"] for m in entry["members"]])
+        try:
+            hash_, files = get_set(entry, [by_id[m] for m in entry["members"]])
+            if hash_ != expected:
+                raise FetchError(f"{entry['id']}: World gave the set {hash_}, and its members give {expected}")
+        except FetchError as error:
+            if not getattr(args, "keep_going", False):
+                raise
+            print(f"ERROR: {entry['id']}: {error}", flush=True)
+            failed.append(entry["id"])
+            continue
+        pictures: dict[str, str] = {}
+        for name, data in files.items():
+            path = assets / name
+            path.write_bytes(data)
+            if name.endswith(".glb"):
+                member = name.split(".")[0]
+                write_import(path, import_params(by_id[member]))
+                lock["models"][member]["files"][name] = wf.sha256(data)
+            else:
+                write_picture_import(path)
+                pictures[name] = wf.sha256(data)
+        old = lock.setdefault("sets", {}).get(entry["id"], {})
+        for name in set(old.get("files", {})) - set(pictures):
+            (assets / name).unlink(missing_ok=True)
+            (assets / (name + ".import")).unlink(missing_ok=True)
+        lock["sets"][entry["id"]] = {"hash": hash_, "members": list(entry["members"]), "files": dict(sorted(pictures.items()))}
+        built += 1
+        print(f"{entry['id']}: the set {hash_} of {len(entry['members'])} members", flush=True)
+        wf.write_lock(lock, Path(args.lock))
+    for set_id in list(lock.get("sets", {})):
+        if set_id not in {e["id"] for e in sets}:
+            del lock["sets"][set_id]
+    return built
 
 
 def main(argv: list[str] | None = None) -> int:
