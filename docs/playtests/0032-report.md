@@ -5,6 +5,7 @@
 | Plan | [0032](../plans/0032-streets-alive.md) |
 | Branches | `feat/0009-lots-from-data` at `c33d69a` (part A), `feat/0032-streets-alive` at `90df49c` (part B) |
 | Audit 1 | 2026-12-08 |
+| Audit 2 | 2026-12-12 (`main` at `4b8e20e`, `fix/0032-report-1` at `d6cc0d7`) |
 | Result | The traffic and the walkers are built, and they do what the plan says in my runs. The branch is not in `main`: CI is red on one check (PT-37), and two play tests of the walkers can fail with no change. The houses of the data take much memory. |
 
 ## 1. What I audited
@@ -94,7 +95,48 @@ The traffic adds 15 MB of heap. The houses of the data add 645 MB of heap and 21
 - **D-0032-07, the horns** (if I say yes to Q7): at most one horn in 3 s within 40 m of me.
 - **D-0032-03, the walkers.** PT-93 passes 20 times in a row at 3 frames each second (`PLAYTEST_MAX_FPS=3`) in the workspace, each run of it, before CI counts.
 
-## 6. What is open
+## 7. Audit 2 (2026-12-12): the merge and `fix/0032-report-1`
+
+I audited `main` at `4b8e20e` (the merge `3adc0ac` of `feat/0032-streets-alive`) and `fix/0032-report-1` at `d6cc0d7`, with the report of the builder.
+
+### 7.1 Runs
+
+| Run | Result |
+|---|---|
+| CI of `main` after the merge (Test 553) | 18 of 18 jobs pass. |
+| CI of `fix/0032-report-1` (Test 558, attempts 1 and 2) | 18 of 18 jobs pass each time. |
+| Unit tests of `fix/0032-report-1` | 314 pass. |
+| PT-93 `walkers_boids` at 3 frames each second, two times | Pass, two of two. |
+| PT-91 `traffic_ride` | Pass: no bump, no touch, the least gap 1.04 m on the ride and 0.67 m against the stream; 8 vehicles went around my stop and none waited at the end. |
+| PT-95 `data_memory` | Pass. |
+| My measure of audit 1, again (Ba Cu, 17:00, Low) | The table under. |
+| My check of the lots against each road of the data (not only the street of each lot) | `main`: 43 lots more than 0.3 m into a road. `fix/0032-report-1`: 0. |
+
+| Ba Cu, 20 s after the ground is ready | Audit 1 (`look=data`) | Now (`look=data`) | The houses of today |
+|---|---|---|---|
+| The heap of Godot | 1 196 MB | 603 MB | 553 MB |
+| Nodes | 33 652 | 14 979 | 12 169 |
+
+The cause was real and is general: each house kept a copy of all its vertices after the build (`MeshBatch`, 485 MB at Ba Cu). The correction also helps the houses of the hẻm.
+
+![The stop on Ba Cu at 17:00](0032/audit-2026-12-12/ba_cu_stop.jpg)
+
+### 7.2 Findings
+
+**D-0032-08: The workflow "Buildings and lidar" fails on `main`, and the cause is not a secret (medium).** The builder writes that the token of SlideRule is not valid and that I must renew a secret. The workflow has no secret of SlideRule. Its log shows the cause: the Python package `sliderule` 5.9.1 (2026-12) asks for a login of GitHub in a browser ("Please visit: https://github.com/login/device"), and with no login each request answers "Invalid access token". The run of 2026-11-22 used `sliderule` 5.8.1 and got its points with no login. The workflow installs `sliderule` with no version. The guard of the lidar did its work: the files of the last good run stay, and the run committed nothing. Correction: pin `sliderule==5.8.1` in the workflow and run it by hand. If the service also refuses 5.8.1, the lidar needs an account of SlideRule (a question to me).
+
+**D-0032-09: The busy hour is a question of my data, not of the code (low).** The builder measured 4.9 to 5.1 vehicles in the view at 17:00 (the limit of section 5.1 is 8), and 8.7 with 30 vehicles each minute in place of 15. The cap and the places of the vehicles are correct; the number of the hour is the number of Q1, with the status Check. The step of PT-90 with the limit of 8 is not in the repository, and its patch is in the workspace of the builder, which a cleanup can erase.
+
+**D-0032-10: Ba Cu has no sidewalk to see on its right side (low).** In PT-91 the asphalt goes to the wall of the houses (the picture). The data gives Ba Cu 26 m of asphalt, and the lots stand 14.5 m from its middle line. The builder measured the fronts of the buildings of 2019 22.5 m apart (the median), and proposes 12 m of asphalt (Q5). With 12 m, the lots must move to the fronts of 2019, with a sidewalk of about 5 m on each side.
+
+**Notes.**
+
+- R18 of plan 0031 compares with the median frame now: the limit is 426 ms to 449 ms, and the longest frame of the pack of the models is 487 ms to 560 ms. The rest is small, and its cause is not measured (the builder thinks the first draw of a new material).
+- Q8 (the count of PT-93 at a corner where two ways go apart): the audit recommends that a meeting passes when neither walker stood more than 3 s or turned back, and no body came into the other.
+- The cause of one time-out of PT-91 (the wait for the traffic from the other side) is not found; it has a record now.
+- The game still uses World `e8754d6` (2026-11). World is at `e22e001`, with the walk, the idle, the sets of people, and the light of the hour (plan 0033, draft).
+
+## 8. What is open
 
 - My answers: PT-37; Q1, Q3, and Q4 of the plan; the new Q5 (the width of Ba Cu), Q6 (the library or the port), and Q7 (the horns).
 - D-0032-01 to D-0032-05.

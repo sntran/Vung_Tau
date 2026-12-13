@@ -50,6 +50,7 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0030 | [The phone looks and works like a real phone](0030-the-phone.md) | Approved |
 | 0031 | [The web build loads in steps](0031-web-load.md) | In progress. Steps 1, 2, and 4, D11 to D16, and D19 are built (report 0031); D17 and D18 are in progress. In `main` since 2026-12-12 (the merge `3adc0ac9`); CI was green two times on the head of the branch before the merge (D-0031-06). On the web R18 and R19 are out of reach (section 9, round 4); R16 passes on Ba Cu with `look=data` on `fix/0032-report-1` (`docs/web/load.md`). Q6, the threads, and the start of the game wait for my decisions. |
 | 0032 | [The streets are alive: traffic and walkers with boids](0032-streets-alive.md) | In progress (2026-12-07). Approved (2026-12-06). R1 took way B, the port of boids in GDScript (`docs/sim/test.md`). R1 to R12 are built (report 0032, audit 1 of 2026-12-08). In `main` since 2026-12-12 (the merge `3adc0ac9`), with the corrections of PT-37 (way a, D-0032-01), the walkers (D-0032-03), and the horns (Q7). The corrections of D-0032-02 and D-0032-05, and the measures of D-0032-04 (its limit of 8 vehicles in view is out of reach), are on `fix/0032-report-1`. Q1, Q3, Q4, Q5, and Q8 wait for my answers. |
+| 0033 | [The game takes the new World: people who walk, and light that follows the hour](0033-new-world.md) | Draft (2026-12-12). |
 
 ## Proposed order of the next plans
 
