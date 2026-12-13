@@ -466,7 +466,9 @@
 						"#3c4654"
 					],
 					"animations": [
-						"walk"
+						"walk",
+						"stroll",
+						"idle"
 					]
 				}
 			},
@@ -475,7 +477,7 @@
 				"far"
 			],
 			"impostor": false,
-			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals).",
+			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals). Plan 0033, D2: the clips walk, stroll, and idle (World 0021), at the speed of its boid.",
 			"catalog": "P1, P2, P4, P7"
 		},
 		{
@@ -500,7 +502,9 @@
 						"#2f3440"
 					],
 					"animations": [
-						"walk"
+						"walk",
+						"stroll",
+						"idle"
 					]
 				}
 			},
@@ -509,7 +513,7 @@
 				"far"
 			],
 			"impostor": false,
-			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals).",
+			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals). Plan 0033, D2: the clips walk, stroll, and idle (World 0021), at the speed of its boid.",
 			"catalog": "P1, P2, P4, P7"
 		},
 		{
@@ -533,7 +537,9 @@
 						"#4b4a45"
 					],
 					"animations": [
-						"walk"
+						"walk",
+						"stroll",
+						"idle"
 					]
 				}
 			},
@@ -542,7 +548,7 @@
 				"far"
 			],
 			"impostor": false,
-			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals).",
+			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals). Plan 0033, D2: the clips walk, stroll, and idle (World 0021), at the speed of its boid.",
 			"catalog": "P1, P2, P4, P7"
 		},
 		{
@@ -551,10 +557,10 @@
 				"blueprint": "person",
 				"options": {
 					"gender": 0.0,
-					"age": 46,
+					"age": 62,
 					"height": 0.4,
 					"weight": 0.52,
-					"skin": "middleage_asian_female",
+					"skin": "old_asian_female",
 					"hair": "bob02",
 					"hair_color": "#2e2925",
 					"clothes": [
@@ -567,7 +573,9 @@
 						"#2b2d35"
 					],
 					"animations": [
-						"walk"
+						"walk",
+						"stroll",
+						"idle"
 					]
 				}
 			},
@@ -576,7 +584,7 @@
 				"far"
 			],
 			"impostor": false,
-			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals).",
+			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals). Plan 0033, D2: the clips walk, stroll, and idle (World 0021), at the speed of its boid. PT-96: the woman of 62.",
 			"catalog": "P1, P2, P4, P7"
 		},
 		{
@@ -585,7 +593,7 @@
 				"blueprint": "person",
 				"options": {
 					"gender": 1.0,
-					"age": 9,
+					"age": 8,
 					"height": 0.5,
 					"weight": 0.4,
 					"hair": "short02",
@@ -600,7 +608,9 @@
 						"#3a5f8f"
 					],
 					"animations": [
-						"walk"
+						"walk",
+						"stroll",
+						"idle"
 					]
 				}
 			},
@@ -609,7 +619,7 @@
 				"far"
 			],
 			"impostor": false,
-			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals).",
+			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals). Plan 0033, D2: the clips walk, stroll, and idle (World 0021), at the speed of its boid. PT-96: the child of 8.",
 			"catalog": "P1, P2, P4, P7"
 		},
 		{
@@ -633,7 +643,9 @@
 						"#57534b"
 					],
 					"animations": [
-						"walk"
+						"walk",
+						"stroll",
+						"idle"
 					]
 				}
 			},
@@ -642,7 +654,7 @@
 				"far"
 			],
 			"impostor": false,
-			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals).",
+			"uses": "Plan 0026, R10: a person who walks on the walk of the sea and on the paths of the park, in the clothes of 2019 (plan 0023, P2: short sleeves, plain colors, flip-flops or sandals). Plan 0033, D2: the clips walk, stroll, and idle (World 0021), at the speed of its boid.",
 			"catalog": "P1, P2, P4, P7"
 		},
 		{
