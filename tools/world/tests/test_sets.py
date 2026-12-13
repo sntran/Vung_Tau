@@ -107,6 +107,21 @@ def test_a_variant_refers_to_the_pictures_of_the_set_by_their_names():
         wf.set_variant_glb(_glb(doc, binary), HASH, "people")
 
 
+def test_a_variant_keeps_the_images_in_its_glb():
+    # World.Atlas: a material that is not a bake (a photo, a texture that
+    # repeats: the eyes and the skin of a person) keeps its image in the GLB
+    # of the variant, with no URI (the job of the models, 2026-12-13:
+    # "aerobics_leader at mid: None is not a picture of the set").
+    binary = bytes(range(10))
+    doc = {"asset": {"version": "2.0"}, "images": [{"uri": f"../{HASH}.mid.color.png"},
+                                                   {"bufferView": 0, "mimeType": "image/png"}],
+           "bufferViews": [{"buffer": 0, "byteLength": 10}], "buffers": [{"byteLength": 10}]}
+    out = wf.set_variant_glb(_glb(doc, binary), HASH, "people")
+    images = wf.glb_json(out)["images"]
+    assert images == [{"uri": "people.mid.color.png"}, {"bufferView": 0, "mimeType": "image/png"}]
+    assert wf.set_pictures(out) == ["people.mid.color.png"]
+
+
 def test_set_files_names_the_files_of_each_member(tmp_path, monkeypatch):
     members = [_person("a", 30.0), _person("b", 60.0)]
     entry = {"id": "people", "members": ["a", "b"], "atlas": True, "levels": ["mid", "far"]}

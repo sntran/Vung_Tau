@@ -284,9 +284,12 @@ _SET_PICTURE = re.compile(r"\A\.\./([0-9a-f]{32})(?:\.(mid|far))?\.(color|normal
 
 def set_variant_glb(data: bytes, hash_: str, set_id: str) -> bytes:
     """The GLB of a variant of a set (World: its pictures at ../HASH.LEVEL.MAP.png) with the names
-    of the pictures of the set in assets/world/ (set_picture_name())."""
+    of the pictures of the set in assets/world/ (set_picture_name()). An image in the GLB (a
+    material that is not in the atlas: a photo, a texture that repeats) stays as it is."""
     doc = glb_json(data)
     for image in doc.get("images", []):
+        if "uri" not in image and "bufferView" in image:
+            continue
         found = _SET_PICTURE.match(image.get("uri", ""))
         if not found or found.group(1) != hash_:
             raise ValueError(f"{image.get('uri')} is not a picture of the set {hash_}")
