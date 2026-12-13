@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). |
+| Status | In progress (2026-12-13). Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). |
 | Branch | `feat/0033-new-world`, made from `main` after `fix/0032-report-1` is in `main`. |
 | Depends on | 0023 (the models of World), 0026 (the people of the showcase), 0032 (the walkers and the riders with boids), 0031 (the web build and its measures). |
 | Changes | 0023 (the lock, the import, sets), 0026 (R10: the walkers), 0032 (D8, D10: the riders and the walkers), AGENTS.md section 5e. |
