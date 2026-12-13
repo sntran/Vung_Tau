@@ -62,3 +62,33 @@ func test_the_step_lands_on_the_curb() -> void:
 	assert_almost_eq(_player.global_position.y, CURB, 0.03, "the player stands on the curb")
 	assert_lt(walk.highest, CURB + 0.03, "the body does not go up over the curb (%.3f m, %d steps off the floor)" % [walk.highest, walk.off])
 
+
+
+## A thin border of a bed (0.18 m high, 4 cm wide) is a step too: the player
+## goes over it. Its top is not under the point 0.30 m in front of the body
+## (PT-74, CI run 49137428653, run 4: the player stopped at the end of the
+## border of a bed of the park at (7.7, 220.0)).
+func test_the_player_steps_over_a_thin_border() -> void:
+	var border := StaticBody3D.new()
+	border.collision_layer = Layers.SOLID
+	border.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.04, 0.18, 20.0)
+	shape.shape = box
+	shape.position = Vector3(-1.02, 0.09, 0.0)
+	border.add_child(shape)
+	add_child_autofree(border)
+	# Along -x: the yaw of 90° turns the forward (-z) to -x.
+	_player.place(Vector3(0.0, 0.02, 0.0), 90.0)
+	await wait_physics_frames(10)
+	var highest := -INF
+	_player.move_input = Vector2(0, 1)
+	for i in 120:
+		await wait_physics_frames(1)
+		highest = maxf(highest, _player.global_position.y)
+	_player.move_input = Vector2.ZERO
+	await wait_physics_frames(20)
+	assert_lt(_player.global_position.x, -1.5, "the player is over the border (x %.2f)" % _player.global_position.x)
+	assert_lt(highest, 0.18 + 0.03, "the body does not go up over the border (%.3f m)" % highest)
+	assert_true(_player.is_on_floor(), "the player stands on the floor after the border")

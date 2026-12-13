@@ -23,6 +23,9 @@ const HEIGHT := 1.7
 const STEP_HEIGHT := 0.25
 ## A body this far (m) or less into the top of a part comes up onto it after a step.
 const OUT_OF_PART_M := 0.1
+## The edge of a step: the floor just past a point of contact of a wall is
+## not lower than the point by more than this (m).
+const STEP_EDGE_M := 0.03
 const GRAVITY := 9.8
 const PITCH_LIMIT := 80.0
 ## The view turns not faster than this, so that the look is smooth (D7).
@@ -704,6 +707,39 @@ func _in_part(point: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_shape(_part_query, 1).is_empty()
 
 
+## The rise of the step in front of the body (m): the highest floor that is
+## over the feet and not more than STEP_HEIGHT over them, or 0. One ray down
+## 0.30 m in front of the middle of the body, and one at each edge of a step
+## that the body touches. The top of a thin border is near the body: the body
+## touches a border of 0.18 m at 0.24 m from its middle, and a border of 4 cm
+## is not under the point 0.30 m in front (PT-74, CI run 49137428653, run 4:
+## the border of a bed of the park). A point of contact is the edge of a step
+## when the floor 1 cm past it is at its height or higher. A person or a post
+## has no floor there: a contact with a body does not make a step on the
+## slope of the ground behind it (a ray at each point in front of the body
+## found that slope, and the player went into a walker in PT-74, run 2).
+func _step_rise(motion: Vector3) -> float:
+	var forward := Vector3(motion.x, 0.0, motion.z).normalized()
+	var top := global_position.y + STEP_HEIGHT + 0.05
+	var ahead := _floor_under(global_position + forward * (RADIUS + 0.05), top) - global_position.y + safe_margin
+	# A floor in front that is higher than a step: no step.
+	if ahead > STEP_HEIGHT + safe_margin:
+		return 0.0
+	var rise := maxf(ahead, 0.0)
+	for i in get_slide_collision_count():
+		var collision := get_slide_collision(i)
+		if collision.get_normal().y > 0.7:
+			continue
+		var contact := collision.get_position()
+		var floor_y := _floor_under(contact + forward * 0.01, top)
+		if floor_y < contact.y - STEP_EDGE_M:
+			continue
+		var up := floor_y - global_position.y + safe_margin
+		if up <= STEP_HEIGHT + safe_margin:
+			rise = maxf(rise, up)
+	return rise
+
+
 func _try_step(motion: Vector3) -> void:
 	# The body goes up to the top of the step, not higher: the floor under the
 	# front of the body, over the feet and not more than STEP_HEIGHT over them.
@@ -712,9 +748,8 @@ func _try_step(motion: Vector3) -> void:
 	# move), so the body was in the air up to 0.25 m over the floor for some
 	# frames (PT-09, CI run 49122663822: 0.26 m in the hẻm). With no higher floor
 	# in front (a person or a post stops the body), there is no step.
-	var ahead := global_position + Vector3(motion.x, 0.0, motion.z).normalized() * (RADIUS + 0.05)
-	var rise := _floor_under(ahead, global_position.y + STEP_HEIGHT + 0.05) - global_position.y + safe_margin
-	if rise < 0.02 or rise > STEP_HEIGHT + safe_margin:
+	var rise := _step_rise(motion)
+	if rise < 0.02:
 		return
 	var up := Vector3(0, rise, 0)
 	if test_move(global_transform, up):
