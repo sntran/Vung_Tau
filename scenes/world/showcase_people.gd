@@ -547,9 +547,13 @@ func add_walker(model: WorldModel, line: PackedVector3Array, room: float, side: 
 	walk.lane = walk.side
 	walk.gait = WalkerGait.speeds_of(model.clips())
 	if not walk.gait.is_empty():
-		# Plan 0033, D2: it walks at a speed in the band of its clips.
+		# Plan 0033, D2: it walks at a speed in the band of its clips, and its
+		# most speed (1.4 times its speed) is in the band also. With the speed
+		# of a walker up to the top of the band, its most speed was the top of
+		# the band: it had less speed to the side to go to its lane in a
+		# meeting, and walkers of the unit tests of meetings turned back.
 		var band := WalkerGait.band(walk.gait)
-		speed = clampf(speed, band.x, band.y)
+		speed = clampf(speed, band.x, band.y / 1.4)
 	walk.speed = speed
 	walk.sign = 1.0 if sign_value >= 0.0 else -1.0
 	walk.at = clampf(at, 0.0, total)
@@ -657,8 +661,7 @@ func set_walk_speed(w: Dictionary, speed: float) -> void:
 	w.speed = speed
 	if bool(w.in_sim) and _sim != null:
 		walk.max_speed = _most_speed(walk, walk.speed * 1.4)
-		_sim.update(int(w.id), {"rules": _rules(walk), "min_speed": _least_speed(walk, walk.max_speed),
-				"max_speed": walk.max_speed})
+		_sim.update(int(w.id), {"rules": _rules(walk), "max_speed": walk.max_speed})
 
 
 ## A walker comes into the simulation at the place of its model.
@@ -675,8 +678,7 @@ func _enter(w: Dictionary) -> void:
 	walk.mark_time = sim.time
 	walk.max_speed = _most_speed(walk, walk.speed * 1.4)
 	sim.add({"id": int(w.id), "pos": pos, "vel": _tangent(walk, walk.at) * walk.sign * walk.speed,
-			"group": &"walker", "max_speed": walk.max_speed, "min_speed": _least_speed(walk, walk.max_speed),
-			"max_force": 4.0, "perception": 4.0,
+			"group": &"walker", "max_speed": walk.max_speed, "max_force": 4.0, "perception": 4.0,
 			"body": {"radius": BODY_RADIUS, "blocked": true}, "data": walk, "rules": _rules(walk)})
 	w.in_sim = true
 
@@ -690,21 +692,17 @@ func _leave(w: Dictionary) -> void:
 ## Plan 0033, D2: the most speed of the boid of a walker (m/s) for a most
 ## speed "most". A walker with the speeds of its clips goes at a speed in
 ## their band (WalkerGait.band()): at most at the top of the band, and when
-## "most" is under the band it stands (0).
+## "most" is under the band it stands (0). The boid has no least speed: with
+## the low end of the band as the least speed of the boid, a walker that the
+## other walker of a meeting pushed back went back at that speed, and turned
+## back (a unit test of a corner, with the files of World e22e001). Under the
+## band a walker plays idle (WalkerGait.choose()).
 static func _most_speed(walk: _Walk, most: float) -> float:
 	if walk.gait.is_empty():
 		return most
 	var band := WalkerGait.band(walk.gait)
 	most = minf(most, band.y)
 	return most if most >= band.x else 0.0
-
-
-## Plan 0033, D2: the least speed of the boid of a walker that goes at most
-## at "most" m/s (_most_speed()): the low end of the band of its clips, or 0.
-static func _least_speed(walk: _Walk, most: float) -> float:
-	if walk.gait.is_empty() or most <= 0.0:
-		return 0.0
-	return WalkerGait.band(walk.gait).x
 
 
 ## The rules of a walker: its lane in the direction of its walk.
@@ -792,7 +790,10 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		# With room to the side, each keeps the side where it is.
 		if walker and absf(now - mine) < radius + BODY_RADIUS + MEET_GAP_M:
 			away = 1.0
-		if walker:
+		# Also around a thing (plan 0033, R2: at the bench of S2 a walker went
+		# past a slower walker of its direction that went around the bench,
+		# into the lane that walker needed, and that walker turned back).
+		if walker or kind == &"thing":
 			var lead := _leader(b, walk, t * walk.sign, k, normal, now)
 			if lead != null:
 				follow = (lead.data as _Walk).speed * FOLLOW_SPEED
@@ -848,7 +849,6 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	if max_speed != walk.max_speed:
 		walk.max_speed = max_speed
 		b.set_option("max_speed", max_speed)
-		b.set_option("min_speed", _least_speed(walk, max_speed))
 	if wait:
 		walk.mark_time = _sim.time
 	if not in_front:
