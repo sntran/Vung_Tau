@@ -44,7 +44,7 @@ static var _dropped: Dictionary = {}  # the paths whose load of request() is not
 static var _lowest: Dictionary = {}  # id/level -> the lowest point of the level at rest
 static var _merged: Dictionary = {}  # id/paint/set -> the far mesh of a person with one opaque surface
 static var _merged_material: StandardMaterial3D
-static var _map_means: Dictionary = {}  # texture id -> the mean color of the map (linear)
+static var _map_means: Dictionary = {}  # texture id/hash of the UVs -> the mean color of the map (linear)
 
 ## The id of the order in data/world/orders.json.
 var id := ""
@@ -339,7 +339,7 @@ static func _merged_mesh(mi: MeshInstance3D) -> Array:
 		var m := mi.get_active_material(i) as StandardMaterial3D
 		var base := m.albedo_color.srgb_to_linear()
 		if m.albedo_texture != null:
-			base *= _map_mean(m.albedo_texture)
+			base *= _map_mean(m.albedo_texture, arrays[Mesh.ARRAY_TEX_UV])
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var start := vertices.size()
 		vertices.append_array(points)
@@ -396,9 +396,12 @@ static func _merged_mesh(mi: MeshInstance3D) -> Array:
 	return [out, materials]
 
 
-## The mean color of a map (linear), one time for each map.
-static func _map_mean(texture: Texture2D) -> Color:
-	var key := texture.get_instance_id()
+## The mean color of a map (linear) at the UVs of the points of a surface.
+## Plan 0033, R3: a map can be the atlas of a set, with the parts of all its
+## members; the mean of all the map is not the color of one part. With no
+## UVs, the mean of all the map. One time for each map and surface.
+static func _map_mean(texture: Texture2D, uvs: Variant = null) -> Color:
+	var key := "%d/%d" % [texture.get_instance_id(), hash(uvs) if uvs != null else 0]
 	if _map_means.has(key):
 		return _map_means[key]
 	var mean := Color.WHITE
@@ -408,12 +411,20 @@ static func _map_mean(texture: Texture2D) -> Color:
 		if image.is_compressed():
 			image.decompress()
 		image.convert(Image.FORMAT_RGBA8)
-		image.resize(16, 16, Image.INTERPOLATE_BILINEAR)
 		var sum := Color(0, 0, 0, 0)
-		for y in image.get_height():
-			for x in image.get_width():
-				sum += image.get_pixel(x, y).srgb_to_linear()
-		var count := float(image.get_width() * image.get_height())
+		var count := 0
+		if uvs is PackedVector2Array and not (uvs as PackedVector2Array).is_empty():
+			var w := image.get_width()
+			var h := image.get_height()
+			for uv: Vector2 in uvs:
+				sum += image.get_pixel(clampi(int(posmod(uv.x, 1.0) * w), 0, w - 1), clampi(int(posmod(uv.y, 1.0) * h), 0, h - 1)).srgb_to_linear()
+				count += 1
+		else:
+			image.resize(16, 16, Image.INTERPOLATE_BILINEAR)
+			for y in image.get_height():
+				for x in image.get_width():
+					sum += image.get_pixel(x, y).srgb_to_linear()
+					count += 1
 		mean = Color(sum.r / count, sum.g / count, sum.b / count, 1.0)
 	_map_means[key] = mean
 	return mean

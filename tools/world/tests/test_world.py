@@ -45,7 +45,7 @@ def test_agrees_compares_the_given_values_only():
 
 
 def test_the_files_of_the_game_agree_with_the_lock():
-    problems = wf.check(wf.load_orders(), wf.load_lock())
+    problems = wf.check(wf.load_orders(), wf.load_lock(), sets=wf.load_sets())
     assert problems == []
 
 

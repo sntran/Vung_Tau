@@ -1,34 +1,34 @@
 {
 	"models": {
 		"bui_cay_tron": {
-			"glb": "2751af3e7ac9dae2425027c55f4277ad56c6110dd7b43c91da669aacdf156694",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "e07e54eca2ef94a0e1a8885bf9ac6310c172f307f5e725300ac85f4287dd9002",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.7721,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"bui_cay_tron_impostor.png": "ae024f71d724b63829df329a8d74984f05093b3d7c12948cbd1e26369a9f0e9f",
+				"bui_cay_tron_impostor.png": "2660c998a08185d49dfd37277e53d0303c102a08cee14bce4e9adc4cb7105728",
 				"bui_cay_tron_impostor_normal.png": "18cdd8da84c7ed8e2c2d0a76fca25dacd5d6561f8643ddec3518e7f8b2dc4d2e"
 			}
 		},
 		"cay_hoa_tim_bon_hoa": {
-			"glb": "99ca21c1120840a914d94247d140e02ee9cf7e0cb4ea61f3b1a47e63de6ab10f",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "a9e7e173a0cac2e08ec06766c9c655d0b653457238496a9fe40149325daaa8ba",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 0.4284,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"cay_hoa_tim_bon_hoa_impostor.png": "9e4395358901eb980f905937029ad23b5beccc0ec99b63d572640162e393ac3f",
+				"cay_hoa_tim_bon_hoa_impostor.png": "1b5a2eb84d546e7b8f2e218b7d40d68005815ea6d049b5ce2d6fd37e96c8672a",
 				"cay_hoa_tim_bon_hoa_impostor_normal.png": "f7acee014078fed75fd0fd40b7cb38110983ce8dd91cb8ad3443f7e790b550c2"
 			}
 		},
 		"cub_50": {
 			"glb": "a2caebcc7a22e7596da5dbaf4f1920c2cdbee4aa59aedbddeb63fdd5c2edf27f",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.9693,
@@ -41,7 +41,7 @@
 		},
 		"dream_100": {
 			"glb": "8224c8208a0440a82eb2d9fb9112278fa57b10a259054018001cdfc32041c939",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 2.1372,
@@ -53,86 +53,86 @@
 			}
 		},
 		"rider_1": {
-			"glb": "804d078a4ef1d33b75590f28c54f28d336081f95b09438be88417475acbfc55f",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "0bbd95493578c90b5bb7b87a26287e56f2d31776298c317f7c77fbff1dc19c00",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.3267,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_1_impostor.png": "7649258b8e211476ff77572da353efb8aaa0c42f0ecbb1eda57372f1a8fe76e6",
-				"rider_1_impostor_normal.png": "008714e228d980acd700085bb78e0075ad418359222ed28704a2461f5967c436"
+				"rider_1_impostor.png": "d2baab2cefbc85b71d8c70a153ec609f46102ef4c52acaeead7355089182e15d",
+				"rider_1_impostor_normal.png": "15b3b8a2adfb670ae96f8d911e789a6d792488fe864ca67714661e014caa78f5"
 			}
 		},
 		"rider_2": {
-			"glb": "44bcf0f4cc8188dd45cbc87abea3ca4b7d5458cf9c6766fb10f48050e8c4fbf6",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "b5d8919ea8a4bdc2f480761f41928df0957ec6888687f5b3f5e161715ec9036b",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.3119,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_2_impostor.png": "1533feb7dbee0a398a6fc1a17ee52bd05d345c7ecdc39093d4fdbc3c92347d6f",
-				"rider_2_impostor_normal.png": "0f16902d7b154f9026d1fc9574bbd3686be06f24bb89f86fa942941feb01f3fd"
+				"rider_2_impostor.png": "5bd9d2d1b85bd257f523e4b0e05c9c940a232633fa478aacd21e70f3429a366b",
+				"rider_2_impostor_normal.png": "1514de3f82d5c7933da7deae834d2558ce1faa2256d68ecee7936b287f341c7a"
 			}
 		},
 		"rider_3": {
-			"glb": "36eac074ef23206933efb2bcc1395ae7fa22da8d2f725bf4427a396eab16693e",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "45a35f03ed7d2f678620058d9a54ee3bf574a4a35eb74a2ae1ea89b781cbc685",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.3697,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_3_impostor.png": "232592f20b667cf8172531c36ea382a77d1e50682c262063ac0e8b367a28a2b5",
-				"rider_3_impostor_normal.png": "caf24dec8ee0f0f83dd0010c878efe3e859e7169c79b20fd50ea07513fa43f2b"
+				"rider_3_impostor.png": "114636448fad84a7be18e4edc1ea77d240a0027e0a94cfaf435d3d93086637cd",
+				"rider_3_impostor_normal.png": "1358d6836d1fc687c8f42cc91951ee04f2e517345978b4c79a2fda2f64a87a80"
 			}
 		},
 		"rider_4": {
-			"glb": "a19b15eb471a743994b3b49505b5f745aa64d3878729b6e0ea433ef981765367",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "ee4e167f93f6ae6137d2eeebf80fe7f69800576c613cf62b6610da4d1c813372",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.192,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_4_impostor.png": "148846a4849d64d084c67147d8923050c92a220330f7beb0d77864bd64e0b5ea",
-				"rider_4_impostor_normal.png": "a0ed03630d5f50918a477e8ddd2d1a3ebc8bf31f9a9e0801285adc8f5f239c04"
+				"rider_4_impostor.png": "8f03b30d7f7ebc17cd2807bdf6fcc90f125f2bf832ea5df9b0bc0e111f03fc1d",
+				"rider_4_impostor_normal.png": "e727ab1a7cd005dbccfa9e0b897f321b8dca333cc2e26c915513a3ae680404cd"
 			}
 		},
 		"rider_5": {
-			"glb": "cc968da28040e7e6098e1b2d393529fbd4da9bc320aaf3fd61b60bf77ae0bbe1",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "0a6ad1f14369ee12badabe131817c9430c0a0854801eb4cc763f3793ff422393",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.1818,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_5_impostor.png": "d8bcd7f481a63ab647059f47fe893b748ca38eaa28a7df857b935e4bd2bedca9",
-				"rider_5_impostor_normal.png": "6dff76f29ef753b7f232421541d513a289cc4529bd5aba4e84c320e4e46db4e3"
+				"rider_5_impostor.png": "ba89d40de37c4f9b5e4d9f5ef2c902ee7e639aee7dab6b84ebb6ebcd927e262b",
+				"rider_5_impostor_normal.png": "b199511c3db4c4cab65f9d7067c9ba1fef2611726136810a30fa328d48508514"
 			}
 		},
 		"rider_6": {
-			"glb": "a3a0191fd9df0abe095b54d962b9a827a5d21254cb4639681472b51bef7930c1",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"glb": "21ed37ab4825ff57733b42b4d62a7e998acc1f537cd3ca023e29bd257c3947f0",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 1.1722,
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_6_impostor.png": "cc4d127cfc246f1f32d8e7f464dceadca48fce043f67951b01c97cfc93208b10",
-				"rider_6_impostor_normal.png": "b29332e50ed49ef3062562b97913a2fc6b950844fd1eaa5d27fcd5c37928ef28"
+				"rider_6_impostor.png": "539ea2c051117724e7eedbf2173bfa9a53c73ecae9571ffb7082755673ff9551",
+				"rider_6_impostor_normal.png": "270d936d0d1fd2967fe49effc522002c8dd39a7b09cc673c23188100f6cd570c"
 			}
 		},
 		"scooter_tay_ga_1": {
 			"glb": "c7aaded4ef4a664bdd297404a2fc0e1f708223ef82073ae43fe982693e9fc0ff",
-			"materials": "25ad5257331d577e81a486817ab5b4db512780be58430b183015699a1366f39a",
+			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
 			"size": 2.0002,

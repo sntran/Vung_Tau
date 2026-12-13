@@ -168,7 +168,7 @@ func test_a_house_merges_its_roles_into_six_materials() -> void:
 
 func test_each_role_of_the_palette_of_world_has_a_material() -> void:
 	var library := WorldMaterials.shared()
-	for role in ["paint", "glass", "tire", "skin", "hair", "cloth", "clothes_shirt", "color_hair", "eyes", "collision"]:
+	for role in ["paint", "glass", "tire", "skin", "hair", "cloth", "clothes_shirt", "color_hair", "eyes", "collision", "atlas", "atlas_2", "atlas_3"]:
 		var material_name := library.material_name(role)
 		assert_ne(material_name, "", "%s has a material" % role)
 
@@ -292,6 +292,77 @@ func test_the_far_level_of_a_person_is_one_surface_with_the_colors_of_its_parts(
 	assert_almost_eq(got.r, want.r, 0.02, "the red of the first point")
 	assert_almost_eq(got.g, want.g, 0.02, "the green of the first point")
 	assert_almost_eq(got.b, want.b, 0.02, "the blue of the first point")
+	source.free()
+
+
+# Plan 0033, R3: the members of a set share the pictures of the set. Each
+# picture of a level of a member is a file of the set (its atlas and its
+# photos), and two members have the same texture for the same file.
+func test_the_members_of_a_set_share_the_pictures_of_the_set() -> void:
+	var by_file := {}
+	for model_id: String in ["walker_1", "aerobics_1", "rider_1"]:
+		for level: String in ["mid", "far"]:
+			var node := WorldModel.scene(model_id, level).instantiate()
+			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+				for i in mi.mesh.get_surface_count():
+					var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+					if m == null or m.albedo_texture == null:
+						continue
+					var path := m.albedo_texture.resource_path
+					assert_true(path.begins_with("res://assets/world/people.") or path.begins_with("res://assets/world/riders."),
+							"%s %s: the picture of %s is a file of the set (%s)" % [model_id, level, m.resource_name, path])
+					if by_file.has(path):
+						assert_same(m.albedo_texture, by_file[path], "%s %s: one texture for %s" % [model_id, level, path])
+					by_file[path] = m.albedo_texture
+			node.free()
+	assert_true(by_file.has("res://assets/world/people.mid.color.png"), "the atlas of the people at the mid level")
+	for model_id: String in ["walker_1", "aerobics_1", "rider_1"]:
+		var model := WorldModel.make(model_id)
+		assert_not_null(model, "%s loads" % model_id)
+		if model:
+			model.free()
+
+
+# Plan 0033, R3: at the far level a part in the atlas of a set has the mean
+# color of the atlas at its place (the texels at the UVs of its points), not
+# the mean of all the atlas (the parts of all the members).
+func test_a_part_in_the_atlas_has_the_color_of_its_place_at_the_far_level() -> void:
+	WorldModel.set_ranges("low")
+	var source := WorldModel.scene("walker_1", "far").instantiate() as Node3D
+	var mesh := (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh as ArrayMesh
+	var model := WorldModel.make("walker_1")
+	add_child_autofree(model)
+	var far := model.level("far").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var merged := far.mesh.surface_get_arrays(0)
+	var merged_points: PackedVector3Array = merged[Mesh.ARRAY_VERTEX]
+	var merged_colors: PackedColorArray = merged[Mesh.ARRAY_COLOR]
+	var checked := 0
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as StandardMaterial3D
+		if m == null or m.albedo_texture == null or not m.albedo_texture.resource_path.ends_with("people.far.color.png"):
+			continue
+		if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var arrays := mesh.surface_get_arrays(i)
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var image := m.albedo_texture.get_image().duplicate() as Image
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		var sum := Color(0, 0, 0, 0)
+		for uv in uvs:
+			var x := clampi(int(posmod(uv.x, 1.0) * image.get_width()), 0, image.get_width() - 1)
+			var y := clampi(int(posmod(uv.y, 1.0) * image.get_height()), 0, image.get_height() - 1)
+			sum += image.get_pixel(x, y).srgb_to_linear()
+		var want := Color(sum.r / uvs.size(), sum.g / uvs.size(), sum.b / uvs.size()) * m.albedo_color.srgb_to_linear()
+		var at := merged_points.find((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0])
+		assert_gt(at, -1, "the merged surface has the points of %s" % m.resource_name)
+		var got := merged_colors[at].srgb_to_linear()
+		assert_almost_eq(got.r, want.r, 0.03, "%s: the red of its place in the atlas" % m.resource_name)
+		assert_almost_eq(got.g, want.g, 0.03, "%s: the green of its place in the atlas" % m.resource_name)
+		assert_almost_eq(got.b, want.b, 0.03, "%s: the blue of its place in the atlas" % m.resource_name)
+		checked += 1
+	assert_gt(checked, 0, "walker_1 has an opaque part in the atlas at the far level")
 	source.free()
 
 

@@ -122,6 +122,42 @@ def test_a_variant_keeps_the_images_in_its_glb():
     assert wf.set_pictures(out) == ["people.mid.color.png"]
 
 
+def test_a_photo_of_a_variant_is_one_file_of_the_set():
+    # Plan 0033, R3: the skin of a person is a photo in the GLB of each
+    # member (6 photos in the 52 level files of the sets, 4.9 MB). Godot 4.7
+    # makes a copy of each picture of a scene that imports with Basis
+    # Universal, so a picture is shared only when it is a file. fetch.py
+    # writes each photo one time, as a file of the set, and each GLB refers to it.
+    photo = b"\xff\xd8 a photo of a skin"
+    first, second = b"A" * 8, b"B" * 6
+    binary = first + photo + b"\0" * (-len(photo) % 4) + second
+    doc = {"asset": {"version": "2.0"},
+           "images": [{"uri": "people.mid.color.png"}, {"bufferView": 1, "mimeType": "image/jpeg"}],
+           "bufferViews": [{"buffer": 0, "byteLength": 8},
+                           {"buffer": 0, "byteOffset": 8, "byteLength": len(photo)},
+                           {"buffer": 0, "byteOffset": 8 + len(photo) + (-len(photo) % 4), "byteLength": 6}],
+           "accessors": [{"bufferView": 0, "count": 2}, {"bufferView": 2, "count": 3}],
+           "buffers": [{"byteLength": len(binary)}]}
+    out, photos = wf.set_photos(_glb(doc, binary), "people")
+    name = f"people.photo.{wf.sha256(photo)[:12]}.jpg"
+    assert photos == {name: photo}
+    got = wf.glb_json(out)
+    assert got["images"] == [{"uri": "people.mid.color.png"}, {"uri": name, "mimeType": "image/jpeg"}]
+    assert wf.set_pictures(out) == ["people.mid.color.png", name]
+    # The other views keep their bytes, at new places in the buffer.
+    assert [a["bufferView"] for a in got["accessors"]] == [0, 1]
+    json_length = struct.unpack_from("<I", out, 12)[0]
+    bin_length, kind = struct.unpack_from("<I4s", out, 20 + json_length)
+    stored = out[28 + json_length:28 + json_length + bin_length]
+    assert kind == b"BIN\0" and len(out) == 28 + json_length + bin_length
+    for view, data in zip(got["bufferViews"], (first, second)):
+        assert stored[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]] == data
+        assert view.get("byteOffset", 0) % 4 == 0
+    assert got["buffers"] == [{"byteLength": 14}]
+    # A GLB with no photo stays as it is.
+    assert wf.set_photos(out, "people") == (out, {})
+
+
 def test_set_files_names_the_files_of_each_member(tmp_path, monkeypatch):
     members = [_person("a", 30.0), _person("b", 60.0)]
     entry = {"id": "people", "members": ["a", "b"], "atlas": True, "levels": ["mid", "far"]}
@@ -135,9 +171,11 @@ def test_set_files_names_the_files_of_each_member(tmp_path, monkeypatch):
         assert command[-2:] == ["mid", "far"]
         for level in ("mid", "far"):
             for i in range(2):
-                images = [{"uri": f"../{HASH}.{level}.color.png"}]
+                images = [{"uri": f"../{HASH}.{level}.color.png"}, {"bufferView": 0, "mimeType": "image/png"}]
                 (out / HASH).mkdir(parents=True, exist_ok=True)
-                (out / HASH / f"{i}.{level}.glb").write_bytes(_glb({"asset": {"version": "2.0"}, "images": images, "i": i}))
+                doc = {"asset": {"version": "2.0"}, "images": images, "i": i,
+                       "bufferViews": [{"buffer": 0, "byteLength": 4}], "buffers": [{"byteLength": 4}]}
+                (out / HASH / f"{i}.{level}.glb").write_bytes(_glb(doc, b"skin"))
             (out / f"{HASH}.{level}.color.png").write_bytes(f"png {level}".encode())
         (out / f"{HASH}.set.json").write_text(json.dumps({"set": HASH, "atlas": True, "images": "png",
                                                            "variants": [{"hash": "h0"}, {"hash": "h1"}]}))
@@ -151,10 +189,14 @@ def test_set_files_names_the_files_of_each_member(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch.subprocess, "run", run)
     hash_, files = fetch.set_files(entry, members, tmp_path, "mix.com")
     assert hash_ == HASH
+    # The same photo in the four level files is one file of the set.
+    photo = f"people.photo.{wf.sha256(b'skin')[:12]}.png"
     assert sorted(files) == ["a.far.glb", "a.mid.glb", "b.far.glb", "b.mid.glb", "people.far.color.png",
-                             "people.mid.color.png"]
+                             "people.mid.color.png", photo]
+    assert files[photo] == b"skin"
     assert wf.glb_json(files["b.mid.glb"])["i"] == 1
-    assert wf.glb_json(files["a.far.glb"])["images"] == [{"uri": "people.far.color.png"}]
+    assert wf.glb_json(files["a.far.glb"])["images"] == [{"uri": "people.far.color.png"},
+                                                         {"uri": photo, "mimeType": "image/png"}]
     assert calls[0][0][:2] == ["mix.com", "run"] and calls[0][0][2].endswith("tools/world/set.exs")
     assert calls[0][1] == tmp_path
 
@@ -207,6 +249,16 @@ def test_check_knows_the_pictures_of_a_set(tmp_path):
     (assets / "a.mid.glb").write_bytes(_glb({"asset": {"version": "2.0"}, "images": [{"uri": "x.png"}]}))
     lock["models"]["a"]["files"]["a.mid.glb"] = wf.sha256((assets / "a.mid.glb").read_bytes())
     assert any("a.mid.glb refers to x.png" in p for p in wf.check(members, lock, assets, sets))
+    # A member with a photo in its GLB (the form before fetch.set_photos()): the check
+    # fails, and fetch.py builds the set again.
+    doc = {"asset": {"version": "2.0"}, "images": [{"uri": "people.mid.color.png"}, {"bufferView": 0}],
+           "bufferViews": [{"buffer": 0, "byteLength": 4}], "buffers": [{"byteLength": 4}]}
+    (assets / "a.mid.glb").write_bytes(_glb(doc, b"skin"))
+    lock["models"]["a"]["files"]["a.mid.glb"] = wf.sha256((assets / "a.mid.glb").read_bytes())
+    assert any("a.mid.glb has a photo in its GLB" in p for p in wf.check(members, lock, assets, sets))
+    assert fetch._set_needs(sets[0], lock, assets)
+    _write_set_assets(assets, lock, members)
+    assert not fetch._set_needs(sets[0], lock, assets)
 
 
 def test_run_builds_the_set_after_its_members_and_keeps_it(tmp_path, monkeypatch):
@@ -262,6 +314,15 @@ def test_run_builds_the_set_after_its_members_and_keeps_it(tmp_path, monkeypatch
     assert fetch.main(args) == 0
     assert built == [["a", "b"], ["a", "b"]]
     assert fetch.main(["--check", f"--orders={orders}", f"--lock={lock_path}", f"--assets={assets}"]) == 0
+
+
+def test_a_member_of_a_set_imports_its_pictures_as_files(tmp_path):
+    # Godot 4.7 with Basis Universal in the scene (form 2) makes a copy of each
+    # picture in each scene, also of a file of the set. A member of a set imports
+    # with form 3: it refers to the files of the set, which import as Basis Universal.
+    person = _person("a", 30.0)
+    assert fetch.import_params(person)["gltf/embedded_image_handling"] == "2"
+    assert fetch.import_params(person, in_set=True)["gltf/embedded_image_handling"] == "3"
 
 
 def test_the_pictures_of_a_set_import_as_basis_universal(tmp_path):

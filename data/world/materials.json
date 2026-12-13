@@ -157,6 +157,13 @@
 			"paint": true,
 			"note": "The color of the thing: each model gives its paint color (data/world/palette.json for the scooters)."
 		},
+		"person_atlas": {
+			"texture": true,
+			"color": "#FFFFFF",
+			"roughness": 0.9,
+			"metallic": 0.0,
+			"note": "Plan 0033, D3: the parts of a member of a set in the atlas of the set (World.Atlas: the roles atlas, atlas_2, ... by the values of the materials, with no finish image). The texture, the tint, and the transparency of the GLB stay. One roughness for all the parts in the atlas: the clothes are most of it."
+		},
 		"person_clothes": {
 			"texture": true,
 			"color": "#FFFFFF",
@@ -368,6 +375,7 @@
 	"roles": {
 		"aluminum": "aluminum",
 		"asphalt": "asphalt",
+		"atlas": "person_atlas",
 		"bamboo": "bamboo",
 		"bark": "bark",
 		"black": "black",
@@ -434,6 +442,7 @@
 		"wood": "wood"
 	},
 	"patterns": {
+		"atlas_*": "person_atlas",
 		"clothes_*": "person_clothes",
 		"color_*": "person_color",
 		"part_*": "part"

@@ -14,7 +14,9 @@ the tests use them.
 - load_sets(), set_hash() and set_variant_glb() are the sets of World with
   one atlas (World.Orders.Set, plan 0033, D3): the level files of each
   member of a set come from the set, and refer to the pictures of the set
-  (SET.LEVEL.MAP.png in assets/world/).
+  (SET.LEVEL.MAP.png in assets/world/). set_photos() makes each photo in
+  the GLB of a member (the skin of a person) a file of the set too
+  (SET.photo.SHA.EXT), one time for all the members (plan 0033, R3).
 """
 
 from __future__ import annotations
@@ -297,6 +299,99 @@ def set_variant_glb(data: bytes, hash_: str, set_id: str) -> bytes:
     return with_glb_json(data, doc)
 
 
+_PHOTO_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png"}
+
+
+def set_photo_name(set_id: str, data: bytes, mime_type: str) -> str:
+    """The name of a photo of a set in assets/world/ (SET.photo.SHA.EXT): the same photo has one name."""
+    extension = _PHOTO_EXTENSIONS.get(mime_type)
+    if extension is None:
+        raise ValueError(f"a photo of the type {mime_type!r}: only JPEG and PNG")
+    return f"{set_id}.photo.{sha256(data)[:12]}.{extension}"
+
+
+def set_photos(data: bytes, set_id: str) -> tuple[bytes, dict[str, bytes]]:
+    """Plan 0033, R3: each image in the GLB of a variant of a set (a photo: the skin of a person)
+    as a file of the set (set_photo_name()), and the GLB that refers to it by its name, with no
+    bytes of the photo in its buffer. Godot 4.7 makes a copy of each picture of a scene that
+    imports with Basis Universal, so a picture is shared only when it is a file."""
+    doc = glb_json(data)
+    images = doc.get("images", [])
+    gone = {image["bufferView"] for image in images if "uri" not in image and "bufferView" in image}
+    if not gone:
+        return data, {}
+    views = doc["bufferViews"]
+    json_length = struct.unpack_from("<I", data, 12)[0]
+    bin_start = 20 + json_length
+    bin_length, kind = struct.unpack_from("<I4s", data, bin_start)
+    if kind != b"BIN\0":
+        raise ValueError("the second chunk of the GLB is not BIN")
+    stored = data[bin_start + 8 : bin_start + 8 + bin_length]
+    if len(doc.get("buffers", [])) != 1 or any(v.get("buffer", 0) != 0 for v in views):
+        raise ValueError("a GLB with more than one buffer")
+
+    def bytes_of(view: dict) -> bytes:
+        start = view.get("byteOffset", 0)
+        return stored[start : start + view["byteLength"]]
+
+    photos: dict[str, bytes] = {}
+    for image in images:
+        if "uri" in image or "bufferView" not in image:
+            continue
+        photo = bytes_of(views[image["bufferView"]])
+        name = set_photo_name(set_id, photo, image.get("mimeType", ""))
+        photos[name] = photo
+        del image["bufferView"]
+        image["uri"] = name
+    # The other views, in their order, each at a place that is a multiple of 4.
+    index: dict[int, int] = {}
+    kept: list[dict] = []
+    out = bytearray()
+    for i, view in enumerate(views):
+        if i in gone:
+            continue
+        out += b"\0" * (-len(out) % 4)
+        chunk = bytes_of(view)
+        view = dict(view)
+        if out:
+            view["byteOffset"] = len(out)
+        else:
+            view.pop("byteOffset", None)
+        out += chunk
+        index[i] = len(kept)
+        kept.append(view)
+
+    def renumber(node) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "bufferView" and isinstance(value, int):
+                    if value not in index:
+                        raise ValueError(f"a photo view {value} that is not only an image")
+                    node[key] = index[value]
+                else:
+                    renumber(value)
+        elif isinstance(node, list):
+            for value in node:
+                renumber(value)
+
+    doc["bufferViews"] = kept
+    for key, value in doc.items():
+        if key != "bufferViews":
+            renumber(value)
+    doc["buffers"][0]["byteLength"] = len(out)
+    out += b"\0" * (-len(out) % 4)
+    magic, version, _length = struct.unpack_from("<4sII", data, 0)
+    text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    text += b" " * (-len(text) % 4)
+    chunks = struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(out), b"BIN\0") + bytes(out)
+    return struct.pack("<4sII", magic, version, 12 + len(chunks)) + chunks, photos
+
+
+def has_photo(data: bytes) -> bool:
+    """True when an image of the GLB is in its buffer (no URI): see set_photos()."""
+    return any("uri" not in i and "bufferView" in i for i in glb_json(data).get("images", []))
+
+
 def set_pictures(data: bytes) -> list[str]:
     """The pictures that a GLB refers to by a URI."""
     return [i["uri"] for i in glb_json(data).get("images", []) if "uri" in i]
@@ -345,9 +440,12 @@ def _check_sets(models: list[dict], lock: dict, assets: Path, sets: list[dict], 
                 path = assets / name
                 if not path.exists():
                     continue
-                for uri in set_pictures(path.read_bytes()):
+                data = path.read_bytes()
+                for uri in set_pictures(data):
                     if uri not in files:
                         problems.append(f"{member}: {name} refers to {uri}, not a picture of the set {sid}")
+                if has_photo(data):
+                    problems.append(f"{member}: {name} has a photo in its GLB (set_photos()): run fetch.py")
     for sid in locked:
         if sid not in {e["id"] for e in sets}:
             problems.append(f"{sid}: in lock.json, but not a set of orders.json")

@@ -121,7 +121,15 @@
 				"res://assets/world/swimmer_3.mid.glb",
 				"res://assets/world/swimmer_3.far.glb",
 				"res://assets/world/swimmer_4.mid.glb",
-				"res://assets/world/swimmer_4.far.glb"
+				"res://assets/world/swimmer_4.far.glb",
+				"res://assets/world/people.far.color.png",
+				"res://assets/world/people.mid.color.png",
+				"res://assets/world/people.photo.0b0f74f18d29.jpg",
+				"res://assets/world/people.photo.2c3863b71018.jpg",
+				"res://assets/world/people.photo.4575b81b10ab.jpg",
+				"res://assets/world/people.photo.71eb80952f78.jpg",
+				"res://assets/world/people.photo.b4703ef42fab.jpg",
+				"res://assets/world/people.photo.ebc8855e43fa.jpg"
 			]
 		}
 	]

@@ -237,7 +237,9 @@ def set_files(entry: dict, members: list[dict], clone: Path, mix: str | None) ->
                 if not glb.exists():
                     raise FetchError(f"{entry['id']}: set.exs wrote no {glb.name} for {member['id']}")
                 try:
-                    files[member["id"] + wf.LEVEL_SUFFIX[level]] = wf.set_variant_glb(glb.read_bytes(), hash_, entry["id"])
+                    variant, photos = wf.set_photos(wf.set_variant_glb(glb.read_bytes(), hash_, entry["id"]), entry["id"])
+                    files[member["id"] + wf.LEVEL_SUFFIX[level]] = variant
+                    files.update(photos)
                 except ValueError as error:
                     raise FetchError(f"{entry['id']}: {member['id']} at {level}: {error}") from error
             for map_name in wf.SET_MAPS:
@@ -269,13 +271,17 @@ IMPORT_PARAMS = {
 }
 
 
-def import_params(model: dict) -> dict[str, str]:
+def import_params(model: dict, in_set: bool = False) -> dict[str, str]:
     """The import settings of the GLBs of a model. Plan 0031, D13: the pictures
     of a person stay compressed in its scenes (Basis Universal): with no
     compression the scenes of the people were three times their files, and
-    their pictures took 263 MB of the memory of the textures (docs/web/load.md)."""
+    their pictures took 263 MB of the memory of the textures (docs/web/load.md).
+    Plan 0033, R3: a member of a set has no picture in its GLB (set_photos()):
+    it refers to the files of the set, which import as Basis Universal
+    (PICTURE_PARAMS). Godot 4.7 with form 2 makes a copy of each of those
+    files in each scene, so a member imports with form 3."""
     params = dict(IMPORT_PARAMS)
-    if model.get("order", {}).get("blueprint") == "person":
+    if model.get("order", {}).get("blueprint") == "person" and not in_set:
         params["gltf/embedded_image_handling"] = "2"
     return params
 
@@ -441,7 +447,10 @@ def _set_needs(entry: dict, lock: dict, assets: Path) -> bool:
     for member in entry["members"]:
         for level in entry["levels"]:
             path = assets / (member + wf.LEVEL_SUFFIX[level])
-            if not path.exists() or not set(wf.set_pictures(path.read_bytes())) <= set(got.get("files", {})):
+            if not path.exists():
+                return True
+            data = path.read_bytes()
+            if not set(wf.set_pictures(data)) <= set(got.get("files", {})) or wf.has_photo(data):
                 return True
     return False
 
@@ -480,7 +489,7 @@ def _run_sets(args: argparse.Namespace, sets: list[dict], models: list[dict], lo
             path.write_bytes(data)
             if name.endswith(".glb"):
                 member = name.split(".")[0]
-                write_import(path, import_params(by_id[member]))
+                write_import(path, import_params(by_id[member], in_set=True))
                 lock["models"][member]["files"][name] = wf.sha256(data)
             else:
                 write_picture_import(path)
