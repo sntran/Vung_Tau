@@ -40,7 +40,7 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0007 | [Who you are: the passport and the forms of address](0007-who-you-are.md) | Approved |
 | 0020 | [Real trees](0020-real-trees.md) | Built |
 | 0008 | [Known structures](0008-known-structures.md) | In progress |
-| 0009 | [Houses on the lots](0009-houses-on-the-lots.md) | In progress. Phases 1a, 1b, and 2 are done, and phase 3 started (the status of the plan). The lots and the houses of the data (`look=data`, report 0009, section 11) are in `main` since 2026-12-12 (the merge `3adc0ac9`, with plan 0032). PT-37: way a (my decision, 2026-12-10, report 0009, section 11.5). The corrections of D-0032-02 and D-0032-05 of report 0032 are in `main` since 2026-12-13 (the merge `f4794c85` of `fix/0032-report-1`). |
+| 0009 | [Houses on the lots](0009-houses-on-the-lots.md) | In progress. Phases 1a, 1b, and 2 are done, and phase 3 started (the status of the plan). The lots and the houses of the data (`look=data`, report 0009, section 11) are in `main` since 2026-12-12 (the merge `3adc0ac9`, with plan 0032). PT-37: way a (my decision, 2026-12-10, report 0009, section 11.5). The corrections of D-0032-02 and D-0032-05 of report 0032 are in `main` since 2026-12-13 (the merge `f4794c85` of `fix/0032-report-1`). D-0009-28 is corrected (2026-12-13): the body of the player is not in the air after a step up. |
 | 0026 | [Showcase: Bãi Trước](0026-showcase-bai-truoc.md) | Built (2026-11-21). Open (report 0026, section 12.5): D-0026-46 to D-0026-48, my review of the sheets (Q29), and R19 (with plan 0021). |
 | 0023 | [Models from World](0023-models-from-world.md) | In progress |
 | 0027 | [The construction is in the game](0027-construction-in-the-game.md) | Approved |
