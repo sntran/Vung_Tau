@@ -110,6 +110,14 @@ func material_for(role: String, source: Material, paint := DEFAULT_PAINT, materi
 	return m
 
 
+## True when the material of the role keeps the look of the GLB (a building, a
+## sculpture, the skin, the hair, and the clothes of people), not a look of the
+## game.
+func keeps_look(role: String, material_set := "") -> bool:
+	var v := values(material_name(role, material_set), material_set)
+	return bool(v.get("keep", false)) or bool(v.get("texture", false)) or bool(v.get("vertex_mean", false))
+
+
 ## A kept material of a GLB that shows the colors at the points of its mesh,
 ## when it has no image map (a sculpture from edits of data/world/drawings/).
 ## A material with a map stays as it is: its map has the colors already.

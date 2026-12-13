@@ -257,6 +257,10 @@ def set_files(entry: dict, members: list[dict], clone: Path, mix: str | None) ->
 IMPORT_PARAMS = {
     "meshes/generate_lods": "false",
     "meshes/create_shadow_meshes": "false",
+    # Plan 0033, R1: World gives the tangents of each mesh with a normal map,
+    # and a level with no maps has no UVs: Godot cannot make tangents for it
+    # (an error for each mesh in the import).
+    "meshes/ensure_tangents": "false",
     "nodes/use_name_suffixes": "false",
     "animation/import": "true",
     # The textures of people stay in the imported scene: an extracted picture

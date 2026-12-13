@@ -22,7 +22,7 @@ func test_each_order_has_its_files() -> void:
 		assert_true(FileAccess.file_exists(WorldModel.ROOT + model_id + ".receipt.json"), "%s: the receipt" % model_id)
 
 
-## R5: no LODs and no shadow meshes of Godot, and the node names stay.
+## R5: no LODs, no shadow meshes, and no tangents of Godot, and the node names stay.
 func test_the_import_keeps_the_levels_and_the_names_of_world() -> void:
 	for model_id in _models():
 		for level in WorldModel.levels_of(model_id):
@@ -33,6 +33,11 @@ func test_the_import_keeps_the_levels_and_the_names_of_world() -> void:
 			assert_eq(config.get_value("params", "meshes/create_shadow_meshes", true), false, "%s: no shadow meshes" % path)
 			assert_eq(config.get_value("params", "nodes/use_name_suffixes", true), false,
 					"%s: no name suffixes (a joint \"front_wheel\" stays a node)" % path)
+			# Plan 0033, R1: Godot makes no tangents. A level of World with no maps
+			# has no UVs, and Godot cannot make tangents without them (an error for
+			# each mesh); each mesh with a normal map has its tangents in the GLB
+			# (tools/world/tests/test_world.py).
+			assert_eq(config.get_value("params", "meshes/ensure_tangents", true), false, "%s: no tangents of Godot" % path)
 
 
 ## R6 and R7: each model loads with the materials of the game, stands on
