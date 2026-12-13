@@ -4,14 +4,20 @@ extends RefCounted
 # and a child of 8 (the age of the order of the model). Each walks at three
 # speeds of its boid: under the speed of its stroll, at the speed of its walk,
 # and over it (from the speeds of the clips in ID.parts.json). In each step,
-# the ball of a foot that is on the ground (the `contacts` of the clip) moves
-# at most SLIDE_M along the ground. The ball of a foot stays on the ground for
-# all of a contact: the foot turns round the heel, then round the ball, then
-# round the tip of the toes (World, World.People.Gait), and the ball moves at
-# most about 1 cm in these turns. A step that has a change of the clip (a
-# blend), or a turn of more than TURN_DEG, does not count; the run writes the
-# count of these steps. I look from the side at 3 m, and at the first contact
-# of a heel at the speed of the walk the time stops for the screenshot.
+# the ball of a foot that is on the ground moves at most SLIDE_M along the
+# ground. The ball is on the ground in the contact of the clip (`contacts`),
+# when it is at most BALL_UP_M over its lowest height in the clip. In a
+# contact the foot turns round its heel with the toes up, then it is flat,
+# then it turns round its ball, then round the tip of its toes (World,
+# World.People.Gait): in the first turn and in the last turn the ball is in
+# the air. With the ball in the air also, a ball moved 3.3 cm to 3.7 cm in a
+# step at the speed of the clip with no error of the game (a probe of the
+# clips of walker_1, walker_4, and walker_5, World e22e001); on the ground it
+# moved 1.3 cm to 1.8 cm. A step that has a change of the clip (a blend), or
+# a turn of more than TURN_DEG, does not count; the run writes the count of
+# these steps. I look from the side at 3 m, and when the ball of the left
+# foot comes on the ground at the speed of the walk, the time stops for the
+# screenshot.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=12:00
 # phase: --world=vung_tau --start-time=12:00
@@ -26,6 +32,9 @@ const WALKERS := [
 ]
 ## D2: the most slide of a foot on the ground in a step (m).
 const SLIDE_M := 0.03
+## The ball of a foot is on the ground when it is at most this over its
+## lowest height in the clip (m), in the axes of the model.
+const BALL_UP_M := 0.01
 ## The time at each speed before the measure, and of the measure (s).
 const SETTLE_S := 2.0
 const MEASURE_S := 8.0
@@ -72,7 +81,8 @@ func run(d: PlaytestDriver) -> void:
 	player.set_physics_process(false)
 	var stats := {"entry": entry, "model": model, "skeleton": skeleton, "contacts": contacts, "speeds": speeds,
 			"animation": animation,
-			"feet": {}, "steps": [], "shot": "", "stopped": false, "time": 0.0, "clip": "", "changed_at": -INF}
+			"feet": {}, "steps": [], "shot": "", "stopped": false, "time": 0.0, "clip": "", "changed_at": -INF,
+			"floor": {}}
 	var tree := d.main().get_tree()
 	var check := func() -> void:
 		_frame(w, player, stats)
@@ -197,12 +207,18 @@ func _frame(w: VungTau, player: Player, stats: Dictionary) -> void:
 	var yaw := atan2(front.x, front.z)
 	var feet: Dictionary = stats.feet
 	var contacts: Dictionary = stats.contacts
+	var floors: Dictionary = stats.floor
 	for side_name: String in ["l", "r"]:
 		var on := false
+		var ball := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + side_name)).origin
+		# The height of the ball in the axes of the model, and its lowest height in the clip.
+		var height := (model.global_transform.affine_inverse() * ball).y
+		if not blending:
+			floors[clip] = minf(float(floors.get(clip, INF)), height)
 		if contacts.has(clip):
 			var c: Array = contacts[clip][side_name]
-			on = _in_contact(time, float(c[0]), float(c[1]), player_node.current_animation_length)
-		var ball := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + side_name)).origin
+			on = _in_contact(time, float(c[0]), float(c[1]), player_node.current_animation_length) \
+					and height <= float(floors.get(clip, INF)) + BALL_UP_M
 		var flat := Vector2(ball.x, ball.z)
 		var foot: Variant = feet.get(side_name)
 		if on and foot == null:

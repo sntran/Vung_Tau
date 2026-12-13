@@ -34,8 +34,8 @@ const TICK_MS := 100
 ## each step and each update of its position.
 const CELL := 10.0
 ## The numbers of each boid in packed_snapshot(): pos (x, y), vel (x, y),
-## last_pos (x, y), and step_time.
-const PACKED := 7
+## last_pos (x, y), step_time, and step_dt.
+const PACKED := 8
 
 
 ## The clock and the place of a boid.
@@ -50,6 +50,10 @@ class Record:
 	var steps := 0
 	var last_pos := Vector2.ZERO
 	var step_time := 0.0
+	## The time of the last step (s): a tick, or all of a frame that is
+	## longer than a tick (at most max_dt). Plan 0033, D2: the speed of the
+	## last step is its length over this time.
+	var step_dt := 0.1
 	var cell := 0
 	## The boid as a neighbor of the others: its id, pos, vel, group, data
 	## and body (_sync()). A search sets its offset and its distance for the
@@ -166,6 +170,7 @@ func add(opts: Dictionary) -> Variant:
 	r.last = time
 	r.last_pos = boid.pos
 	r.step_time = time
+	r.step_dt = r.tick
 	r.order = _next_order
 	_next_order += 1
 	_sync(r)
@@ -220,7 +225,8 @@ func _entry_of(id: Variant) -> Variant:
 
 ## boids:snapshot/1: the entries of all the boids, in the order in which
 ## they came. An entry has id, pos, vel, group, data, and the place before
-## the last step (last_pos) and the time of that step (step_time).
+## the last step (last_pos), the time of that step (step_time), and its
+## length in time (step_dt).
 func snapshot() -> Array:
 	_settle()
 	var out: Array = []
@@ -256,13 +262,14 @@ func _fill_snapshot(ids: Array, values: PackedFloat64Array) -> void:
 		values[k + 4] = r.last_pos.x
 		values[k + 5] = r.last_pos.y
 		values[k + 6] = r.step_time
+		values[k + 7] = r.step_dt
 		k += PACKED
 
 
 func _entry(r: Record) -> Dictionary:
 	var b := r.boid
 	return {"id": b.id, "pos": b.pos, "vel": b.vel, "group": b.group, "data": b.data,
-			"last_pos": r.last_pos, "step_time": r.step_time}
+			"last_pos": r.last_pos, "step_time": r.step_time, "step_dt": r.step_dt}
 
 
 ## boids:count/1.
@@ -494,6 +501,7 @@ func _step(r: Record, dt: float) -> void:
 	r.view.pos = b.pos
 	r.view.vel = b.vel
 	r.step_time = time
+	r.step_dt = dt
 	r.steps += 1
 	_move_cell(r)
 

@@ -49,6 +49,23 @@ func test_the_packed_snapshot_has_the_numbers_of_the_snapshot() -> void:
 		assert_almost_eq(Vector2(v[2], v[3]).distance_to(e.vel), 0.0, 0.0001)
 		assert_almost_eq(Vector2(v[4], v[5]).distance_to(e.last_pos), 0.0, 0.0001)
 		assert_almost_eq(v[6], float(e.step_time), 0.0001)
+		assert_almost_eq(v[7], float(e.step_dt), 0.0001)
+	sim.close()
+
+
+## Plan 0033, D2: the time of the last step of a boid (step_dt): one tick, or
+## all of a frame that is longer than a tick (at most max_dt).
+func test_the_snapshot_has_the_time_of_the_last_step() -> void:
+	var sim := TownSim.with_boids(1)
+	sim.add({"id": 1, "pos": Vector2.ZERO, "vel": Vector2(1.0, 0.0), "group": &"walker",
+			"rules": [[&"cruise", 1.0, {"speed": 1.0}]]})
+	for i in 20:
+		sim.advance(0.02)
+	var tick := TownSim.TICK_MS / 1000.0
+	assert_almost_eq(float(sim.lookup(1).step_dt), tick, 0.021, "in short frames, a step is a tick")
+	sim.advance(0.25)
+	var dt := float(sim.lookup(1).step_dt)
+	assert_true(dt >= 0.25 - 0.001 and dt <= 0.25 + tick + 0.001, "in a frame of 0.25 s, a step is all of the frame: %.3f s" % dt)
 	sim.close()
 
 

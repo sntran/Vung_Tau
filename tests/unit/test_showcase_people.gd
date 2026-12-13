@@ -45,6 +45,84 @@ func test_a_walker_follows_its_way_and_turns_back_at_its_end() -> void:
 	assert_lt(most_side, 0.7 + 0.01, "it stays in the band of its way: %.2f m to the side" % most_side)
 
 
+## Plan 0033, D2 (PT-96 in CI: frames of 0.1 s to 0.4 s): in each frame a
+## walker plays its clip at the speed at which it is shown in that frame, also
+## in frames longer than a tick of the simulation, and in frames of changing
+## lengths. With the speed of the last step over a tick, the clip played at
+## 1.4 times its speed (the feet slid 0.27 m in PT-96); with the speed of the
+## last step over its time, the clip played the speed of the next frame (in a
+## long frame, the walker is shown at the place before its last step), and the
+## feet slid 0.1 m to 0.26 m.
+## Plan 0033, R2 (PT-96): a walker at one speed goes on the screen at that
+## speed in each frame, also in frames that are shorter than a step of the
+## simulation (TownSim.TICK_MS) and are not a part of it. With frames of
+## 0.069 s, the walker went 0.06 m, 0.10 m, and 0.15 m in three frames: in a
+## frame it went at 2.2 m/s, over the band of its clip, and its foot slid
+## 0.04 m on the ground.
+func test_a_walker_at_one_speed_goes_the_same_speed_in_each_frame() -> void:
+	for frames: Array in [[0.069], [0.045], [0.16], [0.069, 0.045, 0.1, 0.16]]:
+		var people := _people()
+		var w := _walker(people, 5.0, 1.0, 0.5, 0.7, 1.2)
+		var t := 0.0
+		var k := 0
+		while t < 4.0:
+			people.step_walkers(Vector3.INF, float(frames[k % frames.size()]))
+			t += float(frames[k % frames.size()])
+			k += 1
+		var speeds: Array[float] = []
+		var before := _xz(w)
+		var time := 0.0
+		while time < 5.0:
+			var frame: float = frames[k % frames.size()]
+			people.step_walkers(Vector3.INF, frame)
+			time += frame
+			k += 1
+			speeds.append(_xz(w).distance_to(before) / frame)
+			before = _xz(w)
+		people.close()
+		var mean := 0.0
+		for v in speeds:
+			mean += v / speeds.size()
+		var most := 0.0
+		for v in speeds:
+			most = maxf(most, absf(v - mean))
+		assert_lt(most, 0.1 * mean, "frames of %s s: the speed on the screen in a frame is %.2f m/s at most from its mean %.2f m/s" % [frames, most, mean])
+
+
+func test_a_walker_plays_its_clip_at_its_speed_in_each_frame() -> void:
+	for frames: Array in [[1.0 / 30.0], [0.069], [0.25], [0.12, 0.3, 0.2, 0.4]]:
+		var people := _people()
+		var w := _walker(people, 5.0, 1.0, 0.5, 0.7, 1.0)
+		var model: WorldModel = w.model
+		var speeds := WalkerGait.speeds_of(model.clips())
+		var t := 0.0
+		var k := 0
+		while t < 3.0:
+			var frame: float = frames[k % frames.size()]
+			people.step_walkers(Vector3.INF, frame)
+			t += frame
+			k += 1
+		var shown := 0.0
+		var off := 0.0
+		var before := _xz(w)
+		var time := 0.0
+		while time < 6.0:
+			var frame: float = frames[k % frames.size()]
+			# The walker changes its speed: the steps have speeds of 0.8 to 1.3 m/s.
+			people.set_walk_speed(w, 0.8 if int(time / 0.7) % 2 == 0 else 1.3)
+			people.step_walkers(Vector3.INF, frame)
+			time += frame
+			k += 1
+			var now := _xz(w)
+			var player: AnimationPlayer = model.animation_players()[0]
+			var played := float(speeds.get(player.current_animation, 0.0)) * player.speed_scale * frame
+			shown += now.distance_to(before)
+			off += absf(played - now.distance_to(before))
+			before = now
+		people.close()
+		assert_lt(off, 0.05 * shown, "frames of %s s: the clip plays %.2f m more or less than the walker goes in its frames (%.2f m)" % [frames, off, shown])
+
+
 func test_a_walker_does_not_pass_through_the_player_in_a_long_frame() -> void:
 	# I stand in the middle of a narrow way (room 0.7 m), 2 m in front of the
 	# walker. With frames of 1.7 s of game time (PT-74 in CI) and of 1/30 s,
