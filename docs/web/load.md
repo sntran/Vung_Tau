@@ -658,3 +658,22 @@ R16 of plan 0031 (at most 1 000 MB) passes on Ba Cu with `look=data` in the four
 D11 on the web (from the median frames: the frames each second with the traffic at least 90 % of the frames each second without it): run 1 fails, 5.0 frames each second with the traffic against 5.7 without it (88 %); run 2 passes, 5.3 against 5.3 (100 %). In the two runs the traffic takes 6.1 % and 6.3 % of the time of the frames on the main thread. With the same build, the page without the traffic had a median frame of 176 ms in run 1 and 189 ms in run 2: the spread between two runs is as large as the margin of the check, so one run does not give a sure result. I did not change the check.
 
 What is left: R18 fails in the four pages (the longest frame of the pack models, 487 ms to 560 ms), as in all the measures of plan 0032 and on `bai_truoc_ride` of plan 0031.
+
+## Plan 0033, R5: the new World on the web, on Bãi Trước and on Ba Cu with `look=data` (16654b1ca4de). No old Godot process (2026-12-13)
+
+The build of `feat/0033-new-world` at `16654b1ca4de`: the lock of World `e22e001`, the people in the sets of World with one atlas, the clips at the speed of the boid, and the light of the hour. I deployed it (`https://e492afe1-vung-tau.fifo.workers.dev`, and the branch URL `https://feat-0033-new-world-vung-tau.fifo.workers.dev`) and ran `node tools/web/check.js https://feat-0033-new-world-vung-tau.fifo.workers.dev OUT --pt85 --only=bai_truoc_ride,ba_cu_traffic,ba_cu_no_traffic` two times. The pages are as in the measures of plan 0032 above: `?start=bai_truoc&ride`, and `?start=ba_cu&ride&look=data&time=17:00` with `traffic=some` and `traffic=off`.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride`, run 1 | 31.8 s | 38.9 s | 303 m | 165 ms / 539 ms | – | – | **533 ms** / 380 ms (415 ms) | 730 MB (1 918 MB) | FAIL (R18) |
+| `ba_cu_traffic`, run 1 | 32.5 s | 54.0 s | 302 m | 186 ms / 653 ms | 218, 42.8 s, 2 789 ms, 60 | 6.5 % | **647 ms** / 366 ms (436 ms) | 789 MB (2 261 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, run 1 | 32.0 s | 54.1 s | 304 m | 168 ms / 667 ms | 240, 42.4 s, 9 ms, 0 | 0 % | **478 ms** / 362 ms (418 ms) | 773 MB (2 109 MB) | FAIL (R18) |
+| `bai_truoc_ride`, run 2 | 30.9 s | 37.6 s | 300 m | 163 ms / 587 ms | – | – | **593 ms** / 396 ms (413 ms) | 671 MB (1 875 MB) | FAIL (R18) |
+| `ba_cu_traffic`, run 2 | 31.3 s | 52.5 s | 301 m | 186 ms / 727 ms | 215, 42.5 s, 2 758 ms, 60 | 6.5 % | **619 ms** / 371 ms (436 ms) | 782 MB (2 246 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, run 2 | 31.8 s | 47.8 s | 303 m | 179 ms / 726 ms | 235, 43.3 s, 10 ms, 0 | 0 % | **698 ms** / 338 ms (429 ms) | 772 MB (2 091 MB) | FAIL (R18) |
+
+R16 of plan 0031 (at most 1 000 MB) passes in the six pages: 671 MB to 789 MB. On Ba Cu the heaps were 785 MB to 846 MB on `ead2da5a` (above). The main pack is 98.1 MB (the page gets 101.0 MB before the first frame; 117.8 MB on `ead2da5a`), and the pack `people` is 17.9 MB (about 93 MB before the sets). The first frame comes 3 s to 5 s earlier on Ba Cu (34.9 s to 36.6 s on `ead2da5a`).
+
+D11 on the web: run 1 passes at its limit, 5.4 frames each second with the traffic against 6.0 without it (90 %); run 2 passes, 5.4 against 5.6 (96 %). The traffic takes 6.5 % of the time of the frames on the main thread.
+
+The frames of the pack `people` (D3 of plan 0033: one atlas for each level) are in the limit of R18 in the six pages: 338 ms to 396 ms. What is left: R18 fails in the six pages on the pack `models` (478 ms to 698 ms), as in all the measures of plan 0032 and on `bai_truoc_ride` of plan 0031 (487 ms to 560 ms on `ead2da5a`). This pack has the new files of World too.
