@@ -59,8 +59,12 @@ jobs:
           cache: pip
           cache-dependency-path: tools/geo/requirements.txt
 
+      # sliderule 5.9.1 (2026-12) asks for a login of GitHub in a browser, and
+      # with no login each request answers "Invalid access token". The run of
+      # 2026-11-22 used 5.8.1 and got its points with no login (report 0032,
+      # D-0032-08).
       - name: Install the Python packages
-        run: pip install -r tools/geo/requirements.txt duckdb sliderule geopandas scipy
+        run: pip install -r tools/geo/requirements.txt duckdb sliderule==5.8.1 geopandas scipy
 
       - name: The outlines, the 2.5D data, OpenStreetMap of 2019, and the checks of the heights
         run: |
