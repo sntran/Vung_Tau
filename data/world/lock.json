@@ -553,57 +553,57 @@
 			}
 		},
 		"walker_1": {
-			"hash": "f5d955520e86c1d08b0546d772982224",
+			"hash": "37707f9310c41e120f45f47276f0d66d",
 			"files": {
-				"walker_1.far.glb": "bc2562c7083feedc3cda695c486aeb4e52eb2161f9f63a4bbc823d8f50423762",
-				"walker_1.mid.glb": "8736a780ed08b6d1ff110e7f6fe350e75c544ce91ed3301561afbcdcd0dceacd",
-				"walker_1.parts.json": "d1aac8c53dcf2c23d6a677094d6758a0934d8138e2ec652e12e8f3972332ca03",
-				"walker_1.receipt.json": "c3e868b80d284c6ab4453e52e3fba8964ce8d1e4755ec2c4a1b8ceb4b8fed685"
+				"walker_1.far.glb": "9198a4cf9c34b32d08ac089f941766f665072a844f5a5d88852fa1ab1e38fba8",
+				"walker_1.mid.glb": "b2ad7a6ed1cf2a9320eef576626c1a12d74992ce2317333a9c9b0b4d93e9b3bc",
+				"walker_1.parts.json": "732bf70acd394b3ad8d13879a2db1ccc2ec4e57a5e250fc68a5c13cf18aa2ee6",
+				"walker_1.receipt.json": "4ebef9ca7768890086efad1359c2b1b3152fb75954b374f659fe4b0cca786167"
 			}
 		},
 		"walker_2": {
-			"hash": "a98d2ff8d32cdbc245c2d1c0e3f0ec76",
+			"hash": "cff186762cdacbfbed535dc5cd14fd5c",
 			"files": {
-				"walker_2.far.glb": "3e9dcf407287559676050b1665d4e0651351fcde37ae308068fdec639de665db",
-				"walker_2.mid.glb": "bc820ecde898ed92198b6a2f2e9724211064ff44c0f75d9218847676c6ba822f",
-				"walker_2.parts.json": "44abe70e613400df51648ec44319da8070fcc4190d921354e0b226f470058031",
-				"walker_2.receipt.json": "7eb75579721339aa11e4808cff4a1ef6a36cd5570c8b10ba8eb8c9cbc9fb3090"
+				"walker_2.far.glb": "f0750bc797e6bed6150bf6a38e6dc5aa609a89be9285f388d45e137fb6b13c7a",
+				"walker_2.mid.glb": "5dfcc7df9169382fdc6593adb82d8a16b574c8a8ac500b66badb02f25c24187c",
+				"walker_2.parts.json": "f64c32aa6b31752fbb1555e0abfa26f2991f002d46b814cca21fdad09149e2ee",
+				"walker_2.receipt.json": "f120a8c95c43f96c76a23cb8d73b7314b284a4d96f90ac3198c188a667bf20c3"
 			}
 		},
 		"walker_3": {
-			"hash": "7e6ecf331eeaf8e2fa9827ffda8bb6ff",
+			"hash": "4e6ed42ef63657fe9f6a7180b88002fb",
 			"files": {
-				"walker_3.far.glb": "ae484135811b331b36e895632bf9fb73cae9bf0387b808b132fd134162b8605e",
-				"walker_3.mid.glb": "b2d41c293e091d15ab92e35c7fc175950b8d2074de75eab102628eb783de426d",
-				"walker_3.parts.json": "ba1cd9db3589202f3d573e61f7ac5e9071495f13a8d2acf5913f976ef6080c26",
-				"walker_3.receipt.json": "133bfda18998cf428ccb75ecd5d7e9becd549643354f52a1c7a372509be0bd18"
+				"walker_3.far.glb": "1a18e4a31030d258c38a396b05e279657ad88bd378328bd00519d57632d3e213",
+				"walker_3.mid.glb": "deeecfaec89d56a9418256b1f0fe0e36a9bb330797cea293969d471a0a90652d",
+				"walker_3.parts.json": "e197d86908e7282040aeecc4eb9415d0372ffe9ac52844698d66df085f905889",
+				"walker_3.receipt.json": "f73746caf5e24d230def22c932e06284362e7ce13c8f494c6f985712da8affa1"
 			}
 		},
 		"walker_4": {
-			"hash": "52a70100f51bedfc9ce24012759baf0b",
+			"hash": "5f2f5a1b84e66e4f6709ebaa9c39a3e5",
 			"files": {
-				"walker_4.far.glb": "86f66d49ce35e137e9d5ecc4f3357b10b76e4c115e83862fe71e920883adc442",
-				"walker_4.mid.glb": "96d4b4328a535b9015aee204a86882771e187d644705a70827dba54179ae3c61",
-				"walker_4.parts.json": "22aa4b72d0963996ae35a4d9033acd310fbbc600742f7b88c021aba5d21ae902",
-				"walker_4.receipt.json": "281994b5be4ecd94b5dd3078dc519babfff93eaf0c8cb4f9926c2b7bf7179756"
+				"walker_4.far.glb": "addda1852d7cf7963ddb832edc1a27088a20b162123abed2ffd06472a956fa91",
+				"walker_4.mid.glb": "257388ec3a2c6960dae38cb51716da560c788cbcad71d38eecaea0d11828b6c0",
+				"walker_4.parts.json": "3fead5ec3f0107a1ee08c005aa1a8b6694ad0ffe4c06ef38b7afd95a9a327025",
+				"walker_4.receipt.json": "d16a9e4930e1c55542e21e5df4aebe55b3274cb99a98e20774449db96b5639ed"
 			}
 		},
 		"walker_5": {
-			"hash": "0e9fe8c4feecc616ab5450b19efbe8ba",
+			"hash": "61260dd82a3efbc0cc3078263386112f",
 			"files": {
-				"walker_5.far.glb": "c836373cf1ff2702d7919ce60d759583d672e44fc13c53ffdda037f260ef8825",
-				"walker_5.mid.glb": "77ec5ee1a338e319cc83e0988afc1caaac7aa26b7da07d3c2eca66e3f1a9f4cd",
-				"walker_5.parts.json": "1693e08fc005e894c922fc056aafd25b3f62f3075cd86666b3a5d277b2bbf019",
-				"walker_5.receipt.json": "5423d8cfcbc3dd518f913e663ed675ee5d8fbdf5c63e36303f51ef56bff73073"
+				"walker_5.far.glb": "58f6f7f571335d40dc6e64eb80b21ee872b424e74becc237a8f3b8eea283ff09",
+				"walker_5.mid.glb": "408661cefae146b6a9674bf622f06a1799d94d58e12cd954f24e1a963377fac4",
+				"walker_5.parts.json": "ee79790b8632fc4214e5c2f2ad87f303b8b17a66cc5027284f171330d0ac6f2c",
+				"walker_5.receipt.json": "2cce952ec6553aa1bf7a1f7564a0c881e435705585fabfb55682cf73780f8260"
 			}
 		},
 		"walker_6": {
-			"hash": "defbf6e9edd5aae257685e39596af1b8",
+			"hash": "067bc92d414b93fe011fd64df3876a24",
 			"files": {
-				"walker_6.far.glb": "f89dc0bf57e1e1c4f933b923b458165c9ebe95b3ad2e4208bcc55c804b1fd16b",
-				"walker_6.mid.glb": "cddd92995bbe9c1cac7c9727c644493782a94a2d4ef4d800bcb6778230bc763e",
-				"walker_6.parts.json": "39184682989435da85c6fcb5be8a18a83225c5112b30923a45d28cc51919aa5f",
-				"walker_6.receipt.json": "3828f50661672165443aaae633b8886bbe8b827da52911ec044d4501e5a6fa36"
+				"walker_6.far.glb": "0f940648fab96b3e8aa514c35d10978b2f9ec1133f7ae895a4a1e6321d9fb378",
+				"walker_6.mid.glb": "f80a80b14510459d1f662c2341f881bfcdbd4e025fdb1716b19ef8ae150e4fea",
+				"walker_6.parts.json": "39f9f5166ce702052b12d0b30087d8e786892b8dc44129a7a2b05e2f577844d2",
+				"walker_6.receipt.json": "e8ec3ddb615fc028df6b48d1648577f589910dbadfe15758724559bd600d4eea"
 			}
 		}
 	}
