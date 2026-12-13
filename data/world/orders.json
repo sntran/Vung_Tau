@@ -44133,5 +44133,55 @@
 			"uses": "Plan 0032, D8 and R6: a rider of the traffic (the scene ride of the blueprint traveler: the person alone, at the seat of the Honda Vision 110; the game puts the person on each two-wheeler), in the clothes of 2019 (Q4: a half helmet in a plain color, a shirt or a thin jacket with long sleeves in a pale color, sandals).",
 			"catalog": "P1, P2, P3, P7"
 		}
+	],
+	"sets": [
+		{
+			"id": "people",
+			"members": [
+				"aerobics_leader",
+				"aerobics_1",
+				"aerobics_2",
+				"aerobics_3",
+				"aerobics_4",
+				"aerobics_5",
+				"aerobics_6",
+				"walker_1",
+				"walker_2",
+				"walker_3",
+				"walker_4",
+				"walker_5",
+				"walker_6",
+				"sitter_1",
+				"sitter_2",
+				"sitter_3",
+				"swimmer_1",
+				"swimmer_2",
+				"swimmer_3",
+				"swimmer_4"
+			],
+			"atlas": true,
+			"levels": [
+				"mid",
+				"far"
+			],
+			"uses": "Plan 0033, D3: the people of the showcase of Bãi Trước (the aerobics, the walkers of the walks and of the sidewalks, the sitters, the swimmers) in one set with one atlas at each level. On the web its pictures are in the pack people (plan 0031)."
+		},
+		{
+			"id": "riders",
+			"members": [
+				"rider_1",
+				"rider_2",
+				"rider_3",
+				"rider_4",
+				"rider_5",
+				"rider_6"
+			],
+			"atlas": true,
+			"levels": [
+				"mid",
+				"far"
+			],
+			"uses": "Plan 0033, D3: the riders of the traffic in one set with one atlas at each level. They are a set of their own: the web build loads them in the start pack, before the pack people."
+		}
 	]
 }
