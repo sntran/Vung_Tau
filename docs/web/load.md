@@ -640,3 +640,21 @@ What is left is as in the two measures before: R16 and R18 fail with the traffic
 D11 on the web: the frames each second are 4.5 with the traffic and 4.6 without it: 97 % (PT-85 asks for at least 90 %). The line of the times with the traffic: "117.8 MB · first frame 41.9 s · ride 48.6 s · 3 fps · page 1212 MB · longest frame 557 ms · traffic 3 % · 4 fps without it".
 
 What is left is as in the three measures before: R16 and R18 fail with the traffic and without it, and R18 fails on `bai_truoc_ride` too. The traffic is not the cause.
+
+
+## Report 0032, D-0032-02: Ba Cu with `look=data` on `ead2da5a` (the corrections of the memory of the houses of the data). No old Godot process (2026-12-11)
+
+`node tools/web/check.js https://fix-0032-report-1-vung-tau.fifo.workers.dev OUT --pt85 --only=ba_cu_traffic,ba_cu_no_traffic`, two times. The pages and the ride are as in the measures of plan 0032 above (`?start=ba_cu&ride&look=data&time=17:00`).
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `ba_cu_traffic`, run 1 | 36.6 s | 58.2 s | 301 m | 199 ms / 908 ms | 214, 43.2 s, 2 711 ms, 60 | 6.3 % | **487 ms** / 404 ms (449 ms) | 819 MB (2 231 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, run 1 | 34.9 s | 57.4 s | 307 m | 176 ms / 711 ms | 231, 42.2 s, 9 ms, 0 | 0 % | **491 ms** / 271 ms (426 ms) | 785 MB (2 162 MB) | FAIL (R18) |
+| `ba_cu_traffic`, run 2 | 35.4 s | 58.0 s | 300 m | 190 ms / 840 ms | 216, 43.1 s, 2 646 ms, 60 | 6.1 % | **560 ms** / 368 ms (440 ms) | 826 MB (2 266 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, run 2 | 35.8 s | 54.6 s | 305 m | 189 ms / 823 ms | 231, 45.0 s, 10 ms, 0 | 0 % | **519 ms** / 334 ms (439 ms) | 846 MB (2 161 MB) | FAIL (R18) |
+
+R16 of plan 0031 (at most 1 000 MB) passes on Ba Cu with `look=data` in the four pages: 785 MB to 846 MB. In the measure of `800efc57` the heaps were 1 449 MB and 1 465 MB. The first frame comes 10 s to 14 s earlier (46.2 s and 49.7 s before).
+
+D11 on the web (from the median frames: the frames each second with the traffic at least 90 % of the frames each second without it): run 1 fails, 5.0 frames each second with the traffic against 5.7 without it (88 %); run 2 passes, 5.3 against 5.3 (100 %). In the two runs the traffic takes 6.1 % and 6.3 % of the time of the frames on the main thread. With the same build, the page without the traffic had a median frame of 176 ms in run 1 and 189 ms in run 2: the spread between two runs is as large as the margin of the check, so one run does not give a sure result. I did not change the check.
+
+What is left: R18 fails in the four pages (the longest frame of the pack models, 487 ms to 560 ms), as in all the measures of plan 0032 and on `bai_truoc_ride` of plan 0031.

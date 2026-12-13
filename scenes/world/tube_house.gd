@@ -77,6 +77,13 @@ var solid: StaticBody3D
 var parts: HouseParts
 ## The meshes by material key, for the play tests and the look review.
 var meshes: Dictionary = {}
+## Report 0032, D-0032-02: the houses of the data (DataLots). Without
+## own_occluder the house has no occluder: its side of the street has one for
+## all its houses (occluder_box()). With merged the main meshes of the house
+## are in the merged meshes of its side: the build makes only the other nodes
+## (the solid body, the shutter, the sign, the lamps).
+var own_occluder := true
+var merged := false
 ## The axis-aligned boxes of the main parts in the local space, for PT-31:
 ## {name: AABB}.
 var part_boxes: Dictionary = {}
@@ -127,6 +134,7 @@ func build() -> void:
 		return
 	_built = true
 	_rng.seed = seed
+	_batch.skip = merged
 	if parts == null:
 		parts = HouseParts.new()
 		parts.name = "Parts"
@@ -159,7 +167,8 @@ func build() -> void:
 	if sign_text != "":
 		_build_sign()
 	meshes = _batch.commit(self, HouseMaterials.all(), "House")
-	_build_occluder()
+	if own_occluder:
+		_build_occluder()
 	_set_instance_values()
 	if _own_parts:
 		parts.commit()
@@ -896,18 +905,28 @@ func _vertical_sign() -> void:
 ## A box occluder inside the house (R13): the house hides what is behind it,
 ## so the renderer does not draw it.
 func _build_occluder() -> void:
-	# The web engine has no occlusion culling (plan 0009, R16: an occluder
-	# there writes an error in the console).
-	if not ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false):
+	var box := occluder_box()
+	if box.size == Vector3.ZERO:
 		return
 	var occluder := OccluderInstance3D.new()
 	occluder.name = "Occluder"
-	var box := BoxOccluder3D.new()
-	var height := wall_height()
-	box.size = Vector3(width - 0.3, height - 0.4, _body_depth - FRONT - 0.6)
-	occluder.occluder = box
-	occluder.position = Vector3(0, height / 2.0 + 0.1, -FRONT - (_body_depth - FRONT) / 2.0)
+	var shape := BoxOccluder3D.new()
+	shape.size = box.size
+	occluder.occluder = shape
+	occluder.position = box.get_center()
 	add_child(occluder)
+
+
+## The box of the occluder of the main house in the space of the house, or an
+## AABB with no size when the engine has no occlusion culling. The web engine
+## has none (plan 0009, R16: an occluder there writes an error in the console).
+func occluder_box() -> AABB:
+	if not ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false):
+		return AABB()
+	var height := wall_height()
+	var size := Vector3(width - 0.3, height - 0.4, _body_depth - FRONT - 0.6)
+	var center := Vector3(0, height / 2.0 + 0.1, -FRONT - (_body_depth - FRONT) / 2.0)
+	return AABB(center - size / 2.0, size)
 
 
 # --- Values of the materials -----------------------------------------------------------------

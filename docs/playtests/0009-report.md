@@ -591,4 +591,146 @@ Until then CI is red on `geo_chunks` run 1 only, and part A4 (the merge into `ma
 
 **My decision (2026-12-10, report 0032, D-0032-01): way a, in its form that does not depend on CI.** The check of the first frame is the second start of the world in its part of CI. The limit of 26.4 s does not change.
 
+## 12. The memory of the houses of the data (report 0032, D-0032-02, 2026-12-11)
 
+Report 0032 found that with `look=data` at Ba Cu (17:00, Low, no traffic) the game used 645 MB more heap and 21 500 more nodes than with the houses of today, and that the first frame came 10 s later. The limits are in report 0032, section 5.1. The new play test PT-95 (`playtests/data_memory.gd`) measures them: phases 1 and 3 with the houses of today, phase 2 with `look=data`. It compares phase 2 with phase 3, because phase 3 also starts with full caches of the files (PT-37).
+
+### 12.1 What the nodes and the heap were
+
+I measured with a probe in my workspace (Ba Cu, 17:00, Low, `--traffic=off`), 20 s after the ground was ready. The probe freed each part of the houses of the data and measured the heap that came back. "After" is the same probe on the change of 12.2.
+
+| Part | Nodes before | Heap before (MB) | Nodes after | Heap after (MB) |
+|---|---:|---:|---:|---:|
+| A copy of all the vertices of each house (the `SurfaceTool` of each material in the `MeshBatch` of the house), with the node of the house and its groups | 2 225 | 484.7 | 140 | 0.5 |
+| The small meshes of each house: the shutter, the sign board, the lamps, the room of a shop | 5 969 | 28.2 | 380 | 1.8 |
+| The solid bodies of the houses and their collision shapes | 6 209 (1 076 bodies) | 22.3 | 409 (74 bodies) | 1.5 |
+| The models of World at the houses | 4 680 (468 models) | 15.2 | 300 (30 models) | 1.0 |
+| The signs (`Label3D`) | 320 | 4.4 | 13 | 0.2 |
+| The occluders | 538 (one for each house) | 2.1 | 27 (one for each side) | 0.3 |
+| The repeated small parts of each side (`HouseParts`: the rail bars, the balusters, the pots, the AC units) | 545 | 19.1 | 545 | 19.1 |
+| The merged meshes (one for each material and 40 m of a side) | 806 | 5.5 | 806 | 5.5 |
+| The groups of the 27 sides, and `DataLots` | 28 | – | 28 | – |
+| The far boxes and the sidewalks | 44 | 0.5 | 44 | not measured again |
+| The data of the 1 440 lots | – | 9.7 | – | not measured again |
+| The caches of `HouseMerge` and `HouseMaterials` | – | 1.8 | – | not measured again |
+| **`DataLots` in all** | **21 364** | | **2 692** | |
+| The poles and the wires of the streets (`StreetPoles`) | 112 | 0.8 | 112 | not measured again |
+
+The parts of the table give back 594 MB of the 645 MB. I did not find the other 51 MB part by part; after the change the other part is about 7 MB.
+
+The 538 houses were all the lots of the 27 sides near me: a side builds when the nearest part of its piece is nearer than 170 m (`BUILD_RANGE`). Only 222 lots are within 170 m of the start. On Low a house shows to 85 m, and its small parts to 30 m (`DataLots.ranges_for()`).
+
+The first frame came later for two causes. The game built all 27 sides before the first frame (about 10 s). Also the town tested each of its boxes against each of the 1 440 lots: the town of the start took 4.8 s, not 2.3 s.
+
+### 12.2 The change
+
+- `MeshBatch.commit()` keeps no shape after the commit (`tests/unit/test_mesh_batch.gd`, which failed before the change). This was 485 MB. The houses of today (the hẻm) use `MeshBatch` too.
+- A house of the data keeps its own nodes only nearer than the end of its small parts and 15 m (`DataLots.detail_range()`: 45 m on Low, 60 m on the other presets), and loses them 10 m farther. Farther, the house is only in the merged meshes, the parts, and the occluder of its side. When I come near, the game builds the house again with only its own nodes (`TubeHouse.merged`, `MeshBatch.skip`).
+- One occluder (`ArrayOccluder3D`) for the houses of a side, not one for each house.
+- No house builds before the first frame. The build takes `VungTau.START_FRAME_MS` (100 ms) of a frame while the world builds its start (`VungTau.builds_start()`), and else 4 ms. "Can move" waits for the sides within the range of the merged houses and for the near houses with their small parts (`DataLots.pending_near()`). `is_settled()` waits for all the sides within 170 m (`DataLots.pending()`). After a jump of a play test (`prepare_at()` after the start), the houses near the point build at once.
+- The town finds the lots near a box on a grid of 32 m (`TownField.keep_out_grid()`), with the same result as the list (the unit test `test_the_grid_of_the_kept_parts_gives_the_same_parts_as_the_list`, which failed before the change). The town of the start now takes 2.2 s with `look=data` and 2.2 s without it.
+
+### 12.3 The limits (PT-95)
+
+| Check (`look=data` less the houses of today) | Limit | Before (`4eb497d8`) | After |
+|---|---|---|---|
+| The heap at the start of the scenario (6 frames after the first frame) | +100 MB | +720 MB | +19 MB |
+| The heap 20 s after the ground is ready | +250 MB | +645 MB | +50 MB |
+| The nodes | +5 000 | +21 432 at the start, +21 483 after 20 s | +589 at the start, +2 811 after 20 s |
+| The first frame | +10 % | +86 % (25.7 s and 13.8 s) | +5 % (14.7 s and 13.9 s) |
+
+The other play tests with `look=data` pass on the change in my workspace: `le_loi_look`, `old_center_streets` (the ride: at most 289 657 triangles, the limit of Low is 300 000), PT-90, PT-91, PT-92, and PT-94; also `hem_walk` (the houses of today) and the 309 unit tests. The memory of the web (R16) is in the measure of PT-85 with the deploy (report 0032, D-0032-02).
+
+### 12.4 The first frame in CI
+
+CI on `2eec53dc` (run 48740362327, part 8) failed PT-95: the first frame with `look=data` came 41 % later (20.9 s and 14.8 s). PT-95 was the first play test of the part: phase 1 filled the caches of the driver with the pipelines of the houses of today, and phase 2 compiled the pipelines that only the look of the data has, before its first frame. I did the same in my workspace: I moved the shader cache of Godot and the cache of the driver aside, and ran the three phases one after the other. Phase 2 compiled 6 more shaders of Godot and 51 more pipelines of the driver than phase 1, and its first frame came 44 % later (19.6 s and 13.6 s). The materials of the far boxes of the data (their fade) and of the wires of the streets are not in the look of today; the sidewalks and the poles have the same flags as the merged far models of today.
+
+The change: the far boxes, the sidewalks, the poles, and the wires show after the first frame, as the houses of the data (`DataLots`, `StreetPoles`, `RenderingServer.frame_post_draw`). Their pipelines compile in the frames after the first frame, before "can move": the start and `is_settled()` wait for them (`DataLots.pending_near()`, `StreetPoles.pending()`). The limit and the check do not change.
+
+| PT-95 in my workspace | Phase 1, today (no caches) | Phase 2, `look=data` | Phase 3, today | The first frame of `look=data` |
+|---|---|---|---|---|
+| Before the change | 39.9 s | 19.6 s | 13.6 s | +44 % |
+| After the change | 39.7 s | 15.2 s | 14.9 s | +2 % |
+| After the change, with the caches | 14.3 s | 13.7 s | 14.5 s | −5 % |
+
+With the caches PT-95 passes all its checks after the change: the heap at the start −40 MB, the heap 20 s after the ground +50 MB, +905 nodes at the start and +2 810 after 20 s.
+
+### 12.5 The memory on the web (R16 of plan 0031)
+
+PT-85 on the web build of `ead2da5a` (https://fix-0032-report-1-vung-tau.fifo.workers.dev), two runs of the ride on Ba Cu with `look=data`, with the traffic and without it (`docs/web/load.md`): the heaps at the end of the ride are 785 MB to 846 MB. R16 (at most 1 000 MB) passes in the four pages. Before the change they were 1 449 MB and 1 465 MB (`800efc57`). R18 (the longest frame of the pack models) still fails, as before the change.
+
+## 13. No house of the data in a road (report 0032, D-0032-05, 2026-12-11)
+
+Report 0032 found 57 lots of `data/geo/build/lots.json` that go more than 0.3 m into the asphalt of a road (the limit of report 0032, section 5.1). The cause: `tools/city/lots.py` cuts the lots along the line of their street and drops a lot on the asphalt of that street, but it did not look at the other roads. A lot went into a hẻm at its side (for example 0.80 m into Hẻm 60 Lê Lợi), into a cross street (0.47 m into Bà Triệu), or into the other carriageway of a divided street. The asphalt of a road is its half width on each side of its middle line, as the game draws it.
+
+The change: a lot stays at least 0.1 m out of the asphalt of each road (`ROAD_GAP_M`). A lot that goes in is cut along the street and in depth, in steps of 0.25 m, to the largest part that stays out and is at least 3.6 m wide and 8 m deep (`LOT_MIN_M`, `DEPTH_MIN_M`); else the tool drops it. The test `tools/city/tests/test_lots.py` checks `lots.json` against `roads.json` (at most 0.3 m into a road). It failed on the file before the change (57 lots), and CI runs it with the tests of the geodata.
+
+| | Before | After |
+|---|---:|---:|
+| Lots | 1 440 | 1 412 |
+| Lots more than 0.3 m into a road | 57 | 0 |
+| Lots more than 1 m into a road | 31 | 0 |
+| Lots in a road (more than 0 m) | 67 | 0 |
+| The most into a road | 5.5 m | none (each lot is 0.1 m or more out) |
+| Lots that the tool cut to stay out | – | 42 |
+| Lots that the tool dropped on a road | 84 | 133 |
+
+## 14. The street at the busy hour (report 0032, D-0032-04, 2026-12-11)
+
+Report 0032 found 2 to 4 scooters in the view "along" of PT-90 (Ba Cu at 17:00 on Low, from the sidewalk). The limit of report 0032, section 5.1: at least 8 vehicles in the view on average over 60 s, with the cap of 60 as it is, and no vehicle comes or goes where I can see it.
+
+### 14.1 The measure
+
+A new step of PT-90 counts in the 60 s of its count, with the camera in the view "along": each 0.25 s, the vehicles in the view; at each frame, the vehicles that came and the vehicles that went. A vehicle is in the view when one of three points of it (its middle, and 0.9 m to its front and to its back, at 0.9 m over the road) is in the frame of the camera, not farther than the end of the cards of the traffic (250 m), and nothing hides that point: a lot of the data, a box of the town or the ground (`TownField.clear_line()`), or a trunk of a tree (nearer than 0.3 m to the line). The step also adds the vehicles of the hour on the lanes in the view: the density of the lane on each sample of 10 m of a lane in the view.
+
+First I counted without the boxes of the town and without the trunks: 16.2 vehicles in the view. In the picture, the vehicles at 90 m to 140 m were behind the trunks of the trees of my sidewalk and behind the houses at the bend of Ba Cu. With the boxes and the trunks, the count agrees with the picture: at the time of the picture, the step counted 8 vehicles, and I see 7 or 8 in it. The picture of a run at 17:00 is [`ba_cu_1700_along.jpg`](0009/report-0032/ba_cu_1700_along.jpg) (5 vehicles in the view at that time: at 38 m, 47 m, 84 m, 87 m, and 132 m).
+
+### 14.2 What I measured
+
+Branch `fix/0032-report-1` (the code of `4eb497d8` with sections 12 and 13), my workspace, PT-90 phase 1. The two probes changed one number for one run, and I put the number back after the run.
+
+| | Cap 60 (run 1) | Cap 60 (run 2) | Probe: cap 100 | Probe: 30 vehicles each minute |
+|---|---:|---:|---:|---:|
+| Vehicles in the view, on average | 5.1 | 4.9 | 5.5 | 8.7 |
+| In the view and within 100 m of my eye | 4.0 | 4.1 | 4.3 | 7.5 |
+| Out of the view (behind me or to a side) | 39.0 | 40.0 | 66.5 | 37.9 |
+| Behind a house | 11.3 | 10.0 | 21.6 | 5.6 |
+| Behind a tree | 4.6 | 5.0 | 6.4 | 7.8 |
+| The vehicles of the hour on the lanes in the view | – | 4.2 | 4.2 | 8.0 |
+| Vehicles that came in the view / went in the view | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 0 |
+| Vehicles that passed me in 60 s | 36 | 40 | 44 | 69 |
+| The reach | 180 m | 180 m | 220 m | 150 m |
+
+"30 vehicles each minute": the number of `data/traffic.json` for a secondary street at the busy hour, 30 in place of 15 in each direction. Three more runs with the cap of 60 before the trunks were in the measure also had no vehicle that came or went in the view.
+
+### 14.3 Findings
+
+- The cap is not the cause. With a cap of 100 in place of 60, the view has 5.5 vehicles in place of 4.9 to 5.1. The 40 more vehicles are out of the view and behind the houses.
+- The lanes in the view already have the density of the hour. At the density of the hour they hold 4.2 vehicles, and the view has 4.9 to 5.1 (the fill and the vehicles that turn in from the side streets give a little more). Of the 60 vehicles, 39 to 40 are behind me or to a side, and 15 to 16 behind a house or a tree. They are on the lanes near me with the density of the hour (D4). They do not take vehicles from the view.
+- The view along Ba Cu ends at the bend at about 100 m to 140 m, and the trunks of the trees of my sidewalk hide the far part of the street.
+- 8 vehicles in the view need about two times the numbers of today: with 30 vehicles each minute in each direction of a secondary street at the busy hour (now 15), the view has 8.7 on average. These numbers wait for Q1.
+- With 30 vehicles each minute, the reach is 150 m, and 2 vehicles came in the view, on Lê Lai at 127 m. A new vehicle comes at 120 m or farther, or behind me at 45 m or farther; this rule does not look at the houses. At Ba Cu with the numbers of today the reach is 180 m, and the houses at the bend hide the edge of the reach.
+
+### 14.4 What is left
+
+- The limit of 8 vehicles in the view is out of reach with the numbers of `data/traffic.json` (Q1). I did not change the traffic: more vehicles in the view than the density of the hour is against D4 ("the lanes near me have the density of the hour"), and the numbers wait for Q1.
+- The step of PT-90 that checks the limit fails with the numbers of today (4.9 to 5.1). It is not in the repository, because CI must be green; it waits for my decision.
+- When the numbers of Q1 go up, the reach becomes smaller, and a new vehicle can come in the view: then a new vehicle must come, and a vehicle must go, only where a house, the distance, or my back hides it.
+
+### 14.5 The width of Ba Cu (Q5)
+
+I did not change the width of Ba Cu. What the data says:
+
+- OpenStreetMap: three ways (35923590, 270015994, 975192899), `highway=secondary`, `width=26` (the source of the width in the data is this tag), `lanes=2`, 1 542 m in all.
+- The buildings of 2019 (`buildings_2019.tif`; a cell is a building when it is 50 % or more): the distance between the fronts of the buildings on the two sides of Ba Cu, each 2 m along the street, not within 15 m of another road:
+
+| Part of Ba Cu (from Lê Lợi) | Points | 25 % | Median | 75 % |
+|---|---:|---:|---:|---:|
+| 0 m to 300 m | 92 | 19.0 m | 19.75 m | 23.6 m |
+| 300 m to 800 m | 132 | 20.0 m | 23.0 m | 25.0 m |
+| 800 m to 1 600 m | 84 | 22.0 m | 24.0 m | 25.0 m |
+| All | 308 | 19.5 m | 22.5 m | 25.0 m |
+
+- The outlines of today at the same points give about the same: medians 22.7 m, 22.7 m, and 24.6 m. `data/geo/build/street_widths.json` gives 17.1 m, 17.9 m, and 18.3 m (the lower quartile).
+- The street photos (Mapillary, 2025-06-22, 14 photos: `docs/reference/mapillary/sheet_park_ba_cu_le_lai_1.jpg` and `sheet_park_ba_cu_cho_phuong_1_1.jpg`): two lanes with a dashed yellow middle line and no median; cars parked along the curb on the two sides; sidewalks of red tiles with a row of trees near the curb, and scooters parked on them. From the middle line to the curb, the asphalt is about three widths of a car. The photos are of 2025, at 10:38, with little traffic.
+- My proposal for the asphalt: 12 m from curb to curb (two lanes of about 3.5 m, and a strip of about 2.5 m for the parked cars on each side). Then the sidewalks are about 4 m wide near Lê Lợi (20 m from front to front) and about 5.5 m from 300 m to 800 m (23 m). Now the asphalt is 26 m, and the lots stand at 14.5 m from the middle line.

@@ -8,10 +8,13 @@ extends RefCounted
 # riders of the vehicles in the view, and the speed of each vehicle when it
 # passes me. Run 1: at least BUSY_LEAST vehicles pass; run 2: at most
 # NIGHT_MOST. The screenshots: along the street, the junction of Lê Lợi and
-# Ba Cu, and a vehicle at 5 m.
+# Ba Cu, and a vehicle at 5 m. Run 3 (17:00): the junction and the switch of
+# R11. They were in run 1, and in CI run 1 took about 290 s of the 300 s of a
+# run (CI run 48931179806, attempt 2: more than 300 s).
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
 # phase: --world=vung_tau --start=le_loi --start-time=03:00 --quality=low --look=data
+# phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
 
 ## A point near Ba Cu (as old_center_streets), and the distance from it along the street.
 const SPOT := Vector2(280, -672)
@@ -76,13 +79,16 @@ func run(d: PlaytestDriver) -> void:
 	d.step("the traffic at %s: %d vehicles (the target %.1f, the most %d); I count at (%.0f, %.0f), the road %.0f m wide" % [
 			GameClock.format_time(GameState.minutes), w.traffic.vehicles().size(), w.traffic.target(foot), w.traffic.most(),
 			at.x, at.z, width])
+	if d.phase == 3:
+		await _junction(d, w)
+		await _switch(d, w)
+		return
 	var counts := await _watch(d, w, at, along, right, width)
 	_check(d, counts, night)
 	await _along(d, w, at, along, right, width, night)
 	await _vehicle_at_5_m(d, w, night)
-	await _junction(d, w)
-	if not night:
-		await _switch(d, w)
+	if night:
+		await _junction(d, w)
 
 
 ## Counts each SAMPLE_S seconds for WATCH_S seconds of the clock. (A wait

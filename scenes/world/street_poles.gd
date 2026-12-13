@@ -52,6 +52,8 @@ var counts: Dictionary = {}
 var _world: VungTau
 ## tile -> {"solid": Parts, "wire": Parts}
 var _tiles: Dictionary = {}
+## True when the meshes of the tiles are in the tree.
+var _shown := false
 
 
 ## The triangles of one mesh.
@@ -76,8 +78,27 @@ func setup(w: VungTau) -> bool:
 		return false
 	for street: Dictionary in parsed.get("streets", []):
 		_add_street(street)
-	_commit()
+	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
+
+
+## Report 0032, D-0032-02 (CI run of 2eec53dc): the poles and the wires show
+## after the first frame. The wire shader is not in the look of today. With
+## no cache of the driver, the pipelines of the look of the data made the
+## first frame 41 % later in CI.
+func _after_first_draw() -> void:
+	_show.call_deferred()
+
+
+func _show() -> void:
+	if not _shown and is_inside_tree():
+		_commit()
+		_shown = true
+
+
+## 1 until the poles and the wires show (after the first frame), else 0.
+func pending() -> int:
+	return 0 if _shown else 1
 
 
 func _add_street(street: Dictionary) -> void:
