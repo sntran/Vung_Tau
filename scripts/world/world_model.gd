@@ -67,6 +67,12 @@ var spin_rpm := 0.0:
 ## The ranges of the levels for each preset (preset name -> Vector3), over WorldModel.RANGES.
 var custom_ranges: Dictionary = {}
 var _levels: Dictionary = {}  # level -> Node3D
+## The clips of each model (clips()), by its id.
+static var _clips_of := {}
+## The animation players of the levels (animation_players()), and the levels
+## that they are of: a walker plays its clip at each frame (plan 0033, D2).
+var _players: Array[AnimationPlayer]
+var _players_of_levels: Array = []
 var _spin_angle := 0.0
 
 
@@ -621,12 +627,69 @@ func play(animation: String, start := 0.0) -> bool:
 	return found
 
 
+## Plan 0033, D2: plays a clip of the model in a loop at a play speed
+## ("scale": 1 is the speed of the clip), on each level. A change of the clip
+## blends from the clip that plays in "blend" s; the clip that plays goes on
+## from where it is at the new play speed. "start" (0 to 1, a part of its
+## length): where the clip starts when no clip plays (-1: at its start).
+func play_clip(animation: String, scale: float, blend: float, start := -1.0) -> bool:
+	var found := false
+	for player in animation_players():
+		if not player.has_animation(animation):
+			continue
+		found = true
+		player.speed_scale = scale
+		var playing := player.is_playing() and player.current_animation != ""
+		if playing and player.current_animation == animation:
+			continue
+		var clip := player.get_animation(animation)
+		clip.loop_mode = Animation.LOOP_LINEAR
+		player.play(animation, blend if playing else 0.0)
+		if not playing and start >= 0.0:
+			player.seek(clip.length * fposmod(start, 1.0), true)
+	if not found:
+		push_error("WorldModel: the model \"%s\" has no animation \"%s\"." % [id, animation])
+	return found
+
+
+## The model has the clip (an animation) on a level.
+func has_clip(animation: String) -> bool:
+	for player in animation_players():
+		if player.has_animation(animation):
+			return true
+	return false
+
+
+## The clip that plays now (the first level), or "".
+func clip() -> String:
+	for player in animation_players():
+		if player.is_playing():
+			return player.current_animation
+	return ""
+
+
+## The numbers of the clips of the model (plan 0033, D2): the list
+## "animations" of ID.parts.json, [{"name", "speed", "stride", "cadence",
+## "contacts"}] (World 0021), or [] for a model with no such list.
+func clips() -> Array:
+	if id == "":
+		return []
+	if not _clips_of.has(id):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ROOT + id + ".parts.json"))
+		_clips_of[id] = parsed.get("animations", []) if parsed is Dictionary else []
+	return _clips_of[id]
+
+
 ## The animation players of the levels.
 func animation_players() -> Array[AnimationPlayer]:
+	if _players_of_levels.size() == _levels.size():
+		return _players
 	var result: Array[AnimationPlayer] = []
 	for level_name: String in _levels:
 		for node in (_levels[level_name] as Node).find_children("*", "AnimationPlayer", true, false):
 			result.append(node as AnimationPlayer)
+	_players = result
+	_players_of_levels = _levels.keys()
 	return result
 
 

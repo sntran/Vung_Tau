@@ -370,3 +370,57 @@ func test_the_cells_of_a_row_share_the_merged_mid_level() -> void:
 	assert_same(a, b, "two steers of 21° and 23° snap to one pose")
 	assert_ne(a, c, "a steer to the other side is another pose")
 	row.free()
+
+
+## A model with two levels, each with an animation player that has the
+## clips walk, stroll, and idle (1 s each).
+func _model_with_clips() -> WorldModel:
+	var model := WorldModel.new()
+	for level_name in ["mid", "far"]:
+		var level := Node3D.new()
+		level.name = level_name
+		var player := AnimationPlayer.new()
+		var library := AnimationLibrary.new()
+		for clip in ["walk", "stroll", "idle"]:
+			var a := Animation.new()
+			a.length = 1.0
+			library.add_animation(clip, a)
+		player.add_animation_library("", library)
+		level.add_child(player)
+		model.add_child(level)
+		model._levels[level_name] = level
+	add_child_autofree(model)
+	return model
+
+
+func test_play_clip_plays_a_clip_at_a_speed_with_a_blend() -> void:
+	# Plan 0033, D2: a walker plays its clip at the speed of its boid, and a
+	# change of the clip blends in 0.3 s.
+	var model := _model_with_clips()
+	assert_true(model.play_clip("walk", 1.25, 0.3, 0.5))
+	for player in model.animation_players():
+		assert_eq(player.current_animation, "walk")
+		assert_almost_eq(player.speed_scale, 1.25, 1e-6)
+		assert_almost_eq(player.current_animation_position, 0.5, 1e-6)
+		assert_eq(player.get_animation("walk").loop_mode, Animation.LOOP_LINEAR)
+	# The same clip at another speed: it goes on from where it is.
+	player_advance(model, 0.2)
+	assert_true(model.play_clip("walk", 0.8, 0.3))
+	for player in model.animation_players():
+		assert_eq(player.current_animation, "walk")
+		assert_almost_eq(player.speed_scale, 0.8, 1e-6)
+		assert_almost_eq(player.current_animation_position, 0.75, 1e-6, "0.5 s and 0.2 s at 1.25")
+	# Another clip: it blends from the clip that plays.
+	assert_true(model.play_clip("stroll", 1.0, 0.3))
+	for player in model.animation_players():
+		assert_eq(player.current_animation, "stroll")
+		assert_almost_eq(player.speed_scale, 1.0, 1e-6)
+		assert_almost_eq(player.playback_default_blend_time, 0.0, 1e-6, "the blend is of this change only")
+	assert_eq(model.clip(), "stroll")
+	assert_false(model.play_clip("run", 1.0, 0.3), "a model with no clip run")
+	assert_push_error("has no animation \"run\"")
+
+
+func player_advance(model: WorldModel, seconds: float) -> void:
+	for player in model.animation_players():
+		player.advance(seconds)

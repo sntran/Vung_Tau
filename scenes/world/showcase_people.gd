@@ -230,6 +230,9 @@ class _Walk:
 	## PROGRESS_M along its way (s), and the time of its last step.
 	var wait_row := 0.0
 	var step_time := -1.0
+	## Plan 0033, D2: the speeds of the walks of its model (m/s), by the name of
+	## the clip (WalkerGait.speeds_of()); empty for a model with no speeds.
+	var gait := {}
 
 
 func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
@@ -542,6 +545,11 @@ func add_walker(model: WorldModel, line: PackedVector3Array, room: float, side: 
 	walk.room = room
 	walk.side = clampf(side, -room, room)
 	walk.lane = walk.side
+	walk.gait = WalkerGait.speeds_of(model.clips())
+	if not walk.gait.is_empty():
+		# Plan 0033, D2: it walks at a speed in the band of its clips.
+		var band := WalkerGait.band(walk.gait)
+		speed = clampf(speed, band.x, band.y)
 	walk.speed = speed
 	walk.sign = 1.0 if sign_value >= 0.0 else -1.0
 	walk.at = clampf(at, 0.0, total)
@@ -640,6 +648,19 @@ func _set_player(player: Vector3, delta: float) -> void:
 	_sim.set_obstacle(PLAYER_ID, pos, player_radius)
 
 
+## A setup step of a play test (PT-96): the walker "w" (an entry of
+## walkers) goes at "speed" m/s from now: the speed of its walk and of its
+## rule cruise.
+func set_walk_speed(w: Dictionary, speed: float) -> void:
+	var walk: _Walk = w.walk
+	walk.speed = speed
+	w.speed = speed
+	if bool(w.in_sim) and _sim != null:
+		walk.max_speed = _most_speed(walk, walk.speed * 1.4)
+		_sim.update(int(w.id), {"rules": _rules(walk), "min_speed": _least_speed(walk, walk.max_speed),
+				"max_speed": walk.max_speed})
+
+
 ## A walker comes into the simulation at the place of its model.
 func _enter(w: Dictionary) -> void:
 	if bool(w.in_sim):
@@ -652,9 +673,10 @@ func _enter(w: Dictionary) -> void:
 	walk.at = _walk_along(walk, pos, float(w.at))
 	walk.mark = walk.at * walk.sign
 	walk.mark_time = sim.time
-	walk.max_speed = walk.speed * 1.4
+	walk.max_speed = _most_speed(walk, walk.speed * 1.4)
 	sim.add({"id": int(w.id), "pos": pos, "vel": _tangent(walk, walk.at) * walk.sign * walk.speed,
-			"group": &"walker", "max_speed": walk.max_speed, "max_force": 4.0, "perception": 4.0,
+			"group": &"walker", "max_speed": walk.max_speed, "min_speed": _least_speed(walk, walk.max_speed),
+			"max_force": 4.0, "perception": 4.0,
 			"body": {"radius": BODY_RADIUS, "blocked": true}, "data": walk, "rules": _rules(walk)})
 	w.in_sim = true
 
@@ -663,6 +685,26 @@ func _leave(w: Dictionary) -> void:
 	if bool(w.in_sim):
 		_sim.remove(int(w.id))
 		w.in_sim = false
+
+
+## Plan 0033, D2: the most speed of the boid of a walker (m/s) for a most
+## speed "most". A walker with the speeds of its clips goes at a speed in
+## their band (WalkerGait.band()): at most at the top of the band, and when
+## "most" is under the band it stands (0).
+static func _most_speed(walk: _Walk, most: float) -> float:
+	if walk.gait.is_empty():
+		return most
+	var band := WalkerGait.band(walk.gait)
+	most = minf(most, band.y)
+	return most if most >= band.x else 0.0
+
+
+## Plan 0033, D2: the least speed of the boid of a walker that goes at most
+## at "most" m/s (_most_speed()): the low end of the band of its clips, or 0.
+static func _least_speed(walk: _Walk, most: float) -> float:
+	if walk.gait.is_empty() or most <= 0.0:
+		return 0.0
+	return WalkerGait.band(walk.gait).x
 
 
 ## The rules of a walker: its lane in the direction of its walk.
@@ -802,10 +844,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.waiting = wait
 		if wait:
 			walk.wait_from = _sim.time
-	var max_speed := 0.0 if wait else minf(walk.speed * 1.4, follow)
+	var max_speed := _most_speed(walk, 0.0 if wait else minf(walk.speed * 1.4, follow))
 	if max_speed != walk.max_speed:
 		walk.max_speed = max_speed
 		b.set_option("max_speed", max_speed)
+		b.set_option("min_speed", _least_speed(walk, max_speed))
 	if wait:
 		walk.mark_time = _sim.time
 	if not in_front:
@@ -1073,6 +1116,20 @@ func _show_walkers() -> void:
 		w.at = walk.at
 		w.sign = walk.sign
 		w.now = walk.now
+		if not walk.gait.is_empty():
+			# Plan 0033, D2: the clip and its play speed from the speed at
+			# which the walker is shown (its last step): its feet stay on the
+			# ground. Under the band of its clips it stands (idle).
+			var shown := last.distance_to(pos) / tick
+			var gait := WalkerGait.choose(shown, walk.gait)
+			# (A model with no clip idle stops its clip.)
+			var still := str(gait.clip) == WalkerGait.IDLE and not model.has_clip(WalkerGait.IDLE)
+			if still != bool(w.stopped):
+				w.stopped = still
+				model.set_animation_active(not still)
+			if not still:
+				model.play_clip(str(gait.clip), float(gait.scale), WalkerGait.BLEND_S)
+			continue
 		var stopped := vel.length() < 0.2
 		if stopped != bool(w.stopped):
 			w.stopped = stopped
@@ -1277,7 +1334,10 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 		model.custom_ranges = PEOPLE_RANGES
 		model.apply_ranges()
 		_far_no_shadow(model)
-		model.play("walk", rng.randf())
+		if WalkerGait.speeds_of(model.clips()).is_empty():
+			model.play("walk", rng.randf())
+		else:
+			model.play_clip(WalkerGait.WALK, 1.0, 0.0, rng.randf())
 		var walk_speed := rng.randf_range(float(speed[0]), float(speed[1]))
 		var walk_sign := 1.0 if rng.randf() < 0.5 else -1.0
 		add_walker(model, line, maxf(room, 0.7), side, walk_speed, walk_sign, start,
