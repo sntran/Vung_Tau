@@ -86,6 +86,13 @@ const CORNER_LOOK_M := 2.0
 const CORNER_M := 1.5
 ## A walker turns back this far before the end of its way (m).
 const END_M := 1.0
+## Nearer than END_NEAR_M (m) to the end of its way, a walker that does not go
+## on for END_HOLD_S (s) turns there: that is the end of its way. Plan 0032,
+## Q8: at the end of the way of S2 two walkers turned at the end, came back on
+## the two sides of a walker 1.2 m before the end, and pushed it back; it
+## stood, and after HOLD_S it turned back in the meeting.
+const END_NEAR_M := 2.5
+const END_HOLD_S := 1.0
 ## The front of a shown walker is at most this angle from the direction of its
 ## walk (rad; report 0032, D-0032-03: after a turn, a walker faced back, and
 ## two walkers side by side that pushed each other faced each other).
@@ -211,12 +218,18 @@ class _Walk:
 	## more than CORNER_TURN.
 	var way := 0
 	var corners := PackedInt32Array()
+	## The corners that are crossings with another way (mark_crossings()).
+	var crossings := PackedInt32Array()
 	## The corner where it waits or waited (-1: none), its time of waits there
 	## (s), if it waits there now, and the time of its last step.
 	var corner := -1
 	var corner_waited := 0.0
 	var corner_wait := false
 	var corner_mark := 0.0
+	## Plan 0032, Q8: the time of its waits of each kind since it last went
+	## PROGRESS_M along its way (s), and the time of its last step.
+	var wait_row := 0.0
+	var step_time := -1.0
 
 
 func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
@@ -561,6 +574,7 @@ func mark_crossings() -> void:
 				var o: _Walk = other.walk
 				if o.way != walk.way and _has_point(o, walk.flat[i]):
 					walk.corners.append(i)
+					walk.crossings.append(i)
 					marked = true
 					break
 		if marked:
@@ -687,6 +701,17 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	walk.at = at
 	var before := walk.now
 	walk.now = off * walk.sign
+	# Plan 0032, Q8: all its waits in a row (behind me, behind a thing, at a
+	# corner) are at most WAIT_MAX_S, with the next step. Before, each kind
+	# of wait had its own limit, checked before the step: in frames of 1.6 s
+	# (steps of 0.4 s) a walker waited 2.8 s at a corner and then 1.2 s
+	# behind a lamp, and PT-93 counted a stand of more than 3 s in a meeting
+	# (test_showcase_people.gd).
+	var step := _sim.time - walk.step_time if walk.step_time >= 0.0 else 0.0
+	walk.step_time = _sim.time
+	if walk.waiting:
+		walk.wait_row += step
+	var may_wait := walk.wait_row + step <= WAIT_MAX_S
 	# Me (or a thing on its way) in front of the walker: it walks on the side
 	# of its way away from me.
 	var lane := walk.side
@@ -765,12 +790,12 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		# On its left: it waits behind me for a walker that comes (not
 		# when it is at my side already).
 		var used := walk.waited + (_sim.time - walk.wait_from if walk.waiting else 0.0)
-		if not walker and lane < 0.0 and ahead_of > clear and used < WAIT_MAX_S \
+		if not walker and lane < 0.0 and ahead_of > clear and used < WAIT_MAX_S and may_wait \
 				and _coming(b, t * walk.sign, ahead_of, radius):
 			lane = walk.lane
 			wait = true
 	if not wait:
-		wait = _waits_at_corner(b, walk, at)
+		wait = _waits_at_corner(b, walk, at, may_wait)
 	if wait != walk.waiting:
 		if walk.waiting:
 			walk.waited += _sim.time - walk.wait_from
@@ -799,7 +824,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	if ahead > walk.mark + PROGRESS_M:
 		walk.mark = ahead
 		walk.mark_time = _sim.time
+		walk.wait_row = 0.0
 	var end := at >= walk.length - END_M if walk.sign > 0.0 else at <= END_M
+	var left := walk.length - at if walk.sign > 0.0 else at
+	if not end and left < END_NEAR_M and _sim.time - walk.mark_time > END_HOLD_S:
+		end = true
 	if end or _sim.time - walk.mark_time > HOLD_S:
 		if end:
 			walk.ends += 1
@@ -808,6 +837,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.sign = -walk.sign
 		walk.mark = at * walk.sign
 		walk.mark_time = _sim.time
+		walk.wait_row = 0.0
 		b.vel = t * walk.sign * minf(b.vel.length(), 0.3)
 		b.set_option("rules", _rules(walk))
 
@@ -896,8 +926,9 @@ func _leader(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2, n
 
 ## True when the walker b (at "at" m along its way) waits before a corner of
 ## its way (CORNER_TURN): a walker that comes to the point of the corner, or is
-## on it, is nearer to the point than b, and nearer than CORNER_M.
-func _waits_at_corner(b: BoidsBoid, walk: _Walk, at: float) -> bool:
+## on it, is nearer to the point than b, and nearer than CORNER_M. Not when
+## "may_wait" is false (its waits in a row, Q8).
+func _waits_at_corner(b: BoidsBoid, walk: _Walk, at: float, may_wait := true) -> bool:
 	if walk.corner_wait:
 		walk.corner_waited += _sim.time - walk.corner_mark
 	walk.corner_mark = _sim.time
@@ -911,15 +942,21 @@ func _waits_at_corner(b: BoidsBoid, walk: _Walk, at: float) -> bool:
 	if corner != walk.corner:
 		walk.corner = corner
 		walk.corner_waited = 0.0
-	if corner < 0 or walk.corner_waited >= WAIT_MAX_S:
+	if corner < 0 or walk.corner_waited >= WAIT_MAX_S or not may_wait:
 		return false
 	var point := walk.flat[corner]
 	var mine := b.pos.distance_to(point)
+	# At a crossing its way goes straight through the point: a walker of its
+	# way that comes in the other direction passes it in its own lane, as on a
+	# straight way (plan 0032, Q8: at the crossing (85.8, 100.7) a walker
+	# waited 2.4 s for a walker of its way, then the two and the walker behind
+	# the other stood in the point, and PT-93 counted a stand of 3.2 s).
+	var crossing := walk.crossings.has(corner)
 	for n: BoidsNeighbor in _sim.near(point, CORNER_M):
 		if n.group != &"walker" or BoidsBoid.same_id(n.id, b.id):
 			continue
 		var other := n.data as _Walk
-		if other == null or other.waiting or (other.way == walk.way and other.sign == walk.sign):
+		if other == null or other.waiting or (other.way == walk.way and (crossing or other.sign == walk.sign)):
 			continue
 		var theirs := n.pos.distance_to(point)
 		if theirs >= CORNER_M or theirs >= mine:

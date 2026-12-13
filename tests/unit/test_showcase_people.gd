@@ -643,46 +643,27 @@ func test_a_footway_of_the_map_is_not_a_way_where_it_goes_along_the_line_of_a_sp
 
 ## The walkers step for "seconds" s in frames of "frame" s, with me at "me"
 ## (Vector3.INF: not there), and after each frame at walk_me.call(me, frame)
-## (when it is valid). The meetings as
-## PT-93 counts them: two walkers nearer than 2 m from the front, until they
-## are 3 m apart (a turn at the end of a way does not count). The result:
-## [the meetings, the meetings that did not pass ("a:b at t s"), the turns
-## of a walker that did not go on].
+## (when it is valid). The meetings as PT-93 counts them (WalkerMeetings).
+## The result: [the meetings, the meetings that did not pass, the turns of a
+## walker that did not go on].
 func _meetings(people: ShowcasePeople, list: Array[Dictionary], frame: float, seconds: float,
 		me := Vector3.INF, walk_me := Callable()) -> Array:
-	var open := {}
-	var met := 0
-	var not_passed: Array = []
+	var count := WalkerMeetings.new()
 	var t := 0.0
 	while t < seconds:
 		people.step_walkers(me, frame)
 		t += frame
 		if walk_me.is_valid():
 			me = walk_me.call(me, frame)
+		var seen: Array = []
 		for i in list.size():
-			for j in range(i + 1, list.size()):
-				var pa := _xz(list[i])
-				var pb := _xz(list[j])
-				var key := "%d:%d" % [i, j]
-				if open.has(key):
-					if pa.distance_to(pb) > 3.0:
-						var m: Dictionary = open[key]
-						open.erase(key)
-						if list[i].walk.ends != m.ends_a or list[j].walk.ends != m.ends_b:
-							continue
-						met += 1
-						if (pb - pa).dot(m.front) >= 0.0:
-							not_passed.append("%s at %.0f s" % [key, t])
-					continue
-				if pa.distance_to(pb) >= 2.0:
-					continue
-				var fa := _front(list[i])
-				if fa.dot(_front(list[j])) < -0.5 and (pb - pa).dot(fa) > 0.0:
-					open[key] = {"front": fa, "ends_a": list[i].walk.ends, "ends_b": list[j].walk.ends}
+			seen.append({"id": i, "at": _xz(list[i]), "front": _front(list[i]), "ends": int(list[i].walk.ends),
+					"holds": int(list[i].walk.holds)})
+		count.observe(frame, seen)
 	var holds := 0
 	for w in list:
 		holds += int(w.walk.holds)
-	return [met, not_passed, holds]
+	return [count.met, count.not_passed, holds]
 
 
 func _front(w: Dictionary) -> Vector2:

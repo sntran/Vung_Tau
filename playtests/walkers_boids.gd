@@ -37,10 +37,6 @@ const HOLD_S := 3.0
 ## A hold: I go less than MOVE_M (m) while a walker is within NEAR_M (m).
 const MOVE_M := 0.5
 const NEAR_M := 1.5
-## Two walkers that come nearer than MEET_M from the front meet; the meeting
-## ends when they are farther than APART_M (m).
-const MEET_M := 2.0
-const APART_M := 3.0
 ## A walker that goes less than STILL_SPEED (m/s) stands.
 const STILL_SPEED := 0.15
 ## The body of a walker for the shape query: a little smaller than its body,
@@ -84,7 +80,7 @@ func _new_stats() -> Dictionary:
 			"longest_hold": 0.0, "hold_at": Vector3.ZERO, "hold_walker": Vector2.ZERO, "in_me": 0, "least_gap": INF,
 			"gap_note": "",
 			"in_solid": 0, "solid_names": {}, "solid_at": Vector3.ZERO, "still": {}, "longest_still": 0.0,
-			"last": {}, "meetings": {}, "met": 0, "passed": 0, "not_passed": [],
+			"last": {}, "meetings": WalkerMeetings.new(),
 			"ends": 0, "holds": 0, "turns_at_start": {}}
 
 
@@ -226,42 +222,18 @@ func _check_frame(d: PlaytestDriver, w: VungTau, people: ShowcasePeople, player:
 			var f2 := Vector2(front.x, front.z).normalized()
 			var rel := nearest_at - me2
 			stats.hold_walker = Vector2(rel.dot(f2), rel.dot(Vector2(-f2.y, f2.x)))
-	_check_meetings(people, places, stats)
+	_check_meetings(people, places, stats, dt)
 
 
-## Two walkers that come near from the front, and if they pass each other.
-func _check_meetings(people: ShowcasePeople, places: Dictionary, stats: Dictionary) -> void:
-	var ids := places.keys()
-	for i in ids.size():
-		for j in range(i + 1, ids.size()):
-			var a: int = ids[i]
-			var b: int = ids[j]
-			var key := "%d:%d" % [a, b]
-			var pa: Vector2 = places[a]
-			var pb: Vector2 = places[b]
-			var gap := pa.distance_to(pb)
-			if stats.meetings.has(key):
-				if gap > APART_M:
-					var m: Dictionary = stats.meetings[key]
-					stats.meetings.erase(key)
-					var walk_a: Variant = people.walkers[a].walk
-					var walk_b: Variant = people.walkers[b].walk
-					# A turn at the end of a way in the meeting: not a meeting of two that pass.
-					if walk_a.ends != m.ends_a or walk_b.ends != m.ends_b:
-						continue
-					stats.met += 1
-					if (pb - pa).dot(m.front) < 0.0:
-						stats.passed += 1
-					else:
-						stats.not_passed.append("walkers %d and %d at (%.0f, %.0f)" % [a, b, pa.x, pa.y])
-				continue
-			if gap >= MEET_M:
-				continue
-			var front_a := _front(people.walkers[a].model)
-			var front_b := _front(people.walkers[b].model)
-			if front_a.dot(front_b) < -0.5 and (pb - pa).dot(front_a) > 0.0:
-				stats.meetings[key] = {"front": front_a, "ends_a": people.walkers[a].walk.ends,
-						"ends_b": people.walkers[b].walk.ends}
+## Two walkers that come near from the front, and if they pass each other
+## (WalkerMeetings).
+func _check_meetings(people: ShowcasePeople, places: Dictionary, stats: Dictionary, dt: float) -> void:
+	var list: Array = []
+	for id: int in places:
+		var entry: Dictionary = people.walkers[id]
+		list.append({"id": id, "at": places[id], "front": _front(entry.model), "ends": int(entry.walk.ends),
+				"holds": int(entry.walk.holds)})
+	(stats.meetings as WalkerMeetings).observe(dt, list)
 
 
 ## The walker nearest to me (CI run 533, run 2: a walker came 0.48 m to me):
@@ -282,6 +254,7 @@ static func _front(model: Node3D) -> Vector2:
 
 
 func _report(d: PlaytestDriver, stats: Dictionary) -> void:
+	var meetings: WalkerMeetings = stats.meetings
 	var holds := 0
 	var ends := 0
 	for entry: Dictionary in d.world().showcase.people.walkers:
@@ -290,12 +263,12 @@ func _report(d: PlaytestDriver, stats: Dictionary) -> void:
 			ends += int(entry.walk.ends) - int(stats.turns_at_start[id][0])
 			holds += int(entry.walk.holds) - int(stats.turns_at_start[id][1])
 	d.step("run %d: %d frames, %.0f s of game time; %d turns at the end of a way, %d turns of a walker that did not go on; the nearest walker %.2f m from me; the longest hold of me %.1f s; %d of %d meetings passed; a walker stood %.1f s at most; %d times a walker in a solid thing" % [
-			d.phase, stats.frames, stats.time, ends, holds, stats.least_gap, stats.longest_hold, stats.passed, stats.met,
+			d.phase, stats.frames, stats.time, ends, holds, stats.least_gap, stats.longest_hold, meetings.passed, meetings.met,
 			stats.longest_still, stats.in_solid])
 	d.expect(stats.longest_hold <= HOLD_S, "run %d: no walker holds me for more than %.0f s: %.1f s at most (at %.0f, %.0f; the nearest walker %.2f m in front of me, %.2f m to the right)" % [
 			d.phase, HOLD_S, stats.longest_hold, stats.hold_at.x, stats.hold_at.z, stats.hold_walker.x, stats.hold_walker.y])
-	d.expect(stats.not_passed.is_empty(), "run %d: two walkers that meet pass each other: %d of %d meetings%s" % [
-			d.phase, stats.passed, stats.met, "" if stats.not_passed.is_empty() else " (not: %s)" % ", ".join(PackedStringArray(stats.not_passed.slice(0, 5)))])
+	d.expect(meetings.not_passed.is_empty(), "run %d: two walkers that meet pass each other: %d of %d meetings%s" % [
+			d.phase, meetings.passed, meetings.met, "" if meetings.not_passed.is_empty() else " (not: %s)" % ", ".join(PackedStringArray(meetings.not_passed.slice(0, 5)))])
 	d.expect(stats.in_me == 0, "run %d: no walker comes into my body: %d times, the nearest %.2f m (the two bodies %.2f m; %s)" % [
 			d.phase, stats.in_me, stats.least_gap, Player.RADIUS + ShowcasePeople.BODY_RADIUS, stats.gap_note])
 	var names: Array = stats.solid_names.keys()
