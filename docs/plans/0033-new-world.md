@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-12-12) |
+| Status | Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). |
 | Branch | `feat/0033-new-world`, made from `main` after `fix/0032-report-1` is in `main`. |
 | Depends on | 0023 (the models of World), 0026 (the people of the showcase), 0032 (the walkers and the riders with boids), 0031 (the web build and its measures). |
 | Changes | 0023 (the lock, the import, sets), 0026 (R10: the walkers), 0032 (D8, D10: the riders and the walkers), AGENTS.md section 5e. |
@@ -63,4 +63,4 @@ The people of the town walk as people walk. A walker's feet stay on the ground w
 
 ## 8. Open questions
 
-- **Q1.** A model of the new World that looks worse than the old one: does the builder keep the old file of that model, or send me the request to World? (I answer. The audit recommends: the new file, and the request to World.)
+- **Q1.** A model of the new World that looks worse than the old one: does the builder keep the old file of that model, or send me the request to World? (I answer. The audit recommends: the new file, and the request to World.) **Answer (2026-12-12):** a model of the new World that looks worse keeps its new file, and the builder gives me a request to World for it, written for any user of World.
