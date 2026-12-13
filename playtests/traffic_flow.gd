@@ -8,8 +8,13 @@ extends RefCounted
 # riders of the vehicles in the view, and the speed of each vehicle when it
 # passes me. Run 1: at least BUSY_LEAST vehicles pass; run 2: at most
 # NIGHT_MOST. The screenshots: along the street, the junction of Lê Lợi and
-# Ba Cu, and a vehicle at 5 m. Run 3 (17:00): the junction and the switch of
-# R11. They were in run 1, and in CI run 1 took about 290 s of the 300 s of a
+# Ba Cu, and a vehicle at 5 m. While I count, I look along the street (the
+# view "along"), and runs 1 and 2 count the vehicles in the view (report
+# 0032, D-0032-04 and D-0032-09): no vehicle comes or goes where I can see
+# it. At 17:00 the run writes the vehicles in the view on average against
+# VIEW_LEAST, and does not fail on it: the vehicles of the hour are the
+# numbers of Q1 of plan 0032, which wait for my answer. Run 3 (17:00): the
+# junction and the switch of R11. They were in run 1, and in CI run 1 took about 290 s of the 300 s of a
 # run (CI run 48931179806, attempt 2: more than 300 s).
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
@@ -34,6 +39,25 @@ const SPEED_KMH := Vector2(10.0, 45.0)
 ## I stand on the sidewalk this far from the edge of the road (m).
 const CURB_M := 0.8
 const AHEAD_LEAST := 3
+## Report 0032, D-0032-04: at 17:00, at least this many vehicles are in the
+## view "along" on average over WATCH_S, with the cap of the preset as it is.
+## D-0032-09: the run writes this count and does not fail on it until I
+## answer Q1 of plan 0032 (the vehicles of the hour).
+const VIEW_LEAST := 8.0
+## A lot of the data on the line from my eye to a vehicle hides it: the
+## line is looked at each VIEW_STEP_M (a lot is at least 3.6 m wide).
+const VIEW_STEP_M := 1.0
+## The parts of a vehicle that the view looks at: the middle, and the front
+## and the back (m from the middle, along its heading), at this height (m).
+const VIEW_REACH_M := 0.9
+const VIEW_HEIGHT_M := 0.9
+## A trunk of a tree hides a part of a vehicle when the line from my eye to
+## the part goes nearer than this to the middle of the trunk (m): the half of
+## the width of a trunk of a tree of the street at the ground, 0.5 m in the
+## picture "along", and a margin.
+const VIEW_TRUNK_M := 0.3
+## The angles around my eye for the trunks (D-0032-04): this many in a turn.
+const VIEW_BINS := 3600
 ## A trunk nearer than this to the line from my eye to a vehicle hides it (m).
 const TRUNK_M := 0.8
 ## A vehicle nearer than this to a parked scooter is in the row (m).
@@ -83,6 +107,7 @@ func run(d: PlaytestDriver) -> void:
 		await _junction(d, w)
 		await _switch(d, w)
 		return
+	await d.look_at_point(_along_point(at, along), 3.0, 20.0)
 	var counts := await _watch(d, w, at, along, right, width)
 	_check(d, counts, night)
 	await _along(d, w, at, along, right, width, night)
@@ -91,13 +116,42 @@ func run(d: PlaytestDriver) -> void:
 		await _junction(d, w)
 
 
+## The point at which I look in the view "along".
+static func _along_point(at: Vector3, along: Vector3) -> Vector3:
+	return at + along * 50.0 + Vector3(0, 1.0, 0)
+
+
 ## Counts each SAMPLE_S seconds for WATCH_S seconds of the clock. (A wait
 ## of SAMPLE_S ends at the frame after it: at 5 frames each second, 240
-## waits of 0.25 s were 87 s.)
+## waits of 0.25 s were 87 s.) At each frame, the run also looks at the
+## vehicles that came and went since the frame before (D-0032-04): where I
+## saw a vehicle last (its place in the frame that showed it), and where I
+## see a new one first.
 func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: Vector3, width: float) -> Dictionary:
 	var parked := _parked_points(w, at, 400.0)
 	var c := {"positions": 0, "right": 0, "sidewalk": 0, "house": 0, "parked": 0, "longest_near": 0.0,
-			"no_rider": 0, "samples": 0, "passed": {}, "most": 0, "where": []}
+			"no_rider": 0, "samples": 0, "passed": {}, "most": 0, "where": [],
+			"in_view": 0, "view_near": 0, "out_of_view": 0, "past_end": 0, "behind_house": 0, "behind_tree": 0,
+			"came_in_view": 0, "went_in_view": 0, "view_where": []}
+	var sight := _sight(w)
+	var camera: Camera3D = sight.camera
+	c["hour_in_view"] = _hour_in_view(w, sight)
+	var last := [null]
+	var track := func() -> void:
+		var now := {}
+		for v: Dictionary in w.traffic.vehicles():
+			now[v.id] = v
+		if last[0] != null:
+			for id: int in now:
+				if not (last[0] as Dictionary).has(id) and _view_of(w, sight, now[id]) == 0:
+					c.came_in_view += 1
+					_note_view(c, "came", now[id], camera)
+			for id: int in last[0]:
+				if not now.has(id) and _view_of(w, sight, last[0][id]) == 0:
+					c.went_in_view += 1
+					_note_view(c, "went", last[0][id], camera)
+		last[0] = now
+	w.get_tree().process_frame.connect(track)
 	var last_along := {}
 	var near_since := {}
 	c["frames_from"] = Engine.get_process_frames()
@@ -106,16 +160,28 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	c["along"] = 0
 	c["names"] = {}
 	c["near60"] = 0
-	var last := Time.get_ticks_msec()
+	var last_ms := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_S * 1000.0 / Engine.time_scale):
 		await d.wait_seconds(SAMPLE_S)
-		var dt := (Time.get_ticks_msec() - last) / 1000.0 * Engine.time_scale
-		last = Time.get_ticks_msec()
+		var dt := (Time.get_ticks_msec() - last_ms) / 1000.0 * Engine.time_scale
+		last_ms = Time.get_ticks_msec()
 		var cars: Array = w.traffic.vehicles()
 		c.samples += 1
 		for v0: Dictionary in cars:
 			if str(v0.name) == "Ba Cu" and ((v0.pos as Vector3) - at).length() < 60.0:
 				c.near60 += 1
+			match _view_of(w, sight, v0):
+				0:
+					c.in_view += 1
+					c.view_near += 1 if camera.global_position.distance_to(v0.pos) < 100.0 else 0
+				1:
+					c.out_of_view += 1
+				2:
+					c.past_end += 1
+				3:
+					c.behind_house += 1
+				4:
+					c.behind_tree += 1
 		c.most = maxi(c.most, cars.size())
 		var view_counts: Dictionary = w.traffic.view.counts()
 		if view_counts.rider_meshes != view_counts.meshes or view_counts.rider_cards != view_counts.cards:
@@ -153,6 +219,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 					c.names[str(v.name)] = int(c.names.get(str(v.name), 0)) + 1
 				last_along[v.id] = a
 		near_since = now_near
+	w.get_tree().process_frame.disconnect(track)
 	c["frames"] = Engine.get_process_frames() - int(c.frames_from)
 	c["came"] = w.traffic._next_id - int(c.id_from)
 	c["reach"] = w.traffic.reach()
@@ -183,12 +250,125 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	d.expect(c.no_rider == 0, "each vehicle in the view has a rider (%d of %d samples with one without)" % [c.no_rider, c.samples])
 	var slow := speeds.filter(func(s: float) -> bool: return s < SPEED_KMH.x or s > SPEED_KMH.y)
 	d.expect(slow.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SPEED_KMH.x, SPEED_KMH.y, slow.size(), speeds.size()])
+	var n := maxf(c.samples, 1)
+	var in_view: float = c.in_view / n
+	d.step("in the view along the street: %.1f vehicles on average (%.1f within 100 m of my eye); out of the view %.1f, past the end of the cards %.1f, behind a house %.1f, behind a tree %.1f; %d vehicles came in the view and %d went in the view; at the density of the hour, the lanes in the view hold %.1f vehicles" % [
+			in_view, c.view_near / n, c.out_of_view / n, c.past_end / n, c.behind_house / n, c.behind_tree / n,
+			c.came_in_view, c.went_in_view, c.hour_in_view])
+	# D-0032-09: a count, and no failure, until I answer Q1 of plan 0032.
+	if not night:
+		d.step("at 17:00 %.1f vehicles are in the view along the street on average (the limit of D-0032-04 is %.0f: %s; it waits for my answer to Q1 of plan 0032)" % [
+				in_view, VIEW_LEAST, "in reach" if in_view >= VIEW_LEAST else "out of reach"])
+	d.expect(c.came_in_view + c.went_in_view == 0, "no vehicle comes (%d) or goes (%d) where I can see it%s" % [
+			c.came_in_view, c.went_in_view, (": " + "; ".join(c.view_where)) if not c.view_where.is_empty() else ""])
+
+
+## The camera, my eye, and the trunks of the trees around my eye: for each
+## angle (VIEW_BINS in a turn), the distance to the nearest trunk that hides
+## it (VIEW_TRUNK_M), or INF. My eye does not move while the run counts.
+static func _sight(w: VungTau) -> Dictionary:
+	var camera := w.get_viewport().get_camera_3d()
+	var eye := camera.global_position
+	var bins := PackedFloat32Array()
+	bins.resize(VIEW_BINS)
+	bins.fill(INF)
+	for entry: Array in w.trees.all_trees_near(eye, TrafficView.CARD_END):
+		var t: Vector3 = entry[0]
+		var to := Vector2(t.x - eye.x, t.z - eye.z)
+		var dist := to.length()
+		if dist <= VIEW_TRUNK_M:
+			continue
+		var half := asin(VIEW_TRUNK_M / dist)
+		var middle := to.angle()
+		var from := floori((middle - half) / TAU * VIEW_BINS)
+		var to_bin := floori((middle + half) / TAU * VIEW_BINS)
+		for b in range(from, to_bin + 1):
+			var k := posmod(b, VIEW_BINS)
+			bins[k] = minf(bins[k], dist)
+	return {"camera": camera, "eye": eye, "trunks": bins}
+
+
+## The vehicles of the hour on the lanes in the view (D-0032-04): the sum of
+## the density of the lane (with the switch) on each sample (TrafficRoutes.
+## SAMPLE_M) of a lane that is in the view, as a vehicle on the line of its lane.
+static func _hour_in_view(w: VungTau, sight: Dictionary) -> float:
+	var eye: Vector3 = sight.eye
+	var routes: TrafficRoutes = w.traffic.routes
+	var total := 0.0
+	for sample: Array in routes.samples_in(Vector2(eye.x, eye.z), 0.0, TrafficView.CARD_END):
+		var e := int(sample[0])
+		var s := float(sample[1])
+		var at := routes.point_at(e, s)
+		var v := {"pos": Vector3(at.x, routes.height_at(e, s), at.y), "vel": routes.tangent_at(e, s) * 9.0}
+		if _view_of(w, sight, v) == 0:
+			total += w.traffic._density[e] * TrafficRoutes.SAMPLE_M
+	return total
+
+
+## Where a vehicle is for my eye (D-0032-04): 0 in the view, 1 out of the
+## view of the camera (behind me or to a side), 2 past the end of the cards
+## of the traffic (TrafficView.CARD_END), 3 behind a house (on the line from
+## my eye to each part of it that is in the view: a lot of the data, or a
+## box of the town or the ground higher than the line), 4 behind a tree (a
+## trunk on the line to each part that no house hides).
+static func _view_of(w: VungTau, sight: Dictionary, v: Dictionary) -> int:
+	var camera: Camera3D = sight.camera
+	var eye: Vector3 = sight.eye
+	var pos: Vector3 = v.pos
+	var heading: Vector2 = v.vel
+	heading = heading.normalized() if heading.length_squared() > 0.25 else Vector2.ZERO
+	var parts: Array[Vector3] = [pos + Vector3(0, VIEW_HEIGHT_M, 0)]
+	if heading != Vector2.ZERO:
+		var reach := Vector3(heading.x, 0.0, heading.y) * VIEW_REACH_M
+		parts.append(parts[0] + reach)
+		parts.append(parts[0] - reach)
+	var in_frustum: Array[Vector3] = []
+	for p in parts:
+		if camera.is_position_in_frustum(p):
+			in_frustum.append(p)
+	if in_frustum.is_empty():
+		return 1
+	if Vector2(eye.x, eye.z).distance_to(Vector2(pos.x, pos.z)) > TrafficView.CARD_END:
+		return 2
+	var open: Array[Vector3] = []
+	for p in in_frustum:
+		if (w.data_lots == null or not _lot_between(w.data_lots, Vector2(eye.x, eye.z), Vector2(p.x, p.z))) \
+				and (w.town == null or w.town.clear_line(eye, p)):
+			open.append(p)
+	if open.is_empty():
+		return 3
+	var trunks: PackedFloat32Array = sight.trunks
+	for p in open:
+		var to := Vector2(p.x - eye.x, p.z - eye.z)
+		if trunks[posmod(floori(to.angle() / TAU * VIEW_BINS), VIEW_BINS)] >= to.length():
+			return 0
+	return 4
+
+
+## True when a lot of the data is on the line from a to b.
+static func _lot_between(lots: DataLots, a: Vector2, b: Vector2) -> bool:
+	var length := a.distance_to(b)
+	var steps := ceili(length / VIEW_STEP_M)
+	for k in range(1, steps):
+		var p := a.lerp(b, float(k) / steps)
+		if lots.lot_at(p.x, p.y) >= 0:
+			return true
+	return false
+
+
+static func _note_view(c: Dictionary, what: String, v: Dictionary, camera: Camera3D) -> void:
+	if c.view_where.size() < 8:
+		var pos: Vector3 = v.pos
+		c.view_where.append("%s %d at (%.0f, %.0f) on %s, %.0f m from my eye" % [what, v.id, pos.x, pos.z, v.name,
+				camera.global_position.distance_to(pos)])
+
+
 
 
 ## The screenshot along the street, when at least AHEAD_LEAST vehicles are
 ## on Ba Cu within 60 m ahead of me (at 17:00; at 03:00 at once).
 func _along(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: Vector3, width: float, night: bool) -> void:
-	await d.look_at_point(at + along * 50.0 + Vector3(0, 1.0, 0), 3.0, 20.0)
+	await d.look_at_point(_along_point(at, along), 3.0, 20.0)
 	if not night:
 		await d.wait_until(func() -> bool:
 			var ahead := 0
@@ -197,7 +377,15 @@ func _along(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				var a := rel.dot(along)
 				ahead += 1 if a > 5.0 and a < 60.0 and absf(rel.dot(right)) < width / 2.0 else 0
 			return ahead >= AHEAD_LEAST, 60.0, "%d vehicles ahead on Ba Cu" % AHEAD_LEAST)
+	var sight := _sight(w)
+	var camera: Camera3D = sight.camera
+	var seen: Array[String] = []
+	for v: Dictionary in w.traffic.vehicles():
+		if _view_of(w, sight, v) == 0:
+			var px := camera.unproject_position((v.pos as Vector3) + Vector3(0, VIEW_HEIGHT_M, 0))
+			seen.append("%d at %.0f m (%.0f, %.0f px)" % [v.id, camera.global_position.distance_to(v.pos), px.x, px.y])
 	await d.screenshot("along")
+	d.step("in the picture along the street, %d vehicles in the view: %s" % [seen.size(), ", ".join(seen)])
 	d.expect_not_flat("along the street")
 
 
