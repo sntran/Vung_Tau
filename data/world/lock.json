@@ -7,8 +7,8 @@
 		"aerobics_1": {
 			"hash": "e1398006f045db37a4355a1cb6bf28dc",
 			"files": {
-				"aerobics_1.far.glb": "091f99f14f79134549e27d869ccf92556d8ef2d341e5a8c9a44403623536f8da",
-				"aerobics_1.mid.glb": "f4d71f99b92ef0b5be89f10cb9ba7e2bfae2a537aad41c0fc61d22a512541866",
+				"aerobics_1.far.glb": "03dd42999a103956c9ccc9859e8a4098c82ce949ce7abeaf9f73f22fee76d375",
+				"aerobics_1.mid.glb": "c0e7e4eca118d9fe58b01834a8cb2f09217f4f5e7960e666b01f13643dbee5ef",
 				"aerobics_1.parts.json": "82e36db4ff9381104be66abbff0a4e74ad4f0b2bfae054c5c618a2f00cd59042",
 				"aerobics_1.receipt.json": "51237c13db49aaceb08ac01b4ff8c8ae5a8d59495476681678aa08f55047501e"
 			}
@@ -16,8 +16,8 @@
 		"aerobics_2": {
 			"hash": "4f06f573cdd6066cfad6f946cbf8743a",
 			"files": {
-				"aerobics_2.far.glb": "873161c54e59a25b4051d16994516cd85b416eae87c7ee3566f134098bde0e3d",
-				"aerobics_2.mid.glb": "5127651b403428345591c5b86cea396e2bc3a19ca82b3cb6d7fdc9399047ba12",
+				"aerobics_2.far.glb": "ff9eabacc5cbd119ae1ccb58b6286550578f4f5467b3610bcb701738cc906701",
+				"aerobics_2.mid.glb": "e269b365dd7550842493794eeb30ceef4e8f65d2b7afafb07be1660dcd7e578b",
 				"aerobics_2.parts.json": "2ce48d48ef9404a9580bad5ceeb10bd7e324d4ecdde8a4fad26c13243cafb158",
 				"aerobics_2.receipt.json": "66899796c22fc1076ab618c4f1eb52c2bee2825b883409d709e8badda1c2c131"
 			}
@@ -25,8 +25,8 @@
 		"aerobics_3": {
 			"hash": "1acb9cb82d24339b15c38cbf7dbeecd3",
 			"files": {
-				"aerobics_3.far.glb": "9ab2acf5542b76bd4931076058f01c69a19cd92b7f3afa5f4346a1b160fcd9b6",
-				"aerobics_3.mid.glb": "d1dffb9db885027c840708a8915279bcd1c2b43e005fb0979ae8411e8ae966dc",
+				"aerobics_3.far.glb": "3c9342fe245fc953a92e0be6fc600087a5cdccaeb68bac20ddfeda989d855026",
+				"aerobics_3.mid.glb": "48a669e09d781fab3101fae2ec4ac9b47b380e0022c6ae77d43e677b4574767a",
 				"aerobics_3.parts.json": "bd87a34fcb001c40638d37c4aa37492d6066174005faa2024edccc06a5ee144e",
 				"aerobics_3.receipt.json": "fe671d93b20c7744097cf7b631624450dcdcc0f92de647d8f96cc9ebac5563f2"
 			}
@@ -34,8 +34,8 @@
 		"aerobics_4": {
 			"hash": "0722dad2bb4af540bcb5e87356653219",
 			"files": {
-				"aerobics_4.far.glb": "3fc5020482ce44d39e651350c4fcca2bd973bcd523cf32283c8bbaf44e84cafe",
-				"aerobics_4.mid.glb": "c496f97adb7dec985191f6d125c616685f8c199a6040939ab6359a76ea2eafe6",
+				"aerobics_4.far.glb": "5eded6108be04215bf55409c8115f98a81d0f0c93995016cbe428681e62fdebc",
+				"aerobics_4.mid.glb": "ec84b3d481ad8853012a44cf18e39d63f0366fdac5041aed2cff9e703be3baec",
 				"aerobics_4.parts.json": "6dc0423abf4ed69fcc3e4879085bf801e609f8083ef4c0fe8f5db1bec3ffd131",
 				"aerobics_4.receipt.json": "0c5ed231f1ad0d85fccea34ac5049d9be16e3fd6502235057b8ca8ceb144aa78"
 			}
@@ -43,8 +43,8 @@
 		"aerobics_5": {
 			"hash": "451c9923a673894d25caf8fdf943b2ad",
 			"files": {
-				"aerobics_5.far.glb": "6e2940a59b3fbe2777d729bdf691d48fb62c533654383264de5c95869c295b1c",
-				"aerobics_5.mid.glb": "059ce2c7f144b5a3ea249f9def3aebf259150c79a07b323189588f90853c1cec",
+				"aerobics_5.far.glb": "5d28f29d00c827cdc7700c90d5629f19df339c1796e0a8762940647c6bf34ebe",
+				"aerobics_5.mid.glb": "d02335a79260e6fe3a22d69df1eb9eec889c365c038d392b754db4bb60af0a3d",
 				"aerobics_5.parts.json": "9e6a752b33d8521b8e7dac330c1b78279891f96547c6ba289aa7bb1dec9d5785",
 				"aerobics_5.receipt.json": "b7e6c677016cdfc93973a08ed8f698cb5122efb1d421cf2ed19db8bfc75b1cd4"
 			}
@@ -52,8 +52,8 @@
 		"aerobics_6": {
 			"hash": "6cca29009b4f96875017df295b7764a9",
 			"files": {
-				"aerobics_6.far.glb": "678ddff50c0a4618f2dcb6dfb652ed72e9d16ecdd31b60f9845ea38657984e3f",
-				"aerobics_6.mid.glb": "fb06071d6592fc7084db54c6509b5ceade629f93376695bfa588fc4cd3938ee5",
+				"aerobics_6.far.glb": "a7cf8ab0ef238884e598241076a926111d69b0b73d82eef823a4b05eeb370b66",
+				"aerobics_6.mid.glb": "c115cbad0880f0c7caeb31b9947a80fb86ffdd7dd8eb0709d8923c1466ab89dd",
 				"aerobics_6.parts.json": "c8f46a42cb31630d1ce6aad8329a0e8dfcf1ceabf4bc19a78c03a6031a726c1d",
 				"aerobics_6.receipt.json": "0efca02c8e57583cf8a123685dc9d21d47c7d301e9436d0b47dd463ccbf5b635"
 			}
@@ -61,8 +61,8 @@
 		"aerobics_leader": {
 			"hash": "1174653469129769a5d16de6ae901afa",
 			"files": {
-				"aerobics_leader.far.glb": "511faa9357656e3c7ec2bbe82bb738d66882e59cb1bda971abe271626c536994",
-				"aerobics_leader.mid.glb": "8c0d6426b9bb7579d880a241fdbaba9a6f49278c6805026ebb9ef86512288d18",
+				"aerobics_leader.far.glb": "90af4fc296142daa356c0fda1dc6c7f55b5d71c38d8d71fe82ed612ab3e68603",
+				"aerobics_leader.mid.glb": "0de1e62e4f6f79295c79c547e68bd15f71edffdd82d59ba206b10556acf2a8e1",
 				"aerobics_leader.parts.json": "e803c54532d925c77dc8e030eb027967f4bbdb313a22c677b6a3bf996c763e44",
 				"aerobics_leader.receipt.json": "dbb55668643a76ce073a73d35fafb4ce37320d7d214bae8705346415a01843bb"
 			}
@@ -398,8 +398,8 @@
 		"rider_1": {
 			"hash": "98fefe046faa5ff0dd1263107958d338",
 			"files": {
-				"rider_1.far.glb": "7d6c5edc4ee36eafb1fa9a4d7320e52d96ebe9d2c3ee928fd823c7a139e377a2",
-				"rider_1.mid.glb": "b24696288ba9d22725ecbe7c0b68811108388e3bd987624ee83ba18559b7db6d",
+				"rider_1.far.glb": "2a7f8e4ba1862652cf981b82b03edbe7264f6e7782e819309d7257db63cca6b2",
+				"rider_1.mid.glb": "5bc3142ccb409f16c6814f9f73704c4555f9211d6997b595bddad73ad1a2cee4",
 				"rider_1.parts.json": "3bd24212de1ade72922ffdc95c3aa0b2fc52dfc81af7c38389a6e4476c1050c7",
 				"rider_1.receipt.json": "d7627d5d4961491526259650b2e5e5779c6bef79d3214006c4f8800f0d54b6a8"
 			}
@@ -407,8 +407,8 @@
 		"rider_2": {
 			"hash": "6ffa580349d9b7b665ee16596988108f",
 			"files": {
-				"rider_2.far.glb": "0ca7cbd4c81f7343a46625043e618c56f307ad51f006f58fa746f39ff85a059e",
-				"rider_2.mid.glb": "f066ecf3083c6d7001071eaebbd27bd86f6aeec0fd9ce75298f0e339a72c7b73",
+				"rider_2.far.glb": "842b7b9852b3dbc6a534f6caf7c7e1241ce7c37c9e3ee73449a467618c428bd9",
+				"rider_2.mid.glb": "ab8b7c659763b22ec670e637dae76d760416cb300f7f3b3c0dab15ed879e8a06",
 				"rider_2.parts.json": "2bf3c6914a21cdf0d348605b6e0395c6c64c791a9b70923fa294b8534106e946",
 				"rider_2.receipt.json": "8e3e55f748c625e2d9e46ab4927f7e01ea22ffc2acfe65ecea2a498e9793a110"
 			}
@@ -416,8 +416,8 @@
 		"rider_3": {
 			"hash": "015506a96a05e3a19f0d8e1b48b37e7f",
 			"files": {
-				"rider_3.far.glb": "27882dd0f0c83257ae0b4aa211ce182472375e58c7b6d529bc7a333a92235a9e",
-				"rider_3.mid.glb": "2e97297c948814faea5abc815a3064e226c82815171719e3b42b2abdeeb35ef4",
+				"rider_3.far.glb": "584ee3a8b8b9d61fc8bdad6fa4273e9eb34fa28d64a14275cb135b0a7c2ba6c2",
+				"rider_3.mid.glb": "7cf384c207d9bb2b8c1fe3176008b372eef9977532a055732b1d0c6da4e01f3b",
 				"rider_3.parts.json": "06583519f6294f71f3b3d26d4e7f5e105365a2f0089d11b1dba07a1d132cf20b",
 				"rider_3.receipt.json": "d6c3c536600d969c543605a3b688f9d1097f896e3799e7d75a4253ceddef3f05"
 			}
@@ -425,8 +425,8 @@
 		"rider_4": {
 			"hash": "6a2e1f11822abe6ede04d2ed6792e931",
 			"files": {
-				"rider_4.far.glb": "5802d53c06300b0d6b32babe8e50904c981121cd9a5f3b17b5d7fc3fdb78f628",
-				"rider_4.mid.glb": "6ecc92c97bb68370fd69113973d6b012aed5a2d1933485a1e7cc6048efa7b6f2",
+				"rider_4.far.glb": "aefbdac45fa3bc1efc7ea05d63329c6fe3153b34e53fe1b9a8b613d126d540c8",
+				"rider_4.mid.glb": "ec4ca671920fac9fe2f27cd5ad39b3acc925778125bd5dccb3b695bb1097d846",
 				"rider_4.parts.json": "04c51a1a19123505c05a3c05bf5da614cc9f48204ae8bd2a9734f33944166725",
 				"rider_4.receipt.json": "e74e89c4fd39f2fc6602534aeabc1f67914d2bff4adbbed4295148a0c8397de7"
 			}
@@ -434,8 +434,8 @@
 		"rider_5": {
 			"hash": "3bd7d6555b8dd1380a9de7eb2bcf156a",
 			"files": {
-				"rider_5.far.glb": "d05a22b79ada393f13a4db7e0b4a2a09b5af25b5b00e3f70b99e4b3e4134e33e",
-				"rider_5.mid.glb": "6fae8c1115707c08534629ccb22e0418b90fd1454ab974a1f8298612d16e08b8",
+				"rider_5.far.glb": "dac356698ec09961c848d1b5bb73c7cefea0adc81ce7131c19f1c48985f6d483",
+				"rider_5.mid.glb": "bdbb2eb81a33d76af349cd9f8e7ef170708152e5e680fe0a67d6e4dc6d5c1988",
 				"rider_5.parts.json": "61a06af47adbbc652dfea69b4b3ac9a93bcb93d969670d21ea5652cef8be5b0f",
 				"rider_5.receipt.json": "f7920eda25af030e155f6009cb4352dfcab9db5dbcffc151625b56e83a3bcec0"
 			}
@@ -443,8 +443,8 @@
 		"rider_6": {
 			"hash": "3c7feff6b1e401da6153ceb906d1fa12",
 			"files": {
-				"rider_6.far.glb": "ff3e5e40aa3be3e18c4421ab568a94f58995b75a4fee762b3778b4d856996291",
-				"rider_6.mid.glb": "ac173737478dc849bfc605179f58277c1e9d1c273d7d73fa6b38494fac6c1989",
+				"rider_6.far.glb": "70090bb6aba0df329824fc3991444dcd4a0821b375b3e0655de11d00ba0a21fb",
+				"rider_6.mid.glb": "e9f1fba5d44e57a8656bef782c4bc1cd57baefcc7f7b03b95509e2fcfc136398",
 				"rider_6.parts.json": "93cb9b62973c516b84a6c1d449504aadbbb5354c4538f73f384dff818d0540d9",
 				"rider_6.receipt.json": "73f517b31a35581ac18688c6b9e509219b6b150ad3056106610866de9f9db5ac"
 			}
@@ -462,8 +462,8 @@
 		"sitter_1": {
 			"hash": "0abdab92fff671201aa09e42bf0a6363",
 			"files": {
-				"sitter_1.far.glb": "a614147205a192a20f535456f2345c892d3a6a080cb4b0eb572d3f43212dc1a4",
-				"sitter_1.mid.glb": "4e6ad3735336e51a5d7cb324999b745e4547857920cfbf9f73741f8537d9d846",
+				"sitter_1.far.glb": "ee67b7f66ee36fc3f95153f09d8b8e2da841bf71ddb4405c44429d38c3f6140c",
+				"sitter_1.mid.glb": "c14cb06487abf45d7f5b8d6620a9ff913d1702ee231da36b83f1fa3baa05acd8",
 				"sitter_1.parts.json": "e7ad5d9a46c28b706f4d9a544423b335164c2cdea2eef1136a9642669628550a",
 				"sitter_1.receipt.json": "105ab44d30f81611cb6844d28d46af71ab790eacdf902a53399913c890f02ec4"
 			}
@@ -471,8 +471,8 @@
 		"sitter_2": {
 			"hash": "51ad6025bdcfd1056230bedb94bdd644",
 			"files": {
-				"sitter_2.far.glb": "984762e1fd74e4e05bc208961762e2885eb356ca450a2b81443d2302dea7880a",
-				"sitter_2.mid.glb": "a3b338d81256bf805c9760f022dbcbffb04690dfa95e507063240ffa2dbc3d25",
+				"sitter_2.far.glb": "ec329f3561c030e0649d7d5cc767ea2b4baaf97fe947370ff093449c3bd095be",
+				"sitter_2.mid.glb": "9f411e1a829d629e5622026a43857d7d29c314ce87270495916ae81d9f26ab12",
 				"sitter_2.parts.json": "3a97cf1280433b6aceece9f9e5fc80cc1db616a6193a35ec836b236ab7691195",
 				"sitter_2.receipt.json": "7522a06bbd8029ad3647fea8e501e5523145de3003bf5b8826a4788f21bc66a2"
 			}
@@ -480,8 +480,8 @@
 		"sitter_3": {
 			"hash": "3e31c15f4160fba7482c0451cfd61aa0",
 			"files": {
-				"sitter_3.far.glb": "cba9ef675a38d3a1e1afc322b1c0dd9ff5ea1cc176631227a4844e7d096c1a3e",
-				"sitter_3.mid.glb": "78b634cfe88b7d0657e22f28b46680befc7f6780b6cf4ab0ca9acd48cc3d3159",
+				"sitter_3.far.glb": "86b54b136091420d5e640de32ffecffa3d90754a7b84688ceccbff0d73abbe42",
+				"sitter_3.mid.glb": "fc7fe18aac5e737b1d4e4e4c890550e8da9824f6f72c62863a8e7be83a513917",
 				"sitter_3.parts.json": "7f7d7091c3a10f50bdba94cb79f06149f06ccb0256fcae326c87e0f3cf11fb45",
 				"sitter_3.receipt.json": "69a585f476d3a507306879ce49d2c0ee14fe1eb5e41c2012329a79718a22cb9d"
 			}
@@ -489,8 +489,8 @@
 		"swimmer_1": {
 			"hash": "2f67a588aebf9685085a5334edf5b043",
 			"files": {
-				"swimmer_1.far.glb": "82df306c9ddcdb6007b8b01dd4074d2847a89945c07192489e98ad2aff29fa13",
-				"swimmer_1.mid.glb": "1c6081ec87711dd12a718688b37a1e5e0e4ac15f85f8101513b498f8d6bb6fed",
+				"swimmer_1.far.glb": "e90dc33194f58f258c58aa238b4d079ae5ceb795315f8f068af98cd6afb75836",
+				"swimmer_1.mid.glb": "0624d452003dd2a1ccc951fa2778e9e9f0eca0623deb060597e900821f47e537",
 				"swimmer_1.parts.json": "2ffecef7d09959edf99529cb49548d17fcb0160260f6cb22163b67b736354ded",
 				"swimmer_1.receipt.json": "67d167ffb9fdbca312d37037265f68a4ae6a9a674a86f701409370b2f39268af"
 			}
@@ -498,8 +498,8 @@
 		"swimmer_2": {
 			"hash": "72fe33261af95b7516aa53deea4cc5fe",
 			"files": {
-				"swimmer_2.far.glb": "0e8127e3b1b2a2b716db9e3ef44387f213f548ab8da5a6c30cc2346c3276e7aa",
-				"swimmer_2.mid.glb": "40fd68cd34d41f8accc81fc29be9be8c354736b401b4507af3e45081beb0602d",
+				"swimmer_2.far.glb": "ebe96ecbe10972cd7028c205f36b563ae200485365c284d1023afe890839a4f3",
+				"swimmer_2.mid.glb": "c347ecc79474205be3eb558b58567054e9f66615ac3a982e9065d1fe04218b90",
 				"swimmer_2.parts.json": "6aea2d461469679f3d8a258229635ff913ade24e87726ac5cfd987856d57e374",
 				"swimmer_2.receipt.json": "20af19902ea2c3a912b2e0a26ae996dc884a8b705521d983e3ef36a3414cdcd7"
 			}
@@ -507,8 +507,8 @@
 		"swimmer_3": {
 			"hash": "c59ff7595ef5c14ef15c1ffe42a417f1",
 			"files": {
-				"swimmer_3.far.glb": "eb14cdaecbd3dcc40f6fe8aab1822e24e380d94b72271da93ff09a225023f333",
-				"swimmer_3.mid.glb": "b56dade69de5869fc9eeb0c9b388cab2d83bff8c17b6af039c8618d2795910b7",
+				"swimmer_3.far.glb": "7a737a8906a1fbc29968852251de12bd92eb59c553f2c1bff6284e05b222e841",
+				"swimmer_3.mid.glb": "7255f7691f671bcb6113c52efe0480b2b5aed6cb3360eaf060e162ef40d25858",
 				"swimmer_3.parts.json": "a3fc93cd0156feda329c60f5b8ca15edb1dae53e077330bf427e950a11c3b65d",
 				"swimmer_3.receipt.json": "2b7ad70dd55c223b1fe8a44c660f81fb733d77dbe3e958ae59648db9ae2a8bf7"
 			}
@@ -516,8 +516,8 @@
 		"swimmer_4": {
 			"hash": "9d25c7d075aa1066c8f8f8292bcdbf72",
 			"files": {
-				"swimmer_4.far.glb": "4ba26b26cfd099c114491173f3455336205bbd362560236c3fc820b2d76ba8a8",
-				"swimmer_4.mid.glb": "bc31c7b761091072b401cc51957265e0583fb861fc4481d54413084d7e8f91ea",
+				"swimmer_4.far.glb": "c4289bd1299babaf03502306c4483eaf361aea5399a7260985d8499e4612ee3a",
+				"swimmer_4.mid.glb": "20087992cfc7fb47ecd6ccce51faa1012eb63afccc42c616dbac50b68a686360",
 				"swimmer_4.parts.json": "5e7529237bde8772d76cf19795e853931467e9559dc25009fecff91023044c4d",
 				"swimmer_4.receipt.json": "37a78f58ba97a4258ccf02cbcd9ae0cee2515eb3d574d6d4970cb488099e1fb1"
 			}
@@ -555,8 +555,8 @@
 		"walker_1": {
 			"hash": "37707f9310c41e120f45f47276f0d66d",
 			"files": {
-				"walker_1.far.glb": "9198a4cf9c34b32d08ac089f941766f665072a844f5a5d88852fa1ab1e38fba8",
-				"walker_1.mid.glb": "b2ad7a6ed1cf2a9320eef576626c1a12d74992ce2317333a9c9b0b4d93e9b3bc",
+				"walker_1.far.glb": "1e630c64c676d954c084db379b9f08a649d58c879a4c5d0720169b969f6a40ca",
+				"walker_1.mid.glb": "761bb2aa7d903c512a2ab3aeddedb939bbb32a2384827f74dbd3592c5d61ae5b",
 				"walker_1.parts.json": "732bf70acd394b3ad8d13879a2db1ccc2ec4e57a5e250fc68a5c13cf18aa2ee6",
 				"walker_1.receipt.json": "4ebef9ca7768890086efad1359c2b1b3152fb75954b374f659fe4b0cca786167"
 			}
@@ -564,8 +564,8 @@
 		"walker_2": {
 			"hash": "cff186762cdacbfbed535dc5cd14fd5c",
 			"files": {
-				"walker_2.far.glb": "f0750bc797e6bed6150bf6a38e6dc5aa609a89be9285f388d45e137fb6b13c7a",
-				"walker_2.mid.glb": "5dfcc7df9169382fdc6593adb82d8a16b574c8a8ac500b66badb02f25c24187c",
+				"walker_2.far.glb": "f5612750d6b17c20ff6b851ea2eec5a170bc3d7c3ece9b8ab93ede42569f60a8",
+				"walker_2.mid.glb": "dd6d84bcc856a8e3163d26fdb3976cbc68342398b7eaeb19fe389e6f530d3ec2",
 				"walker_2.parts.json": "f64c32aa6b31752fbb1555e0abfa26f2991f002d46b814cca21fdad09149e2ee",
 				"walker_2.receipt.json": "f120a8c95c43f96c76a23cb8d73b7314b284a4d96f90ac3198c188a667bf20c3"
 			}
@@ -573,8 +573,8 @@
 		"walker_3": {
 			"hash": "4e6ed42ef63657fe9f6a7180b88002fb",
 			"files": {
-				"walker_3.far.glb": "1a18e4a31030d258c38a396b05e279657ad88bd378328bd00519d57632d3e213",
-				"walker_3.mid.glb": "deeecfaec89d56a9418256b1f0fe0e36a9bb330797cea293969d471a0a90652d",
+				"walker_3.far.glb": "f97d301c000e55e2ddaa8195bd9261381ff4e803f5eb91d70549cd13235dd45c",
+				"walker_3.mid.glb": "87b782740f1b65311988ebfaa4dea26b051ac8b470ad859f49e9ef9ecf4a77f3",
 				"walker_3.parts.json": "e197d86908e7282040aeecc4eb9415d0372ffe9ac52844698d66df085f905889",
 				"walker_3.receipt.json": "f73746caf5e24d230def22c932e06284362e7ce13c8f494c6f985712da8affa1"
 			}
@@ -582,8 +582,8 @@
 		"walker_4": {
 			"hash": "5f2f5a1b84e66e4f6709ebaa9c39a3e5",
 			"files": {
-				"walker_4.far.glb": "addda1852d7cf7963ddb832edc1a27088a20b162123abed2ffd06472a956fa91",
-				"walker_4.mid.glb": "257388ec3a2c6960dae38cb51716da560c788cbcad71d38eecaea0d11828b6c0",
+				"walker_4.far.glb": "a35ecfec7a41e3736ccab2e431ff872903e748725630d17fbbc2712956c020d7",
+				"walker_4.mid.glb": "6926fd5ce7039c0908c531450fba38ef985fb51111be1d80fdd9b07e561018fc",
 				"walker_4.parts.json": "3fead5ec3f0107a1ee08c005aa1a8b6694ad0ffe4c06ef38b7afd95a9a327025",
 				"walker_4.receipt.json": "d16a9e4930e1c55542e21e5df4aebe55b3274cb99a98e20774449db96b5639ed"
 			}
@@ -591,8 +591,8 @@
 		"walker_5": {
 			"hash": "61260dd82a3efbc0cc3078263386112f",
 			"files": {
-				"walker_5.far.glb": "58f6f7f571335d40dc6e64eb80b21ee872b424e74becc237a8f3b8eea283ff09",
-				"walker_5.mid.glb": "408661cefae146b6a9674bf622f06a1799d94d58e12cd954f24e1a963377fac4",
+				"walker_5.far.glb": "46ff310111bc4ecf2eef762e58bb317e1463acd56d0918eea6bae60880bf6c01",
+				"walker_5.mid.glb": "b503791f558043f0f230eeaaff1691d4e7ef5e391b3dc818c929045c9eacf782",
 				"walker_5.parts.json": "ee79790b8632fc4214e5c2f2ad87f303b8b17a66cc5027284f171330d0ac6f2c",
 				"walker_5.receipt.json": "2cce952ec6553aa1bf7a1f7564a0c881e435705585fabfb55682cf73780f8260"
 			}
@@ -600,10 +600,56 @@
 		"walker_6": {
 			"hash": "067bc92d414b93fe011fd64df3876a24",
 			"files": {
-				"walker_6.far.glb": "0f940648fab96b3e8aa514c35d10978b2f9ec1133f7ae895a4a1e6321d9fb378",
-				"walker_6.mid.glb": "f80a80b14510459d1f662c2341f881bfcdbd4e025fdb1716b19ef8ae150e4fea",
+				"walker_6.far.glb": "1f3c7cd2a758bd9cc68b7f6945876fca297f141ac7236e7ba23a0b343fc36ddd",
+				"walker_6.mid.glb": "3fa6b2dcd0e30723f6a497654421fc951276ed84fc8daaf42ea765e1abf8a30d",
 				"walker_6.parts.json": "39f9f5166ce702052b12d0b30087d8e786892b8dc44129a7a2b05e2f577844d2",
 				"walker_6.receipt.json": "e8ec3ddb615fc028df6b48d1648577f589910dbadfe15758724559bd600d4eea"
+			}
+		}
+	},
+	"sets": {
+		"people": {
+			"hash": "ba6059bb38612539c99e4792adf82d43",
+			"members": [
+				"aerobics_leader",
+				"aerobics_1",
+				"aerobics_2",
+				"aerobics_3",
+				"aerobics_4",
+				"aerobics_5",
+				"aerobics_6",
+				"walker_1",
+				"walker_2",
+				"walker_3",
+				"walker_4",
+				"walker_5",
+				"walker_6",
+				"sitter_1",
+				"sitter_2",
+				"sitter_3",
+				"swimmer_1",
+				"swimmer_2",
+				"swimmer_3",
+				"swimmer_4"
+			],
+			"files": {
+				"people.far.color.png": "11222f61d4d4233a6b0f86ad4fd54468d194a5280b0e6194ac051bd7695ba18b",
+				"people.mid.color.png": "035afccee10eb7693869b9c694020ded8e210659d9f750bc3b96eaf01f18bebd"
+			}
+		},
+		"riders": {
+			"hash": "4e6c4f50e582868a0ed5c841b488f484",
+			"members": [
+				"rider_1",
+				"rider_2",
+				"rider_3",
+				"rider_4",
+				"rider_5",
+				"rider_6"
+			],
+			"files": {
+				"riders.far.color.png": "fd29a7c5590bb4495f640fb5737c950e4d058c01396bfbc5839d3650ca79146e",
+				"riders.mid.color.png": "1edd3ad086383b669a9e64c819ac9043bdfe1be3eef9a5f62ace4e9fd3c095b7"
 			}
 		}
 	}
