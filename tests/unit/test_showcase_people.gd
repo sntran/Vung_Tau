@@ -123,6 +123,135 @@ func test_a_walker_plays_its_clip_at_its_speed_in_each_frame() -> void:
 		assert_lt(off, 0.05 * shown, "frames of %s s: the clip plays %.2f m more or less than the walker goes in its frames (%.2f m)" % [frames, off, shown])
 
 
+## Report 0033, D-0033-01 (PT-96): a walker that turns while the ball of a foot
+## is on the ground turns round that ball, not round its middle. The man of
+## PT-96 turned 9° to 14° in a step when his boid went to the side of his way,
+## and the ball of his foot slid 2.8 cm to 3.7 cm (the limit is 3 cm): the
+## clip slides it 1.3 cm on a straight way, and the turn round the middle
+## moved it 1.8 cm to 2.6 cm more. On a way with a bend of 40° each 4 m, a step
+## with a turn of 14° slid 3.6 cm at 60 frames each second, and 3.3 cm at 30.
+## A frame rate of 5 or 10 frames each second sees only a few frames of each
+## step, and less of the slide. The measure is that of PT-96: the ball of a
+## foot in the contact of its clip, at most BALL_UP_M over its lowest height.
+func test_a_walker_that_turns_turns_round_the_foot_on_the_ground() -> void:
+	for fps: float in [60.0, 30.0, 10.0]:
+		var people := _people()
+		var line := PackedVector3Array([Vector3.ZERO])
+		var dir := Vector2.RIGHT
+		var corner := Vector2.ZERO
+		for i in 40:
+			corner += dir * 4.0
+			line.append(Vector3(corner.x, 0.0, corner.y))
+			dir = dir.rotated(deg_to_rad(40.0) * (1.0 if i % 4 < 2 else -1.0))
+		var w := people.add_walker(WorldModel.make("walker_1"), line, 0.7, 0.5, 1.155, 1.0, 3.0)
+		var steps := _foot_steps(people, w, 1.0 / fps, 2.0, 10.0)
+		people.close()
+		var most := {"slide": 0.0, "turn": 0.0}
+		var turns := 0
+		for s: Dictionary in steps:
+			if bool(s.blend) or float(s.turn) > 15.0:
+				continue
+			if float(s.turn) > 10.0:
+				turns += 1
+			if float(s.slide) > float(most.slide):
+				most = s
+		assert_gt(turns, 0, "%d frames each second: the walker turns more than 10° in a step: %d steps" % [fps, turns])
+		assert_lt(float(most.slide), 0.03, "%d frames each second: a ball on the ground moves at most 0.03 m in a step: %.3f m (a turn of %.1f°)" % [
+				fps, float(most.slide), float(most.turn)])
+
+
+## Report 0033, D-0033-01 (PT-96, a probe with no renderer at about 140 frames
+## each second): a walker that turns back at the end of its way does not slide
+## its feet. Its boid turns back in a step, and its front turned back at once;
+## but a walker is shown one tick back in time, so for that tick it went on
+## forward with its front to the back, and the clip moved the foot on the
+## ground forward too. When a foot came down in that tick, the ball slid 4 cm
+## to 17 cm in a step at 60 frames each second, on ways of 10.25 m to 15.75 m
+## (the woman of PT-96 at 1.23 m/s: 23 cm).
+func test_a_walker_that_turns_back_does_not_slide_its_feet() -> void:
+	for fps: float in [140.0, 60.0, 30.0, 10.0]:
+		for length: float in [10.25, 14.75]:
+			var people := _people()
+			var line := PackedVector3Array([Vector3.ZERO, Vector3(length, 0.0, 0.0)])
+			var w := people.add_walker(WorldModel.make("walker_4"), line, 0.7, 0.5, 1.23, 1.0, 3.0)
+			people.set_walk_speed(w, 1.23)
+			var steps := _foot_steps(people, w, 1.0 / fps, 2.0, 20.0)
+			var ends := int(w.walk.ends)
+			people.close()
+			var most := {"slide": 0.0, "turn": 0.0}
+			for s: Dictionary in steps:
+				if not bool(s.blend) and float(s.turn) <= 15.0 and float(s.slide) > float(most.slide):
+					most = s
+			assert_gt(ends, 1, "%d frames each second, a way of %.2f m: the walker turns back at its ends: %d" % [fps, length, ends])
+			assert_lt(float(most.slide), 0.03, "%d frames each second, a way of %.2f m: a ball on the ground moves at most 0.03 m in a step: %.3f m" % [
+					fps, length, float(most.slide)])
+
+
+## The steps of the feet of a walker as PT-96 measures them, in frames of
+## "frame" s: [{"slide", "turn", "blend"}]. In each frame as in the game: the
+## walkers, then the clip (the animation player of the model, after the
+## walkers), then the turns round the feet (turn_round_feet()). "warm": the time
+## before the measure (s); "seconds": the time of the measure.
+func _foot_steps(people: ShowcasePeople, w: Dictionary, frame: float, warm: float, seconds: float) -> Array:
+	var model: WorldModel = w.model
+	var player: AnimationPlayer = model.animation_players()[0]
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var contacts := {}
+	for c: Variant in model.clips():
+		if c is Dictionary and (c as Dictionary).has("contacts"):
+			contacts[str(c.name)] = {"l": [float(c.contacts.l.heel), float(c.contacts.l.toe_off)],
+					"r": [float(c.contacts.r.heel), float(c.contacts.r.toe_off)]}
+	var floors := {}
+	var feet := {}
+	var steps: Array = []
+	var last_clip := ""
+	var changed_at := -INF
+	var t := 0.0
+	while t < warm + seconds:
+		people.step_walkers(Vector3.INF, frame)
+		player.advance(frame)
+		people.turn_round_feet()
+		t += frame
+		var clip := player.current_animation
+		if clip != last_clip:
+			changed_at = t
+		last_clip = clip
+		# As PT-96: a step that starts within a blend of a change of the clip.
+		var blending := t - changed_at < WalkerGait.BLEND_S + 0.05
+		var front := -model.global_transform.basis.z
+		var yaw := atan2(front.x, front.z)
+		for side: String in ["l", "r"]:
+			var ball := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + side)).origin
+			var height := (model.global_transform.affine_inverse() * ball).y
+			if t > warm / 2.0 and not blending:
+				floors[clip] = minf(float(floors.get(clip, INF)), height)
+			if t < warm or not contacts.has(clip):
+				feet.erase(side)
+				continue
+			var c: Array = contacts[clip][side]
+			var on := _in_contact(player.current_animation_position, c[0], c[1], player.current_animation_length) \
+					and height <= float(floors.get(clip, -INF)) + 0.01
+			var flat := Vector2(ball.x, ball.z)
+			if on and not feet.has(side):
+				feet[side] = {"from": flat, "slide": 0.0, "yaw": yaw, "turn": 0.0, "blend": blending, "clip": clip}
+			elif on:
+				var f: Dictionary = feet[side]
+				f.slide = maxf(float(f.slide), flat.distance_to(f.from))
+				f.turn = maxf(float(f.turn), absf(rad_to_deg(angle_difference(float(f.yaw), yaw))))
+				f.blend = bool(f.blend) or blending or clip != str(f.clip)
+			elif feet.has(side):
+				steps.append(feet[side])
+				feet.erase(side)
+	return steps
+
+
+static func _in_contact(time: float, heel: float, toe_off: float, length: float) -> bool:
+	var at := fposmod(time, length)
+	if heel <= toe_off:
+		return at >= heel and at <= toe_off
+	return at >= heel or at <= toe_off
+
+
 func test_a_walker_does_not_pass_through_the_player_in_a_long_frame() -> void:
 	# I stand in the middle of a narrow way (room 0.7 m), 2 m in front of the
 	# walker. With frames of 1.7 s of game time (PT-74 in CI) and of 1/30 s,

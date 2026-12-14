@@ -56,6 +56,34 @@ Each walker from the side at the moment of a step, before (left) and after (righ
 
 ![The walkers from the side, before and after](new-world/feet.jpg)
 
+**Report 0033, D-0033-01: the slide in a turn (2026-12-14).** PT-96 failed in 2 of your 3 runs (the man at 1.16 m/s: 3.6 cm and 3.0 cm), and I measured 1.6 cm to 4.7 cm at 10 frames each second. I found two causes, and I changed `ShowcasePeople` for each:
+
+- **The turn round the middle of the body.** The boid of a walker goes to the side of its way (its rules), and the walker turns 9° to 14° in a step on a straight way. The walker turned round the middle of its body, and the ball of the foot on the ground went on a circle round that middle: in a step, the ball moved 1.8 cm to 2.6 cm more than the 1.3 cm of the clip. PT-96 with no renderer (about 140 frames each second) measured 3.7 cm in a step with a turn of 14.4°. Now a walker turns round the ball of the foot that is on the ground, as a person turns: its place shifts on the ground (`turn_round_feet()`). The shift is at most 0.15 m, and it goes back to the line of the steps at 1 cm/s. A turn of more than 30° in a frame (a turn back) is not round a foot. The turn comes after the clips of the frame (`_AfterClips`, `process_priority` 100). With the pose of the frame before, the turn was 13 cm from the ball at 10 frames each second, and the ball slid 5.2 cm.
+- **The front at a turn back.** At the end of its way, the boid turns back in one step. But a walker is shown one tick back in time, and on the screen it goes forward for one more tick. Its front turned with the boid: the walker went forward with its front to the back, and the clip moved the foot on the ground forward too. The foot slid 10 cm to 23 cm (with no renderer: the woman at 1.23 m/s 23.1 cm, the child at 0.65 m/s 11.3 cm). PT-96 does not count a step with a turn of more than 15°, but the slide of this step came before the turn. Now the front of a walker follows its motion in its last step on the screen.
+
+The unit tests in `tests/unit/test_showcase_people.gd` failed before the changes:
+
+| Unit test | Before | After |
+|---|---|---|
+| `test_a_walker_that_turns_turns_round_the_foot_on_the_ground`: the man at 1.155 m/s on a line with a bend of 40° each 4 m, at 60, 30, and 10 frames each second | 3.6 cm, 3.3 cm, 3.4 cm | 2.2 cm, 2.2 cm, 2.3 cm |
+| `test_a_walker_that_turns_back_does_not_slide_its_feet`: the woman at 1.23 m/s on ways of 10.25 m and 14.75 m, at 140, 60, 30, and 10 frames each second | 8.6 cm to 18.5 cm | 1.5 cm to 1.9 cm |
+
+PT-96 after the changes, the most slide of the runs at each speed (the limit is 3 cm; before the changes, the man at 1.16 m/s: 1.6 cm to 4.7 cm at 10 frames each second):
+
+| Walker | Speed of the walk | 10 runs at the frame rate of the workspace (median 8 frames each second) | 10 runs with `PLAYTEST_MAX_FPS=10` (median 8) | 10 runs with no renderer (median 145) |
+|---|---|---|---|---|
+| A man (`walker_1`) | 0.77 m/s | 1.1 cm to 1.4 cm | 1.1 cm to 1.6 cm | 1.5 cm to 1.6 cm |
+| | 1.16 m/s | 1.1 cm to 1.5 cm | 1.2 cm to 1.6 cm | 1.4 cm to 1.6 cm |
+| | 1.39 m/s | 0.9 cm to 1.4 cm | 0.9 cm to 1.4 cm | 1.3 cm |
+| A woman of 62 (`walker_4`) | 0.68 m/s | 1.2 cm to 1.7 cm | 1.4 cm to 1.8 cm | 1.7 cm to 1.8 cm |
+| | 1.03 m/s | 1.3 cm to 1.6 cm | 1.4 cm to 1.6 cm | 1.6 cm to 1.7 cm |
+| | 1.23 m/s | 1.3 cm to 1.5 cm | 1.3 cm to 1.6 cm | 1.6 cm to 1.7 cm |
+| A child of 8 (`walker_5`) | 0.65 m/s | 1.3 cm to 2.0 cm | 1.4 cm to 2.0 cm | 2.0 cm to 2.1 cm |
+| | 0.86 m/s | 1.4 cm to 1.8 cm | 1.2 cm to 1.8 cm | 1.8 cm to 2.0 cm |
+| | 1.03 m/s | 1.2 cm to 1.6 cm | 1.2 cm to 1.7 cm | 1.8 cm |
+
+All the 20 runs with a renderer and the 10 runs with no renderer passed. The workspace renders at 1 to 12 frames each second (median 8), thus the limit of 10 frames each second changed little. The run with no renderer is PT-96 with no screenshot (the dummy renderer makes no screenshot), at 65 to 145 frames each second. Before the changes, PT-96 with no renderer measured 2.8 cm to 3.7 cm for the man at 1.16 m/s.
+
 ## 5. The people in sets with one atlas
 
 The people of the game are two sets of World with one atlas (D3): the set `people` (the 20 people of the showcase and of the morning exercise) and the set `riders` (the 6 riders of the traffic). Each set has one picture for each level (`people.mid.color.png`, `people.far.color.png`, and the same for `riders`), and each member refers to it.

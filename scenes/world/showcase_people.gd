@@ -50,6 +50,18 @@ const NEAR_GO_M := 2.0
 ## The places of the last steps of a walker that it is shown on (_at_time()):
 ## one tick back needs three of them when two steps are in a tick.
 const PATH_STEPS := 4
+## Report 0033, D-0033-01: a shown walker turns round the ball of the foot that
+## is on the ground (turn_round_feet()), and is then a few cm from its place
+## on the line of its steps. It goes back to that place at this speed (m/s):
+## the foot on the ground slides that much more.
+const FOOT_SHIFT_BACK := 0.01
+## The shift is at most this (m). A turn of more than PIVOT_MOST (rad) in one
+## frame (a walker that turns back) is not round a foot: round a foot, a turn
+## of 180° moved the walker 0.6 m.
+const FOOT_SHIFT_MOST := 0.15
+const PIVOT_MOST := PI / 6.0
+## The process_priority of _AfterClips: after the animation players (0).
+const AFTER_CLIPS_PRIORITY := 100
 ## A walker that comes toward a walker nearer than MEET_LOOK_M (m) along its
 ## way, with the two bodies and MEET_GAP_M (m) to the side, or between the
 ## walker and its lane: the walker goes around it on the side where it already
@@ -185,8 +197,23 @@ var _player_in := false
 ## My place on the ground for the steps of this frame (Vector2.INF: not there).
 var _player_pos := Vector2.INF
 var _player_last := Vector2.INF
+## The walkers whose front turned in this frame: [walker, the basis before,
+## its place on the line of its steps, its place in the simulation]
+## (turn_round_feet()).
+var _turned: Array = []
 var _ids: Array = []
 var _values := PackedFloat64Array()
+
+
+## Report 0033, D-0033-01: a node that comes after the animation players of a
+## frame (a later process_priority than all the nodes of the game, 0), and
+## turns the walkers round their feet (turn_round_feet()).
+class _AfterClips:
+	extends Node
+	var people: ShowcasePeople
+
+	func _process(_delta: float) -> void:
+		people.turn_round_feet()
 
 
 ## R8: the way of a walker in the simulation (the data of its boid).
@@ -506,6 +533,14 @@ func _show(people: Array[Dictionary], share: float) -> void:
 				_enter(people[i])
 			else:
 				_leave(people[i])
+
+
+func _ready() -> void:
+	var after := _AfterClips.new()
+	after.name = "AfterClips"
+	after.people = self
+	after.process_priority = AFTER_CLIPS_PRIORITY
+	add_child(after)
 
 
 func _process(delta: float) -> void:
@@ -1145,6 +1180,7 @@ static func _tangent(walk: _Walk, at: float) -> Vector2:
 ## s) it went at 0.8 to 2.2 m/s. "delta": the time of the frame (s). A walker
 ## is never shown in my body (report 0032, D-0032-03): see _out_of_me().
 func _show_walkers(delta: float) -> void:
+	_turned.clear()
 	_sim.packed_snapshot(_ids, _values)
 	var tick := TownSim.TICK_MS / 1000.0
 	var touch := player_radius + BODY_RADIUS
@@ -1164,22 +1200,43 @@ func _show_walkers(delta: float) -> void:
 		_add_step(path, _values[i + 6], pos)
 		w.path = path
 		var p := _at_time(path, _sim.time - tick)
-		if _player_pos != Vector2.INF:
-			p = _out_of_me(p, pos, touch)
 		var model: WorldModel = w.model
-		var front := Vector3(vel.x, 0.0, vel.y)
+		# Report 0033, D-0033-01: its front is in the direction in which it
+		# goes on the screen: the motion of its last step (the line of its
+		# last steps is one tick back in time), not the velocity of its boid
+		# after that step. In the step where it turns back, its boid turns at
+		# once, but on the screen it goes forward for one more tick: with its
+		# front to the back, the clip moved the foot on the ground forward
+		# too, and the foot slid 10 cm to 23 cm.
+		var moved := (pos - last) / step_dt
+		if _values[i + 6] != float(w.get("step_at", -INF)):
+			w.step_at = _values[i + 6]
+			w.sign_before = float(w.get("sign_after", walk.sign))
+			w.sign_after = walk.sign
+		var tangent := _tangent(walk, walk.at)
+		var face_sign := walk.sign
+		if float(w.sign_before) != walk.sign and moved.dot(tangent * walk.sign) < 0.0:
+			face_sign = float(w.sign_before)
 		# Its front is at most FACE_TURN from the direction of its walk: a
 		# walker that is pushed back or to the side, or steps to its lane,
 		# does not turn around (report 0032, D-0032-03).
-		var face := _tangent(walk, walk.at) * walk.sign
-		if vel.length() > 0.05:
-			face = face.rotated(clampf(face.angle_to(vel), -FACE_TURN, FACE_TURN))
-		front = Vector3(face.x, 0.0, face.y)
-		var basis := model.transform.basis
+		var face := tangent * face_sign
+		if moved.length() > 0.05:
+			face = face.rotated(clampf(face.angle_to(moved), -FACE_TURN, FACE_TURN))
+		var front := Vector3(face.x, 0.0, face.y)
+		var before_basis := model.transform.basis
+		var basis := before_basis
 		if front.length() > 0.05:
 			basis = Basis.looking_at(-front.normalized(), Vector3.UP)
-		var y := (_world.ground_height(p.x, p.y) if _world != null else 0.0) + 0.03
-		model.transform = Transform3D(basis, Vector3(p.x, y, p.y))
+		# The place on the line of the steps ("p") is where the clip moves
+		# the walker. Its shift is the turns round the foot on the ground
+		# (turn_round_feet(), after the clips of this frame).
+		var shift: Vector2 = w.get("foot_shift", Vector2.ZERO)
+		if w.get("shown_at", Vector2.INF) == Vector2.INF:
+			shift = Vector2.ZERO
+		_show_at(w, basis, p, shift.move_toward(Vector2.ZERO, FOOT_SHIFT_BACK * delta), pos, touch)
+		if not before_basis.z.is_equal_approx(basis.z):
+			_turned.append([w, before_basis, p, pos])
 		w.at = walk.at
 		w.sign = walk.sign
 		w.now = walk.now
@@ -1209,6 +1266,78 @@ func _show_walkers(delta: float) -> void:
 		if stopped != bool(w.stopped):
 			w.stopped = stopped
 			model.set_animation_active(not stopped)
+
+
+## A walker at the place "p" on the line of its steps, with the shift "shift"
+## (m, on the ground), and out of my body (_out_of_me(); "pos": its place in
+## the simulation, "touch": the two radii).
+func _show_at(w: Dictionary, basis: Basis, p: Vector2, shift: Vector2, pos: Vector2, touch: float) -> void:
+	var at := p + shift
+	if _player_pos != Vector2.INF:
+		at = _out_of_me(at, pos, touch)
+	w.foot_shift = at - p
+	var y := (_world.ground_height(at.x, at.y) if _world != null else 0.0) + 0.03
+	(w.model as Node3D).transform = Transform3D(basis, Vector3(at.x, y, at.y))
+
+
+## Report 0033, D-0033-01 (PT-96): each walker whose front turned in this
+## frame turns round the ball of the foot that is on the ground, as a person
+## turns: its place shifts on the ground. The ball of the foot on the ground
+## is the lower ball. This comes after the clips of the frame (_AfterClips):
+## with the pose of the frame before, the pivot was 13 cm from the ball at 10
+## frames each second, and a ball slid 5.2 cm in a turn (a unit test). Before,
+## a walker turned round its middle: in a step with a turn of 9° to 14° (its
+## boid went to the side of its way), the ball of the foot on the ground moved
+## 1.8 cm to 2.6 cm more than the 1.3 cm of the clip, and PT-96 measured 2.8
+## cm to 3.7 cm (the limit is 3 cm). A model with no balls of the feet does
+## not shift.
+func turn_round_feet() -> void:
+	var touch := player_radius + BODY_RADIUS
+	for turned: Array in _turned:
+		var w: Dictionary = turned[0]
+		var model: WorldModel = w.model
+		if not is_instance_valid(model):
+			continue
+		var feet: Array = w.get("feet", [])
+		if feet.is_empty() or not is_instance_valid(feet[0]):
+			feet = _feet_of(model)
+			w.feet = feet
+			if feet.is_empty():
+				continue
+		var skeleton := feet[0] as Skeleton3D
+		var to_model: Transform3D = feet[1]
+		var ball := to_model * skeleton.get_bone_global_pose(int(feet[2])).origin
+		var other := to_model * skeleton.get_bone_global_pose(int(feet[3])).origin
+		if other.y < ball.y:
+			ball = other
+		var before: Basis = turned[1]
+		var basis := model.transform.basis
+		if before.z.angle_to(basis.z) > PIVOT_MOST:
+			continue
+		var moved := before * ball - basis * ball
+		var shift := ((w.foot_shift as Vector2) + Vector2(moved.x, moved.z)).limit_length(FOOT_SHIFT_MOST)
+		_show_at(w, basis, turned[2], shift, turned[3], touch)
+	_turned.clear()
+
+
+## The skeleton of a model with the balls of the feet, its transform in the
+## axes of the model, and the bones of the two balls: [skeleton, transform,
+## ball_l, ball_r]; [] when the model has none.
+static func _feet_of(model: WorldModel) -> Array:
+	for node: Node in model.find_children("*", "Skeleton3D", true, false):
+		var skeleton := node as Skeleton3D
+		var left := skeleton.find_bone("ball_l")
+		var right := skeleton.find_bone("ball_r")
+		if left < 0 or right < 0:
+			continue
+		var to_model := skeleton.transform
+		var parent := skeleton.get_parent()
+		while parent != null and parent != model:
+			if parent is Node3D:
+				to_model = (parent as Node3D).transform * to_model
+			parent = parent.get_parent()
+		return [skeleton, to_model, left, right]
+	return []
 
 
 ## Adds the place "at" of a walker at the time "time" to the line of its last
