@@ -1086,10 +1086,9 @@ func _coming(b: BoidsBoid, dir: Vector2, me_ahead: float, radius: float) -> bool
 
 ## The distance along the line of its point nearest to pos, near "near" (m):
 ## on the parts of the line from 5 m before "near" to 5 m after it. A binary
-## search finds the first of these parts. Plan 0033 (PT-85, 2026-12-14): with
-## a look at each part of the line, two calls in each step of each walker
-## made the frame of the pack "people" on Bãi Trước 100 ms to 200 ms longer
-## on the web.
+## search finds the first of these parts: a line of a footway has many
+## points, and each step of each walker calls this function (_after_step(),
+## and _off_line() when I am in front of the walker).
 static func _walk_along(walk: _Walk, pos: Vector2, near: float) -> float:
 	var best := INF
 	var best_at := 0.0
