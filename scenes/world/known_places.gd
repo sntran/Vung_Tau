@@ -63,6 +63,12 @@ const JETTY_WALL := 1.1
 ## The deck has no walls this far from its shore end (m): there it is on the
 ## land, and the player steps onto it from the sides (plan 0026, PT-74).
 const JETTY_LAND_OPEN := 3.0
+## A box of collision is not longer than this (m): a longer box is in pieces
+## (_box_shape()). On a box of 107 m (the deck of the jetty), Godot Physics
+## does not stop a body that goes down onto the top at some points: the body
+## was 9 cm in the deck for one step, and did not come up out of it (PT-74,
+## CI run 49186973194, run 8; tests/unit/test_player_parts.gd).
+const BOX_PIECE_M := 8.0
 
 ## The places by id: {"id", "config", "record", "place", "node", "base", "top", "center"}.
 var places: Dictionary = {}
@@ -306,13 +312,25 @@ func _body(entry: Dictionary) -> StaticBody3D:
 	return entry.body
 
 
+## A box of collision of the place. A box longer than BOX_PIECE_M is in equal
+## pieces along its longest side.
 func _box_shape(entry: Dictionary, size: Vector3, xform: Transform3D) -> void:
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	shape.transform = xform
-	_body(entry).add_child(shape)
+	var axis := 0
+	for i in [1, 2]:
+		if size[i] > size[axis]:
+			axis = i
+	var count := maxi(1, ceili(size[axis] / BOX_PIECE_M))
+	var piece := size
+	piece[axis] = size[axis] / float(count)
+	for k in count:
+		var offset := Vector3.ZERO
+		offset[axis] = (float(k) + 0.5) * piece[axis] - size[axis] / 2.0
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = piece
+		shape.shape = box
+		shape.transform = xform * Transform3D(Basis(), offset)
+		_body(entry).add_child(shape)
 
 
 ## A regular polygon (n sides) in the x-z plane.
