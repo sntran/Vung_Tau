@@ -776,8 +776,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		var walker := kind == &"walker"
 		me_ahead = ahead_of
 		in_front = true
-		# In the frame of its walk (more than 0: to its right).
+		# In the frame of its walk (more than 0: to its right). My place is to
+		# the side of the line of the way at my place (_off_line()).
 		var mine := ((obstacle[0] as Vector2) - walk.flat[k]).dot(normal) * walk.sign
+		if kind == &"me":
+			mine = _off_line(walk, obstacle[0], at + ahead_of * walk.sign) * walk.sign
 		var now := off * walk.sign
 		var away := signf(now - mine) if absf(now - mine) > 0.05 else 1.0
 		# No room for its body on that side, and room on the other side. A
@@ -865,9 +868,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.lane = lane
 		b.set_option("rules", _rules(walk))
 	if cross and not wait:
-		# The point of its lane at my side: along the line where I am.
+		# The point of its lane at my side: on the part of the line where I am.
 		var mine_at := at + me_ahead * walk.sign
-		var beside := walk.flat[k] + t * (mine_at - walk.dist[k]) + normal * (lane * walk.sign)
+		var mk := _segment(walk, mine_at)
+		var mt := _tangent(walk, mine_at)
+		var beside := walk.flat[mk] + mt * (mine_at - walk.dist[mk]) + Vector2(-mt.y, mt.x) * (lane * walk.sign)
 		var to := beside - b.pos
 		if to.length_squared() > 0.0001:
 			b.vel = to.normalized() * maxf(b.vel.length(), 0.3)
@@ -916,7 +921,7 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 	var me: Array = []
 	if _player_pos != Vector2.INF:
 		var ahead_of := (_player_pos - b.pos).dot(dir)
-		var me_side := absf((_player_pos - walk.flat[k]).dot(normal))
+		var me_side := absf(_off_line(walk, _player_pos, walk.at + ahead_of * walk.sign))
 		if ahead_of > 0.0 and ahead_of < YIELD_M and me_side < walk.room + player_radius + BODY_RADIUS:
 			me = [_player_pos, player_radius, ahead_of, &"me"]
 	var best: Array = []
@@ -1095,6 +1100,21 @@ static func _walk_along(walk: _Walk, pos: Vector2, near: float) -> float:
 			best = dd
 			best_at = walk.dist[k] + t * sqrt(n)
 	return best_at if best < INF else near
+
+
+## The distance of the point "pos" to the right of the line of the way (in the
+## direction of the line), on the part of the line nearest to it (it looks 5 m
+## around "near" m along the way). Plan 0033 (PT-93 run 5 in CI): near a bend
+## of the line of S5, a walker that came to me measured my place to the side
+## of the line of its own part: at (-54.8, -258.5) I am 0.13 m from that
+## line, and 1.0 m from the line at my place. Past the bend the walker chose
+## the other side around me, then the first side again; it waited behind me
+## for a walker that came, and turned back (test_showcase_people.gd).
+static func _off_line(walk: _Walk, pos: Vector2, near: float) -> float:
+	var at := _walk_along(walk, pos, near)
+	var k := _segment(walk, at)
+	var t := _tangent(walk, at)
+	return (pos - walk.flat[k]).dot(Vector2(-t.y, t.x))
 
 
 ## The part of the line that has the distance "at".

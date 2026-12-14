@@ -226,7 +226,13 @@ func _frame(w: VungTau, player: Player, stats: Dictionary) -> void:
 					"speed_sum": 0.0, "frames": 0, "pos": Vector2(feet_at.x, feet_at.z)}
 			if side_name == "l" and str(stats.shot) != "":
 				stats.stopped = true
-				Engine.time_scale = 0.0
+				# The time stops at the end of this frame, after all the
+				# _process() of the frame. The time limit of a play test
+				# counts the time of a frame divided by Engine.time_scale; with
+				# the scale 0 in process_frame, it divided the frame of the
+				# scale 1 by 0.001: one frame of 0.1 s counted 100 s, and runs
+				# went over 180 s of game time in CI.
+				RenderingServer.frame_pre_draw.connect(_stop_time, CONNECT_ONE_SHOT)
 		elif on:
 			var f: Dictionary = foot
 			f.most = maxf(float(f.most), flat.distance_to(f.from))
@@ -241,6 +247,12 @@ func _frame(w: VungTau, player: Player, stats: Dictionary) -> void:
 			(stats.steps as Array).append({"side": side_name, "clip": f.clip, "slide": f.most, "blend": f.blend,
 					"turn": f.turn, "speed": float(f.speed_sum) / maxf(float(f.frames), 1.0)})
 			feet.erase(side_name)
+
+
+## Stops the time (connected to RenderingServer.frame_pre_draw: the end of a
+## frame).
+static func _stop_time() -> void:
+	Engine.time_scale = 0.0
 
 
 ## The time is in the contact from "heel" to "toe_off" (the contact can go

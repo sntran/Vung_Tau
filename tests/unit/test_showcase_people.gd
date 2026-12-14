@@ -332,6 +332,66 @@ func test_a_walker_goes_around_me_on_the_side_with_room() -> void:
 		assert_eq(holds, 0, "frames of %.2f s: it does not turn back" % frame)
 
 
+## The line of the spot S5 (data/showcase/people.json): two bends of 20° and
+## 13°.
+const S5_LINE: Array[Vector2] = [Vector2(-67.5, -272.0), Vector2(-54.0, -256.0), Vector2(-48.0, -240.0),
+		Vector2(-46.0, -224.0)]
+
+
+func test_a_walker_keeps_its_side_around_me_at_a_bend_of_its_way() -> void:
+	# Plan 0033 (PT-93 run 5 in CI and here): I stand near a bend of the line
+	# of S5. A walker that came to me on the other part of the line chose its
+	# side with my place to the side of the line of its part: at
+	# (-54.8, -258.5) I am 0.13 m from that line, and 1.0 m from the line of
+	# the way at my place. Past the bend it chose the other side. In PT-93 it
+	# then waited behind me for a walker that came, stood more than 3 s, and
+	# turned back. Alone, the walker keeps one side around me; with a walker
+	# that comes, no walker turns back.
+	var line := PackedVector3Array()
+	for p in S5_LINE:
+		line.append(Vector3(p.x, 0.0, p.y))
+	for frame: float in [1.0 / 3.0, 0.25, DT]:
+		for me: Vector2 in [Vector2(-54.8, -258.5), Vector2(-49.5, -244.0)]:
+			for side: float in [0.64, 0.3]:
+				for coming in [false, true]:
+					var people := _people()
+					var me_at := ShowcasePeople._walk_along(_flat_walk(line), me, 0.0)
+					var a := people.add_walker(WorldModel.make("walker_1"), line, 1.0, side, 1.2, -1.0, me_at + 8.0)
+					var b := people.add_walker(WorldModel.make("walker_1"), line, 1.0, 0.8, 1.0, 1.0, me_at - 10.0) \
+							if coming else {}
+					var changes := 0
+					var last: float = a.walk.lane
+					var t := 0.0
+					while t < 15.0:
+						people.step_walkers(Vector3(me.x, 0.0, me.y), frame)
+						t += frame
+						var lane: float = a.walk.lane
+						if _xz(a).distance_to(me) < 4.0 and absf(lane) > 0.9:
+							if absf(last) > 0.9 and signf(lane) != signf(last):
+								changes += 1
+							last = lane
+					var holds: int = a.walk.holds + (int(b.walk.holds) if coming else 0)
+					people.close()
+					var what := "frames of %.2f s, I at %s, its side %.2f" % [frame, me, side]
+					if coming:
+						assert_eq(holds, 0, "%s, a walker comes: no walker turns back" % what)
+					else:
+						assert_eq(changes, 0, "%s: the walker keeps its side around me" % what)
+						assert_eq(holds, 0, "%s: it does not turn back" % what)
+
+
+## A walk on "line" with its places and distances only (for _walk_along()).
+static func _flat_walk(line: PackedVector3Array) -> ShowcasePeople._Walk:
+	var walk := ShowcasePeople._Walk.new()
+	var total := 0.0
+	for i in line.size():
+		if i > 0:
+			total += Vector2(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z).length()
+		walk.flat.append(Vector2(line[i].x, line[i].z))
+		walk.dist.append(total)
+	return walk
+
+
 func test_a_walker_does_not_go_around_me_when_i_am_far_to_the_side_of_its_way() -> void:
 	# Report 0032, D-0032-03 (PT-93 run 6, 2026-12-10): I walked 40 m to the
 	# side of a way, 2 m in front of a walker along its way. The walker went to
