@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress (2026-12-13). Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). |
+| Status | In progress (2026-12-13). Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). R1 to R6 are built (section 9, 2026-12-14). Acceptance 2 (the walkers on my phone) waits for me. |
 | Branch | `feat/0033-new-world`, made from `main` after `fix/0032-report-1` is in `main`. |
 | Depends on | 0023 (the models of World), 0026 (the people of the showcase), 0032 (the walkers and the riders with boids), 0031 (the web build and its measures). |
 | Changes | 0023 (the lock, the import, sets), 0026 (R10: the walkers), 0032 (D8, D10: the riders and the walkers), AGENTS.md section 5e. |
@@ -64,3 +64,31 @@ The people of the town walk as people walk. A walker's feet stay on the ground w
 ## 8. Open questions
 
 - **Q1.** A model of the new World that looks worse than the old one: does the builder keep the old file of that model, or send me the request to World? (I answer. The audit recommends: the new file, and the request to World.) **Answer (2026-12-12):** a model of the new World that looks worse keeps its new file, and the builder gives me a request to World for it, written for any user of World.
+
+## 9. Notes of the build (2026-12-14)
+
+The record of the work, with the pictures and the measures, is `docs/world/new-world.md`.
+
+- **R1.** The lock is World `e22e001`. The job "Models of World" made the files of each model again. The import of the new files has no tangents of Godot and shows the colors at the points (`docs/world/new-world.md`, section 2). I looked at the sheets of PT-56 before and after for the 63 models (section 3 of that document). The people now show the colors of their clothes and shoes. Two models look worse in one point: the sport suits of `aerobics_leader` and `aerobics_5` are dark with bright streaks, not the colors of their orders. They keep the new files (Q1), and the request W5 is for World.
+- **R2.** A walker plays `stroll`, `walk`, or `idle` at the speed of its boid, in the band of 0.6 to 1.4 (`WalkerGait`). The clip plays at the speed at which the walker goes on the screen in each frame: a walker is shown one tick of the simulation back in time, on the line of its last steps, and `TownSim` gives the time of each step. PT-96 passes: the most slide of a foot on the ground is 0.012 m to 0.023 m (before R2: 0.060 m to 0.298 m). Two changes of the walkers came with the new places on the screen: a walker does not turn back while a walker near it goes on (`_near_mark()`), and a walker measures my side on the line of the way at my place (`_off_line()`; PT-93 failed one time in CI at a bend of the line of S5). PT-96 also stops the time for its screenshot at the end of a frame: with the stop in `process_frame`, the time limit of the play test counted one frame as 100 s, and the runs went over 180 s in CI.
+- **R3.** The people are two sets with one atlas, `people` and `riders`. The pack `people` of the web is 17.9 MB (56.7 MB before), with 13.8 MB of textures in memory (79.2 MB before), and its scenes load in 229 ms (980 ms before).
+- **R4.** The lit panes glow only when the lamps are on. PT-97 passes at 12:00 and at 20:00, and failed before R4 (each of the 27 panes was brighter than its wall at 12:00).
+- **R5.** The budgets hold. The numbers are from CI: before, `main` at `db2c97ef` (run 49157063308); after, `16654b1ca4de` (run 49174350276).
+
+| Measure | Limit | Before | After |
+|---|---|---|---|
+| PT-73, Low: the most draw calls of a shot | 560 | 514 (S3) | 514 (S3) |
+| PT-73, Low: the most triangles of a shot | 300 000 | 254 598 (S3) | 258 538 (S2) |
+| PT-73, Low: video memory | 1 024 MB | 656 MB to 658 MB | 635 MB to 637 MB |
+| PT-73, High: the most draw calls of a shot | 2 000 | 1 060 (S3) | 1 060 (S3) |
+| PT-94, Low: the draw calls that the traffic adds | 40 | 26 | 26 to 27 |
+| PT-94, Low: the triangles that the traffic adds | 40 000 | 9 422 to 9 579 | 9 549 to 9 636 |
+| PT-94, Low: the most draw calls with the traffic | 600 | 413 | 414 |
+| PT-94: the time of the traffic on the main thread (mean) | 2.0 ms | 0.87 ms to 1.30 ms | 1.02 ms to 1.26 ms |
+| PT-69, Low: the most draw calls of a view | 600 | 269 | 269 |
+| PT-69, Low: video memory | none | 655 MB to 662 MB | 634 MB to 641 MB |
+
+  On the web (`docs/web/load.md`, plan 0033, R5): the build of `16654b1ca4de`, with PT-85 on Bãi Trước and on Ba Cu with `look=data`, two runs. R16 passes (671 MB to 789 MB of 1 000 MB) and D11 passes. R18 of plan 0031 is still out of reach (the longest frame of the pack `models` is 478 ms to 698 ms, as before the new World).
+- **R6.** AGENTS.md, section 5e: the new World, the sets, the clips of a walker, and the light of the hour, with PT-96 and PT-97.
+- **What is left.** At 10 frames a second, the slide of a foot of PT-96 at the speed of the screenshot spreads from 0.016 m to 0.047 m, before and after the change of the stop of the time (four runs of each); at the frame rate of CI it is 0.018 m or less. The feet of World have no bone at the heel or the toe tip: PT-96 measures the ball of the foot. Acceptance 2 (I look at the walkers on my phone) waits for me.
+- **The requests to World** (`docs/world/new-world.md`, section 7): W1, a task that builds the files of a set in a clone; W2, the finish of the materials of an atlas; W3, one file for an image that is not in the atlas; W4, say that a level with no maps has no UVs; W5, a garment with a color has that color.

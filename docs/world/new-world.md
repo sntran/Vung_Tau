@@ -1,0 +1,142 @@
+# The new World in the game (plan 0033)
+
+This document records what changed when the game took the new World. Plan 0033 asks for it (D1, D4, and D5). I keep it with the measures and the pictures.
+
+## 1. The lock
+
+The lock of the game went from World `e8754d6` (2026-11) to World `e22e001` (2026-11-27), with `tools/world/fetch.py --update`. The job "Models of World" made the files of each model again from the clone of World at that commit.
+
+## 2. The import of the new files
+
+Two changes of the import came with the new files (R1):
+
+- **No tangents of Godot.** A level of World with no maps has colors at its points and no UV. The import of Godot made tangents for each mesh, and it needs UVs for them: 572 errors "UVs are required to generate tangents". A mesh with a normal map has its tangents in the GLB. Thus each `.import` file of World has `meshes/ensure_tangents=false`. A test of `tools/world` checks that each mesh with a normal map has its tangents, and a unit test checks the import files.
+- **The colors at the points.** In the far level of `walker_1`, the import of Godot did not set "vertex color as albedo" on the material of the sandals. That surface has colors at its points and no image map. The sandals were white in the game and in the merge of the far level. Now a material that keeps the look of the GLB shows the colors at the points of a surface that has them and has no image map.
+
+## 3. The sheets before and after
+
+I compared the review sheets of PT-56 (`world_models`) before and after the new lock: before, World `e8754d6` (the sheets of CI on `main`); after, World `e22e001` (CI run 49174350276, part 12, on `16654b1ca4de`). `tools/world/new_world.py` put the two sheets of each model side by side in `docs/world/new-world/ID.jpg`, for the 63 models of `data/world/orders.json`. I looked at each pair. The mean difference of the pixels of a pair is 0.0000 to 0.0098; the largest are `aerobics_leader` (0.0098), `aerobics_5` (0.0075), and `rider_5` (0.0051).
+
+- **The same.** The houses, the hotels, the walls, the stairs, the lamps, the plants, the boats, the vehicles, and the other things look the same before and after.
+- **Better.** The people show the colors of their clothes and shoes in their orders. Before, a surface with colors at its points and no image map was white (section 2). I saw this on the shoes of `rider_4`, `rider_5`, `rider_6`, and `walker_4` (white before, brown or red now), on the trousers of `sitter_3` (white before, red-brown now), and on the sport suits of `aerobics_leader` and `aerobics_5`.
+- **Worse in one point.** The sport suits of `aerobics_leader` and `aerobics_5` now have colors, but not the colors of their orders: they are dark, with bright streaks, as satin or metal, and the top of `aerobics_5` is green. Before, the suits were white, which was also not the color of the order. I keep the new files (Q1) and I give the request W5 (section 7).
+
+![The two sport suits before (left) and after (right)](new-world/aerobics_suits.jpg)
+
+The pairs of these two models: [aerobics_leader](new-world/aerobics_leader.jpg), [aerobics_5](new-world/aerobics_5.jpg).
+
+## 4. The walkers: the clips at the speed of the boid
+
+Each walker of World has the clips `walk`, `stroll`, and `idle`, and the extras of each clip: its speed, its stride, its cadence, and its contacts (when each foot is on the ground). I made these changes (D2, R2):
+
+- **The clip and its play speed.** `WalkerGait.choose()` takes the clip from the speed of the boid: `stroll` under 0.9 m/s, `walk` over it, and `idle` under the band of the clips, with a blend of 0.3 s. The play speed of the clip is the speed of the walker divided by the speed of the clip, from 0.6 to 1.4 (the band). The boid of a walker goes at most at the top of the band (`_most_speed()`).
+- **The speed in each frame.** The play speed of the clip is the speed at which the walker goes on the screen in the frame. A walker is shown one tick of the simulation (0.1 s) back in time, on the line of its last steps. Before, a walker was shown between its places before and after its last step. A step of the simulation comes each tick, at the first frame after that time: in frames of 0.069 s the steps were 0.069 s and 0.138 s long, and the walker went at 0.8 to 2.2 m/s on the screen. In a frame over the band, the foot slid 4 to 6 cm. In a frame longer than a tick, the speed of the step was its length over a tick (2.5 times its speed in a frame of 0.25 s). `TownSim` now gives the time of each step (`step_dt`) in its snapshot. Two unit tests check this: the speed on the screen in each frame is in 10 % of its mean (frames of 0.069 s, 0.045 s, 0.16 s, and a mix), and the clip plays the length that the walker goes in each frame (frames of 1/30 s, 0.069 s, 0.25 s, and a mix).
+- **No turn back while a walker near it goes on.** With the new places on the screen, a unit test of the meetings at the bench of the spot S2 found a walker that turned back in a meeting. The simulation did the same before, but out of a meeting: the window of the meeting moved. A walker stood 3 s behind a slower walker of its direction while a walker came, or at the bench while two walkers came through, and then turned back. Now a walker turns back after `HOLD_S` only when no walker nearer than 2 m went on in that time (`_near_mark()`). In the 32 runs of that test (1 200 s each), the walkers turned back 12 times before and 1 time now.
+- **My side at a bend of a way.** PT-93 (run 5) failed one time in CI and one time in 22 runs here: a walker turned back near me at a bend of the line of the spot S5. The walker measured my place to the side of the line of its own part of the way. Near a bend that is not the line at my place: at (-54.8, -258.5) I am 0.13 m from the line of the part before the bend, and 1.0 m from the line at my place. Past the bend the walker chose the other side around me, waited behind me for a walker that came on that side, and turned back. Now my side is on the line of the way at my place (`_off_line()`). A unit test puts me at the two bends of S5: before the change, the walker changed its side around me in 6 of 12 cases; now in none, and no walker turns back.
+
+PT-96 `walk_feet` measures the ball of each foot of three walkers of the showcase from the side, at three speeds, for 8 s at each speed (after 2 s at that speed). The ball of a foot is on the ground when it is in the contact of the clip and at most 1 cm over its lowest height in the clip. A foot of World turns round its heel at the start of the contact and round its toe tip at the end, and the ball is in the air then. At the speed of the clip, the ball moved 3.3 to 3.7 cm in all the contact and 1.3 to 1.8 cm while it was on the ground (a probe on `walker_1`, `walker_4`, and `walker_5`). The feet of World have no bone at the heel or the toe tip. The limit of PT-96 is 3 cm.
+
+The speeds of PT-96 are 0.95 times the speed of `stroll`, the speed of `walk`, and 1.2 times the speed of `walk` of each walker. The boid goes faster than that speed (its rule `follow`), and the clip follows the boid. "Before" is the game before R2: one clip `walk` at its speed, whatever the speed of the boid. I measured it with the same PT-96 and the gait off.
+
+| Walker | Speed of the walk | The most slide before | The most slide after |
+|---|---|---|---|
+| A man (`walker_1`) | 0.77 m/s | 0.197 m | 0.018 m |
+| | 1.16 m/s | 0.157 m | 0.023 m |
+| | 1.39 m/s | 0.298 m | 0.012 m |
+| A woman of 62 (`walker_4`) | 0.68 m/s | 0.060 m | 0.016 m |
+| | 1.03 m/s | 0.148 m | 0.016 m |
+| | 1.23 m/s | 0.232 m | 0.014 m |
+| A child of 8 (`walker_5`) | 0.65 m/s | 0.120 m | 0.021 m |
+| | 0.86 m/s | 0.127 m | 0.015 m |
+| | 1.03 m/s | 0.192 m | 0.015 m |
+
+After R2 the slow speed of the woman and of the child plays `stroll`; the slow speed of the man plays `walk`, because his boid goes at 0.96 m/s.
+
+Each walker from the side at the moment of a step, before (left) and after (right). After, the picture is at the moment when the ball of the left foot comes on the ground:
+
+![The walkers from the side, before and after](new-world/feet.jpg)
+
+## 5. The people in sets with one atlas
+
+The people of the game are two sets of World with one atlas (D3): the set `people` (the 20 people of the showcase and of the morning exercise) and the set `riders` (the 6 riders of the traffic). Each set has one picture for each level (`people.mid.color.png`, `people.far.color.png`, and the same for `riders`), and each member refers to it.
+
+Three changes made the sets work in the game:
+
+- **The photos of the members.** World.Atlas puts a material that is not a bake in the GLB of each member: the skin of a person is a photo. The 52 level files of the two sets had 6 photos in them (4.9 MB). `fetch.py` now writes each photo one time, as a file of its set (`people.photo.SHA.jpg`), and the GLB refers to it (`set_photos()`).
+- **The form of the import.** Godot 4.7 with Basis Universal in the scene (form 2) makes a copy of each picture of a scene, also of a file of the set: each member had its own copy of the atlas, and the import had 160 errors (no mipmaps for the copy of a compressed file). A member of a set now imports with form 3: it refers to the files of the set, and these files import as Basis Universal.
+- **The material of the atlas.** World.Atlas gives the materials of the atlas the roles `atlas`, `atlas_2`, and so on. The game had no material for them, and no person loaded. The game material `person_atlas` keeps the texture, the tint (the hair color), and the transparency of the GLB, with one roughness (0.9) for all the parts in the atlas. At the far level a part takes the mean of the atlas at the UVs of its points, not the mean of all the atlas.
+
+On the web the pictures of the set `people` are in the pack `people` (plan 0031). The pictures of the set `riders` are in the main pack with the riders.
+
+I measured the pack `people` with `tools/web/people_forms.gd` (the renderer of the web build: OpenGL compatibility, here on llvmpipe): all its scenes in one scene.
+
+| Files | Scenes | Imported files | Memory of the textures | Load of the scenes | Static memory |
+|---|---|---|---|---|---|
+| World `e8754d6`, a file for each person (before) | 40 | 56.7 MB | 79.2 MB | 980 ms | 81.6 MB |
+| World `e22e001`, a file for each person | 40 | 56.8 MB | 79.2 MB | 929 ms | 82.3 MB |
+| World `e22e001`, the sets (after) | 40, and 8 pictures | 17.9 MB | 13.8 MB | 229 ms | 83.0 MB |
+
+The sheet of `walker_1` at 5 m (the mid level, then the far level) of the three rows, from the left:
+
+![walker_1 before and after the sets](new-world/people_sets.png)
+
+## 6. The light of the hour
+
+The lit panes of the models of World glow only when the lamps are on (D4): `WorldMaterials.set_lamps()`, with the rule of the lamps of the showcase (`DayLight.lamps_on()`). By day a lit pane shows the glass of its base color. A far level keeps its picture. No file of the lock has the attribute `_LIGHT` now: the levels with no maps of the lock have no lit pane.
+
+PT-97 `windows_by_hour` looks at the three houses of World on Quang Trung at 12:00 and at 20:00. The glow image of these houses has lit panes and lit signs. World makes a lit pane with the color of glass in its base color, so a part of the glow with the base color of glass is a pane. A lit sign has a light base color, and PT-97 does not check it.
+
+| Run | The panes (mean) | Their walls (mean) | Result |
+|---|---|---|---|
+| 12:00, the glow always on (before R4) | 0.87 to 0.92 | 0.38 to 0.72 | Fail: each of the 27 panes is brighter than its wall. |
+| 12:00, the light of the hour | 0.18 to 0.22 | 0.31 to 0.70 | Pass |
+| 20:00, the light of the hour | 0.92 to 0.98 | 0.09 to 0.19 | Pass |
+
+The street of `quang_trung_4_10` at 12:00 before R4, at 12:00, and at 20:00:
+
+![12:00 before R4](new-world/light_1200_before.jpg)
+
+![12:00](new-world/light_1200.jpg)
+
+![20:00](new-world/light_2000.jpg)
+
+## 7. The requests to World
+
+I do not change the repository of World. These are the things that World lacks, as I found them with the new files. I wrote each request for any user of World, not only for this game. Each request has what World does now, why that is a problem for a user, and what I ask.
+
+### W1. A task that builds the files of a set in a clone
+
+- **Now.** A user of a clone of World (with no server) builds the files of a model with `mix world.order`. For a set (`POST /sets`) there is no task. I use a script with `mix run` (`tools/world/set.exs`) that calls `World.Orders.Set.place/2` and `World.Orders.Set.files/2`.
+- **The problem.** These two functions are not an interface of World. When they change, the script stops, and a user finds out only when the job of the models fails.
+- **The request.** A task `mix world.set SET.json DIR LEVEL...` that writes the files of a set (the files of each member at each level, the maps of the atlas, and the answer of `POST /sets`) and prints the hash of the set, as `mix world.order` does for a model.
+
+### W2. The finish of the materials of an atlas
+
+- **Now.** World.Atlas gives each material of an atlas (`atlas`, `atlas_2`, and so on) `metallicFactor` 1.0 and `roughnessFactor` 1.0. When no member of the set has a map of its finish, the material has no `metallicRoughnessTexture`. The members had `metallicFactor` 0.0 and `roughnessFactor` 0.9 before the set.
+- **The problem.** In glTF, a factor with no texture is the value of the surface. Thus each part in the atlas is a full metal: a viewer of glTF shows the skin and the clothes of a person dark, with the reflection of the sky. I must give these materials a material of my own (`person_atlas`).
+- **The request.** When no member has a map of its finish, give the material of the atlas the factors of its members (they are the same in one group of the atlas), or bake the finish of each member into a `metallicRoughnessTexture` of the atlas.
+
+### W3. One file for an image that is not in the atlas
+
+- **Now.** World.Atlas keeps a material that is not a bake (for a person: the photo of the skin) in the GLB of each member of the set. The 52 level files of my two sets had 6 photos in them, 4.9 MB in all, and the same photo was in many files.
+- **The problem.** A set is to share its pictures. A user that loads many members of a set loads the same photo again and again, and an engine that imports each GLB makes a copy of the photo for each member.
+- **The request.** Give each such image one time, as a file of the set (as the maps of the atlas), and refer to it from the GLB of each member with a URI. (`tools/world/worldfiles.py`, `set_photos()`, does this now for the game, after the job.)
+
+### W4. A level with no maps has no UVs: say so
+
+- **Now.** A level of World with no maps has colors at its points and no UVs. This is correct.
+- **The problem.** An importer that makes tangents for each mesh needs UVs. The import of Godot does this by default, and it gave 572 errors ("UVs are required to generate tangents") for the new files. A user does not know why from the documents of World.
+- **The request.** Say in the documents of the levels that a level with no maps has no UVs and no tangents, and that an importer must not make tangents for it (in Godot: `meshes/ensure_tangents=false`).
+
+### W5. A garment with a color has that color
+
+- **Now.** An order of a person gives the colors of its clothes (`clothes_colors`, one color for each garment). In the level `mid` of World `e22e001`, a garment with no map has colors at its points. For `female_sportsuit01` (the sport suit, one garment for the top and the trousers) these colors are not the color of the order. I measured the colors at the points of the suit (sRGB, the median of the points of the top and of the trousers):
+
+| Model | The color of the order | The top | The trousers | The brightest points (95 %) |
+|---|---|---|---|---|
+| `aerobics_leader` | `#c4362c` (196, 54, 44) | (78, 37, 44) | (88, 31, 22) | (167, 50, 49) |
+| `aerobics_5` | `#f2c33c` (242, 195, 60) | (96, 135, 60) | (109, 115, 32) | (210, 184, 67) |
+
+  The brightness of the median point is 21 % (`aerobics_leader`) and 34 % (`aerobics_5`) of the brightness of the color of the order, and the brightest point is 180 % and 160 %. For other garments the median is near the color of the order: the trousers of `aerobics_3` (`mindfront_male_trousers_1`, `#3a3f4a`) 106 %, its polo shirt (`namuhekam_male_polo_shirt`, `#e8e6e0`) 102 %, and the trousers of `aerobics_1` (`mindfront_female_trousers_1`, `#2b2d35`) 92 %.
+- **The problem.** A user orders a red suit and gets a suit that is near black with red streaks, or a yellow suit with a green top. The streaks look as a shine of satin or metal, also with a rough material (the material of the suit has `metallicFactor` 0.0 and `roughnessFactor` 0.9).
+- **The request.** The color of the order is the main color of the garment: the median of the colors at its points (or of its map) is near the color of the order, for each part of the garment, and the pattern of the garment changes the color only a little. A check that a user can run: for each garment with a color, the brightness of the median point is from 80 % to 125 % of the brightness of the color of the order, and the hue is the hue of the order. The orders are `aerobics_leader` and `aerobics_5` in `data/world/orders.json` of the game (a woman of 44 and of 47, `female_sportsuit01`).
