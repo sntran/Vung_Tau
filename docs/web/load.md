@@ -677,3 +677,45 @@ R16 of plan 0031 (at most 1 000 MB) passes in the six pages: 671 MB to 789 MB. O
 D11 on the web: run 1 passes at its limit, 5.4 frames each second with the traffic against 6.0 without it (90 %); run 2 passes, 5.4 against 5.6 (96 %). The traffic takes 6.5 % of the time of the frames on the main thread.
 
 The frames of the pack `people` (D3 of plan 0033: one atlas for each level) are in the limit of R18 in the six pages: 338 ms to 396 ms. What is left: R18 fails in the six pages on the pack `models` (478 ms to 698 ms), as in all the measures of plan 0032 and on `bai_truoc_ride` of plan 0031 (487 ms to 560 ms on `ead2da5a`). This pack has the new files of World too.
+
+## Plan 0033, R5: the measure again on the head of the branch (`1d49b91766d5`, `a309b2289c41`, and `9b14070f66b9`). No old Godot process (2026-12-14)
+
+I deployed three builds of `feat/0033-new-world` after `16654b1ca4de` and ran PT-85 two times on each, as above. `1d49b91766d5` has the corrections of PT-96 and of `_off_line()`; `a309b2289c41` has the walker that measures my side only when I am in front of it (`_walk_along()` with a binary search); `9b14070f66b9` has the vehicle that goes along a curb to its lane (PT-92) and the deck of the jetty in pieces (PT-74). On the same day I ran `bai_truoc_ride` two times on the old build `16654b1ca4de` (`https://e492afe1-vung-tau.fifo.workers.dev`), to compare the computer of this day with that of 2026-12-13.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride`, `1d49b917`, run 1 | 32.3 s | 39.7 s | 304 m | 166 ms / 547 ms | – | – | **553 ms** / **497 ms** (416 ms) | 672 MB (1 856 MB) | FAIL (R18) |
+| `ba_cu_traffic`, `1d49b917`, run 1 | 33.5 s | 56.3 s | 308 m | 185 ms / 831 ms | 221, 43.6 s, 2 906 ms, 60 | 6.7 % | **633 ms** / 375 ms (435 ms) | 784 MB (2 254 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, `1d49b917`, run 1 | 33.5 s | 57.1 s | 308 m | 172 ms / 758 ms | 246, 44.5 s, 10 ms, 0 | 0 % | **515 ms** / 265 ms (422 ms) | 755 MB (2 096 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `1d49b917`, run 2 | 31.9 s | 39.5 s | 304 m | 168 ms / 592 ms | – | – | **549 ms** / **596 ms** (418 ms) | 672 MB (1 871 MB) | FAIL (R18) |
+| `ba_cu_traffic`, `1d49b917`, run 2 | 33.5 s | 50.8 s | 308 m | 194 ms / 810 ms | 218, 43.9 s, 2 857 ms, 60 | 6.5 % | **668 ms** / 352 ms (444 ms) | 785 MB (2 220 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, `1d49b917`, run 2 | 33.8 s | 49.7 s | 306 m | 181 ms / 775 ms | 224, 42.1 s, 9 ms, 0 | 0 % | **762 ms** / 341 ms (431 ms) | 774 MB (2 071 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `a309b228`, run 1 | 32.5 s | 39.9 s | 302 m | 166 ms / 646 ms | – | – | **652 ms** / **582 ms** (416 ms) | 672 MB (1 870 MB) | FAIL (R18) |
+| `ba_cu_traffic`, `a309b228`, run 1 | 32.8 s | 56.1 s | 304 m | 191 ms / 693 ms | 221, 44.6 s, 2 925 ms, 60 | 6.6 % | **631 ms** / 351 ms (441 ms) | 811 MB (2 294 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, `a309b228`, run 1 | 32.6 s | 56.1 s | 308 m | 171 ms / 696 ms | 235, 42.5 s, 9 ms, 0 | 0 % | **502 ms** / 364 ms (421 ms) | 808 MB (2 141 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `a309b228`, run 2 | 31.8 s | 39.8 s | 306 m | 167 ms / 574 ms | – | – | **567 ms** / **428 ms** (417 ms) | 672 MB (1 866 MB) | FAIL (R18) |
+| `ba_cu_traffic`, `a309b228`, run 2 | 32.5 s | 52.8 s | 305 m | 195 ms / 794 ms | 213, 43.5 s, 2 842 ms, 60 | 6.5 % | **672 ms** / 357 ms (445 ms) | 763 MB (2 200 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, `a309b228`, run 2 | 34.0 s | 57.7 s | 305 m | 172 ms / 861 ms | 231, 42.0 s, 10 ms, 0 | 0 % | **510 ms** / 355 ms (422 ms) | 773 MB (2 091 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `9b14070f`, run 1 | 31.0 s | 38.1 s | 302 m | 162 ms / 593 ms | – | – | **599 ms** / **588 ms** (412 ms) | 672 MB (1 860 MB) | FAIL (R18) |
+| `ba_cu_traffic`, `9b14070f`, run 1 | 31.5 s | 47.5 s | 307 m | 183 ms / 670 ms | 225, 42.7 s, 2 671 ms, 60 | 6.3 % | **625 ms** / 369 ms (433 ms) | 789 MB (2 231 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, `9b14070f`, run 1 | 32.3 s | 54.0 s | 300 m | 170 ms / 700 ms | 238, 42.2 s, 10 ms, 0 | 0 % | **536 ms** / 347 ms (420 ms) | 772 MB (2 097 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `9b14070f`, run 2 | 30.8 s | 38.2 s | 306 m | 162 ms / 563 ms | – | – | **557 ms** / **546 ms** (412 ms) | 673 MB (1 864 MB) | FAIL (R18) |
+| `ba_cu_traffic`, `9b14070f`, run 2 | 31.5 s | 52.1 s | 302 m | 184 ms / 712 ms | 219, 43.0 s, 2 761 ms, 60 | 6.4 % | **603 ms** / 338 ms (434 ms) | 803 MB (2 273 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, `9b14070f`, run 2 | 33.1 s | 54.6 s | 301 m | 170 ms / 727 ms | 229, 41.1 s, 10 ms, 0 | 0 % | **483 ms** / 349 ms (420 ms) | 772 MB (2 104 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `16654b1c`, run 1 | 32.3 s | 39.9 s | 301 m | 170 ms / 483 ms | – | – | **488 ms** / 412 ms (420 ms) | 672 MB (1 880 MB) | FAIL (R18) |
+| `bai_truoc_ride`, `16654b1c`, run 2 | 31.9 s | 39.7 s | 301 m | 166 ms / 618 ms | – | – | **623 ms** / **434 ms** (416 ms) | 672 MB (1 854 MB) | FAIL (R18) |
+
+To know if the head is slower than `16654b1ca4de` on Bãi Trước, I ran `bai_truoc_ride` three more times on each of the two builds, one build after the other (`--only=bai_truoc_ride`). With runs 1 and 2 above, these are five runs of each build on the same day:
+
+| Build | The longest frame of the pack `models`, five runs | The longest frame of the pack `people`, five runs | The R18 limit | `people` above the limit |
+|---|---|---|---|---|
+| `16654b1ca4de` | 488, 623, 559, 444, 589 ms | 412, 434, 379, 395, 376 ms | 406 ms to 420 ms | 1 of 5 |
+| `9b14070f66b9` | 599, 557, 503, 612, 560 ms | 588, 546, 329, 389, 380 ms | 411 ms to 413 ms | 2 of 5 |
+
+The frames of the pack `models` are above the limit in all ten runs, on the two builds. The frames of the pack `people` are near the limit on the two builds: 376 ms to 434 ms on the old build, and 329 ms to 588 ms on the head. The two runs of 588 ms and 546 ms are the first two runs of the head, and the three runs after them are 329 ms to 389 ms. On `1d49b91766d5` and `a309b2289c41`, the four runs of `bai_truoc_ride` were above the limit too (428 ms to 596 ms). Thus on the builds after `16654b1ca4de`, the pack `people` was above the limit in 6 of 9 runs on Bãi Trước, and on `16654b1ca4de` in 1 of 7 runs (with the two runs of 2026-12-13). On Ba Cu it was in the limit in all the runs of all the builds. I cannot say if the cause is a change in the code or the computer: the last three runs of the head are in the limit.
+
+R16 of plan 0031 (at most 1 000 MB) passes in all the pages of this section: 663 MB to 811 MB.
+
+D11 on the web passes on `1d49b91766d5` (5.4 frames each second with the traffic against 5.8 without it, and 5.2 against 5.5) and on `9b14070f66b9` (5.5 against 5.9, and 5.4 against 5.9): 92 % to 95 %. On `a309b2289c41` it failed two times, at 88 % (5.2 against 5.9, and 5.1 against 5.8). The head has the same code of the walkers as `a309b2289c41`, and it passes. The traffic takes 6.3 % to 6.7 % of the time of the frames on the main thread in all the runs. I do not know the cause of the two failures.
+
+What is left: R18 fails on the pack `models` in all the pages (483 ms to 625 ms on `9b14070f66b9`), as before plan 0033. The frames of the pack `people` are at the limit of R18 on Bãi Trước, and above it in more runs after `16654b1ca4de` than before. D11 on the web is near its limit (88 % to 95 % in this section).
