@@ -921,8 +921,8 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 	var me: Array = []
 	if _player_pos != Vector2.INF:
 		var ahead_of := (_player_pos - b.pos).dot(dir)
-		var me_side := absf(_off_line(walk, _player_pos, walk.at + ahead_of * walk.sign))
-		if ahead_of > 0.0 and ahead_of < YIELD_M and me_side < walk.room + player_radius + BODY_RADIUS:
+		if ahead_of > 0.0 and ahead_of < YIELD_M \
+				and absf(_off_line(walk, _player_pos, walk.at + ahead_of * walk.sign)) < walk.room + player_radius + BODY_RADIUS:
 			me = [_player_pos, player_radius, ahead_of, &"me"]
 	var best: Array = []
 	var thing: Array = []
@@ -1084,13 +1084,18 @@ func _coming(b: BoidsBoid, dir: Vector2, me_ahead: float, radius: float) -> bool
 	return false
 
 
-## The distance along the line of its point nearest to pos, near "near" (m).
+## The distance along the line of its point nearest to pos, near "near" (m):
+## on the parts of the line from 5 m before "near" to 5 m after it. A binary
+## search finds the first of these parts. Plan 0033 (PT-85, 2026-12-14): with
+## a look at each part of the line, two calls in each step of each walker
+## made the frame of the pack "people" on Bãi Trước 100 ms to 200 ms longer
+## on the web.
 static func _walk_along(walk: _Walk, pos: Vector2, near: float) -> float:
 	var best := INF
 	var best_at := 0.0
-	for k in walk.flat.size() - 1:
-		if walk.dist[k + 1] < near - 5.0 or walk.dist[k] > near + 5.0:
-			continue
+	for k in range(maxi(walk.dist.bsearch(near - 5.0, true) - 1, 0), walk.flat.size() - 1):
+		if walk.dist[k] > near + 5.0:
+			break
 		var a := walk.flat[k]
 		var ab := walk.flat[k + 1] - a
 		var n := ab.length_squared()
