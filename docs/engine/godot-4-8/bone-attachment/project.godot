@@ -1,0 +1,8 @@
+; A small project for plan 0034, D6: the transform of a BoneAttachment3D of an
+; imported glTF, outside the scene tree.
+
+config_version=5
+
+[application]
+
+config/name="Bone attachment out of the tree"

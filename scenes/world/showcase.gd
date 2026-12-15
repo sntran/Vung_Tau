@@ -1674,7 +1674,7 @@ static func _model_box(model: WorldModel) -> AABB:
 		var c: Node = mesh_node
 		while c != null and c != model:
 			if c is Node3D:
-				t = (c as Node3D).transform * t
+				t = WorldModel._local_of(c as Node3D) * t
 			c = c.get_parent()
 		var b := t * mesh_node.get_aabb()
 		box = b if first else box.merge(b)
