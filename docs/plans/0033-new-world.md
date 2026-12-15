@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress (2026-12-13). Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). R1 to R6 are built (section 9, 2026-12-14). Acceptance 2 (the walkers on my phone) waits for me. |
+| Status | In progress (2026-12-13). Approved (2026-12-12). Q1: the new file of the model, and a request to World (my decision, 2026-12-12). R1 to R6 are built (section 9, 2026-12-14). In `main` since 2026-12-15: the merge `525f2f89` of `feat/0033-new-world`, with the corrections of report 0033 (D-0033-01). Acceptance 2 (the walkers on my phone) waits for me. |
 | Branch | `feat/0033-new-world`, made from `main` after `fix/0032-report-1` is in `main`. |
 | Depends on | 0023 (the models of World), 0026 (the people of the showcase), 0032 (the walkers and the riders with boids), 0031 (the web build and its measures). |
 | Changes | 0023 (the lock, the import, sets), 0026 (R10: the walkers), 0032 (D8, D10: the riders and the walkers), AGENTS.md section 5e. |
