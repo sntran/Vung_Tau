@@ -3,8 +3,8 @@
 #
 # Usage: tools/setup.sh [--templates]
 #
-# - Godot 4.7.2-stable for Linux goes to .tools/godot/.
-# - With --templates, the export templates for 4.7.2 go to the
+# - Godot 4.8-stable for Linux goes to .tools/godot/.
+# - With --templates, the export templates for 4.8 go to the
 #   Godot template folder (~/.local/share/godot/export_templates/).
 # - GUT 9.7.1 goes to addons/gut/ when that folder is missing.
 # - The Mesa Vulkan drivers (package mesa-vulkan-drivers) when lavapipe is missing.
@@ -12,7 +12,7 @@
 # The script does nothing for the files that are already there.
 set -euo pipefail
 
-GODOT_VERSION="4.7.2"
+GODOT_VERSION="4.8"
 GODOT_TAG="${GODOT_VERSION}-stable"
 GUT_VERSION="9.7.1"
 

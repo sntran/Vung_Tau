@@ -15,7 +15,7 @@ Vũng Tàu is a 3D game about Vietnamese food and daily life. The player is a tr
 - **Setting:** Vũng Tàu in 2019, when it was still Vũng Tàu City (Bà Rịa - Vũng Tàu province), with its real geography. The player stays at a family homestay in a small hẻm (alley) at the foot of Núi Nhỏ, near Bãi Trước (Front Beach). The homestay hẻm is Hẻm 2 Hải Đăng. It is only homes: the slope of the mountain is on one side, with some houses on it, and one row of houses is on the other side. Nobody sells anything in it. The homestay is on the slope side, with a garden on the slope behind it. To eat, the player walks down to chợ Xóm Lưới and the streets near it. The hẻm of plans 0001 to 0004, with its shops, is a test street until plan 0009 builds the real hẻm.
 - **Time:** day 1 of the game is Tuesday 22 January 2019, two weeks before Tết Kỷ Hợi (Mùng 1 is Tuesday 5 February 2019). The town gets ready for Tết. Prices, phones, and shops are those of 2019.
 - **Platforms:** desktop (Windows, macOS, Linux) is the main platform. Android and iPhone apps stay, with lower settings. A web build is for quick review (plan 0004, D1).
-- **Engine:** Godot 4.7.2-stable. See section 5.
+- **Engine:** Godot 4.8-stable. See section 5.
 
 ## 2. Roles and workflow
 
@@ -67,7 +67,7 @@ These decisions are fixed. To change one, write the change in a plan and get my 
 
 | Topic | Decision | Reason |
 |---|---|---|
-| Engine | Godot 4.7.2-stable, GDScript | Free and open source. Exports to Android, iOS, and web. Runs without a GPU in a Linux workspace. |
+| Engine | Godot 4.8-stable, GDScript | Free and open source. Exports to Android, iOS, and web. Runs without a GPU in a Linux workspace. |
 | Renderer | Forward+ on desktop. Mobile (Vulkan) on Android and iOS. Compatibility (WebGL 2) for the web build (plan 0004, D2). Quality presets Low, Medium, High, Ultra (plan 0004, D3). | A desktop graphics card shows more light and detail. The Mobile renderer gives better light on phones. Both render in the workspace with the Mesa software Vulkan driver (lavapipe). Forward+ with SSAO, SSIL, and SDFGI takes about 2 s for one frame there, so the logic play tests use the Mobile renderer. Godot web exports support only the Compatibility renderer. |
 | View and controls | First person at 1.6 m, landscape, base viewport 1280 × 720. Floating joystick on the left half, look drag on the right half, gyroscope look, tap to walk, a center dot and an action button (plan 0002). On a touch screen the joystick shows at its rest place in the bottom left, light, after a touch, and goes away after an input of the mouse or the keyboard (plan 0018, D7). The player rides a parked scooter (plan 0018): the eye at 1.45 m on the seat; the same joystick rides (the part up is the speed, down the brake, to the sides the handlebars; hard to a side makes the turn tight), and the button "Xuống xe · Get off" takes the place of the action button, at the right above the phone button (out of the middle of the view, report 0018, D-0018-02); W, S, A, D and E on a computer, and the triggers, the left stick, and A on a gamepad (D8). | The player walks around as in real life, and rides through the town as in real life. |
 | Unit tests | GUT 9.7.1, kept in `addons/gut/` | Standard test addon for Godot 4. |
@@ -144,7 +144,7 @@ godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -gex
 xvfb-run -a -s "-screen 0 2560x2560x24" godot --path . --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --resolution 1280x720 -- --playtest=boot_intro
 
 # The project scripts (they do the commands above)
-tools/setup.sh               # Godot 4.7.2 in .tools/godot/, GUT in addons/gut/
+tools/setup.sh               # Godot 4.8 in .tools/godot/, GUT in addons/gut/
 tools/setup.sh --templates   # also the export templates
 tools/test.sh                # all unit tests
 tools/playtest.sh fp_walk    # one play test at 1280x720 with the Mobile renderer

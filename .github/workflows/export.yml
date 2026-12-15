@@ -156,7 +156,7 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
           mkdir -p ~/.config/godot
-          for name in editor_settings-4.tres editor_settings-4.7.tres; do
+          for name in editor_settings-4.tres editor_settings-4.8.tres; do
             cat > ~/.config/godot/$name <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
 
