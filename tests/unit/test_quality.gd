@@ -17,6 +17,13 @@ func test_presets_have_the_values_of_the_plan() -> void:
 	assert_almost_eq(Quality.PRESETS.low.scale, 0.75, 0.001)
 
 
+## Quality keeps the two values of the kind of graphics card, because the web
+## build of Godot 4.8 has no class RenderingDevice (plan 0034, F3).
+func test_device_types_have_the_values_of_rendering_device() -> void:
+	assert_eq(Quality.DEVICE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU)
+	assert_eq(Quality.DEVICE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_DISCRETE_GPU)
+
+
 func test_unknown_preset_takes_the_default() -> void:
 	assert_eq(Quality.valid("ultra"), "ultra")
 	assert_eq(Quality.valid(""), Quality.default_preset())

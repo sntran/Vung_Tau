@@ -20,6 +20,14 @@ const PRESETS := {
 			"fog": true, "scale": 1.0},
 }
 
+## The kinds of graphics card of RenderingServer.get_video_adapter_type(), with
+## the values of the class of the rendering device. The web build of Godot 4.8
+## does not have that class, and a script that names it does not compile there
+## (plan 0034, F3 in docs/engine/godot-4-8.md). A unit test compares the values.
+const DEVICE_INTEGRATED_GPU := 1
+const DEVICE_DISCRETE_GPU := 2
+
+
 ## The preset for the first start: Low on phones, in the web build, and on a
 ## computer without a graphics card (a software renderer). Medium with a
 ## graphics chip in the processor, and High with a separate graphics card.
@@ -27,9 +35,9 @@ static func default_preset() -> String:
 	if OS.has_feature("mobile") or OS.has_feature("web"):
 		return "low"
 	match RenderingServer.get_video_adapter_type():
-		RenderingDevice.DEVICE_TYPE_DISCRETE_GPU:
+		DEVICE_DISCRETE_GPU:
 			return "high"
-		RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		DEVICE_INTEGRATED_GPU:
 			return "medium"
 	return "low"
 

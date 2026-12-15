@@ -165,6 +165,7 @@ The difference of the two engines, from the full PNG pictures: the mean of the d
 What I see:
 
 - The color of the sea, the sky, the sand, and the light of the hour are the same with the two engines. I see no change of the water shader, the fog, or the sky.
+- The sea reads `hint_depth_texture` (plan 0034, section 3). The shallow water near the sand and the line of the shore are the same with the two engines. The game has no MSAA (`msaa_3d=0`, and `Quality` does not change it), thus the change of `access_resolved_depth` does not touch the sea.
 - The larger differences at 18:00 are the waves: they are not at the same place in the two pictures, because the time of the waves is not the same when the play test makes the picture. The pixels with a difference are on the crests of the waves and on the reflection of the sun.
 - The boats, the jetty, and the shore are at the same places.
 - The line on the sea in the Forward+ picture "above" at 12:00 is in the two pictures. It is not new.
@@ -184,6 +185,8 @@ Godot 4.8 adds the project setting `display/window/size/enable_toggle_fullscreen
 | Alt+Enter with the phone open | windowed; the phone stays open | full screen; the phone stays open |
 
 The shortcut does not take a key of the game: Enter and Tab do the same thing with the two engines. But the setting "Full screen" in the phone of the game does not follow the shortcut. After Alt+Enter, the window is full screen and the setting says off. From the code (`_apply_window_mode()` in `scenes/main.gd`), when the player then changes a setting in the phone, the game makes the window windowed again. I did not test that step. I did not change this, because a change is a new feature of 4.8 (plan 0034, section 7). It waits for my decision (section 5).
+
+The other change of input in the guide is the auto-calibration of the gyroscope of a gamepad. The game reads only the gyroscope of the phone (`Input.get_gyroscope()` in `scripts/sensor_source.gd`), not that of a gamepad. I have no phone in the workspace, thus I did not test the gyroscope.
 
 ### The exports of CI
 
