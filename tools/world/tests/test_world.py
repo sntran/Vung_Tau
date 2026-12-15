@@ -45,7 +45,7 @@ def test_agrees_compares_the_given_values_only():
 
 
 def test_the_files_of_the_game_agree_with_the_lock():
-    problems = wf.check(wf.load_orders(), wf.load_lock())
+    problems = wf.check(wf.load_orders(), wf.load_lock(), sets=wf.load_sets())
     assert problems == []
 
 
@@ -250,3 +250,20 @@ def test_the_pictures_of_a_person_import_as_basis_universal(tmp_path):
     glb.write_bytes(b"")
     fetch.write_import(glb, fetch.import_params(person))
     assert "gltf/embedded_image_handling=2" in (tmp_path / "p.mid.glb.import").read_text(encoding="utf-8")
+
+
+def test_each_mesh_with_a_normal_map_has_its_tangents():
+    """Plan 0033, R1: the GLBs import with no tangents of Godot (fetch.IMPORT_PARAMS):
+    a level of World with no maps has no UVs, and Godot cannot make tangents
+    without them. So each mesh of the game with a normal map has its tangents in its GLB."""
+    assert fetch.IMPORT_PARAMS["meshes/ensure_tangents"] == "false"
+    missing = []
+    for path in sorted(wf.ASSETS.glob("*.glb")):
+        doc = wf.glb_json(path.read_bytes())
+        materials = doc.get("materials", [])
+        for mesh in doc.get("meshes", []):
+            for primitive in mesh.get("primitives", []):
+                material = materials[primitive["material"]] if "material" in primitive else {}
+                if "normalTexture" in material and "TANGENT" not in primitive["attributes"]:
+                    missing.append(f"{path.name}: {mesh.get('name', '?')}")
+    assert missing == []

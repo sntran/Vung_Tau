@@ -122,6 +122,48 @@ func test_no_vehicle_leaves_the_road() -> void:
 	t.close()
 
 
+## PT-92 (CI of plan 0033, 2026-12-14): a vehicle of Lê Lợi went through the
+## junction of Ba Cu 6 m to the left of its lane, on the asphalt of Ba Cu.
+## Then its lane was the lane of Lê Lợi from the node 20 m past the junction,
+## and the north curb of Ba Cu held it: the point that it follows was across
+## the corner of the block between the two roads. It stood 19.1 s at
+## (11.4, -480.7). In my probe it stood at (9.4, -479.4) and (9.2, -479.3)
+## after it came to the curb at (16.7, -484.0). Alone at each of these places
+## with no speed, the vehicle goes along the curb to its lane, and does not
+## stand (slower than 0.5 m/s, as PT-92 counts) for more than 3 s.
+func test_a_vehicle_that_a_curb_holds_off_its_lane_goes_to_its_lane() -> void:
+	var lane := -1
+	for e in routes.edges.size():
+		if routes.name_of(e) == "Lê Lợi" and routes.point_at(e, 0.0).distance_to(Vector2(21.26, -483.37)) < 1.0 \
+				and routes.tangent_at(e, 0.0).y > 0.9:
+			lane = e
+	assert_gt(lane, -1, "the lane of Lê Lợi from the node 20 m past the junction of Ba Cu")
+	var empty := {"levels": {"none": {}}, "hours": [{"from": 0, "before": 1440, "level": "none"}],
+			"mix": {"scooter_tay_ga_1": 1.0}, "speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]}}
+	for place: Vector2 in [Vector2(11.4, -480.7), Vector2(9.2, -479.3), Vector2(16.65, -483.97)]:
+		var t := _traffic(600.0, "town", routes, empty)
+		var eye := Vector3(place.x, 0.0, place.y)
+		t.update(eye, Vector3.FORWARD, DT)
+		assert_true(t._add(lane, routes.along(lane, place), false), "a vehicle on the lane")
+		t.sim.finish()
+		var id: int = t._cars.keys()[0]
+		var v = t._cars[id]
+		v.spread = 0.6
+		t.sim.update(id, {"pos": place, "vel": Vector2.ZERO, "rules": t._rules(v)})
+		var stand := {"now": 0.0, "most": 0.0, "at": place}
+		_run(t, eye, 12.0, func(_f: int) -> void:
+			for d: Dictionary in t.vehicles():
+				if (d.vel as Vector2).length() < 0.5:
+					stand.now += DT
+					if stand.now > stand.most:
+						stand.most = stand.now
+						stand.at = Vector2((d.pos as Vector3).x, (d.pos as Vector3).z)
+				else:
+					stand.now = 0.0)
+		assert_lte(float(stand.most), 3.0, "from %s: the vehicle stands %.1f s at %s" % [place, stand.most, stand.at])
+		t.close()
+
+
 func test_no_two_vehicles_stay_nearer_than_half_a_meter() -> void:
 	var t := _traffic(17.0 * 60.0)
 	var near_since := {}

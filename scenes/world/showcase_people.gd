@@ -44,6 +44,31 @@ const YIELD_M := 3.0
 const COMING_M := 4.0
 const WAIT_MAX_S := 2.5
 const PROGRESS_M := 0.5
+## A walker does not turn back while a walker nearer than this goes on (m,
+## _near_mark()).
+const NEAR_GO_M := 2.0
+## The places of the last steps of a walker that it is shown on (_at_time()):
+## one tick back needs three of them when two steps are in a tick.
+const PATH_STEPS := 4
+## Report 0033, D-0033-01: a shown walker turns round the ball of the foot that
+## is on the ground (turn_round_feet()), and is then a few cm from its place
+## on the line of its steps. It goes back to that place at this speed (m/s):
+## the foot on the ground slides that much more.
+const FOOT_SHIFT_BACK := 0.01
+## The shift is at most this (m). A turn of more than PIVOT_MOST (rad) in one
+## frame (a walker that turns back) is not round a foot: round a foot, a turn
+## of 180° moved the walker 0.6 m.
+const FOOT_SHIFT_MOST := 0.15
+const PIVOT_MOST := PI / 6.0
+## _front_step() is only for frames of at most this (s): in a longer frame no
+## foot is on the ground for all of the frame (a contact of the clip walk
+## lasts 0.48 s at 1.4 times its speed). In the unit tests of the meetings
+## (frames of 1.12 s to 2 s of game time, as PT-93 in CI) the shift of a
+## frame was more than FOOT_SHIFT_MOST, and two shown walkers came 0.45 m
+## apart, nearer than their bodies.
+const FRONT_STEP_MOST_S := 0.5
+## The process_priority of _AfterClips: after the animation players (0).
+const AFTER_CLIPS_PRIORITY := 100
 ## A walker that comes toward a walker nearer than MEET_LOOK_M (m) along its
 ## way, with the two bodies and MEET_GAP_M (m) to the side, or between the
 ## walker and its lane: the walker goes around it on the side where it already
@@ -179,8 +204,23 @@ var _player_in := false
 ## My place on the ground for the steps of this frame (Vector2.INF: not there).
 var _player_pos := Vector2.INF
 var _player_last := Vector2.INF
+## The walkers whose front turned in this frame: [walker, the basis before,
+## its place on the line of its steps, its place in the simulation]
+## (turn_round_feet()).
+var _turned: Array = []
 var _ids: Array = []
 var _values := PackedFloat64Array()
+
+
+## Report 0033, D-0033-01: a node that comes after the animation players of a
+## frame (a later process_priority than all the nodes of the game, 0), and
+## turns the walkers round their feet (turn_round_feet()).
+class _AfterClips:
+	extends Node
+	var people: ShowcasePeople
+
+	func _process(_delta: float) -> void:
+		people.turn_round_feet()
 
 
 ## R8: the way of a walker in the simulation (the data of its boid).
@@ -230,6 +270,9 @@ class _Walk:
 	## PROGRESS_M along its way (s), and the time of its last step.
 	var wait_row := 0.0
 	var step_time := -1.0
+	## Plan 0033, D2: the speeds of the walks of its model (m/s), by the name of
+	## the clip (WalkerGait.speeds_of()); empty for a model with no speeds.
+	var gait := {}
 
 
 func setup(world: VungTau, showcase: Showcase, path := PATH, step_ms := -1.0) -> bool:
@@ -499,6 +542,14 @@ func _show(people: Array[Dictionary], share: float) -> void:
 				_leave(people[i])
 
 
+func _ready() -> void:
+	var after := _AfterClips.new()
+	after.name = "AfterClips"
+	after.people = self
+	after.process_priority = AFTER_CLIPS_PRIORITY
+	add_child(after)
+
+
 func _process(delta: float) -> void:
 	var at := player_at
 	if at == Vector3.INF:
@@ -542,6 +593,15 @@ func add_walker(model: WorldModel, line: PackedVector3Array, room: float, side: 
 	walk.room = room
 	walk.side = clampf(side, -room, room)
 	walk.lane = walk.side
+	walk.gait = WalkerGait.speeds_of(model.clips())
+	if not walk.gait.is_empty():
+		# Plan 0033, D2: it walks at a speed in the band of its clips, and its
+		# most speed (1.4 times its speed) is in the band also. With the speed
+		# of a walker up to the top of the band, its most speed was the top of
+		# the band: it had less speed to the side to go to its lane in a
+		# meeting, and walkers of the unit tests of meetings turned back.
+		var band := WalkerGait.band(walk.gait)
+		speed = clampf(speed, band.x, band.y / 1.4)
 	walk.speed = speed
 	walk.sign = 1.0 if sign_value >= 0.0 else -1.0
 	walk.at = clampf(at, 0.0, total)
@@ -609,7 +669,7 @@ func step_walkers(player: Vector3, delta: float) -> void:
 	var n := maxi(1, ceili(delta / MAX_DT))
 	for i in n:
 		_sim.advance(delta / n)
-	_show_walkers()
+	_show_walkers(delta)
 
 
 func _the_sim() -> TownSim:
@@ -640,6 +700,18 @@ func _set_player(player: Vector3, delta: float) -> void:
 	_sim.set_obstacle(PLAYER_ID, pos, player_radius)
 
 
+## A setup step of a play test (PT-96): the walker "w" (an entry of
+## walkers) goes at "speed" m/s from now: the speed of its walk and of its
+## rule cruise.
+func set_walk_speed(w: Dictionary, speed: float) -> void:
+	var walk: _Walk = w.walk
+	walk.speed = speed
+	w.speed = speed
+	if bool(w.in_sim) and _sim != null:
+		walk.max_speed = _most_speed(walk, walk.speed * 1.4)
+		_sim.update(int(w.id), {"rules": _rules(walk), "max_speed": walk.max_speed})
+
+
 ## A walker comes into the simulation at the place of its model.
 func _enter(w: Dictionary) -> void:
 	if bool(w.in_sim):
@@ -652,17 +724,35 @@ func _enter(w: Dictionary) -> void:
 	walk.at = _walk_along(walk, pos, float(w.at))
 	walk.mark = walk.at * walk.sign
 	walk.mark_time = sim.time
-	walk.max_speed = walk.speed * 1.4
+	walk.max_speed = _most_speed(walk, walk.speed * 1.4)
 	sim.add({"id": int(w.id), "pos": pos, "vel": _tangent(walk, walk.at) * walk.sign * walk.speed,
 			"group": &"walker", "max_speed": walk.max_speed, "max_force": 4.0, "perception": 4.0,
 			"body": {"radius": BODY_RADIUS, "blocked": true}, "data": walk, "rules": _rules(walk)})
 	w.in_sim = true
+	w.path = []
+	w.erase("shown_at")
 
 
 func _leave(w: Dictionary) -> void:
 	if bool(w.in_sim):
 		_sim.remove(int(w.id))
 		w.in_sim = false
+
+
+## Plan 0033, D2: the most speed of the boid of a walker (m/s) for a most
+## speed "most". A walker with the speeds of its clips goes at a speed in
+## their band (WalkerGait.band()): at most at the top of the band, and when
+## "most" is under the band it stands (0). The boid has no least speed: with
+## the low end of the band as the least speed of the boid, a walker that the
+## other walker of a meeting pushed back went back at that speed, and turned
+## back (a unit test of a corner, with the files of World e22e001). Under the
+## band a walker plays idle (WalkerGait.choose()).
+static func _most_speed(walk: _Walk, most: float) -> float:
+	if walk.gait.is_empty():
+		return most
+	var band := WalkerGait.band(walk.gait)
+	most = minf(most, band.y)
+	return most if most >= band.x else 0.0
 
 
 ## The rules of a walker: its lane in the direction of its walk.
@@ -728,8 +818,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		var walker := kind == &"walker"
 		me_ahead = ahead_of
 		in_front = true
-		# In the frame of its walk (more than 0: to its right).
+		# In the frame of its walk (more than 0: to its right). My place is to
+		# the side of the line of the way at my place (_off_line()).
 		var mine := ((obstacle[0] as Vector2) - walk.flat[k]).dot(normal) * walk.sign
+		if kind == &"me":
+			mine = _off_line(walk, obstacle[0], at + ahead_of * walk.sign) * walk.sign
 		var now := off * walk.sign
 		var away := signf(now - mine) if absf(now - mine) > 0.05 else 1.0
 		# No room for its body on that side, and room on the other side. A
@@ -750,7 +843,10 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		# With room to the side, each keeps the side where it is.
 		if walker and absf(now - mine) < radius + BODY_RADIUS + MEET_GAP_M:
 			away = 1.0
-		if walker:
+		# Also around a thing (plan 0033, R2: at the bench of S2 a walker went
+		# past a slower walker of its direction that went around the bench,
+		# into the lane that walker needed, and that walker turned back).
+		if walker or kind == &"thing":
 			var lead := _leader(b, walk, t * walk.sign, k, normal, now)
 			if lead != null:
 				follow = (lead.data as _Walk).speed * FOLLOW_SPEED
@@ -802,7 +898,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.waiting = wait
 		if wait:
 			walk.wait_from = _sim.time
-	var max_speed := 0.0 if wait else minf(walk.speed * 1.4, follow)
+	var max_speed := _most_speed(walk, 0.0 if wait else minf(walk.speed * 1.4, follow))
 	if max_speed != walk.max_speed:
 		walk.max_speed = max_speed
 		b.set_option("max_speed", max_speed)
@@ -814,9 +910,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.lane = lane
 		b.set_option("rules", _rules(walk))
 	if cross and not wait:
-		# The point of its lane at my side: along the line where I am.
+		# The point of its lane at my side: on the part of the line where I am.
 		var mine_at := at + me_ahead * walk.sign
-		var beside := walk.flat[k] + t * (mine_at - walk.dist[k]) + normal * (lane * walk.sign)
+		var mk := _segment(walk, mine_at)
+		var mt := _tangent(walk, mine_at)
+		var beside := walk.flat[mk] + mt * (mine_at - walk.dist[mk]) + Vector2(-mt.y, mt.x) * (lane * walk.sign)
 		var to := beside - b.pos
 		if to.length_squared() > 0.0001:
 			b.vel = to.normalized() * maxf(b.vel.length(), 0.3)
@@ -829,6 +927,8 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	var left := walk.length - at if walk.sign > 0.0 else at
 	if not end and left < END_NEAR_M and _sim.time - walk.mark_time > END_HOLD_S:
 		end = true
+	if not end and _sim.time - walk.mark_time > HOLD_S:
+		walk.mark_time = maxf(walk.mark_time, _near_mark(b))
 	if end or _sim.time - walk.mark_time > HOLD_S:
 		if end:
 			walk.ends += 1
@@ -863,8 +963,8 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 	var me: Array = []
 	if _player_pos != Vector2.INF:
 		var ahead_of := (_player_pos - b.pos).dot(dir)
-		var me_side := absf((_player_pos - walk.flat[k]).dot(normal))
-		if ahead_of > 0.0 and ahead_of < YIELD_M and me_side < walk.room + player_radius + BODY_RADIUS:
+		if ahead_of > 0.0 and ahead_of < YIELD_M \
+				and absf(_off_line(walk, _player_pos, walk.at + ahead_of * walk.sign)) < walk.room + player_radius + BODY_RADIUS:
 			me = [_player_pos, player_radius, ahead_of, &"me"]
 	var best: Array = []
 	var thing: Array = []
@@ -898,6 +998,26 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 	# A thing in its lane comes before a walker (report 0032, D-0032-03: at the
 	# bench of S2 a walker kept right for a walker that came, into the bench).
 	return thing if not thing.is_empty() else best
+
+
+## The last time at which a walker nearer than NEAR_GO_M to the walker b went
+## on (its mark_time), or -INF. A walker turns back after HOLD_S only when no
+## walker near it went on in that time: the walkers near it do not go on
+## either (plan 0033, R2: at the bench of S2 a walker stood 3 s behind a
+## slower walker of its direction while a walker came, and a walker stood 3 s
+## at the bench while two walkers came through, one after the other; the two
+## turned back in the meeting, and the walkers near them went on). When two
+## walkers stand face to face, the first turns back, and the second then goes
+## on.
+func _near_mark(b: BoidsBoid) -> float:
+	var last := -INF
+	for n: BoidsNeighbor in _sim.near(b.pos, NEAR_GO_M):
+		if n.group != &"walker" or BoidsBoid.same_id(n.id, b.id):
+			continue
+		var other := n.data as _Walk
+		if other != null and n.pos.distance_squared_to(b.pos) < NEAR_GO_M * NEAR_GO_M:
+			last = maxf(last, other.mark_time)
+	return last
 
 
 ## The walker of the direction of the walker b (in the direction "dir", on the
@@ -1006,13 +1126,17 @@ func _coming(b: BoidsBoid, dir: Vector2, me_ahead: float, radius: float) -> bool
 	return false
 
 
-## The distance along the line of its point nearest to pos, near "near" (m).
+## The distance along the line of its point nearest to pos, near "near" (m):
+## on the parts of the line from 5 m before "near" to 5 m after it. A binary
+## search finds the first of these parts: a line of a footway has many
+## points, and each step of each walker calls this function (_after_step(),
+## and _off_line() when I am in front of the walker).
 static func _walk_along(walk: _Walk, pos: Vector2, near: float) -> float:
 	var best := INF
 	var best_at := 0.0
-	for k in walk.flat.size() - 1:
-		if walk.dist[k + 1] < near - 5.0 or walk.dist[k] > near + 5.0:
-			continue
+	for k in range(maxi(walk.dist.bsearch(near - 5.0, true) - 1, 0), walk.flat.size() - 1):
+		if walk.dist[k] > near + 5.0:
+			break
 		var a := walk.flat[k]
 		var ab := walk.flat[k + 1] - a
 		var n := ab.length_squared()
@@ -1022,6 +1146,21 @@ static func _walk_along(walk: _Walk, pos: Vector2, near: float) -> float:
 			best = dd
 			best_at = walk.dist[k] + t * sqrt(n)
 	return best_at if best < INF else near
+
+
+## The distance of the point "pos" to the right of the line of the way (in the
+## direction of the line), on the part of the line nearest to it (it looks 5 m
+## around "near" m along the way). Plan 0033 (PT-93 run 5 in CI): near a bend
+## of the line of S5, a walker that came to me measured my place to the side
+## of the line of its own part: at (-54.8, -258.5) I am 0.13 m from that
+## line, and 1.0 m from the line at my place. Past the bend the walker chose
+## the other side around me, then the first side again; it waited behind me
+## for a walker that came, and turned back (test_showcase_people.gd).
+static func _off_line(walk: _Walk, pos: Vector2, near: float) -> float:
+	var at := _walk_along(walk, pos, near)
+	var k := _segment(walk, at)
+	var t := _tangent(walk, at)
+	return (pos - walk.flat[k]).dot(Vector2(-t.y, t.x))
 
 
 ## The part of the line that has the distance "at".
@@ -1035,11 +1174,20 @@ static func _tangent(walk: _Walk, at: float) -> Vector2:
 	return d.normalized() if d.length_squared() > 0.0 else Vector2.RIGHT
 
 
-## The walkers at their places: between their last two steps (a step each
-## TownSim.TICK_MS), on the ground, with their fronts in the direction of
-## their walk. A walker is never shown in my body (report 0032, D-0032-03):
-## see _out_of_me().
-func _show_walkers() -> void:
+## The walkers at their places on the ground, with their fronts in the
+## direction of their walk. A walker is shown where it was one tick
+## (TownSim.TICK_MS) back in time, on the line of its last steps (PATH_STEPS,
+## _at_time()): thus it goes on the screen at its speed in each frame. Plan
+## 0033, D2 (PT-96): a step is due each tick, at the first frame after that
+## time, or it is all of a frame that is longer than a tick. Before, the
+## walker was shown between its places before and after its last step: in a
+## long frame at its place before its last step, after a long frame it moved
+## the length of the long step (three times its speed in a frame of 0.12 s
+## after one of 0.4 s), and in frames of 0.069 s (steps of 0.069 s and 0.138
+## s) it went at 0.8 to 2.2 m/s. "delta": the time of the frame (s). A walker
+## is never shown in my body (report 0032, D-0032-03): see _out_of_me().
+func _show_walkers(delta: float) -> void:
+	_turned.clear()
 	_sim.packed_snapshot(_ids, _values)
 	var tick := TownSim.TICK_MS / 1000.0
 	var touch := player_radius + BODY_RADIUS
@@ -1053,33 +1201,236 @@ func _show_walkers() -> void:
 		var pos := Vector2(_values[i], _values[i + 1])
 		var vel := Vector2(_values[i + 2], _values[i + 3])
 		var last := Vector2(_values[i + 4], _values[i + 5])
-		var p := last.lerp(pos, clampf((_sim.time - _values[i + 6]) / tick, 0.0, 1.0))
-		if _player_pos != Vector2.INF:
-			p = _out_of_me(p, pos, touch)
+		var step_dt := maxf(_values[i + 7], 0.001)
+		var path: Array = w.get("path", [])
+		_add_step(path, _values[i + 6] - step_dt, last)
+		_add_step(path, _values[i + 6], pos)
+		w.path = path
+		var p := _at_time(path, _sim.time - tick)
 		var model: WorldModel = w.model
-		var front := Vector3(vel.x, 0.0, vel.y)
+		# Report 0033, D-0033-01: its front is in the direction in which it
+		# goes on the screen: the motion of its last step (the line of its
+		# last steps is one tick back in time), not the velocity of its boid
+		# after that step. In the step where it turns back, its boid turns at
+		# once, but on the screen it goes forward for one more tick: with its
+		# front to the back, the clip moved the foot on the ground forward
+		# too, and the foot slid 10 cm to 23 cm.
+		var moved := (pos - last) / step_dt
+		if _values[i + 6] != float(w.get("step_at", -INF)):
+			w.step_at = _values[i + 6]
+			w.sign_before = float(w.get("sign_after", walk.sign))
+			w.sign_after = walk.sign
+		var tangent := _tangent(walk, walk.at)
+		var face_sign := walk.sign
+		if float(w.sign_before) != walk.sign and moved.dot(tangent * walk.sign) < 0.0:
+			face_sign = float(w.sign_before)
 		# Its front is at most FACE_TURN from the direction of its walk: a
 		# walker that is pushed back or to the side, or steps to its lane,
 		# does not turn around (report 0032, D-0032-03).
-		var face := _tangent(walk, walk.at) * walk.sign
-		if vel.length() > 0.05:
-			face = face.rotated(clampf(face.angle_to(vel), -FACE_TURN, FACE_TURN))
-		front = Vector3(face.x, 0.0, face.y)
-		var basis := model.transform.basis
+		var face := tangent * face_sign
+		if moved.length() > 0.05:
+			face = face.rotated(clampf(face.angle_to(moved), -FACE_TURN, FACE_TURN))
+		var front := Vector3(face.x, 0.0, face.y)
+		var before_basis := model.transform.basis
+		var basis := before_basis
 		if front.length() > 0.05:
 			basis = Basis.looking_at(-front.normalized(), Vector3.UP)
-		var y := (_world.ground_height(p.x, p.y) if _world != null else 0.0) + 0.03
-		model.transform = Transform3D(basis, Vector3(p.x, y, p.y))
+		var before: Vector2 = w.get("shown_at", Vector2.INF)
+		# Plan 0033, D2: the clip from the speed of its last step (over the
+		# time of that step), and its play speed from the speed at which the
+		# walker moved on the screen in this frame: its feet stay on the
+		# ground. Under the band of its clips it stands (idle). (Over a tick,
+		# a step of a long frame of PT-96 in CI was 2.5 times its speed: the
+		# clip played at 1.4 times its speed, and the feet slid 0.27 m.)
+		var gait := {}
+		if not walk.gait.is_empty():
+			gait = WalkerGait.choose(last.distance_to(pos) / step_dt, walk.gait)
+			if delta > 0.0 and before != Vector2.INF and walk.gait.has(str(gait.clip)):
+				gait.scale = clampf(p.distance_to(before) / delta / float(walk.gait[str(gait.clip)]),
+						WalkerGait.BAND.x, WalkerGait.BAND.y)
+		# The place on the line of the steps ("p") is where the clip moves
+		# the walker. Its shift is the turns round the foot on the ground
+		# (turn_round_feet(), after the clips of this frame), and the steps
+		# along its front of the frame before (_front_step()).
+		var shift: Vector2 = w.get("foot_shift", Vector2.ZERO)
+		if before == Vector2.INF:
+			shift = Vector2.ZERO
+		shift = shift.move_toward(Vector2.ZERO, FOOT_SHIFT_BACK * delta)
+		if before != Vector2.INF and delta <= FRONT_STEP_MOST_S and walk.gait.has(str(gait.get("clip", ""))) \
+				and not _feet(w).is_empty():
+			shift += _front_step(before_basis, basis, p - before)
+		_show_at(w, basis, p, shift.limit_length(FOOT_SHIFT_MOST), pos, touch)
+		if not before_basis.z.is_equal_approx(basis.z):
+			_turned.append([w, before_basis, p, pos])
 		w.at = walk.at
 		w.sign = walk.sign
 		w.now = walk.now
+		if not walk.gait.is_empty():
+			w.shown_at = p
+			# (A model with no clip idle stops its clip.)
+			var still := str(gait.clip) == WalkerGait.IDLE and not model.has_clip(WalkerGait.IDLE)
+			if still != bool(w.stopped):
+				w.stopped = still
+				model.set_animation_active(not still)
+			if not still:
+				model.play_clip(str(gait.clip), float(gait.scale), WalkerGait.BLEND_S)
+			continue
 		var stopped := vel.length() < 0.2
 		if stopped != bool(w.stopped):
 			w.stopped = stopped
 			model.set_animation_active(not stopped)
 
 
-## The place where a walker is shown ("shown", between its last two steps),
+## A walker at the place "p" on the line of its steps, with the shift "shift"
+## (m, on the ground), and out of my body (_out_of_me(); "pos": its place in
+## the simulation, "touch": the two radii).
+func _show_at(w: Dictionary, basis: Basis, p: Vector2, shift: Vector2, pos: Vector2, touch: float) -> void:
+	var at := p + shift
+	if _player_pos != Vector2.INF:
+		at = _out_of_me(at, pos, touch)
+	w.foot_shift = at - p
+	var y := (_world.ground_height(at.x, at.y) if _world != null else 0.0) + 0.03
+	(w.model as Node3D).transform = Transform3D(basis, Vector3(at.x, y, at.y))
+
+
+## Report 0033, D-0033-01 (PT-96): each walker whose front turned in this
+## frame turns round the ball of the foot that is on the ground, as a person
+## turns: its place shifts on the ground. The ball of the foot on the ground
+## is the lower ball. This comes after the clips of the frame (_AfterClips):
+## with the pose of the frame before, the pivot was 13 cm from the ball at 10
+## frames each second, and a ball slid 5.2 cm in a turn (a unit test). Before,
+## a walker turned round its middle: in a step with a turn of 9° to 14° (its
+## boid went to the side of its way), the ball of the foot on the ground moved
+## 1.8 cm to 2.6 cm more than the 1.3 cm of the clip, and PT-96 measured 2.8
+## cm to 3.7 cm (the limit is 3 cm). A model with no balls of the feet does
+## not shift.
+func turn_round_feet() -> void:
+	var touch := player_radius + BODY_RADIUS
+	for turned: Array in _turned:
+		var w: Dictionary = turned[0]
+		var model: WorldModel = w.model
+		if not is_instance_valid(model):
+			continue
+		var feet := _feet(w)
+		if feet.is_empty():
+			continue
+		var skeleton := feet[0] as Skeleton3D
+		var to_model: Transform3D = feet[1]
+		var ball := to_model * skeleton.get_bone_global_pose(int(feet[2])).origin
+		var other := to_model * skeleton.get_bone_global_pose(int(feet[3])).origin
+		if other.y < ball.y:
+			ball = other
+		var before: Basis = turned[1]
+		var basis := model.transform.basis
+		if before.z.angle_to(basis.z) > PIVOT_MOST:
+			continue
+		var moved := before * ball - basis * ball
+		var shift := ((w.foot_shift as Vector2) + Vector2(moved.x, moved.z)).limit_length(FOOT_SHIFT_MOST)
+		_show_at(w, basis, turned[2], shift, turned[3], touch)
+	_turned.clear()
+
+
+## Report 0033, D-0033-01 (PT-96 in CI, frames of 0.1 s to 0.4 s): the shift
+## that keeps the foot on the ground in a frame in which the walker goes
+## "moved" (m, on the ground) and its front at the start of the frame is that
+## of "before". In the frame the clip moves the foot on the ground back along
+## that front, as far as the walker goes on the screen; the walker then goes
+## along that front, and turns round the foot after the clip
+## (turn_round_feet()). In a frame longer than a tick of the simulation
+## (TownSim.TICK_MS) the walker goes mostly along the front of this frame,
+## not of the frame before: with no shift, the foot slid that far to the side
+## (a turn of 13° in a step: 3.2 cm; a unit test with frames of 0.1 s and
+## 0.4 s by turns: 5.2 cm). In frames of a tick or less, the walker goes along
+## its front of the frame before, and the shift is 0. The direction of the
+## motion counts only in the turn from the front before to the front after
+## ("after"): a walker that goes to the side more than FACE_TURN from its way
+## (it passes a walker) goes there with no shift, and its foot slides as
+## before (with the shift, two shown walkers came 0.45 m apart, nearer than
+## their bodies, in the unit tests of the meetings). No shift in a turn of
+## more than PIVOT_MOST (a walker that turns back).
+static func _front_step(before: Basis, after: Basis, moved: Vector2) -> Vector2:
+	var from := Vector2(before.z.x, before.z.z)
+	var to := Vector2(after.z.x, after.z.z)
+	var length := moved.length()
+	if length < 0.0001 or from.length() < 0.01 or to.length() < 0.01:
+		return Vector2.ZERO
+	from = from.normalized()
+	var turn := from.angle_to(to)
+	if absf(turn) > PIVOT_MOST:
+		return Vector2.ZERO
+	var along := clampf(from.angle_to(moved), minf(0.0, turn), maxf(0.0, turn))
+	return (from - from.rotated(along)) * length
+
+
+## The feet of a walker (_feet_of()), kept in the walker. For a model with no
+## balls of the feet, I look again at most once each second (a level of the
+## model can come later).
+static func _feet(w: Dictionary) -> Array:
+	var feet: Array = w.get("feet", [])
+	if not feet.is_empty() and is_instance_valid(feet[0]):
+		return feet
+	var now := Time.get_ticks_msec()
+	if feet.is_empty() and now < int(w.get("feet_look_ms", 0)):
+		return []
+	feet = _feet_of(w.model)
+	w.feet = feet
+	w.feet_look_ms = now + 1000
+	return feet
+
+
+## The skeleton of a model with the balls of the feet, its transform in the
+## axes of the model, and the bones of the two balls: [skeleton, transform,
+## ball_l, ball_r]; [] when the model has none.
+static func _feet_of(model: WorldModel) -> Array:
+	for node: Node in model.find_children("*", "Skeleton3D", true, false):
+		var skeleton := node as Skeleton3D
+		var left := skeleton.find_bone("ball_l")
+		var right := skeleton.find_bone("ball_r")
+		if left < 0 or right < 0:
+			continue
+		var to_model := skeleton.transform
+		var parent := skeleton.get_parent()
+		while parent != null and parent != model:
+			if parent is Node3D:
+				to_model = (parent as Node3D).transform * to_model
+			parent = parent.get_parent()
+		return [skeleton, to_model, left, right]
+	return []
+
+
+## Adds the place "at" of a walker at the time "time" to the line of its last
+## steps ("path": [time, place] pairs, the oldest first). The sim has the last
+## word on a place at a time that the line has: the place changes.
+static func _add_step(path: Array, time: float, at: Vector2) -> void:
+	if not path.is_empty():
+		var newest: Array = path[path.size() - 1]
+		if absf(float(newest[0]) - time) < 0.0001:
+			newest[1] = at
+			return
+		if float(newest[0]) > time:
+			return
+	path.append([time, at])
+	while path.size() > PATH_STEPS:
+		path.pop_front()
+
+
+## The place on the line of the last steps ("path", _add_step()) at the time
+## "time": before the oldest place, the oldest; after the newest, the newest.
+static func _at_time(path: Array, time: float) -> Vector2:
+	if path.is_empty():
+		return Vector2.ZERO
+	if time <= float(path[0][0]):
+		return path[0][1]
+	for j in range(1, path.size()):
+		var t1 := float(path[j][0])
+		if time <= t1:
+			var t0 := float(path[j - 1][0])
+			var f := (time - t0) / (t1 - t0) if t1 > t0 else 1.0
+			return (path[j - 1][1] as Vector2).lerp(path[j][1], f)
+	return path[path.size() - 1][1]
+
+
+## The place where a walker is shown ("shown", on the line of its last steps),
 ## out of my body ("touch": the two radii). In a frame longer than a step the
 ## walker is shown at its place before its last step: the simulation made
 ## that place against my place of the frame before, and I moved after that.
@@ -1277,7 +1628,10 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 		model.custom_ranges = PEOPLE_RANGES
 		model.apply_ranges()
 		_far_no_shadow(model)
-		model.play("walk", rng.randf())
+		if WalkerGait.speeds_of(model.clips()).is_empty():
+			model.play("walk", rng.randf())
+		else:
+			model.play_clip(WalkerGait.WALK, 1.0, 0.0, rng.randf())
 		var walk_speed := rng.randf_range(float(speed[0]), float(speed[1]))
 		var walk_sign := 1.0 if rng.randf() < 0.5 else -1.0
 		add_walker(model, line, maxf(room, 0.7), side, walk_speed, walk_sign, start,

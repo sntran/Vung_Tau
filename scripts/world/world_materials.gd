@@ -15,6 +15,13 @@ static var _shared: WorldMaterials = null
 
 var data: Dictionary = {}
 var _cache: Dictionary = {}  # material name, or name + "/" + paint -> Material
+## Plan 0033, D4: true when the lamps are on (DayLight.lamps_on()).
+var lamps := false
+## The materials of World with a light of their own (a glow image or an
+## emission color): weak references, so that a level that the game releases
+## does not stay in memory.
+var _glowing: Array[WeakRef] = []
+var _glowing_ids: Dictionary = {}  # instance id -> true
 
 
 ## The library, loaded one time.
@@ -70,6 +77,7 @@ func material_for(role: String, source: Material, paint := DEFAULT_PAINT, materi
 		return null
 	# A building or a sculpture of World keeps its own maps (plan 0026, D4).
 	if bool(v.get("keep", false)) and source != null:
+		_follow_lamps(source)
 		return source
 	var keep_source := bool(v.get("texture", false)) or bool(v.get("vertex_mean", false))
 	var key := "%s/%s" % [material_set, name]
@@ -106,8 +114,58 @@ func material_for(role: String, source: Material, paint := DEFAULT_PAINT, materi
 	m.roughness = float(v.get("roughness", 0.8))
 	m.metallic = float(v.get("metallic", 0.0))
 	m.metallic_specular = 0.5
+	if keep_source:
+		_follow_lamps(m)
 	_cache[key] = m
 	return m
+
+
+## Plan 0033, D4: the lamps go on or off. A material of World with a light of
+## its own (a lit pane: the glow image of a level with a bake) glows only when
+## the lamps are on; by day the pane shows its glass.
+func set_lamps(on: bool) -> void:
+	lamps = on
+	var kept: Array[WeakRef] = []
+	for ref in _glowing:
+		var m := ref.get_ref() as StandardMaterial3D
+		if m == null:
+			continue
+		kept.append(ref)
+		_apply_lamps(m)
+	if kept.size() != _glowing.size():
+		_glowing_ids.clear()
+		for ref in kept:
+			_glowing_ids[(ref.get_ref() as Object).get_instance_id()] = true
+	_glowing = kept
+
+
+## A material of World with a light of its own follows the lamps from now.
+## Its glow when the lamps are on is the glow of the GLB.
+func _follow_lamps(material: Material) -> void:
+	var m := material as StandardMaterial3D
+	if m == null or not m.emission_enabled or _glowing_ids.has(m.get_instance_id()):
+		return
+	if m.emission_texture == null and m.emission == Color.BLACK:
+		return
+	# (A copy of a material that follows the lamps has the glow of the GLB in
+	# its meta already.)
+	if not m.has_meta(&"world_glow"):
+		m.set_meta(&"world_glow", m.emission_energy_multiplier)
+	_glowing_ids[m.get_instance_id()] = true
+	_glowing.append(weakref(m))
+	_apply_lamps(m)
+
+
+func _apply_lamps(m: StandardMaterial3D) -> void:
+	m.emission_energy_multiplier = float(m.get_meta(&"world_glow", 1.0)) if lamps else 0.0
+
+
+## True when the material of the role keeps the look of the GLB (a building, a
+## sculpture, the skin, the hair, and the clothes of people), not a look of the
+## game.
+func keeps_look(role: String, material_set := "") -> bool:
+	var v := values(material_name(role, material_set), material_set)
+	return bool(v.get("keep", false)) or bool(v.get("texture", false)) or bool(v.get("vertex_mean", false))
 
 
 ## A kept material of a GLB that shows the colors at the points of its mesh,

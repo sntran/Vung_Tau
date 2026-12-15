@@ -22,7 +22,7 @@ func test_each_order_has_its_files() -> void:
 		assert_true(FileAccess.file_exists(WorldModel.ROOT + model_id + ".receipt.json"), "%s: the receipt" % model_id)
 
 
-## R5: no LODs and no shadow meshes of Godot, and the node names stay.
+## R5: no LODs, no shadow meshes, and no tangents of Godot, and the node names stay.
 func test_the_import_keeps_the_levels_and_the_names_of_world() -> void:
 	for model_id in _models():
 		for level in WorldModel.levels_of(model_id):
@@ -33,6 +33,11 @@ func test_the_import_keeps_the_levels_and_the_names_of_world() -> void:
 			assert_eq(config.get_value("params", "meshes/create_shadow_meshes", true), false, "%s: no shadow meshes" % path)
 			assert_eq(config.get_value("params", "nodes/use_name_suffixes", true), false,
 					"%s: no name suffixes (a joint \"front_wheel\" stays a node)" % path)
+			# Plan 0033, R1: Godot makes no tangents. A level of World with no maps
+			# has no UVs, and Godot cannot make tangents without them (an error for
+			# each mesh); each mesh with a normal map has its tangents in the GLB
+			# (tools/world/tests/test_world.py).
+			assert_eq(config.get_value("params", "meshes/ensure_tangents", true), false, "%s: no tangents of Godot" % path)
 
 
 ## R6 and R7: each model loads with the materials of the game, stands on
@@ -163,7 +168,7 @@ func test_a_house_merges_its_roles_into_six_materials() -> void:
 
 func test_each_role_of_the_palette_of_world_has_a_material() -> void:
 	var library := WorldMaterials.shared()
-	for role in ["paint", "glass", "tire", "skin", "hair", "cloth", "clothes_shirt", "color_hair", "eyes", "collision"]:
+	for role in ["paint", "glass", "tire", "skin", "hair", "cloth", "clothes_shirt", "color_hair", "eyes", "collision", "atlas", "atlas_2", "atlas_3"]:
 		var material_name := library.material_name(role)
 		assert_ne(material_name, "", "%s has a material" % role)
 
@@ -290,6 +295,77 @@ func test_the_far_level_of_a_person_is_one_surface_with_the_colors_of_its_parts(
 	source.free()
 
 
+# Plan 0033, R3: the members of a set share the pictures of the set. Each
+# picture of a level of a member is a file of the set (its atlas and its
+# photos), and two members have the same texture for the same file.
+func test_the_members_of_a_set_share_the_pictures_of_the_set() -> void:
+	var by_file := {}
+	for model_id: String in ["walker_1", "aerobics_1", "rider_1"]:
+		for level: String in ["mid", "far"]:
+			var node := WorldModel.scene(model_id, level).instantiate()
+			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+				for i in mi.mesh.get_surface_count():
+					var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+					if m == null or m.albedo_texture == null:
+						continue
+					var path := m.albedo_texture.resource_path
+					assert_true(path.begins_with("res://assets/world/people.") or path.begins_with("res://assets/world/riders."),
+							"%s %s: the picture of %s is a file of the set (%s)" % [model_id, level, m.resource_name, path])
+					if by_file.has(path):
+						assert_same(m.albedo_texture, by_file[path], "%s %s: one texture for %s" % [model_id, level, path])
+					by_file[path] = m.albedo_texture
+			node.free()
+	assert_true(by_file.has("res://assets/world/people.mid.color.png"), "the atlas of the people at the mid level")
+	for model_id: String in ["walker_1", "aerobics_1", "rider_1"]:
+		var model := WorldModel.make(model_id)
+		assert_not_null(model, "%s loads" % model_id)
+		if model:
+			model.free()
+
+
+# Plan 0033, R3: at the far level a part in the atlas of a set has the mean
+# color of the atlas at its place (the texels at the UVs of its points), not
+# the mean of all the atlas (the parts of all the members).
+func test_a_part_in_the_atlas_has_the_color_of_its_place_at_the_far_level() -> void:
+	WorldModel.set_ranges("low")
+	var source := WorldModel.scene("walker_1", "far").instantiate() as Node3D
+	var mesh := (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh as ArrayMesh
+	var model := WorldModel.make("walker_1")
+	add_child_autofree(model)
+	var far := model.level("far").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var merged := far.mesh.surface_get_arrays(0)
+	var merged_points: PackedVector3Array = merged[Mesh.ARRAY_VERTEX]
+	var merged_colors: PackedColorArray = merged[Mesh.ARRAY_COLOR]
+	var checked := 0
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as StandardMaterial3D
+		if m == null or m.albedo_texture == null or not m.albedo_texture.resource_path.ends_with("people.far.color.png"):
+			continue
+		if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var arrays := mesh.surface_get_arrays(i)
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var image := m.albedo_texture.get_image().duplicate() as Image
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		var sum := Color(0, 0, 0, 0)
+		for uv in uvs:
+			var x := clampi(int(posmod(uv.x, 1.0) * image.get_width()), 0, image.get_width() - 1)
+			var y := clampi(int(posmod(uv.y, 1.0) * image.get_height()), 0, image.get_height() - 1)
+			sum += image.get_pixel(x, y).srgb_to_linear()
+		var want := Color(sum.r / uvs.size(), sum.g / uvs.size(), sum.b / uvs.size()) * m.albedo_color.srgb_to_linear()
+		var at := merged_points.find((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0])
+		assert_gt(at, -1, "the merged surface has the points of %s" % m.resource_name)
+		var got := merged_colors[at].srgb_to_linear()
+		assert_almost_eq(got.r, want.r, 0.03, "%s: the red of its place in the atlas" % m.resource_name)
+		assert_almost_eq(got.g, want.g, 0.03, "%s: the green of its place in the atlas" % m.resource_name)
+		assert_almost_eq(got.b, want.b, 0.03, "%s: the blue of its place in the atlas" % m.resource_name)
+		checked += 1
+	assert_gt(checked, 0, "walker_1 has an opaque part in the atlas at the far level")
+	source.free()
+
+
 # Report 0009, D-0009-30: a row of motorbikes with merge_mid draws the mid
 # level of a model with a few surfaces in each cell: the paint, and the other
 # opaque surfaces of all its parts by kind (metal or not), with the color of
@@ -370,3 +446,57 @@ func test_the_cells_of_a_row_share_the_merged_mid_level() -> void:
 	assert_same(a, b, "two steers of 21° and 23° snap to one pose")
 	assert_ne(a, c, "a steer to the other side is another pose")
 	row.free()
+
+
+## A model with two levels, each with an animation player that has the
+## clips walk, stroll, and idle (1 s each).
+func _model_with_clips() -> WorldModel:
+	var model := WorldModel.new()
+	for level_name in ["mid", "far"]:
+		var level := Node3D.new()
+		level.name = level_name
+		var player := AnimationPlayer.new()
+		var library := AnimationLibrary.new()
+		for clip in ["walk", "stroll", "idle"]:
+			var a := Animation.new()
+			a.length = 1.0
+			library.add_animation(clip, a)
+		player.add_animation_library("", library)
+		level.add_child(player)
+		model.add_child(level)
+		model._levels[level_name] = level
+	add_child_autofree(model)
+	return model
+
+
+func test_play_clip_plays_a_clip_at_a_speed_with_a_blend() -> void:
+	# Plan 0033, D2: a walker plays its clip at the speed of its boid, and a
+	# change of the clip blends in 0.3 s.
+	var model := _model_with_clips()
+	assert_true(model.play_clip("walk", 1.25, 0.3, 0.5))
+	for player in model.animation_players():
+		assert_eq(player.current_animation, "walk")
+		assert_almost_eq(player.speed_scale, 1.25, 1e-6)
+		assert_almost_eq(player.current_animation_position, 0.5, 1e-6)
+		assert_eq(player.get_animation("walk").loop_mode, Animation.LOOP_LINEAR)
+	# The same clip at another speed: it goes on from where it is.
+	player_advance(model, 0.2)
+	assert_true(model.play_clip("walk", 0.8, 0.3))
+	for player in model.animation_players():
+		assert_eq(player.current_animation, "walk")
+		assert_almost_eq(player.speed_scale, 0.8, 1e-6)
+		assert_almost_eq(player.current_animation_position, 0.75, 1e-6, "0.5 s and 0.2 s at 1.25")
+	# Another clip: it blends from the clip that plays.
+	assert_true(model.play_clip("stroll", 1.0, 0.3))
+	for player in model.animation_players():
+		assert_eq(player.current_animation, "stroll")
+		assert_almost_eq(player.speed_scale, 1.0, 1e-6)
+		assert_almost_eq(player.playback_default_blend_time, 0.0, 1e-6, "the blend is of this change only")
+	assert_eq(model.clip(), "stroll")
+	assert_false(model.play_clip("run", 1.0, 0.3), "a model with no clip run")
+	assert_push_error("has no animation \"run\"")
+
+
+func player_advance(model: WorldModel, seconds: float) -> void:
+	for player in model.animation_players():
+		player.advance(seconds)

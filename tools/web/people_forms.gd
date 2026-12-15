@@ -30,8 +30,9 @@ func _run() -> void:
 	for pack: Dictionary in parsed.packs:
 		if pack.id == "people":
 			files = pack.files
-	var result := {"form": form, "scenes": files.size()}
-	# The size of the imported scenes (the files of the pack, with no .import).
+	var result := {"form": form, "scenes": files.filter(func(f: String) -> bool: return f.ends_with(".glb")).size()}
+	# The size of the imported files of the pack (the scenes, and the pictures
+	# of a set), with no .import.
 	var bytes := 0
 	for file: String in files:
 		var cfg := ConfigFile.new()
@@ -46,7 +47,10 @@ func _run() -> void:
 	var t0 := Time.get_ticks_usec()
 	var scenes: Array[PackedScene] = []
 	for file: String in files:
-		scenes.append(load(file) as PackedScene)
+		# Plan 0033, D3: the pack has the pictures of the set of the people
+		# also; they load with the scenes that refer to them.
+		if file.ends_with(".glb"):
+			scenes.append(load(file) as PackedScene)
 	result.loadMs = snappedf((Time.get_ticks_usec() - t0) / 1000.0, 1.0)
 	var x := 0.0
 	for scene in scenes:

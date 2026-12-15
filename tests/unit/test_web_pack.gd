@@ -120,14 +120,38 @@ func test_no_pack_waits_on_a_computer() -> void:
 	assert_true(called[0], "when_ready() calls at once")
 
 
-## D13 (R13): the pictures of the people stay compressed: each scene of the
-## pack people imports its pictures as Basis Universal (docs/web/load.md).
+## D13 (R13): the pictures of the people stay compressed (docs/web/load.md).
+## A scene with pictures in its GLB imports them as Basis Universal (form 2).
+## Plan 0033, D3: a member of a set has no picture in its GLB. It refers to
+## the pictures of its set (form 3), and they are files of the pack people
+## that import as Basis Universal.
 func test_the_pictures_of_the_people_import_as_basis_universal() -> void:
-	for file: String in WebPacks.entries().people.files:
+	var files: Array = WebPacks.entries().people.files
+	for file: String in files:
+		if not file.ends_with(".glb"):
+			continue
 		var cfg := ConfigFile.new()
 		assert_eq(cfg.load(file + ".import"), OK, "%s.import reads" % file)
-		assert_eq(int(cfg.get_value("params", "gltf/embedded_image_handling", -1)), 2,
-				"%s imports its pictures as Basis Universal" % file)
+		var form := int(cfg.get_value("params", "gltf/embedded_image_handling", -1))
+		var images := _glb_images(file)
+		var embedded := images.any(func(image: Dictionary) -> bool: return not image.has("uri"))
+		assert_eq(form, 2 if embedded else 3, "%s: the form of its pictures" % file)
+		for image: Dictionary in images:
+			if not image.has("uri"):
+				continue
+			var picture := file.get_base_dir().path_join(str(image.uri))
+			assert_has(files, picture, "%s: its picture %s is in the pack people" % [file, picture])
+			var picture_cfg := ConfigFile.new()
+			assert_eq(picture_cfg.load(picture + ".import"), OK, "%s.import reads" % picture)
+			assert_eq(int(picture_cfg.get_value("params", "compress/mode", -1)), 4, "%s imports as Basis Universal" % picture)
+
+
+## The images of a GLB (the "images" of its JSON chunk).
+func _glb_images(path: String) -> Array:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var length := bytes.decode_u32(12)
+	var doc: Dictionary = JSON.parse_string(bytes.slice(20, 20 + length).get_string_from_utf8())
+	return doc.get("images", [])
 
 
 ## Plan 0031, D16 (report 0031, D-0031-03): the builds before D15 wrote each

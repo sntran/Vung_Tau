@@ -79,3 +79,45 @@ func test_a_body_deep_in_a_part_does_not_go_up() -> void:
 	_player.global_position = at
 	_player.up_out_of_parts()
 	assert_eq(_player.global_position, at)
+
+
+## The deck of the jetty of Cầu Đá, as KnownPlaces makes it: the part of the
+## deck from the land end, 107 m long (CI run 49186973194, run 8 of PT-74: the
+## body was 9 cm in the top of the deck at (-303.5, 518.9), 3.3 m from the land
+## end, for one step). A body a few cm in the top comes up onto it, and a body
+## that goes down onto the top stops on it, at each point near the land end.
+func test_a_body_in_the_long_deck_of_the_jetty_comes_up_onto_it() -> void:
+	var deck := 2.05
+	var land := Vector3(-300.5037, deck, 520.3072)
+	var sea := Vector3(-397.59, deck, 477.76)
+	var dir := Vector3(sea.x - land.x, 0.0, sea.z - land.z).normalized()
+	var b := sea + dir * 1.0
+	var d := b - land
+	var length := d.length()
+	var turn := atan2(d.z, d.x)
+	var deck_basis := Basis(Vector3.UP, -turn)
+	var places := KnownPlaces.new()
+	autofree(places)
+	var node := Node3D.new()
+	add_child_autofree(node)
+	places._box_shape({"node": node}, Vector3(length, 0.6, 4.0), Transform3D(deck_basis, (land + b) / 2.0 - deck_basis.y * 0.3))
+	await wait_physics_frames(2)
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	var stays: Array[String] = []
+	var through: Array[String] = []
+	for along: float in [1.0, 2.0, 3.0, 3.3, 3.6, 5.0]:
+		for across: float in [-1.0, 0.0, 1.0]:
+			for depth: float in [0.03, 0.06, 0.09]:
+				var at := land + dir * along + side * across - Vector3(0, depth, 0)
+				_player.global_position = at
+				_player.up_out_of_parts()
+				if _inside() or absf(_player.global_position.y - deck) > 0.02:
+					stays.append("(%.1f, %.1f, %.2f): y %.3f" % [along, across, depth, _player.global_position.y])
+				# Down onto the top, from 0.1 m to 0.1 m over it.
+				var from := Transform3D(Basis(), land + dir * along + side * across + Vector3(0, 0.1 + depth, 0))
+				var hit := KinematicCollision3D.new()
+				if not _player.test_move(from, Vector3(0, -0.2 - depth, 0), hit) \
+						or absf(from.origin.y + hit.get_travel().y - deck) > 0.02:
+					through.append("(%.1f, %.1f, %.2f): %.3f" % [along, across, depth, from.origin.y + hit.get_travel().y])
+	assert_eq(stays, [] as Array[String], "the body comes up onto the deck at each point")
+	assert_eq(through, [] as Array[String], "a body that goes down onto the deck stops on its top at each point")

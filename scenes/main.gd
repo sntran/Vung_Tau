@@ -1425,6 +1425,9 @@ func _on_time_changed(minutes: int, _day: int) -> void:
 # --- Time and light --------------------------------------------------------
 
 func _apply_time(minutes: int) -> void:
+	# Plan 0033, D4: the lit panes of the models of World glow only when the
+	# lamps are on.
+	WorldMaterials.shared().set_lamps(DayLight.lamps_on(minutes))
 	if vung_tau != null:
 		vung_tau.update_time(minutes, GameState.day)
 		return

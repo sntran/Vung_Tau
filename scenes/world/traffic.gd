@@ -105,6 +105,15 @@ const FOLLOW_AGAIN := 20.0
 const TURN_DEG := 30.0
 ## A vehicle can go to its next lane this far before the end of its lane (m).
 const CORNER := 15.0
+## PT-92: a vehicle that a curb holds more than this past the half of the road
+## of its lane goes along the curb toward its lane (_along_curb_to_lane(); m),
+## when the direction to its lane is at most about 60° from the curb
+## (CURB_TO_LANE: the cosine of that angle).
+const OFF_LANE := 1.0
+const CURB_TO_LANE := 0.5
+## PT-92: slower than this along the curb (m/s), a vehicle stands, as PT-92
+## counts it.
+const CURB_STAND := 0.5
 ## PT-90: 45 km/h is the highest speed.
 const MAX_SPEED := 44.0 / 3.6
 ## The bodies of the boids (m).
@@ -642,11 +651,14 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	v.slid = on != pos
 	if v.slid:
 		var out := (pos - on).normalized()
+		var wanted := b.vel.length()
 		b.vel -= out * maxf(0.0, b.vel.dot(out))
 		b.pos = on
 		pos = on
 		curbed += 1
 		s = routes.along_near(v.edge, pos, s, STEP_REACH)
+		if not near_player:
+			_along_curb_to_lane(v, b, pos, s, out, wanted)
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
@@ -674,6 +686,34 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	v.place = routes.side_at(v.edge, pos, v.s)
 	if v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
+
+
+## PT-92 (CI of plan 0033, 2026-12-14): a vehicle that a curb holds almost
+## still (slower than CURB_STAND after the curb) out of the half of the road of
+## its lane (more than OFF_LANE m past it) goes along the curb toward the
+## nearest point of its lane, at the speed of its step ("wanted": before the
+## curb took the speed into the curb). A vehicle of Lê Lợi went through the
+## junction of Ba Cu 6 m to the left of its lane, on the asphalt of Ba Cu. On
+## its next lane the north curb of Ba Cu held it: the point that it follows
+## was across the corner of the block between the two roads, and the curb took
+## it away from its lane to a place where that point was straight across the
+## curb. There it stood 19.1 s (my probe: the curb took it from (16.7, -484.0)
+## to (9.2, -479.3); test_traffic.gd). A vehicle that goes along a curb faster
+## than CURB_STAND does not change: in a turn on Trần Hưng Đạo a vehicle went
+## along the curb at 3 m/s 1.3 m past the half of its lane, away from the
+## nearest point of its lane, and a first form of this rule turned it back.
+## When the curb goes along the lane, its lane is not along the curb, and
+## nothing changes. Near me (NEAR_PLAYER) the rules of my band and of my body
+## keep the vehicle out of my way, and this rule does not act.
+func _along_curb_to_lane(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, out: Vector2, wanted: float) -> void:
+	if b.vel.length() >= CURB_STAND or absf(routes.side_at(v.edge, pos, s)) <= routes.half_of(v.edge) + OFF_LANE:
+		return
+	var to_lane := routes.point_at(v.edge, s) - pos
+	var along := Vector2(-out.y, out.x)
+	var toward := along.dot(to_lane.normalized())
+	if absf(toward) < CURB_TO_LANE:
+		return
+	b.vel = along * signf(toward) * wanted
 
 
 ## D9, PT-91: a vehicle beside me, or in front of me with its back less than

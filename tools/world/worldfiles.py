@@ -11,6 +11,12 @@ the tests use them.
   of priv/models of a clone with no build.
 - receipt() makes the receipt of such an order from its GLB at the near
   level, as World.Orders makes it.
+- load_sets(), set_hash() and set_variant_glb() are the sets of World with
+  one atlas (World.Orders.Set, plan 0033, D3): the level files of each
+  member of a set come from the set, and refer to the pictures of the set
+  (SET.LEVEL.MAP.png in assets/world/). set_photos() makes each photo in
+  the GLB of a member (the skin of a person) a file of the set too
+  (SET.photo.SHA.EXT), one time for all the members (plan 0033, R3).
 """
 
 from __future__ import annotations
@@ -143,6 +149,17 @@ def glb_json(data: bytes) -> dict:
     return json.loads(data[20 : 20 + chunk_length])
 
 
+def with_glb_json(data: bytes, doc: dict) -> bytes:
+    """The GLB with another JSON chunk: the other chunks stay as they are."""
+    magic, version, _length = struct.unpack_from("<4sII", data, 0)
+    chunk_length, _chunk_type = struct.unpack_from("<I4s", data, 12)
+    rest = data[20 + chunk_length :]
+    text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    text += b" " * (-len(text) % 4)
+    chunk = struct.pack("<I4s", len(text), b"JSON") + text
+    return struct.pack("<4sII", magic, version, 12 + len(chunk) + len(rest)) + chunk + rest
+
+
 def scene_extras(data: bytes) -> dict:
     """The extras of the scene of a GLB of World."""
     doc = glb_json(data)
@@ -210,6 +227,176 @@ def load_orders(path: Path = ORDERS) -> list[dict]:
     return models
 
 
+## World.Orders.Set: the most variants in a set.
+SET_MAX = 64
+## The maps of the atlas of a set (World.Atlas.names/0).
+SET_MAPS = ("color", "normal", "finish", "glow")
+
+
+def load_sets(path: Path = ORDERS) -> list[dict]:
+    """The sets of orders.json ("sets": [{"id", "members", "atlas", "levels"}], plan 0033, D3)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    models = {m["id"]: m for m in data.get("models", [])}
+    sets = data.get("sets", [])
+    seen: dict[str, str] = {}
+    ids: set[str] = set()
+    for entry in sets:
+        sid = entry.get("id", "?")
+        for key in ("id", "members", "atlas", "levels"):
+            if key not in entry:
+                raise ValueError(f"orders.json: the set {sid} has no \"{key}\"")
+        if sid in ids:
+            raise ValueError(f"orders.json: the set {sid} is there two times")
+        if sid in models:
+            raise ValueError(f"orders.json: the set {sid} has the id of a model")
+        ids.add(sid)
+        if entry["atlas"] is not True:
+            raise ValueError(f"orders.json: the set {sid} must have \"atlas\": true (one atlas for its pictures)")
+        members = entry["members"]
+        if not 1 <= len(members) <= SET_MAX:
+            raise ValueError(f"orders.json: the set {sid} must have 1 to {SET_MAX} members")
+        if len(set(members)) != len(members):
+            raise ValueError(f"orders.json: the set {sid} has a member two times")
+        if not entry["levels"] or set(entry["levels"]) - set(LEVEL_SUFFIX):
+            raise ValueError(f"orders.json: the set {sid} has the levels {entry['levels']}")
+        for member in members:
+            if member not in models:
+                raise ValueError(f"orders.json: the set {sid} has no model {member}")
+            for level in entry["levels"]:
+                if level not in models[member]["levels"]:
+                    raise ValueError(f"orders.json: the member {member} of the set {sid} has no level {level}")
+            if member in seen:
+                raise ValueError(f"orders.json: {member} is in two sets ({seen[member]} and {sid})")
+            seen[member] = sid
+    return sets
+
+
+def set_hash(member_hashes: list[str], images: str = "png") -> str:
+    """The hash of a set with an atlas (World.Orders.Set): of the hashes of its orders, in their order."""
+    return order_hash({"set": list(member_hashes), "atlas": True, "images": images})
+
+
+def set_picture_name(set_id: str, level: str, map_name: str) -> str:
+    """The name of a picture of the atlas of a set in assets/world/ (SET.LEVEL.MAP.png; no LEVEL at near)."""
+    return f"{set_id}{'' if level == 'near' else '.' + level}.{map_name}.png"
+
+
+_SET_PICTURE = re.compile(r"\A\.\./([0-9a-f]{32})(?:\.(mid|far))?\.(color|normal|finish|glow)\.png\Z")
+
+
+def set_variant_glb(data: bytes, hash_: str, set_id: str) -> bytes:
+    """The GLB of a variant of a set (World: its pictures at ../HASH.LEVEL.MAP.png) with the names
+    of the pictures of the set in assets/world/ (set_picture_name()). An image in the GLB (a
+    material that is not in the atlas: a photo, a texture that repeats) stays as it is."""
+    doc = glb_json(data)
+    for image in doc.get("images", []):
+        if "uri" not in image and "bufferView" in image:
+            continue
+        found = _SET_PICTURE.match(image.get("uri", ""))
+        if not found or found.group(1) != hash_:
+            raise ValueError(f"{image.get('uri')} is not a picture of the set {hash_}")
+        image["uri"] = set_picture_name(set_id, found.group(2) or "near", found.group(3))
+    return with_glb_json(data, doc)
+
+
+_PHOTO_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png"}
+
+
+def set_photo_name(set_id: str, data: bytes, mime_type: str) -> str:
+    """The name of a photo of a set in assets/world/ (SET.photo.SHA.EXT): the same photo has one name."""
+    extension = _PHOTO_EXTENSIONS.get(mime_type)
+    if extension is None:
+        raise ValueError(f"a photo of the type {mime_type!r}: only JPEG and PNG")
+    return f"{set_id}.photo.{sha256(data)[:12]}.{extension}"
+
+
+def set_photos(data: bytes, set_id: str) -> tuple[bytes, dict[str, bytes]]:
+    """Plan 0033, R3: each image in the GLB of a variant of a set (a photo: the skin of a person)
+    as a file of the set (set_photo_name()), and the GLB that refers to it by its name, with no
+    bytes of the photo in its buffer. Godot 4.7 makes a copy of each picture of a scene that
+    imports with Basis Universal, so a picture is shared only when it is a file."""
+    doc = glb_json(data)
+    images = doc.get("images", [])
+    gone = {image["bufferView"] for image in images if "uri" not in image and "bufferView" in image}
+    if not gone:
+        return data, {}
+    views = doc["bufferViews"]
+    json_length = struct.unpack_from("<I", data, 12)[0]
+    bin_start = 20 + json_length
+    bin_length, kind = struct.unpack_from("<I4s", data, bin_start)
+    if kind != b"BIN\0":
+        raise ValueError("the second chunk of the GLB is not BIN")
+    stored = data[bin_start + 8 : bin_start + 8 + bin_length]
+    if len(doc.get("buffers", [])) != 1 or any(v.get("buffer", 0) != 0 for v in views):
+        raise ValueError("a GLB with more than one buffer")
+
+    def bytes_of(view: dict) -> bytes:
+        start = view.get("byteOffset", 0)
+        return stored[start : start + view["byteLength"]]
+
+    photos: dict[str, bytes] = {}
+    for image in images:
+        if "uri" in image or "bufferView" not in image:
+            continue
+        photo = bytes_of(views[image["bufferView"]])
+        name = set_photo_name(set_id, photo, image.get("mimeType", ""))
+        photos[name] = photo
+        del image["bufferView"]
+        image["uri"] = name
+    # The other views, in their order, each at a place that is a multiple of 4.
+    index: dict[int, int] = {}
+    kept: list[dict] = []
+    out = bytearray()
+    for i, view in enumerate(views):
+        if i in gone:
+            continue
+        out += b"\0" * (-len(out) % 4)
+        chunk = bytes_of(view)
+        view = dict(view)
+        if out:
+            view["byteOffset"] = len(out)
+        else:
+            view.pop("byteOffset", None)
+        out += chunk
+        index[i] = len(kept)
+        kept.append(view)
+
+    def renumber(node) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "bufferView" and isinstance(value, int):
+                    if value not in index:
+                        raise ValueError(f"a photo view {value} that is not only an image")
+                    node[key] = index[value]
+                else:
+                    renumber(value)
+        elif isinstance(node, list):
+            for value in node:
+                renumber(value)
+
+    doc["bufferViews"] = kept
+    for key, value in doc.items():
+        if key != "bufferViews":
+            renumber(value)
+    doc["buffers"][0]["byteLength"] = len(out)
+    out += b"\0" * (-len(out) % 4)
+    magic, version, _length = struct.unpack_from("<4sII", data, 0)
+    text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    text += b" " * (-len(text) % 4)
+    chunks = struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(out), b"BIN\0") + bytes(out)
+    return struct.pack("<4sII", magic, version, 12 + len(chunks)) + chunks, photos
+
+
+def has_photo(data: bytes) -> bool:
+    """True when an image of the GLB is in its buffer (no URI): see set_photos()."""
+    return any("uri" not in i and "bufferView" in i for i in glb_json(data).get("images", []))
+
+
+def set_pictures(data: bytes) -> list[str]:
+    """The pictures that a GLB refers to by a URI."""
+    return [i["uri"] for i in glb_json(data).get("images", []) if "uri" in i]
+
+
 def load_lock(path: Path = LOCK) -> dict:
     if not path.exists():
         return {"world": {}, "models": {}}
@@ -218,12 +405,57 @@ def load_lock(path: Path = LOCK) -> dict:
 
 def write_lock(lock: dict, path: Path = LOCK) -> None:
     lock["models"] = dict(sorted(lock["models"].items()))
+    if "sets" in lock:
+        lock["sets"] = dict(sorted(lock["sets"].items()))
     path.write_text(json.dumps(lock, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def check(models: list[dict], lock: dict, assets: Path = ASSETS) -> list[str]:
-    """The problems of assets/world/ against the lock and the orders (R3)."""
+def _check_sets(models: list[dict], lock: dict, assets: Path, sets: list[dict], problems: list[str]) -> set[str]:
+    """The pictures of each set against the lock, the hash of each set against the hashes of its
+    members, and the pictures that each level file of a member refers to. Gives the names of the pictures."""
+    names: set[str] = set()
+    locked = lock.get("sets", {})
+    for entry in sets:
+        sid = entry["id"]
+        got = locked.get(sid)
+        if got is None:
+            problems.append(f"{sid}: not in lock.json (a set of orders.json)")
+            continue
+        if got.get("members") != entry["members"]:
+            problems.append(f"{sid}: the members of lock.json are not the members of orders.json")
+        hashes = [lock["models"].get(m, {}).get("hash", "") for m in entry["members"]]
+        if got.get("hash") != set_hash(hashes):
+            problems.append(f"{sid}: the hash of the set {sid} is not the hash of its members: run fetch.py")
+        files = got.get("files", {})
+        names.update(files)
+        for name, digest in files.items():
+            path = assets / name
+            if not path.exists():
+                problems.append(f"{sid}: {name} is not in assets/world/")
+            elif sha256(path.read_bytes()) != digest:
+                problems.append(f"{sid}: {name} does not agree with the SHA-256 of lock.json")
+        for member in entry["members"]:
+            for level in entry["levels"]:
+                name = member + LEVEL_SUFFIX[level]
+                path = assets / name
+                if not path.exists():
+                    continue
+                data = path.read_bytes()
+                for uri in set_pictures(data):
+                    if uri not in files:
+                        problems.append(f"{member}: {name} refers to {uri}, not a picture of the set {sid}")
+                if has_photo(data):
+                    problems.append(f"{member}: {name} has a photo in its GLB (set_photos()): run fetch.py")
+    for sid in locked:
+        if sid not in {e["id"] for e in sets}:
+            problems.append(f"{sid}: in lock.json, but not a set of orders.json")
+    return names
+
+
+def check(models: list[dict], lock: dict, assets: Path = ASSETS, sets: list[dict] | None = None) -> list[str]:
+    """The problems of assets/world/ against the lock and the orders (R3), and the sets (plan 0033, R3)."""
     problems: list[str] = []
+    sets = sets or []
     if not lock.get("world", {}).get("commit"):
         problems.append("lock.json has no commit of World")
     expected: set[str] = set()
@@ -257,6 +489,7 @@ def check(models: list[dict], lock: dict, assets: Path = ASSETS) -> list[str]:
     for model_id in lock["models"]:
         if model_id not in {m["id"] for m in models}:
             problems.append(f"{model_id}: in lock.json, but not in orders.json")
+    expected.update(_check_sets(models, lock, assets, sets, problems))
     if assets.exists():
         for path in sorted(assets.iterdir()):
             # The impostors are files of the game (impostors.py), not of World.

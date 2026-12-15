@@ -44,7 +44,7 @@ static var _dropped: Dictionary = {}  # the paths whose load of request() is not
 static var _lowest: Dictionary = {}  # id/level -> the lowest point of the level at rest
 static var _merged: Dictionary = {}  # id/paint/set -> the far mesh of a person with one opaque surface
 static var _merged_material: StandardMaterial3D
-static var _map_means: Dictionary = {}  # texture id -> the mean color of the map (linear)
+static var _map_means: Dictionary = {}  # texture id/hash of the UVs -> the mean color of the map (linear)
 
 ## The id of the order in data/world/orders.json.
 var id := ""
@@ -67,6 +67,12 @@ var spin_rpm := 0.0:
 ## The ranges of the levels for each preset (preset name -> Vector3), over WorldModel.RANGES.
 var custom_ranges: Dictionary = {}
 var _levels: Dictionary = {}  # level -> Node3D
+## The clips of each model (clips()), by its id.
+static var _clips_of := {}
+## The animation players of the levels (animation_players()), and the levels
+## that they are of: a walker plays its clip at each frame (plan 0033, D2).
+var _players: Array[AnimationPlayer]
+var _players_of_levels: Array = []
 var _spin_angle := 0.0
 
 
@@ -333,7 +339,7 @@ static func _merged_mesh(mi: MeshInstance3D) -> Array:
 		var m := mi.get_active_material(i) as StandardMaterial3D
 		var base := m.albedo_color.srgb_to_linear()
 		if m.albedo_texture != null:
-			base *= _map_mean(m.albedo_texture)
+			base *= _map_mean(m.albedo_texture, arrays[Mesh.ARRAY_TEX_UV])
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var start := vertices.size()
 		vertices.append_array(points)
@@ -390,9 +396,12 @@ static func _merged_mesh(mi: MeshInstance3D) -> Array:
 	return [out, materials]
 
 
-## The mean color of a map (linear), one time for each map.
-static func _map_mean(texture: Texture2D) -> Color:
-	var key := texture.get_instance_id()
+## The mean color of a map (linear) at the UVs of the points of a surface.
+## Plan 0033, R3: a map can be the atlas of a set, with the parts of all its
+## members; the mean of all the map is not the color of one part. With no
+## UVs, the mean of all the map. One time for each map and surface.
+static func _map_mean(texture: Texture2D, uvs: Variant = null) -> Color:
+	var key := "%d/%d" % [texture.get_instance_id(), hash(uvs) if uvs != null else 0]
 	if _map_means.has(key):
 		return _map_means[key]
 	var mean := Color.WHITE
@@ -402,12 +411,20 @@ static func _map_mean(texture: Texture2D) -> Color:
 		if image.is_compressed():
 			image.decompress()
 		image.convert(Image.FORMAT_RGBA8)
-		image.resize(16, 16, Image.INTERPOLATE_BILINEAR)
 		var sum := Color(0, 0, 0, 0)
-		for y in image.get_height():
-			for x in image.get_width():
-				sum += image.get_pixel(x, y).srgb_to_linear()
-		var count := float(image.get_width() * image.get_height())
+		var count := 0
+		if uvs is PackedVector2Array and not (uvs as PackedVector2Array).is_empty():
+			var w := image.get_width()
+			var h := image.get_height()
+			for uv: Vector2 in uvs:
+				sum += image.get_pixel(clampi(int(posmod(uv.x, 1.0) * w), 0, w - 1), clampi(int(posmod(uv.y, 1.0) * h), 0, h - 1)).srgb_to_linear()
+				count += 1
+		else:
+			image.resize(16, 16, Image.INTERPOLATE_BILINEAR)
+			for y in image.get_height():
+				for x in image.get_width():
+					sum += image.get_pixel(x, y).srgb_to_linear()
+					count += 1
 		mean = Color(sum.r / count, sum.g / count, sum.b / count, 1.0)
 	_map_means[key] = mean
 	return mean
@@ -447,9 +464,13 @@ func _apply_materials(root: Node, level: String) -> bool:
 				push_error("WorldModel: the role \"%s\" of the model \"%s\" (%s level) has no material in %s." % [
 						role, id, level, WorldMaterials.PATH])
 				return false
-			# A sculpture of this game (data/world/drawings/) has the colors at its
-			# points: a kept material with no image map shows them.
-			if material == source and (mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0:
+			# A sculpture of this game (data/world/drawings/) and a level of World
+			# with no maps have the colors at their points: a material that keeps
+			# the look of the GLB, with no image map, shows them. (Plan 0033, R1:
+			# in the files of World e22e001, the import of Godot sets "vertex color
+			# as albedo" on some surfaces with no colors at the points, and not on
+			# the sandals and the trousers of a person, which have them.)
+			if library.keeps_look(role, material_set) and (mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0:
 				material = library.with_vertex_colors(material)
 			mesh_node.set_surface_override_material(i, material)
 	for node in root.find_children("*", "MultiMeshInstance3D", true, false):
@@ -621,12 +642,69 @@ func play(animation: String, start := 0.0) -> bool:
 	return found
 
 
+## Plan 0033, D2: plays a clip of the model in a loop at a play speed
+## ("scale": 1 is the speed of the clip), on each level. A change of the clip
+## blends from the clip that plays in "blend" s; the clip that plays goes on
+## from where it is at the new play speed. "start" (0 to 1, a part of its
+## length): where the clip starts when no clip plays (-1: at its start).
+func play_clip(animation: String, scale: float, blend: float, start := -1.0) -> bool:
+	var found := false
+	for player in animation_players():
+		if not player.has_animation(animation):
+			continue
+		found = true
+		player.speed_scale = scale
+		var playing := player.is_playing() and player.current_animation != ""
+		if playing and player.current_animation == animation:
+			continue
+		var clip := player.get_animation(animation)
+		clip.loop_mode = Animation.LOOP_LINEAR
+		player.play(animation, blend if playing else 0.0)
+		if not playing and start >= 0.0:
+			player.seek(clip.length * fposmod(start, 1.0), true)
+	if not found:
+		push_error("WorldModel: the model \"%s\" has no animation \"%s\"." % [id, animation])
+	return found
+
+
+## The model has the clip (an animation) on a level.
+func has_clip(animation: String) -> bool:
+	for player in animation_players():
+		if player.has_animation(animation):
+			return true
+	return false
+
+
+## The clip that plays now (the first level), or "".
+func clip() -> String:
+	for player in animation_players():
+		if player.is_playing():
+			return player.current_animation
+	return ""
+
+
+## The numbers of the clips of the model (plan 0033, D2): the list
+## "animations" of ID.parts.json, [{"name", "speed", "stride", "cadence",
+## "contacts"}] (World 0021), or [] for a model with no such list.
+func clips() -> Array:
+	if id == "":
+		return []
+	if not _clips_of.has(id):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ROOT + id + ".parts.json"))
+		_clips_of[id] = parsed.get("animations", []) if parsed is Dictionary else []
+	return _clips_of[id]
+
+
 ## The animation players of the levels.
 func animation_players() -> Array[AnimationPlayer]:
+	if _players_of_levels.size() == _levels.size():
+		return _players
 	var result: Array[AnimationPlayer] = []
 	for level_name: String in _levels:
 		for node in (_levels[level_name] as Node).find_children("*", "AnimationPlayer", true, false):
 			result.append(node as AnimationPlayer)
+	_players = result
+	_players_of_levels = _levels.keys()
 	return result
 
 
