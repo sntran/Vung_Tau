@@ -14,71 +14,85 @@ This document records the measures and the checks of plan 0034: the table of D2 
 
 ### The table
 
-The 4.7.2 rounds started at 01:59, 02:16, and 02:34 UTC.
+The 4.7.2 rounds started at 01:59, 02:16, and 02:34 UTC, on the tree `525f2f89d983`. The 4.8 rounds started at 03:40, 03:59, and 04:15 UTC, on the tree `deed03e2` (the head of `chore/0034-godot-4-8` with the corrections F1 and F2; a fresh import with 4.8). A change in bold is worse by more than 15 %.
 
 | Play test | Measure | 4.7.2: the three rounds | 4.7.2: median | 4.8: the three rounds | 4.8: median | Change |
 |---|---|---|---|---|---|---|
-| PT-37 | first frame (s), run 1 (a cold start: no shader cache) | 17.3, 17.5, 17.1 | 17.3 | – | – | – |
-| PT-37 | first frame (s), run 2 | 15.5, 16.1, 15.7 | 15.7 | – | – | – |
-| PT-37 | first frame (s), run 3 | 15.5, 17.3, 15.5 | 15.5 | – | – | – |
-| PT-37 | first frame (s), run 4 | 15.9, 15.5, 15.7 | 15.7 | – | – | – |
-| PT-37 | first frame (s), run 5 (`--web-start`) | 17.6, 18.1, 17.6 | 17.6 | – | – | – |
-| PT-37 | the world is built (s), run 1 | 6.5, 6.5, 6.4 | 6.5 | – | – | – |
-| PT-37 | the world is built (s), run 2 | 5.8, 6, 5.9 | 5.9 | – | – | – |
-| PT-37 | the world is built (s), run 3 | 5.8, 6, 5.7 | 5.8 | – | – | – |
-| PT-37 | the world is built (s), run 4 | 6.1, 5.7, 5.9 | 5.9 | – | – | – |
-| PT-37 | the world is built (s), run 5 | 3.7, 3.7, 3.8 | 3.7 | – | – | – |
-| PT-37 | process time in a frame (ms), run 1 | 169.3, 177.6, 170 | 170 | – | – | – |
-| PT-37 | the slowest chunk (ms), run 1 | 189, 192, 495 | 192 | – | – | – |
-| PT-37 | process time in a frame (ms), run 2 | 187.1, 206, 188.9 | 188.9 | – | – | – |
-| PT-37 | the slowest chunk (ms), run 2 | 202, 362, 361 | 361 | – | – | – |
-| PT-37 | process time in a frame (ms), run 3 | 187.8, 186.9, 184.3 | 186.9 | – | – | – |
-| PT-37 | the slowest chunk (ms), run 3 | 629, 358, 337 | 358 | – | – | – |
-| PT-37 | process time in a frame (ms), run 4 | 186.7, 192, 189.6 | 189.6 | – | – | – |
-| PT-37 | the slowest chunk (ms), run 4 | 386, 389, 385 | 386 | – | – | – |
-| PT-73 | Low, S1: draw calls | 165, 165, 165 | 165 | – | – | – |
-| PT-73 | Low, S1: triangles | 136 565, 136 565, 136 355 | 136 565 | – | – | – |
-| PT-73 | Low, S2: draw calls | 326, 326, 326 | 326 | – | – | – |
-| PT-73 | Low, S2: triangles | 258 538, 258 538, 258 538 | 258 538 | – | – | – |
-| PT-73 | Low, S4: draw calls | 237, 237, 237 | 237 | – | – | – |
-| PT-73 | Low, S4: triangles | 169 310, 169 310, 169 310 | 169 310 | – | – | – |
-| PT-73 | Low, S5: draw calls | 411, 411, 411 | 411 | – | – | – |
-| PT-73 | Low, S5: triangles | 245 874, 245 874, 245 874 | 245 874 | – | – | – |
-| PT-73 | Low, S1: video memory (MB) | 635, 635, 635 | 635 | – | – | – |
-| PT-73 | first frame (s) | 20.7, 20, 20.2 | 20.2 | – | – | – |
-| PT-94 | Low, along the street: draw calls (median) | 409, 409, 408 | 409 | – | – | – |
-| PT-94 | Low, along the street: triangles (median) | 216 726, 216 719, 216 663 | 216 719 | – | – | – |
-| PT-94 | Low, along the street: the traffic on the main thread, mean (ms) | 1.3, 1.28, 1.27 | 1.28 | – | – | – |
-| PT-94 | Low, along the street: the traffic on the main thread, 95 % (ms) | 1.61, 1.72, 1.71 | 1.71 | – | – | – |
-| PT-94 | Low, along the street: the median frame (ms) | 190, 190, 191 | 190 | – | – | – |
-| PT-94 | Low, at the junction: draw calls (median) | 272, 270, 271 | 271 | – | – | – |
-| PT-94 | Low, at the junction: triangles (median) | 129 690, 129 704, 129 684 | 129 690 | – | – | – |
-| PT-94 | Low, at the junction: the traffic on the main thread, mean (ms) | 1.34, 1.31, 1.31 | 1.31 | – | – | – |
-| PT-94 | Low, at the junction: the traffic on the main thread, 95 % (ms) | 1.7, 1.76, 1.65 | 1.7 | – | – | – |
-| PT-94 | Low, at the junction: the median frame (ms) | 172, 173, 171 | 172 | – | – | – |
-| PT-95 | the houses of today: the heap at the start (MB) | 449, 450, 449 | 449 | – | – | – |
-| PT-95 | the houses of today: the heap 20 s after the ground (MB) | 557, 557, 557 | 557 | – | – | – |
-| PT-95 | the houses of today: the nodes 20 s after the ground | 12 318, 12 318, 12 318 | 12 318 | – | – | – |
-| PT-95 | the houses of today: first frame (s) | 16.2, 15.9, 16 | 16 | – | – | – |
-| PT-95 | the houses of the data: the heap at the start (MB) | 468, 468, 468 | 468 | – | – | – |
-| PT-95 | the houses of the data: the heap 20 s after the ground (MB) | 608, 608, 608 | 608 | – | – | – |
-| PT-95 | the houses of the data: the nodes 20 s after the ground | 15 128, 15 128, 15 128 | 15 128 | – | – | – |
-| PT-95 | the houses of the data: first frame (s) | 16.2, 16.7, 16.7 | 16.7 | – | – | – |
-| PT-95 | the houses of today, again: the heap at the start (MB) | 450, 449, 450 | 450 | – | – | – |
-| PT-95 | the houses of today, again: the heap 20 s after the ground (MB) | 557, 557, 557 | 557 | – | – | – |
-| PT-95 | the houses of today, again: the nodes 20 s after the ground | 12 318, 12 318, 12 318 | 12 318 | – | – | – |
-| PT-95 | the houses of today, again: first frame (s) | 16, 16, 16.2 | 16 | – | – | – |
-| PT-96 | run 1, at 0.77 m/s: the most slide of a foot (cm) | 1, 1.2, 1.4 | 1.2 | – | – | – |
-| PT-96 | run 1, at 1.16 m/s: the most slide of a foot (cm) | 1.2, 1.6, 1.1 | 1.2 | – | – | – |
-| PT-96 | run 1, at 1.39 m/s: the most slide of a foot (cm) | 1.1, 1.2, 1.2 | 1.2 | – | – | – |
-| PT-96 | run 2, at 0.77 m/s: the most slide of a foot (cm) | 1.6, 1.7, 1.7 | 1.7 | – | – | – |
-| PT-96 | run 2, at 1.16 m/s: the most slide of a foot (cm) | 1.6, 1.5, 1.4 | 1.5 | – | – | – |
-| PT-96 | run 2, at 1.39 m/s: the most slide of a foot (cm) | 1.4, 1.4, 1.6 | 1.4 | – | – | – |
-| PT-96 | run 3, at 0.77 m/s: the most slide of a foot (cm) | 1.6, 1.7, 1.5 | 1.6 | – | – | – |
-| PT-96 | run 3, at 1.16 m/s: the most slide of a foot (cm) | 1.6, 1.5, 1.5 | 1.5 | – | – | – |
-| PT-96 | run 3, at 1.39 m/s: the most slide of a foot (cm) | 1.6, 1.6, 1.5 | 1.6 | – | – | – |
+| PT-37 | first frame (s), run 1 (a cold start: no shader cache) | 17.3, 17.5, 17.1 | 17.3 | 24.1, 14.8, 15.9 | 15.9 | -8 % |
+| PT-37 | first frame (s), run 2 | 15.5, 16.1, 15.7 | 15.7 | 14.8, 13.6, 14.4 | 14.4 | -8 % |
+| PT-37 | first frame (s), run 3 | 15.5, 17.3, 15.5 | 15.5 | 15.7, 13.3, 14.1 | 14.1 | -9 % |
+| PT-37 | first frame (s), run 4 | 15.9, 15.5, 15.7 | 15.7 | 15.9, 13.5, 14.7 | 14.7 | -6 % |
+| PT-37 | first frame (s), run 5 (`--web-start`) | 17.6, 18.1, 17.6 | 17.6 | 16.7, 14.9, 16.6 | 16.6 | -6 % |
+| PT-37 | the world is built (s), run 1 | 6.5, 6.5, 6.4 | 6.5 | 6.4, 5.9, 6.4 | 6.4 | -2 % |
+| PT-37 | the world is built (s), run 2 | 5.8, 6, 5.9 | 5.9 | 6.1, 5.4, 5.8 | 5.8 | -2 % |
+| PT-37 | the world is built (s), run 3 | 5.8, 6, 5.7 | 5.8 | 6.3, 5.4, 5.5 | 5.5 | -5 % |
+| PT-37 | the world is built (s), run 4 | 6.1, 5.7, 5.9 | 5.9 | 6.4, 5.2, 5.8 | 5.8 | -2 % |
+| PT-37 | the world is built (s), run 5 | 3.7, 3.7, 3.8 | 3.7 | 3.7, 3.1, 3.5 | 3.5 | -5 % |
+| PT-37 | process time in a frame (ms), run 1 | 169.3, 177.6, 170 | 170 | 193.3, 166.7, 173.2 | 173.2 | +2 % |
+| PT-37 | the slowest chunk (ms), run 1 | 189, 192, 495 | 192 | 226, 202, 182 | 202 | +5 % |
+| PT-37 | process time in a frame (ms), run 2 | 187.1, 206, 188.9 | 188.9 | 198.7, 174.2, 186.4 | 186.4 | -1 % |
+| PT-37 | the slowest chunk (ms), run 2 | 202, 362, 361 | 361 | 384, 188, 198 | 198 | -45 % |
+| PT-37 | process time in a frame (ms), run 3 | 187.8, 186.9, 184.3 | 186.9 | 214.9, 181.7, 196.1 | 196.1 | +5 % |
+| PT-37 | the slowest chunk (ms), run 3 | 629, 358, 337 | 358 | 342, 425, 331 | 342 | -4 % |
+| PT-37 | process time in a frame (ms), run 4 | 186.7, 192, 189.6 | 189.6 | 206, 177.3, 214.2 | 206 | +9 % |
+| PT-37 | the slowest chunk (ms), run 4 | 386, 389, 385 | 386 | 374, 346, 545 | 374 | -3 % |
+| PT-73 | Low, S1: draw calls | 165, 165, 165 | 165 | 165, 165, 165 | 165 | 0 % |
+| PT-73 | Low, S1: triangles | 136 565, 136 565, 136 355 | 136 565 | 136 565, 136 565, 136 355 | 136 565 | 0 % |
+| PT-73 | Low, S2: draw calls | 326, 326, 326 | 326 | 326, 326, 327 | 326 | 0 % |
+| PT-73 | Low, S2: triangles | 258 538, 258 538, 258 538 | 258 538 | 258 538, 258 538, 258 538 | 258 538 | 0 % |
+| PT-73 | Low, S4: draw calls | 237, 237, 237 | 237 | 237, 237, 237 | 237 | 0 % |
+| PT-73 | Low, S4: triangles | 169 310, 169 310, 169 310 | 169 310 | 169 310, 169 310, 169 310 | 169 310 | 0 % |
+| PT-73 | Low, S5: draw calls | 411, 411, 411 | 411 | 411, 411, 411 | 411 | 0 % |
+| PT-73 | Low, S5: triangles | 245 874, 245 874, 245 874 | 245 874 | 245 874, 245 874, 245 874 | 245 874 | 0 % |
+| PT-73 | Low, S1: video memory (MB) | 635, 635, 635 | 635 | 631, 631, 631 | 631 | -1 % |
+| PT-73 | first frame (s) | 20.7, 20, 20.2 | 20.2 | 22.1, 16.3, 20.4 | 20.4 | +1 % |
+| PT-94 | Low, along the street: draw calls (median) | 409, 409, 408 | 409 | 408, 409, 408 | 408 | 0 % |
+| PT-94 | Low, along the street: triangles (median) | 216 726, 216 719, 216 663 | 216 719 | 216 643, 216 713, 216 650 | 216 650 | 0 % |
+| PT-94 | Low, along the street: the traffic on the main thread, mean (ms) | 1.3, 1.28, 1.27 | 1.28 | 1.29, 1.13, 1.3 | 1.29 | +1 % |
+| PT-94 | Low, along the street: the traffic on the main thread, 95 % (ms) | 1.61, 1.72, 1.71 | 1.71 | 1.91, 1.57, 1.94 | 1.91 | +12 % |
+| PT-94 | Low, along the street: the median frame (ms) | 190, 190, 191 | 190 | 198, 176, 203 | 198 | +4 % |
+| PT-94 | Low, at the junction: draw calls (median) | 272, 270, 271 | 271 | 272, 270, 270 | 270 | 0 % |
+| PT-94 | Low, at the junction: triangles (median) | 129 690, 129 704, 129 684 | 129 690 | 129 678, 129 678, 129 684 | 129 678 | 0 % |
+| PT-94 | Low, at the junction: the traffic on the main thread, mean (ms) | 1.34, 1.31, 1.31 | 1.31 | 1.65, 1.17, 1.28 | 1.28 | -2 % |
+| PT-94 | Low, at the junction: the traffic on the main thread, 95 % (ms) | 1.7, 1.76, 1.65 | 1.7 | 2.69, 1.54, 1.83 | 1.83 | +8 % |
+| PT-94 | Low, at the junction: the median frame (ms) | 172, 173, 171 | 172 | 198, 161, 171 | 171 | -1 % |
+| PT-95 | the houses of today: the heap at the start (MB) | 449, 450, 449 | 449 | 470, 470, 469 | 470 | +5 % |
+| PT-95 | the houses of today: the heap 20 s after the ground (MB) | 557, 557, 557 | 557 | 576, 576, 576 | 576 | +3 % |
+| PT-95 | the houses of today: the nodes 20 s after the ground | 12 318, 12 318, 12 318 | 12 318 | 12 318, 12 318, 12 318 | 12 318 | 0 % |
+| PT-95 | the houses of today: first frame (s) | 16.2, 15.9, 16 | 16 | 14.5, 15.1, 15.3 | 15.1 | -6 % |
+| PT-95 | the houses of the data: the heap at the start (MB) | 468, 468, 468 | 468 | 492, 488, 489 | 489 | +4 % |
+| PT-95 | the houses of the data: the heap 20 s after the ground (MB) | 608, 608, 608 | 608 | 627, 627, 627 | 627 | +3 % |
+| PT-95 | the houses of the data: the nodes 20 s after the ground | 15 128, 15 128, 15 128 | 15 128 | 15 128, 15 128, 15 128 | 15 128 | 0 % |
+| PT-95 | the houses of the data: first frame (s) | 16.2, 16.7, 16.7 | 16.7 | 15.3, 15.4, 15.4 | 15.4 | -8 % |
+| PT-95 | the houses of today, again: the heap at the start (MB) | 450, 449, 450 | 450 | 470, 470, 470 | 470 | +4 % |
+| PT-95 | the houses of today, again: the heap 20 s after the ground (MB) | 557, 557, 557 | 557 | 576, 576, 576 | 576 | +3 % |
+| PT-95 | the houses of today, again: the nodes 20 s after the ground | 12 318, 12 318, 12 318 | 12 318 | 12 318, 12 318, 12 318 | 12 318 | 0 % |
+| PT-95 | the houses of today, again: first frame (s) | 16, 16, 16.2 | 16 | 15.1, 14.7, 15.8 | 15.1 | -6 % |
+| PT-96 | run 1, at 0.77 m/s: the most slide of a foot (cm) | 1, 1.2, 1.4 | 1.2 | 1.2, 1.8, 1.3 | 1.3 | +8 % |
+| PT-96 | run 1, at 1.16 m/s: the most slide of a foot (cm) | 1.2, 1.6, 1.1 | 1.2 | 1.5, 1.3, 1.4 | 1.4 | **+17 %** |
+| PT-96 | run 1, at 1.39 m/s: the most slide of a foot (cm) | 1.1, 1.2, 1.2 | 1.2 | 1.1, 1, 1.2 | 1.1 | -8 % |
+| PT-96 | run 2, at 0.77 m/s: the most slide of a foot (cm) | 1.6, 1.7, 1.7 | 1.7 | 1.2, 1.6, 1.5 | 1.5 | -12 % |
+| PT-96 | run 2, at 1.16 m/s: the most slide of a foot (cm) | 1.6, 1.5, 1.4 | 1.5 | 1.2, 1.6, 1.6 | 1.6 | +7 % |
+| PT-96 | run 2, at 1.39 m/s: the most slide of a foot (cm) | 1.4, 1.4, 1.6 | 1.4 | 1.6, 1.6, 1.4 | 1.6 | +14 % |
+| PT-96 | run 3, at 0.77 m/s: the most slide of a foot (cm) | 1.6, 1.7, 1.5 | 1.6 | 1.3, 1.6, 1.5 | 1.5 | -6 % |
+| PT-96 | run 3, at 1.16 m/s: the most slide of a foot (cm) | 1.6, 1.5, 1.5 | 1.5 | 1.7, 1.5, 1.6 | 1.6 | +7 % |
+| PT-96 | run 3, at 1.39 m/s: the most slide of a foot (cm) | 1.6, 1.6, 1.5 | 1.6 | 1.6, 1.6, 1.3 | 1.6 | 0 % |
 
-The slowest chunk of PT-37 changes much between rounds with the same engine (189 ms to 629 ms in run 3), thus I do not compare it at 15 %.
+The slowest chunk of PT-37 changes much between rounds with the same engine (189 ms to 629 ms in run 3 with 4.7.2), thus I do not compare it at 15 %. The draw calls, the triangles, and the nodes are the same with the two engines. The heap of PT-95 is 19 MB to 24 MB larger with 4.8 (+3 % to +5 %).
+
+### The finding: PT-96, the man at 1.16 m/s (+15 %)
+
+One number of the table is worse by more than 15 %: in PT-96 run 1 (the man), at 1.16 m/s, the most slide of a foot has the median 1.24 cm with 4.7.2 (1.24, 1.57, 1.08 cm in the three rounds) and 1.43 cm with 4.8 (1.47, 1.28, 1.43 cm): +15.3 %. The table gives the values to 1 mm, thus it shows 1.2 cm and 1.4 cm. At 0.77 m/s the same man has +14.8 % (1.15 cm and 1.32 cm). The limit of PT-96 is 3 cm, and all the runs passed.
+
+To find the cause, I ran PT-96 run 1 (`walk_feet --only-phase=1`) ten times with each engine, by turns (4.7.2, then 4.8, ten times), on the same computer and on the same day (04:35 to 04:57 UTC). The 4.7.2 tree was `525f2f89d983` in a separate folder with its own 4.7.2 import. All 20 runs passed.
+
+| Speed | 4.7.2: median (lowest to highest) of 10 runs | 4.8: median (lowest to highest) of 10 runs | Change |
+|---|---|---|---|
+| 0.77 m/s | 1.27 cm (1.16 to 1.66) | 1.30 cm (1.11 to 1.75) | +2 % |
+| 1.16 m/s | 1.38 cm (1.06 to 1.53) | 1.27 cm (1.17 to 1.46) | -8 % |
+| 1.39 m/s | 1.19 cm (0.99 to 1.53) | 1.16 cm (0.94 to 1.25) | -3 % |
+
+**The cause** is the spread of the measure, not the engine: with the same engine, the slide of one walker at one speed changes by up to 0.5 cm between runs (the frames of the workspace are long, 3 to 9 frames each second, and the slide depends on the times of the frames; report 0033, D-0033-01). Three rounds do not give a median that is stable to 15 % for a number of about 1.3 cm. With ten runs of each engine, the man at 1.16 m/s slides less with 4.8. I did not merge plan 0034: a number of D2 is worse by more than 15 %, and the merge waits for my decision.
 
 ### PT-85 on the web
 
@@ -94,6 +108,34 @@ I deployed the web build of the tree `525f2f89d983` with 4.7.2 to the preview UR
 | `ba_cu_no_traffic`, 4.7.2, run 2 | 36.2 s | 57.6 s | 306 m | 219 ms / 825 ms | 206, 45.4 s, 9 ms, 0 | 0 % | **672 ms** / 406 ms (469 ms) | 756 MB (2 047 MB) | FAIL (R18) |
 
 R18 fails on the pack `models` with 4.7.2 too, as in all the measures of plans 0032 and 0033 (`docs/web/load.md`). The first frame was 31 s to 34 s on 2026-12-14 (`docs/web/load.md`, plan 0033, R5) and 34 s to 36 s on this day: the computer of this day is slower. Thus I compare 4.8 only with the 4.7.2 rows of this day.
+
+## 2. D3: the notes of AGENTS.md section 5, tested again
+
+I tested each note of AGENTS.md section 5 that depends on the engine with 4.7.2 and with 4.8, on 2026-12-15, on the computer of section 1. Each probe was a small script (`godot --headless -s`) or a play test that I did not keep in the repository. The notes in AGENTS.md now say "still true with 4.8 (2026-12-15)" or what changed.
+
+| Note | The probe | 4.7.2 | 4.8 | The note now |
+|---|---|---|---|---|
+| The Mobile renderer can stop with an empty shader cache; `max_threads=16` | PT-75 (`showcase_people`) with no `shader_cache` and no `vulkan` in `user://` | with no `max_threads=16`: 4 of 4 runs stopped at 300 s | with no `max_threads=16`: 4 of 4 runs passed; with it: 5 of 5 passed | Not seen with 4.8 in 4 runs; the setting stays. |
+| The pipeline cache writes no file to `user://vulkan/` | the folder after a run | – | no file (74 files in `shader_cache`) | Still true. |
+| No import of `EXT_mesh_gpu_instancing`; the plugin `addons/gpu_instancing/` | a glTF with the extension, with no plugin; the import and `GLTFDocument` | 4 `MeshInstance3D`, no `MultiMeshInstance3D` | the same | Still true. |
+| The headless renderer does not keep `MultiMesh.set_instance_transform()`, but keeps `MultiMesh.buffer` | `--headless` | buffer of 0 floats after `set_instance_transform()`; 24 floats after `buffer =`, also after a save and a load | the same | Still true. |
+| The name suffixes of the glTF import (`_wheel`) | `cub_50.glb` with the default options | 2 `VehicleWheel3D` | the same | Still true. |
+| `Logger` and `OS.add_logger()` | `ClassDB` | there | there | Still true. |
+| `HTTPRequest.download_file` writes 0 bytes on the web | `check.js --packtest` on the web build | see section 3 | see section 3 | See section 3. |
+| The occlusion warning of the web engine | the console of the web build | see section 3 | see section 3 | See section 3. |
+| The sun shadow of the Compatibility renderer under llvmpipe: three times too bright | the hẻm from above at 12:00, Low, shadow on and off | 0.4 % near white in the lower half with and with no shadow; mean 0.63 and 0.55 | the same | Not true now with the two engines; the web build keeps the shadow off. |
+| A quit in the first seconds does not end the process | 14 quits after 2, 5, 10, and 30 frames of the Vũng Tàu world | all ended in 7 s to 12 s | all ended in 7 s to 12 s (the first start: 54 s, the shaders) | Not seen with the two engines; the wait of 1 s stays. |
+| A 3D scene with shadows under `xvfb-run` and `opengl3`, a PNG screenshot | the pictures of the shadow probe | yes | yes | Still true. |
+| GUT 9.7.1 | `tools/test.sh` | 344 of 344 | 344 of 344 (after F1) | Still true. |
+| A 16-bit PNG loads as 8 bits | `Image.load()` | `FORMAT_L8` | `FORMAT_L8` | Still true. |
+| `decompress_dynamic(-1, COMPRESSION_DEFLATE)` reads zlib | a zlib stream | yes | yes | Still true. |
+| `Vector2` has 32-bit floats | 100 000 001 in a `Vector2` | 100 000 000 | 100 000 000 | Still true. |
+| `Camera3D.project_ray_normal()` and the frustum offset | the ray of the middle pixel with an offset | no offset | no offset | Still true. |
+| "Could not set V-Sync mode" at each start | a start with each renderer | only with `opengl3` | only with `opengl3` | Changed: only the Compatibility renderer. |
+| `--audio-driver Dummy` and ALSA | a start with `Dummy` and with the audio of the system | 0 and 9 ALSA lines | 0 and 9 ALSA lines | Still true. |
+| A packed array in a Dictionary or an Array is a copy when it changes | 12 cases (`append()`, `resize()`, one item; typed and untyped) | the array in the container changed in each case | the same | Not true, also with 4.7.2; the note changed. |
+| The export of the iOS Xcode project on Linux | the job "iOS Xcode project" of CI | passed | passed | Still true (F2 for the build of that project). |
+| GitHub release downloads (Godot, the templates) | `tools/setup.sh --templates` | – | downloaded | Still true. |
 
 ## 4. The failures on 4.8
 
