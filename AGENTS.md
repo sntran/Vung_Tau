@@ -253,7 +253,9 @@ python3 tools/web/check_pack.py build/web/index.pck   # the parts of the pack; f
 # memory at each start); scripts/web/web_packs.gd asks for it and loads it. R9: after each
 # deploy, tools/web/r2.py removes the files of the builds older than the last five (the build
 # of main stays) and the parts that no kept build uses (only the bucket vung-tau).
-# On the web, HTTPRequest.download_file writes 0 bytes (docs/web/load.md, the test of D5).
+# With Godot 4.7.2, HTTPRequest.download_file writes 0 bytes on the web (docs/web/load.md, the test
+# of D5). With 4.8 it writes the full file, and the pack loads from it (2026-12-15, plan 0034,
+# check.js --packtest). The page still gives the packs to the engine; a later plan can change that.
 node tools/web/check.js "URL?start=bai_truoc&ride" OUT --r15      # R15: two visits, the second with no HTTP cache
 node tools/web/check.js "URL?start=bai_truoc" OUT --loading       # R6: the loading screen at three sizes
 python3 tools/web/r2.py prune --keep 5 --protect MAIN_BUILD --dry-run   # what the deploy removes

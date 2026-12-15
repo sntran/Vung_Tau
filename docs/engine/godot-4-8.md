@@ -92,7 +92,7 @@ To find the cause, I ran PT-96 run 1 (`walk_feet --only-phase=1`) ten times with
 | 1.16 m/s | 1.38 cm (1.06 to 1.53) | 1.27 cm (1.17 to 1.46) | -8 % |
 | 1.39 m/s | 1.19 cm (0.99 to 1.53) | 1.16 cm (0.94 to 1.25) | -3 % |
 
-**The cause** is the spread of the measure, not the engine: with the same engine, the slide of one walker at one speed changes by up to 0.5 cm between runs (the frames of the workspace are long, 3 to 9 frames each second, and the slide depends on the times of the frames; report 0033, D-0033-01). Three rounds do not give a median that is stable to 15 % for a number of about 1.3 cm. With ten runs of each engine, the man at 1.16 m/s slides less with 4.8. I did not merge plan 0034: a number of D2 is worse by more than 15 %, and the merge waits for my decision.
+**The cause** is the spread of the measure, not the engine: with the same engine, the slide of one walker at one speed changes by up to 0.5 cm between runs (the frames of the workspace are long, 3 to 9 frames each second, and the slide depends on the times of the frames; report 0033, D-0033-01). Three rounds do not give a median that is stable to 15 % for a number of about 1.3 cm. With ten runs of each engine, the man at 1.16 m/s slides less with 4.8.
 
 ### PT-85 on the web
 
@@ -109,6 +109,69 @@ I deployed the web build of the tree `525f2f89d983` with 4.7.2 to the preview UR
 
 R18 fails on the pack `models` with 4.7.2 too, as in all the measures of plans 0032 and 0033 (`docs/web/load.md`). The first frame was 31 s to 34 s on 2026-12-14 (`docs/web/load.md`, plan 0033, R5) and 34 s to 36 s on this day: the computer of this day is slower. Thus I compare 4.8 only with the 4.7.2 rows of this day.
 
+Then I deployed the web build of 4.8 to `https://chore-0034-godot-4-8-vung-tau.fifo.workers.dev` (`BRANCH=chore/0034-godot-4-8 tools/web/deploy.sh`) and ran the same PT-85 two times. The first build (`45eea7dd341a`) had F3 (section 4): a script error at the start, and no quality preset. After the correction of F3, I deployed the build `0249d5798120` and ran PT-85 two times again.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride`, 4.8 with F3 (`45eea7dd341a`), run 1 | 31.6 s | 40.7 s | 303 m | 325 ms / 654 ms | – | – | **660 ms** / **589 ms** (575 ms) | 713 MB (1 803 MB) | FAIL (R18, the script error of F3) |
+| `ba_cu_traffic`, 4.8 with F3 (`45eea7dd341a`), run 1 | 33.7 s | 72.4 s | 306 m | 348 ms / 957 ms | 188, 50.1 s, 3 216 ms, 60 | 6.4 % | **941 ms** / 487 ms (598 ms) | 799 MB (2 156 MB) | FAIL (R18, the script error of F3) |
+| `ba_cu_no_traffic`, 4.8 with F3 (`45eea7dd341a`), run 1 | 32.1 s | 68.5 s | 303 m | 324 ms / 867 ms | 184, 48.8 s, 7 ms, 0 | 0 % | **699 ms** / 522 ms (574 ms) | 936 MB (2 155 MB) | FAIL (R18, the script error of F3) |
+| `bai_truoc_ride`, 4.8 with F3 (`45eea7dd341a`), run 2 | 32.6 s | 42.6 s | 300 m | 340 ms / 769 ms | – | – | **707 ms** / 580 ms (590 ms) | 848 MB (1 942 MB) | FAIL (R18, the script error of F3) |
+| `ba_cu_traffic`, 4.8 with F3 (`45eea7dd341a`), run 2 | 33.5 s | 71.9 s | 305 m | 380 ms / 914 ms | 183, 48.8 s, 3 477 ms, 60 | 7.1 % | **949 ms** / 453 ms (630 ms) | 799 MB (2 158 MB) | FAIL (R18, the script error of F3) |
+| `ba_cu_no_traffic`, 4.8 with F3 (`45eea7dd341a`), run 2 | 33.6 s | 70.5 s | 301 m | 343 ms / 779 ms | 188, 49.9 s, 6 ms, 0 | 0 % | **687 ms** / **643 ms** (593 ms) | 936 MB (2 163 MB) | FAIL (R18, the script error of F3) |
+| `bai_truoc_ride`, 4.8 (`0249d5798120`), run 1 | 34.8 s | 45.8 s | 301 m | 240 ms / 627 ms | – | – | **623 ms** / **516 ms** (490 ms) | 744 MB (1 835 MB) | FAIL (R18) |
+| `ba_cu_traffic`, 4.8 (`0249d5798120`), run 1 | 35.4 s | 60.3 s | 302 m | 265 ms / 1034 ms | 206, 51.2 s, 3 836 ms, 60 | 7.5 % | **982 ms** / 497 ms (515 ms) | 801 MB (2 217 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, 4.8 (`0249d5798120`), run 1 | 34.8 s | 63.2 s | 306 m | 240 ms / 870 ms | 205, 48.9 s, 10 ms, 0 | 0 % | **711 ms** / 420 ms (490 ms) | 938 MB (2 230 MB) | FAIL (R18) |
+| `bai_truoc_ride`, 4.8 (`0249d5798120`), run 2 | 33.6 s | 42.7 s | 305 m | 227 ms / 619 ms | – | – | **623 ms** / **489 ms** (477 ms) | 797 MB (1 915 MB) | FAIL (R18) |
+| `ba_cu_traffic`, 4.8 (`0249d5798120`), run 2 | 35.7 s | 67.9 s | 303 m | 251 ms / 815 ms | 205, 50.7 s, 3 491 ms, 60 | 6.9 % | **809 ms** / 444 ms (501 ms) | 800 MB (2 252 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, 4.8 (`0249d5798120`), run 2 | 37.2 s | 71.5 s | 304 m | 232 ms / 709 ms | 204, 47.7 s, 8 ms, 0 | 0 % | **737 ms** / 401 ms (482 ms) | 763 MB (2 056 MB) | FAIL (R18) |
+
+The four runs of the build `0249d5798120` were after the two runs of 4.7.2 (03:00 to 03:30 UTC), at 05:20 to 05:45 UTC. Some numbers were worse by more than 15 % than the 4.7.2 rows of the morning: the median frame of `bai_truoc_ride` (234 ms and 203 ms, the means of two runs), and the longest frame of the pack `models` on `ba_cu_traffic` (896 ms and 760 ms). Thus I ran PT-85 on the two builds again, one after the other, in the order 4.7.2, 4.8, 4.8, 4.7.2, 4.7.2, 4.8, from 05:50 to 06:24 UTC (three runs of each engine). No old Godot process, no other test on the computer. The table gives the median of the three runs of each engine, and the lowest and the highest value.
+
+| Page | Number | 4.7.2: median (lowest–highest) | 4.8: median (lowest–highest) | Change |
+|---|---|---|---|---|
+| `bai_truoc_ride` | First frame | 33.0 s (32.9–34.0) | 31.9 s (31.8–32.8) | -3 % |
+| `bai_truoc_ride` | Can move | 42.5 s (42.5–43.5) | 41.5 s (41.2–41.9) | -2 % |
+| `bai_truoc_ride` | Median frame | 230 ms (219–239) | 220 ms (210–224) | -4 % |
+| `bai_truoc_ride` | Longest frame | 654 ms (591–705) | 648 ms (564–783) | -1 % |
+| `bai_truoc_ride` | Pack models: longest frame (R18) | 650 ms (606–695) | 575 ms (571–576) | -12 % |
+| `bai_truoc_ride` | Pack people: longest frame (R18) | 482 ms (470–518) | 527 ms (433–652) | +9 % |
+| `bai_truoc_ride` | Heaps at the end (R16) | 672 MB (664–673) | 799 MB (797–932) | +19 % |
+| `bai_truoc_ride` | Page at the end | 1 862 MB (1 852–1 872) | 1 921 MB (1 917–2 040) | +3 % |
+| `ba_cu_traffic` | First frame | 33.3 s (33.1–35.6) | 33.3 s (33.3–33.3) | +0 % |
+| `ba_cu_traffic` | Can move | 61.6 s (57.3–70.0) | 61.5 s (61.2–61.9) | -0 % |
+| `ba_cu_traffic` | Median frame | 245 ms (241–257) | 240 ms (237–245) | -2 % |
+| `ba_cu_traffic` | Longest frame | 800 ms (766–826) | 789 ms (775–818) | -1 % |
+| `ba_cu_traffic` | Pack models: longest frame (R18) | 848 ms (781–920) | 751 ms (734–779) | -11 % |
+| `ba_cu_traffic` | Pack people: longest frame (R18) | 446 ms (440–504) | 436 ms (308–461) | -2 % |
+| `ba_cu_traffic` | Heaps at the end (R16) | 776 MB (758–792) | 799 MB (799–800) | +3 % |
+| `ba_cu_traffic` | Page at the end | 2 220 MB (2 173–2 262) | 2 244 MB (2 216–2 248) | +1 % |
+| `ba_cu_traffic` | Traffic in the frame time (D11) | 7.0 % (6.7–7.0) | 6.7 % (6.6–6.8) | -4 % |
+| `ba_cu_no_traffic` | First frame | 33.5 s (33.4–36.1) | 33.9 s (33.2–34.6) | +1 % |
+| `ba_cu_no_traffic` | Can move | 63.6 s (61.5–71.3) | 63.7 s (58.4–68.5) | +0 % |
+| `ba_cu_no_traffic` | Median frame | 229 ms (223–239) | 233 ms (193–252) | +1 % |
+| `ba_cu_no_traffic` | Longest frame | 696 ms (690–749) | 765 ms (734–788) | +10 % |
+| `ba_cu_no_traffic` | Pack models: longest frame (R18) | 636 ms (294–688) | 694 ms (321–793) | +9 % |
+| `ba_cu_no_traffic` | Pack people: longest frame (R18) | 485 ms (451–499) | 361 ms (314–459) | -26 % |
+| `ba_cu_no_traffic` | Heaps at the end (R16) | 807 MB (752–807) | 747 MB (747–763) | -7 % |
+| `ba_cu_no_traffic` | Page at the end | 2 140 MB (2 074–2 144) | 2 068 MB (2 042–2 073) | -3 % |
+| `ba_cu_no_traffic` | Traffic in the frame time (D11) | 0.0 % (0.0–0.0) | 0.0 % (0.0–0.0) | +0 % |
+
+With the runs one after the other, the median frame, the frames of the packs (R18), the first frame, and "can move" of 4.8 are the same as with 4.7.2 or better. The numbers of the first runs of the build `0249d5798120` were worse because of the time of the runs, not because of the engine: the same build had its first frame at 33.6 s to 37.2 s at 05:20 and at 31.8 s to 34.6 s at 05:50, and the first frame of 4.7.2 was 34.2 s to 36.4 s at 03:00 and 32.9 s to 36.1 s at 05:50.
+
+### The finding: the heaps at the end of the ride on Bãi Trước (R16, +19 %)
+
+One number of PT-85 is worse by more than 15 % with the runs one after the other: the heaps of the engine and of JavaScript at the end of the ride on Bãi Trước (R16), 672 MB with 4.7.2 and 799 MB with 4.8 (+19 %). The limit of R16 is 1 000 MB, and all the runs passed (the highest: 935 MB with 4.8).
+
+The number has two parts (`tools/web/page.js`, `vt.times()`): the size of the memory of the engine (the WebAssembly memory) and the used JavaScript heap.
+
+- **The memory of the engine.** It does not get smaller, and it grows in steps of 20 % (344 MB, 412 MB, 495 MB). At the first frame it is 344 MB with the two engines. I sampled it each 2 s during four more rides on Bãi Trước (4.7.2, 4.8, 4.8, 4.7.2, with a copy of `pt85.js` that I did not keep). With 4.8, it grows from 412 MB to 495 MB at 136 m to 247 m of the ride. In all the rides of this day, the memory of the engine at the end was 495 MB in 7 of 7 rides with 4.8, and 412 MB in 6 of 6 full rides with 4.7.2 (one more ride of 4.7.2 stopped at 232 m for 10 minutes, and its memory grew to 495 MB there). On Ba Cu it is 495 MB with the two engines.
+- **The JavaScript heap.** It changes with the garbage collection: in one ride it goes from 257 MB to 438 MB. At the end it was 249 MB to 440 MB with 4.8 (median 302 MB) and 251 MB to 318 MB with 4.7.2 (median 260 MB).
+
+**The cause:** the engine of 4.8 needs a bit more memory than the engine of 4.7.2 on the ride on Bãi Trước. The peak is just above 412 MB, thus the WebAssembly memory grows one more step, and the number gets 83 MB more. The step of 20 % makes a small change of the use into a large change of the number. I did not find which part of the engine uses more memory: Godot counts its memory only in a debug build, and I did not make a debug web build. The two web builds also have a different Emscripten (4.0.20 for 4.7.2, 6.0.12 for 4.8). The JavaScript heap adds about 40 MB more at the end in 2 of 3 runs, but its spread in one ride is larger than that.
+
+I did not merge plan 0034: two numbers of D2 are worse by more than 15 % (PT-96 in the table, and R16 on Bãi Trước), and the merge waits for my decision.
+
 ## 2. D3: the notes of AGENTS.md section 5, tested again
 
 I tested each note of AGENTS.md section 5 that depends on the engine with 4.7.2 and with 4.8, on 2026-12-15, on the computer of section 1. Each probe was a small script (`godot --headless -s`) or a play test that I did not keep in the repository. The notes in AGENTS.md now say "still true with 4.8 (2026-12-15)" or what changed.
@@ -121,8 +184,8 @@ I tested each note of AGENTS.md section 5 that depends on the engine with 4.7.2 
 | The headless renderer does not keep `MultiMesh.set_instance_transform()`, but keeps `MultiMesh.buffer` | `--headless` | buffer of 0 floats after `set_instance_transform()`; 24 floats after `buffer =`, also after a save and a load | the same | Still true. |
 | The name suffixes of the glTF import (`_wheel`) | `cub_50.glb` with the default options | 2 `VehicleWheel3D` | the same | Still true. |
 | `Logger` and `OS.add_logger()` | `ClassDB` | there | there | Still true. |
-| `HTTPRequest.download_file` writes 0 bytes on the web | `check.js --packtest` on the web build | see section 3 | see section 3 | See section 3. |
-| The occlusion warning of the web engine | the console of the web build | see section 3 | see section 3 | See section 3. |
+| `HTTPRequest.download_file` writes 0 bytes on the web | `check.js --packtest` on the two web builds of section 1 | the way "file": 0 bytes, "load_resource_pack() returned false"; the way "memory": 2 090 440 bytes, the scene loads | the way "file": 2 090 184 bytes, the scene loads | Changed: with 4.8 the file has its bytes. The page still gives the packs to the engine. |
+| The occlusion warning of the web engine | the console of PT-85 on the two web builds | "Occlusion culling is disabled at build-time" on the pages of Ba Cu | the same | Still true. |
 | The sun shadow of the Compatibility renderer under llvmpipe: three times too bright | the hẻm from above at 12:00, Low, shadow on and off | 0.4 % near white in the lower half with and with no shadow; mean 0.63 and 0.55 | the same | Not true now with the two engines; the web build keeps the shadow off. |
 | A quit in the first seconds does not end the process | 14 quits after 2, 5, 10, and 30 frames of the Vũng Tàu world | all ended in 7 s to 12 s | all ended in 7 s to 12 s (the first start: 54 s, the shaders) | Not seen with the two engines; the wait of 1 s stays. |
 | A 3D scene with shadows under `xvfb-run` and `opengl3`, a PNG screenshot | the pictures of the shadow probe | yes | yes | Still true. |
@@ -229,3 +292,10 @@ I ran all the unit tests (`tools/test.sh`) with 4.8 after a full import with no 
 - **The small project.** [`godot-4-8/web-rendering-device/`](godot-4-8/web-rendering-device/README.md): an autoload that calls a class with the same `match` as `Quality.default_preset()`. With 4.7.2, the web build writes "Kind.preset() = low". With 4.8, it writes the parse error and "Kind.preset() = " with an empty value.
 - **The tests.** `tests/unit/test_web_classes.gd` fails when a script that the preset Web exports names one of the 33 classes. Before the correction, it failed on `quality.gd` lines 30 and 32. `test_quality.gd` compares the new constants of `Quality` with the values of `RenderingDevice` on a computer.
 - **The work-around.** `Quality` keeps the two values in its own constants (`DEVICE_INTEGRATED_GPU := 1`, `DEVICE_DISCRETE_GPU := 2`). No other script of the game names one of the 33 classes.
+
+## 5. What waits for my decision
+
+- **The merge of plan 0034.** Two numbers of D2 are worse by more than 15 % (section 1): PT-96, the man at 1.16 m/s (+15.3 % in three rounds; −8 % in ten runs of each engine), and R16 at the end of the ride on Bãi Trước (+19 %: one more step of the WebAssembly memory; R16 passes). The branch has all the corrections (F1, F2, F3).
+- **The shortcut of full screen** (section 3). With 4.8, Alt+Enter makes the window full screen, but the setting "Full screen" of the game stays off, and a change of a setting in the phone makes the window windowed again. To turn the shortcut off (`enable_toggle_fullscreen_shortcut=false`) or to make the setting follow the window is a change for a later plan.
+- **The iOS Simulator build** (F2). CI now builds for a device. A simulator build needs new templates of Godot.
+- **The packs on the web** (section 2). With 4.8, `HTTPRequest.download_file` writes the file on the web. The page still gives the packs to the engine; a later plan can use `download_file`.
