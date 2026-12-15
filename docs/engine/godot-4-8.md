@@ -269,7 +269,7 @@ The sizes of the files of `main` and of `deed03e2` are not from the same tree (p
 
 ## 4. The failures on 4.8
 
-I ran all the unit tests (`tools/test.sh`) with 4.8 after a full import with no `.godot` folder: 343 of 344 tests passed. GUT 9.7.1 runs on 4.8, thus D5 is not necessary. The first import of 4.8 and of 4.7.2 gives the same four errors: the project font loads before its import (`BeVietnamPro-Regular.ttf`).
+I ran all the unit tests (`tools/test.sh`) with 4.8 after a full import with no `.godot` folder: 343 of 344 tests passed. GUT 9.7.1 runs on 4.8, thus D5 is not necessary. After the corrections of F1 and F3 (with three new tests), the unit tests of CI passed: 346 of 346 (run 49473503539, on `c2f6ac76`). The first import of 4.8 and of 4.7.2 gives the same four errors: the project font loads before its import (`BeVietnamPro-Regular.ttf`).
 
 ### F1: a person of World stands 0.21 m above the ground (unit test, D6)
 
