@@ -137,6 +137,70 @@ I tested each note of AGENTS.md section 5 that depends on the engine with 4.7.2 
 | The export of the iOS Xcode project on Linux | the job "iOS Xcode project" of CI | passed | passed | Still true (F2 for the build of that project). |
 | GitHub release downloads (Godot, the templates) | `tools/setup.sh --templates` | – | downloaded | Still true. |
 
+## 3. D4: the sea, the shortcut of full screen, and the exports
+
+### The sea at 12:00 and at 18:00
+
+I made the pictures with a play test that I did not keep in the repository, at 1280×720 on the computer of section 1, on 2026-12-15 between 04:57 and 05:10 UTC: 4.8 on the tree `deed03e2`, then 4.7.2 on the tree `525f2f89d983`. The play test starts the Vũng Tàu world at the hour, flies to the middle of Bãi Trước, and makes two pictures: "sand" (the eye 1.6 m above the sand, to the sea) and "above" (15 m above the sand, down to the sea). It does this with each renderer: Mobile (the default quality), Forward+ (High), and Compatibility (Low).
+
+Each file has the two views. In each view, 4.7.2 is on the left and 4.8 is on the right.
+
+| Renderer | 12:00 | 18:00 |
+|---|---|---|
+| Mobile | [mobile_1200.jpg](godot-4-8/sea/mobile_1200.jpg) | [mobile_1800.jpg](godot-4-8/sea/mobile_1800.jpg) |
+| Forward+ | [forward_plus_1200.jpg](godot-4-8/sea/forward_plus_1200.jpg) | [forward_plus_1800.jpg](godot-4-8/sea/forward_plus_1800.jpg) |
+| Compatibility | [compatibility_1200.jpg](godot-4-8/sea/compatibility_1200.jpg) | [compatibility_1800.jpg](godot-4-8/sea/compatibility_1800.jpg) |
+
+The difference of the two engines, from the full PNG pictures: the mean of the difference of each pixel (0 is the same picture, 1 is black against white), and the part of the pixels with a difference of more than 10 %.
+
+| Renderer, hour | Sand: mean | Sand: more than 10 % | Above: mean | Above: more than 10 % |
+|---|---|---|---|---|
+| Mobile, 12:00 | 0.0013 | 0.0 % | 0.0034 | 0.0 % |
+| Mobile, 18:00 | 0.0141 | 3.7 % | 0.0185 | 1.3 % |
+| Forward+, 12:00 | 0.0010 | 0.0 % | 0.0023 | 0.0 % |
+| Forward+, 18:00 | 0.0039 | 0.0 % | 0.0057 | 0.0 % |
+| Compatibility, 12:00 | 0.0025 | 0.0 % | 0.0079 | 0.0 % |
+| Compatibility, 18:00 | 0.0121 | 2.4 % | 0.0143 | 0.2 % |
+
+What I see:
+
+- The color of the sea, the sky, the sand, and the light of the hour are the same with the two engines. I see no change of the water shader, the fog, or the sky.
+- The larger differences at 18:00 are the waves: they are not at the same place in the two pictures, because the time of the waves is not the same when the play test makes the picture. The pixels with a difference are on the crests of the waves and on the reflection of the sun.
+- The boats, the jetty, and the shore are at the same places.
+- The line on the sea in the Forward+ picture "above" at 12:00 is in the two pictures. It is not new.
+- At the end of the two Compatibility runs, the two engines write "Texture with GL ID of 133: leaked 349524 bytes" (and the ID 134). This is not new.
+
+### The shortcut of full screen
+
+Godot 4.8 adds the project setting `display/window/size/enable_toggle_fullscreen_shortcut` (on by default) and the input action `ui_toggle_fullscreen` (Alt+Enter). 4.7.2 has neither. I tested the keys with a play test that I did not keep, on the two engines, at 1280×720, on 2026-12-15 at 05:07 UTC.
+
+| The step | 4.7.2 | 4.8 |
+|---|---|---|
+| The start | windowed; the setting "Full screen" of the game off | the same |
+| Alt+Enter | windowed | full screen; the setting of the game stays off |
+| Alt+Enter again | windowed | windowed |
+| Enter (no Alt) | windowed | windowed |
+| Tab (the phone) | the phone opens | the phone opens |
+| Alt+Enter with the phone open | windowed; the phone stays open | full screen; the phone stays open |
+
+The shortcut does not take a key of the game: Enter and Tab do the same thing with the two engines. But the setting "Full screen" in the phone of the game does not follow the shortcut. After Alt+Enter, the window is full screen and the setting says off. From the code (`_apply_window_mode()` in `scenes/main.gd`), when the player then changes a setting in the phone, the game makes the window windowed again. I did not test that step. I did not change this, because a change is a new feature of 4.8 (plan 0034, section 7). It waits for my decision (section 5).
+
+### The exports of CI
+
+The Export workflow does not start on a push to a `chore/` branch. I started it by hand two times on the branch.
+
+| Job | 4.7.2 (`main`, run 49358342347) | 4.8 (`3e51beeb`, run 49454695855) | 4.8 (`deed03e2`, run 49456787808) |
+|---|---|---|---|
+| Desktop builds (Windows, macOS universal, Linux) | passed | passed | passed |
+| macOS look build | passed | passed | passed |
+| Android debug APK | passed | passed | passed |
+| iOS Xcode project | passed | passed | passed |
+| iOS Simulator build | passed | failed (F2) | – |
+| iOS build (device, no signature) | – | – | passed (F2) |
+| Web | passed | passed | passed |
+
+The sizes of the files of `main` and of `deed03e2` are not from the same tree (plan 0033 is not in that `main`), thus I do not compare them. The macOS look build of the tree of plan 0033 with 4.7.2 (run 49442757832) is 293.1 MB; with 4.8 it is 291.3 MB.
+
 ## 4. The failures on 4.8
 
 I ran all the unit tests (`tools/test.sh`) with 4.8 after a full import with no `.godot` folder: 343 of 344 tests passed. GUT 9.7.1 runs on 4.8, thus D5 is not necessary. The first import of 4.8 and of 4.7.2 gives the same four errors: the project font loads before its import (`BeVietnamPro-Regular.ttf`).
