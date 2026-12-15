@@ -130,11 +130,21 @@ func test_a_walker_plays_its_clip_at_its_speed_in_each_frame() -> void:
 ## clip slides it 1.3 cm on a straight way, and the turn round the middle
 ## moved it 1.8 cm to 2.6 cm more. On a way with a bend of 40° each 4 m, a step
 ## with a turn of 14° slid 3.6 cm at 60 frames each second, and 3.3 cm at 30.
-## A frame rate of 5 or 10 frames each second sees only a few frames of each
-## step, and less of the slide. The measure is that of PT-96: the ball of a
-## foot in the contact of its clip, at most BALL_UP_M over its lowest height.
+## In CI the frames are 0.1 s to 0.4 s, longer than a tick of the simulation
+## (TownSim.TICK_MS): in a long frame the walker goes mostly along the front
+## of this frame, but the clip moved the foot along the front of the frame
+## before. PT-96 measured 3.2 cm in a step with a turn of 13° (CI, the head
+## ea48bb53), and a probe with no renderer at 3 frames each second 2.7 cm in
+## a step with a turn of 6°. On this way a ball slid 3.1 cm in frames of 0.3
+## s, and 5.2 cm in frames of 0.1 s and 0.4 s by turns (ShowcasePeople.
+## _front_step()). In frames of 0.4 s each, the walker turns 17° each second
+## on this way, and to keep the foot still it must go more than
+## ShowcasePeople.FOOT_SHIFT_MOST from its place: a ball slid 6.4 cm (6.7 cm
+## before), and that frame rate is not in this test. The measure is that of
+## PT-96: the ball of a foot in the contact of its clip, at most BALL_UP_M over
+## its lowest height.
 func test_a_walker_that_turns_turns_round_the_foot_on_the_ground() -> void:
-	for fps: float in [60.0, 30.0, 10.0]:
+	for frames: Array in [[1.0 / 60.0], [1.0 / 30.0], [0.1], [0.3], [0.1, 0.4], [0.12, 0.3, 0.2, 0.4]]:
 		var people := _people()
 		var line := PackedVector3Array([Vector3.ZERO])
 		var dir := Vector2.RIGHT
@@ -144,20 +154,20 @@ func test_a_walker_that_turns_turns_round_the_foot_on_the_ground() -> void:
 			line.append(Vector3(corner.x, 0.0, corner.y))
 			dir = dir.rotated(deg_to_rad(40.0) * (1.0 if i % 4 < 2 else -1.0))
 		var w := people.add_walker(WorldModel.make("walker_1"), line, 0.7, 0.5, 1.155, 1.0, 3.0)
-		var steps := _foot_steps(people, w, 1.0 / fps, 2.0, 10.0)
+		var steps := _foot_steps(people, w, frames, 2.0, 20.0)
 		people.close()
 		var most := {"slide": 0.0, "turn": 0.0}
 		var turns := 0
 		for s: Dictionary in steps:
 			if bool(s.blend) or float(s.turn) > 15.0:
 				continue
-			if float(s.turn) > 10.0:
+			if float(s.turn) > 5.0:
 				turns += 1
 			if float(s.slide) > float(most.slide):
 				most = s
-		assert_gt(turns, 0, "%d frames each second: the walker turns more than 10° in a step: %d steps" % [fps, turns])
-		assert_lt(float(most.slide), 0.03, "%d frames each second: a ball on the ground moves at most 0.03 m in a step: %.3f m (a turn of %.1f°)" % [
-				fps, float(most.slide), float(most.turn)])
+		assert_gt(turns, 0, "frames of %s s: the walker turns more than 5° in a step: %d steps" % [frames, turns])
+		assert_lt(float(most.slide), 0.03, "frames of %s s: a ball on the ground moves at most 0.03 m in a step: %.3f m (a turn of %.1f°)" % [
+				frames, float(most.slide), float(most.turn)])
 
 
 ## Report 0033, D-0033-01 (PT-96, a probe with no renderer at about 140 frames
@@ -175,7 +185,7 @@ func test_a_walker_that_turns_back_does_not_slide_its_feet() -> void:
 			var line := PackedVector3Array([Vector3.ZERO, Vector3(length, 0.0, 0.0)])
 			var w := people.add_walker(WorldModel.make("walker_4"), line, 0.7, 0.5, 1.23, 1.0, 3.0)
 			people.set_walk_speed(w, 1.23)
-			var steps := _foot_steps(people, w, 1.0 / fps, 2.0, 20.0)
+			var steps := _foot_steps(people, w, [1.0 / fps], 2.0, 20.0)
 			var ends := int(w.walk.ends)
 			people.close()
 			var most := {"slide": 0.0, "turn": 0.0}
@@ -187,12 +197,13 @@ func test_a_walker_that_turns_back_does_not_slide_its_feet() -> void:
 					fps, length, float(most.slide)])
 
 
-## The steps of the feet of a walker as PT-96 measures them, in frames of
-## "frame" s: [{"slide", "turn", "blend"}]. In each frame as in the game: the
+## The steps of the feet of a walker as PT-96 measures them, in frames of the
+## lengths of "frames" (s, in turn): [{"slide", "turn", "blend"}]. In each
+## frame as in the game: the
 ## walkers, then the clip (the animation player of the model, after the
 ## walkers), then the turns round the feet (turn_round_feet()). "warm": the time
 ## before the measure (s); "seconds": the time of the measure.
-func _foot_steps(people: ShowcasePeople, w: Dictionary, frame: float, warm: float, seconds: float) -> Array:
+func _foot_steps(people: ShowcasePeople, w: Dictionary, frames: Array, warm: float, seconds: float) -> Array:
 	var model: WorldModel = w.model
 	var player: AnimationPlayer = model.animation_players()[0]
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -207,7 +218,10 @@ func _foot_steps(people: ShowcasePeople, w: Dictionary, frame: float, warm: floa
 	var last_clip := ""
 	var changed_at := -INF
 	var t := 0.0
+	var k := 0
 	while t < warm + seconds:
+		var frame: float = frames[k % frames.size()]
+		k += 1
 		people.step_walkers(Vector3.INF, frame)
 		player.advance(frame)
 		people.turn_round_feet()

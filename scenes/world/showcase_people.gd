@@ -60,6 +60,13 @@ const FOOT_SHIFT_BACK := 0.01
 ## of 180° moved the walker 0.6 m.
 const FOOT_SHIFT_MOST := 0.15
 const PIVOT_MOST := PI / 6.0
+## _front_step() is only for frames of at most this (s): in a longer frame no
+## foot is on the ground for all of the frame (a contact of the clip walk
+## lasts 0.48 s at 1.4 times its speed). In the unit tests of the meetings
+## (frames of 1.12 s to 2 s of game time, as PT-93 in CI) the shift of a
+## frame was more than FOOT_SHIFT_MOST, and two shown walkers came 0.45 m
+## apart, nearer than their bodies.
+const FRONT_STEP_MOST_S := 0.5
 ## The process_priority of _AfterClips: after the animation players (0).
 const AFTER_CLIPS_PRIORITY := 100
 ## A walker that comes toward a walker nearer than MEET_LOOK_M (m) along its
@@ -1228,31 +1235,37 @@ func _show_walkers(delta: float) -> void:
 		var basis := before_basis
 		if front.length() > 0.05:
 			basis = Basis.looking_at(-front.normalized(), Vector3.UP)
+		var before: Vector2 = w.get("shown_at", Vector2.INF)
+		# Plan 0033, D2: the clip from the speed of its last step (over the
+		# time of that step), and its play speed from the speed at which the
+		# walker moved on the screen in this frame: its feet stay on the
+		# ground. Under the band of its clips it stands (idle). (Over a tick,
+		# a step of a long frame of PT-96 in CI was 2.5 times its speed: the
+		# clip played at 1.4 times its speed, and the feet slid 0.27 m.)
+		var gait := {}
+		if not walk.gait.is_empty():
+			gait = WalkerGait.choose(last.distance_to(pos) / step_dt, walk.gait)
+			if delta > 0.0 and before != Vector2.INF and walk.gait.has(str(gait.clip)):
+				gait.scale = clampf(p.distance_to(before) / delta / float(walk.gait[str(gait.clip)]),
+						WalkerGait.BAND.x, WalkerGait.BAND.y)
 		# The place on the line of the steps ("p") is where the clip moves
 		# the walker. Its shift is the turns round the foot on the ground
-		# (turn_round_feet(), after the clips of this frame).
+		# (turn_round_feet(), after the clips of this frame), and the steps
+		# along its front of the frame before (_front_step()).
 		var shift: Vector2 = w.get("foot_shift", Vector2.ZERO)
-		if w.get("shown_at", Vector2.INF) == Vector2.INF:
+		if before == Vector2.INF:
 			shift = Vector2.ZERO
-		_show_at(w, basis, p, shift.move_toward(Vector2.ZERO, FOOT_SHIFT_BACK * delta), pos, touch)
+		shift = shift.move_toward(Vector2.ZERO, FOOT_SHIFT_BACK * delta)
+		if before != Vector2.INF and delta <= FRONT_STEP_MOST_S and walk.gait.has(str(gait.get("clip", ""))) \
+				and not _feet(w).is_empty():
+			shift += _front_step(before_basis, basis, p - before)
+		_show_at(w, basis, p, shift.limit_length(FOOT_SHIFT_MOST), pos, touch)
 		if not before_basis.z.is_equal_approx(basis.z):
 			_turned.append([w, before_basis, p, pos])
 		w.at = walk.at
 		w.sign = walk.sign
 		w.now = walk.now
 		if not walk.gait.is_empty():
-			# Plan 0033, D2: the clip from the speed of its last step (over
-			# the time of that step), and its play speed from the speed at
-			# which the walker moved on the screen in this frame: its feet
-			# stay on the ground. Under the band of its clips it stands
-			# (idle). (Over a tick, a step of a long frame of PT-96 in CI was
-			# 2.5 times its speed: the clip played at 1.4 times its speed,
-			# and the feet slid 0.27 m.)
-			var gait := WalkerGait.choose(last.distance_to(pos) / step_dt, walk.gait)
-			var before: Vector2 = w.get("shown_at", Vector2.INF)
-			if delta > 0.0 and before != Vector2.INF and walk.gait.has(str(gait.clip)):
-				gait.scale = clampf(p.distance_to(before) / delta / float(walk.gait[str(gait.clip)]),
-						WalkerGait.BAND.x, WalkerGait.BAND.y)
 			w.shown_at = p
 			# (A model with no clip idle stops its clip.)
 			var still := str(gait.clip) == WalkerGait.IDLE and not model.has_clip(WalkerGait.IDLE)
@@ -1298,12 +1311,9 @@ func turn_round_feet() -> void:
 		var model: WorldModel = w.model
 		if not is_instance_valid(model):
 			continue
-		var feet: Array = w.get("feet", [])
-		if feet.is_empty() or not is_instance_valid(feet[0]):
-			feet = _feet_of(model)
-			w.feet = feet
-			if feet.is_empty():
-				continue
+		var feet := _feet(w)
+		if feet.is_empty():
+			continue
 		var skeleton := feet[0] as Skeleton3D
 		var to_model: Transform3D = feet[1]
 		var ball := to_model * skeleton.get_bone_global_pose(int(feet[2])).origin
@@ -1318,6 +1328,54 @@ func turn_round_feet() -> void:
 		var shift := ((w.foot_shift as Vector2) + Vector2(moved.x, moved.z)).limit_length(FOOT_SHIFT_MOST)
 		_show_at(w, basis, turned[2], shift, turned[3], touch)
 	_turned.clear()
+
+
+## Report 0033, D-0033-01 (PT-96 in CI, frames of 0.1 s to 0.4 s): the shift
+## that keeps the foot on the ground in a frame in which the walker goes
+## "moved" (m, on the ground) and its front at the start of the frame is that
+## of "before". In the frame the clip moves the foot on the ground back along
+## that front, as far as the walker goes on the screen; the walker then goes
+## along that front, and turns round the foot after the clip
+## (turn_round_feet()). In a frame longer than a tick of the simulation
+## (TownSim.TICK_MS) the walker goes mostly along the front of this frame,
+## not of the frame before: with no shift, the foot slid that far to the side
+## (a turn of 13° in a step: 3.2 cm; a unit test with frames of 0.1 s and
+## 0.4 s by turns: 5.2 cm). In frames of a tick or less, the walker goes along
+## its front of the frame before, and the shift is 0. The direction of the
+## motion counts only in the turn from the front before to the front after
+## ("after"): a walker that goes to the side more than FACE_TURN from its way
+## (it passes a walker) goes there with no shift, and its foot slides as
+## before (with the shift, two shown walkers came 0.45 m apart, nearer than
+## their bodies, in the unit tests of the meetings). No shift in a turn of
+## more than PIVOT_MOST (a walker that turns back).
+static func _front_step(before: Basis, after: Basis, moved: Vector2) -> Vector2:
+	var from := Vector2(before.z.x, before.z.z)
+	var to := Vector2(after.z.x, after.z.z)
+	var length := moved.length()
+	if length < 0.0001 or from.length() < 0.01 or to.length() < 0.01:
+		return Vector2.ZERO
+	from = from.normalized()
+	var turn := from.angle_to(to)
+	if absf(turn) > PIVOT_MOST:
+		return Vector2.ZERO
+	var along := clampf(from.angle_to(moved), minf(0.0, turn), maxf(0.0, turn))
+	return (from - from.rotated(along)) * length
+
+
+## The feet of a walker (_feet_of()), kept in the walker. For a model with no
+## balls of the feet, I look again at most once each second (a level of the
+## model can come later).
+static func _feet(w: Dictionary) -> Array:
+	var feet: Array = w.get("feet", [])
+	if not feet.is_empty() and is_instance_valid(feet[0]):
+		return feet
+	var now := Time.get_ticks_msec()
+	if feet.is_empty() and now < int(w.get("feet_look_ms", 0)):
+		return []
+	feet = _feet_of(w.model)
+	w.feet = feet
+	w.feet_look_ms = now + 1000
+	return feet
 
 
 ## The skeleton of a model with the balls of the feet, its transform in the

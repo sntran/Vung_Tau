@@ -84,6 +84,58 @@ PT-96 after the changes, the most slide of the runs at each speed (the limit is 
 
 All the 20 runs with a renderer and the 10 runs with no renderer passed. The workspace renders at 1 to 12 frames each second (median 8), thus the limit of 10 frames each second changed little. The run with no renderer is PT-96 with no screenshot (the dummy renderer makes no screenshot), at 65 to 145 frames each second. Before the changes, PT-96 with no renderer measured 2.8 cm to 3.7 cm for the man at 1.16 m/s.
 
+**Report 0033, D-0033-01: the slide in long frames (2026-12-15).** The first CI run of the head `ea48bb53` failed PT-96 (CI run 49410746757, part 7): the man at 1.16 m/s, 3.2 cm in a step with a turn of 13°. All the other parts passed. In CI a frame of PT-96 is 0.1 s to 0.4 s. My 30 runs did not have such frames: the workspace renders at a median of 8 frames each second, and the run with no renderer at 145.
+
+The cause: in a frame, the clip moves the foot on the ground back along the front of the walker at the start of the frame, and then `turn_round_feet()` turns the walker round that foot to its new front. In a frame of a tick (0.1 s) or less, the walker goes on the screen along its front of the frame before: the line of its steps is one tick back in time, and its front comes from its last step. But in a longer frame, the simulation makes one step as long as the frame, and the walker goes mostly along the front of this frame. The foot then slides to the side, by the motion of the frame times the angle between the two fronts. PT-96 with no renderer at 3 frames each second (frames of 0.27 s) showed it: in one frame the man went 0.33 m and turned 6.3°, and the ball slid 2.7 cm.
+
+The correction (`ShowcasePeople._front_step()`): in each frame of at most 0.5 s, the walker goes along its front of the frame before, as far as it goes on the screen (as the clip moves the foot), and after the clip it turns round the foot. The difference to its place on the line of its steps goes into its shift, as the turns round the foot do (at most 0.15 m, back at 1 cm/s). Two limits came from the unit tests of the meetings of PT-93. Before them, two shown walkers came 0.45 m to 0.51 m apart, nearer than their bodies (0.51 m):
+
+- Only the direction of the motion between the front before and the front after the frame counts. A walker that goes to the side more than `FACE_TURN` from its way (it passes a walker) goes there with no shift, as before.
+- Only frames of at most 0.5 s (`FRONT_STEP_MOST_S`). In a longer frame, no foot is on the ground for all of the frame: a contact of the clip walk lasts 0.48 s at 1.4 times its speed. The unit tests of the meetings have frames of 1.12 s to 2 s of game time, as PT-93 in CI.
+
+The unit test failed before the change (the most slide of a step that counts):
+
+| Frames of `test_a_walker_that_turns_turns_round_the_foot_on_the_ground` (the man at 1.155 m/s, a bend of 40° each 4 m) | Before | After |
+|---|---|---|
+| 1/60 s | 2.2 cm | 2.2 cm |
+| 1/30 s | 2.2 cm | 2.2 cm |
+| 0.1 s | 2.3 cm | 2.3 cm |
+| 0.3 s | 3.1 cm | 2.7 cm |
+| 0.1 s and 0.4 s by turns | 5.2 cm | 2.3 cm |
+| 0.12 s, 0.3 s, 0.2 s, and 0.4 s by turns | 2.8 cm | 1.2 cm |
+
+Out of reach: in frames of 0.4 s each, the walker turns 17° each second on this way, and its front of the frame before is 6° behind its motion. To keep the foot still, the walker must go more than 0.15 m from its place: the shift stayed at 0.15 m, and a ball slid 6.4 cm (6.7 cm before). That frame rate is not in the unit test.
+
+PT-96 with no renderer and with frames as in CI: the run of PT-96 with no screenshot, with a wait of 90 ms to 390 ms at random in each frame of the measure (3 to 5 frames each second). The most slide of the runs at each speed:
+
+| Walker | Speed of the walk | Before the change: 5 runs | After the change: 5 runs |
+|---|---|---|---|
+| A man (`walker_1`) | 0.77 m/s | 1.3 cm to 1.7 cm | 1.0 cm to 1.6 cm |
+| | 1.16 m/s | 2.5 cm to 3.6 cm (2 runs failed) | 1.2 cm to 1.8 cm |
+| | 1.39 m/s | 0.9 cm to 1.2 cm | 1.0 cm to 1.4 cm |
+| A woman of 62 (`walker_4`) | 0.68 m/s | | 1.1 cm to 1.5 cm |
+| | 1.03 m/s | | 1.3 cm to 1.6 cm |
+| | 1.23 m/s | | 1.2 cm to 1.6 cm |
+| A child of 8 (`walker_5`) | 0.65 m/s | | 1.2 cm to 1.5 cm |
+| | 0.86 m/s | | 1.1 cm to 1.5 cm |
+| | 1.03 m/s | | 1.2 cm to 1.7 cm |
+
+Then PT-96 with a renderer, the most slide of the runs at each speed (the limit is 3 cm):
+
+| Walker | Speed of the walk | 10 runs at the frame rate of the workspace (median 9 frames each second, 1 to 19) | 10 runs with `PLAYTEST_MAX_FPS=10` (median 8, 1 to 11) |
+|---|---|---|---|
+| A man (`walker_1`) | 0.77 m/s | 1.1 cm to 1.4 cm | 1.1 cm to 1.7 cm |
+| | 1.16 m/s | 1.1 cm to 1.5 cm | 1.2 cm to 1.5 cm |
+| | 1.39 m/s | 1.1 cm to 1.4 cm | 1.0 cm to 1.4 cm |
+| A woman of 62 (`walker_4`) | 0.68 m/s | 1.5 cm to 1.7 cm | 1.4 cm to 1.7 cm |
+| | 1.03 m/s | 1.3 cm to 1.6 cm | 1.4 cm to 1.6 cm |
+| | 1.23 m/s | 1.2 cm to 1.6 cm | 1.3 cm to 1.6 cm |
+| A child of 8 (`walker_5`) | 0.65 m/s | 1.5 cm to 1.9 cm | 1.3 cm to 1.8 cm |
+| | 0.86 m/s | 1.5 cm to 1.8 cm | 1.4 cm to 1.8 cm |
+| | 1.03 m/s | 1.4 cm to 1.8 cm | 1.4 cm to 1.7 cm |
+
+All the 20 runs passed. A restart of the workspace stopped the eighth run at the frame rate of the workspace before its end; I did not count it, and runs 8 to 10 came after it.
+
 ## 5. The people in sets with one atlas
 
 The people of the game are two sets of World with one atlas (D3): the set `people` (the 20 people of the showcase and of the morning exercise) and the set `riders` (the 6 riders of the traffic). Each set has one picture for each level (`people.mid.color.png`, `people.far.color.png`, and the same for `riders`), and each member refers to it.
