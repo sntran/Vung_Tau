@@ -85,8 +85,10 @@ static func web_args() -> PackedStringArray:
 ## (plan 0031, D5: the test of a second pack, scripts/web/pack_test.gd),
 ## look=data (the houses of the test streets from the data,
 ## scenes/world/data_lots.gd), and (plan 0032, R7) time=HH:MM (the clock at
-## the start) and traffic=off|some|town (the level of the traffic). A key
-## that the game does not know, or a key of a value with no value, gives no argument.
+## the start) and traffic=off|some|town (the level of the traffic), and times
+## (plan 0031, D11: the build of main shows the line of the times only with it;
+## report 0034, section 6.3). A key that the game does not know, or a key of a
+## value with no value, gives no argument.
 static func args_of_query(query: String) -> PackedStringArray:
 	var result := PackedStringArray()
 	var world := "vung_tau"
@@ -99,7 +101,7 @@ static func args_of_query(query: String) -> PackedStringArray:
 				world = "hem" if value == "hem" else "vung_tau"
 			"start":
 				result.append("--start=%s" % value)
-			"debug", "ride", "packtest":
+			"debug", "ride", "packtest", "times":
 				result.append("--%s" % key)
 			"look", "traffic":
 				if value != "":

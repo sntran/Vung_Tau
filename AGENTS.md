@@ -270,7 +270,9 @@ tools/playtest.sh start_by_time --only-phase=4   # R19: with --web-start, the sc
 # (GameState.web_start(): no test street, only the town near the start before the first frame)
 # The URL parameters: world=hem (the test street; the Vũng Tàu world is the default), start=ID
 # (data/geo/starts.json: hem, bai_truoc, cho_xom_luoi, truong_cong_dinh), debug (the debug screen),
-# ride (plan 0018, R8: the game starts on the scooter of the start; the argument --ride does the same).
+# ride (plan 0018, R8: the game starts on the scooter of the start; the argument --ride does the same),
+# times (plan 0031, D11: the build of main shows the line of the times only with it; PT-85 adds it to each page,
+# tools/web/tests/test_pt85_pages.py; before report 0034 the game did not read it).
 # feat/0018-scooter: https://feat-0018-scooter-vung-tau.fifo.workers.dev/?start=bai_truoc&ride
 
 # The scooter (plan 0018)
