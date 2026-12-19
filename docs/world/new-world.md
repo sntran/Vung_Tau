@@ -182,7 +182,7 @@ The street of `quang_trung_4_10` at 12:00 before R4, at 12:00, and at 20:00:
 
 ## 7. The requests to World
 
-I do not change the repository of World. These are the things that World lacks, as I found them with the new files. I wrote each request for any user of World, not only for this game. Each request has what World does now, why that is a problem for a user, and what I ask.
+I do not change the repository of World. These are the things that World lacks, as I found them with the new files. On 2026-12-19 they went to World as its plan 0022 (`docs/plans/0022-what-a-set-needs.md` of `sntran/World`, commit `860fb81`). When World has them, a plan of this game moves the lock. I wrote each request for any user of World, not only for this game. Each request has what World does now, why that is a problem for a user, and what I ask.
 
 ### W1. A task that builds the files of a set in a clone
 

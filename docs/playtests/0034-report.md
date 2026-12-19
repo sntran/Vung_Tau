@@ -83,3 +83,62 @@ My recommendation: accept the two numbers of D2 (D-0034-02 and D-0034-03), corre
 2. D-0034-01 and the number of D-0034-03, CI green two times, the merge, and the deploy of the web build of `main`.
 3. My look at the walkers on my phone (plan 0033, acceptance 2), on the web build of 4.8.
 4. My answers to the questions of plan 0031 above (the JavaScript heap of R16, and the start of the web build in CI).
+
+## 6. Audit 2 (2026-12-19): the correction of D-0034-01, the merge, and the web build of `main`
+
+### 6.1 What I audited
+
+- The commits on `main` from `df8d80c` to `58be176`: the new step of PT-16, the setting in `project.godot`, the notes of AGENTS.md and `docs/engine/godot-4-8.md`, the status of the plan, and the rows of PT-85.
+- Each CI run of the report of the builder.
+- My own runs with Godot 4.8 on `main` (`58be176`): PT-16 `fp_settings` at 1280 × 720, and my play test of the shortcut of full screen with real keys and taps (not in the repository).
+- Probes of the 3D physics with 4.7.2 and 4.8, for the miss of PT-37 (section 6.3).
+
+### 6.2 What is good
+
+- **D-0034-01 is corrected.** My play test on `main`, with real keys and taps:
+
+| Step | The window | The setting "Fullscreen" |
+|---|---|---|
+| The start | windowed | off |
+| Alt+Enter in the world | windowed | off |
+| Alt+Enter in the Settings app | windowed | off |
+| A tap on "Fullscreen" | full screen | on |
+| Alt+Enter in full screen | full screen | on |
+| A second tap on "Fullscreen" | windowed | off |
+
+  PT-16 passes at 1280 × 720 (194 s), with the new step. The new step finds the defect: the builder ran it before the change, and it failed ("after Alt+Enter the window is full screen and the setting Fullscreen is off").
+- **The merge.** The tree of the merge `82f797e6` is the tree of the head of the branch `03fc446`. Each commit has my identity and no trailer.
+- **CI.** Each run of the report is as the builder says: Test 50442506488 on `03fc446` green in attempts 1 and 2; Export 50442511386 green; on `main`, Test 50463311204, Export 50463311210, and Models of World 50463522599 green on the merge; Test 50474233235 and Export 50474233164 green on `34512bd`; Test 50475347702 on `58be176` green in attempt 2 (section 6.3).
+- **The web build of `main`** (`34512bd5e216`) has no script error and no engine error in the console of the three pages of PT-85. R16 passes. D11 passes.
+
+### 6.3 Findings
+
+**D-0034-04: in one CI run, PT-37 had one frame with no ground under the eye (low, the cause is not known).** In Test 50475347702, attempt 1, part 1, run 4 of `geo_chunks`: "1 of 432 frames miss". The commit changes only `docs/web/load.md`, and the re-run of the job passed. A frame with no floor under the player can let the player fall, so the cause must be found. What I know:
+
+- With 4.7.2, this failure is not in the last 60 failed Test runs. With 4.8 it came one time in about ten runs of PT-37 in CI.
+- The builder ran phase 4 eighteen times in the workspace, also at 3 frames each second: no miss.
+- My probes give the same result with 4.7.2 and 4.8:
+  - 200 000 rays down on a height map of a chunk (129 × 129 samples, a scale of 2, a flat part and slopes, also on the lines of the grid): no miss.
+  - 80 000 rays within 1 mm of the shared edge of two chunks: no miss.
+  - A new `StaticBody3D` is not found by a ray in the frame where it comes into the tree. It is found after the next physics step. A body that `queue_free()` removes stays until the end of its frame.
+- Thus a ray can miss in the frame after `VungTau._show_fine()` changes the collision of a chunk, but only when that frame has no physics step. I did not see such a frame. That is a possible cause, not a found one.
+
+The next CI failure must give the cause. At each miss, PT-37 must write the frame, the eye, the chunk under the eye and its detail, the frame of the last `_show_fine()` or `_show_far()` of that chunk, and the physics steps of that frame (`Engine.get_physics_frames()`). The rule stays: no miss.
+
+**Notes.**
+
+- **The line of the times on the build of `main`.** Its two checks fail on each page of PT-85. The game is correct: on `main` it shows the line only with `times` in the address (plan 0031, D11, `LoadTimes.shows()`). `tools/web/pt85.js` removes the query of the address that it gets (`ctx.url.replace(/[?#].*$/, '')`) and does not add `times`. That is a defect of the test tool.
+- **R18** fails on the pack `models` on the three pages (606 ms to 742 ms), as in each measure of plans 0032 to 0034. It fails on the pack `people` on Bãi Trước (515 ms against 440 ms): this was also so in 6 of 8 runs of the head of plan 0033 (2026-12-14) and in the runs of 4.7.2 of 2026-12-15. It is not new.
+- **R16** on Bãi Trước is 932 MB, against the limit of 1 000 MB (D-0034-03). My question of plan 0031 (the JavaScript heap after a garbage collection) waits for my answer.
+- **52 warnings "invalid UID … using text path instead"** on each page, for the files of the pack `people`. They were also so with 4.7.2. The files of a later pack are not in the UID cache of the start pack. The game loads them by their path, so this is not a defect that a player sees. A later step of plan 0031 can put the UIDs of each pack in its pack.
+
+### 6.4 The status of plan 0034
+
+Done (2026-12-19), but for D-0034-04.
+
+### 6.5 What comes next
+
+1. The prompt of 2026-12-19: D-0034-04 (the record at a miss of PT-37), and `times` in the addresses of `tools/web/pt85.js`, with one run of PT-85 on `main` that shows the two checks of the line of the times pass.
+2. The requests W1 to W5 of `docs/world/new-world.md` go to World as its plan 0022 (Draft, 2026-12-19).
+3. My look at the walkers on my phone (plan 0033, acceptance 2): https://vung-tau.fifo.workers.dev/?start=bai_truoc
+4. My answers to the questions of plan 0031 (section 3) and of plan 0032 (Q1, Q3, Q4, Q5).
