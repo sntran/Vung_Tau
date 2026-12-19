@@ -719,3 +719,19 @@ R16 of plan 0031 (at most 1 000 MB) passes in all the pages of this section: 663
 D11 on the web passes on `1d49b91766d5` (5.4 frames each second with the traffic against 5.8 without it, and 5.2 against 5.5) and on `9b14070f66b9` (5.5 against 5.9, and 5.4 against 5.9): 92 % to 95 %. On `a309b2289c41` it failed two times, at 88 % (5.2 against 5.9, and 5.1 against 5.8). The head has the same code of the walkers as `a309b2289c41`, and it passes. The traffic takes 6.3 % to 6.7 % of the time of the frames on the main thread in all the runs. I do not know the cause of the two failures.
 
 What is left: R18 fails on the pack `models` in all the pages (483 ms to 625 ms on `9b14070f66b9`), as before plan 0033. The frames of the pack `people` are at the limit of R18 on Bãi Trước, and above it in more runs after `16654b1ca4de` than before. D11 on the web is near its limit (88 % to 95 % in this section).
+
+## Plan 0034: the build of `main` with Godot 4.8, on Bãi Trước and on Ba Cu with `look=data` (34512bd5e216). No old Godot process (2026-12-19)
+
+The build of `main` at `34512bd5e216`: the merge `82f797e6` of plan 0034 (Godot 4.8, with the correction of report 0034, D-0034-01), and the status of the plan. I deployed it to the Worker, `https://vung-tau.fifo.workers.dev` (`BRANCH=main tools/web/deploy.sh` in a worktree at the head of `main`), and ran `node tools/web/check.js https://vung-tau.fifo.workers.dev OUT --pt85 --only=bai_truoc_ride,ba_cu_traffic,ba_cu_no_traffic` one time. The pages are as above.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride`, run 1 | 33.4 s | 41.7 s | 304 m | 190 ms / 665 ms | – | – | **659 ms** / **515 ms** (440 ms) | 932 MB (2 038 MB) | FAIL (R18; the line of the times) |
+| `ba_cu_traffic`, run 1 | 34.4 s | 62.1 s | 302 m | 216 ms / 754 ms | 206, 45.6 s, 3 057 ms, 60 | 6.7 % | **742 ms** / 265 ms (466 ms) | 748 MB (2 168 MB) | FAIL (R18; the line of the times) |
+| `ba_cu_no_traffic`, run 1 | 33.2 s | 59.0 s | 302 m | 202 ms / 852 ms | 216, 45.0 s, 10 ms, 0 | 0 % | **606 ms** / 404 ms (452 ms) | 746 MB (2 088 MB) | FAIL (R18; the line of the times) |
+
+- **The console.** The check "no script error or engine error in the console" passes on the three pages. Each console has 52 warnings "invalid UID ... using text path instead" for the files of the people of World (`sitter_1.far.glb` and the other files of the pack `people`). The same 52 warnings were in all the runs of PT-85 of plan 0034 on 2026-12-15, with 4.7.2 and with 4.8. The pages of Ba Cu also have the occlusion warning of the web engine (AGENTS.md section 5).
+- **The line of the times** fails on the three pages (two checks on each page). The build of `main` shows that line only with `?times` (plan 0031, D11), and `tools/web/pt85.js` removes the query of the address that it gets. Thus the two checks are only for a build of a branch. The game does what D11 says. A later change of `pt85.js` can add `times` to the pages when the build is the build of `main`.
+- **R16** passes on the three pages: 746 MB to 932 MB. On Bãi Trước the memory of the engine was 495 MB and the JavaScript heap 437 MB at the end (report 0034, D-0034-03: the JavaScript heap depends on when the garbage collector ran).
+- **D11** passes: 4.6 frames each second with the traffic against 5.0 with no traffic (92 %). The traffic takes 6.7 % of the time of the frames on the main thread.
+- **R18** fails on the pack `models` on the three pages (606 ms to 742 ms), as in all the measures of plans 0032 to 0034, and on the pack `people` on Bãi Trước (515 ms against a limit of 440 ms).
