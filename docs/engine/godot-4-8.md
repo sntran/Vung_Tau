@@ -249,6 +249,18 @@ Godot 4.8 adds the project setting `display/window/size/enable_toggle_fullscreen
 
 The shortcut does not take a key of the game: Enter and Tab do the same thing with the two engines. But the setting "Full screen" in the phone of the game does not follow the shortcut. After Alt+Enter, the window is full screen and the setting says off. From the code (`_apply_window_mode()` in `scenes/main.gd`), when the player then changes a setting in the phone, the game makes the window windowed again. I did not test that step. I did not change this, because a change is a new feature of 4.8 (plan 0034, section 7). It waits for my decision (section 5).
 
+**The correction (report 0034, D-0034-01, 2026-12-19).** First I added a step to the end of run 3 of PT-16 (`fp_settings`). In the Settings app, the step presses Alt+Enter with a key event (`InputEventKey`, Enter with `alt_pressed`; `PlaytestDriver.key()` has the argument `alt` now). Then it checks that the window is full screen only when the setting "Fullscreen" is on, and that Alt+Enter changes no setting. Then it taps "Invert" two times (the setting changes and goes back), and checks the window and the setting after each tap. With 4.8 and no correction, the step failed at 1280×720:
+
+```
+[playtest] ok   key Alt+Enter
+[playtest] FAIL expect: after Alt+Enter the window is full screen and the setting Fullscreen is off
+[playtest] ok   tap settings.invert
+[playtest] ok   tap settings.invert
+PLAYTEST FAIL fp_settings phase 3
+```
+
+The checks after the taps passed: the first tap made the window windowed again (`Main._apply_window_mode()`), as report 0034 says. Then I set `display/window/size/enable_toggle_fullscreen_shortcut=false` in `project.godot`. PT-16 passed at its two sizes, 1280×720 (144 s) and 2400×1080 (192 s): after Alt+Enter the window stays windowed, as with 4.7.2. I did not make the shortcut follow the setting: that is a feature for a later plan.
+
 The other change of input in the guide is the auto-calibration of the gyroscope of a gamepad. The game reads only the gyroscope of the phone (`Input.get_gyroscope()` in `scripts/sensor_source.gd`), not that of a gamepad. I have no phone in the workspace, thus I did not test the gyroscope.
 
 ### The exports of CI
@@ -296,6 +308,6 @@ I ran all the unit tests (`tools/test.sh`) with 4.8 after a full import with no 
 ## 5. What waits for my decision
 
 - **The merge of plan 0034.** Two numbers of D2 are worse by more than 15 % (section 1): PT-96, the man at 1.16 m/s (+15.3 % in three rounds; −8 % in ten runs of each engine), and R16 at the end of the ride on Bãi Trước (+19 %: one more step of the WebAssembly memory; R16 passes). The branch has all the corrections (F1, F2, F3). **My decision (2026-12-18):** I accept the two numbers (report 0034, D-0034-02 for PT-96 and D-0034-03 for R16). The merge waits only for the correction of D-0034-01.
-- **The shortcut of full screen** (section 3, report 0034, D-0034-01). With 4.8, Alt+Enter makes the window full screen, but the setting "Full screen" of the game stays off, and a change of a setting in the phone makes the window windowed again. My decision (2026-12-18): the shortcut is off in this plan (`display/window/size/enable_toggle_fullscreen_shortcut=false`), and a step of PT-16 finds the defect. A shortcut that follows the setting is a feature for a later plan.
+- **The shortcut of full screen** (section 3, report 0034, D-0034-01). With 4.8, Alt+Enter makes the window full screen, but the setting "Full screen" of the game stays off, and a change of a setting in the phone makes the window windowed again. My decision (2026-12-18): the shortcut is off in this plan (`display/window/size/enable_toggle_fullscreen_shortcut=false`), and a step of PT-16 finds the defect. Done on 2026-12-19 (section 3). A shortcut that follows the setting is a feature for a later plan.
 - **The iOS Simulator build** (F2). CI now builds for a device. A simulator build needs new templates of Godot.
 - **The packs on the web** (section 2). With 4.8, `HTTPRequest.download_file` writes the file on the web. The page still gives the packs to the engine; a later plan can use `download_file`.

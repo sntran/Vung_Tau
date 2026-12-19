@@ -35,6 +35,7 @@ enabled=PackedStringArray("res://addons/gpu_instancing/plugin.cfg")
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/enable_toggle_fullscreen_shortcut=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
