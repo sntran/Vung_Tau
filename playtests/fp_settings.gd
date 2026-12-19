@@ -3,7 +3,8 @@ extends RefCounted
 # to R4), change each setting. Quit and start again. All settings are the
 # same. Also check that each setting has its effect. Run 1 changes the
 # settings of plans 0002 and 0003. Run 2 checks them and changes the settings
-# of plan 0004. Run 3 checks all settings again.
+# of plan 0004. Run 3 checks all settings again, and then presses Alt+Enter
+# (report 0034, D-0034-01).
 # phase: --start-time=06:00
 # phase:
 # phase:
@@ -19,6 +20,7 @@ func run(d: PlaytestDriver) -> void:
 			await _change_new(d)
 		_:
 			await _check(d)
+			await _check_fullscreen_shortcut(d)
 
 
 ## The settings of plan 0004. Run 2 changes them.
@@ -141,3 +143,34 @@ func _check(d: PlaytestDriver) -> void:
 	d.expect(d.state().app == "", "Home closes the credits page")
 	# The next steps start in the Settings app, as before the credits check.
 	await d.open_app("settings")
+
+
+## Report 0034, D-0034-01. Godot 4.8 has a shortcut of full screen (Alt+Enter)
+## that the setting "Fullscreen" of the game does not follow. Alt+Enter must
+## not make the window and the setting disagree. Then a tap on another setting
+## (Invert) calls Main._apply_window_mode(): the window and the setting must
+## still agree. The second tap puts Invert back.
+func _check_fullscreen_shortcut(d: PlaytestDriver) -> void:
+	var before: Dictionary = d.state().settings.duplicate()
+	await d.key(KEY_ENTER, 0.0, true)
+	await d.wait_frames(10)
+	_expect_window_agrees(d, "Alt+Enter")
+	var after_key: Dictionary = d.state().settings
+	for key: String in before:
+		d.expect(after_key[key] == before[key], "Alt+Enter does not change the setting %s: %s" % [key, after_key[key]])
+	for tap in 2:
+		await d.tap_phone_id("settings.invert")
+		await d.wait_frames(10)
+		var invert: bool = d.state().settings.invert_y
+		d.expect(invert == (bool(before.invert_y) if tap == 1 else not bool(before.invert_y)),
+				"tap %d on Invert sets it %s" % [tap + 1, invert])
+		_expect_window_agrees(d, "Alt+Enter and tap %d on Invert" % (tap + 1))
+	await d.screenshot("settings_after_alt_enter")
+
+
+func _expect_window_agrees(d: PlaytestDriver, after: String) -> void:
+	var mode := DisplayServer.window_get_mode()
+	var full := mode in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	var setting := bool(d.state().settings.fullscreen)
+	d.expect(full == setting, "after %s the window is %s and the setting Fullscreen is %s" % [
+			after, "full screen" if full else "windowed", "on" if setting else "off"])
