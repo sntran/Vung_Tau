@@ -262,6 +262,9 @@ node tools/web/check.js "URL?start=bai_truoc" OUT --loading       # R6: the load
 python3 tools/web/r2.py prune --keep 5 --protect MAIN_BUILD --dry-run   # what the deploy removes
 tools/playtest.sh far_first      # PT-86 (D14): --packs-sim=30 keeps the pack "models" out on a computer
 tools/playtest.sh geo_chunks --only-phase=5   # R20: --web-start takes the start of the web build on a computer
+# PT-37 writes a record of the first five misses of a run (a frame with no ground under the eye) in log.json and in
+# the log: the frame, the eye, the chunk under the eye and its detail, the frames since its last _show_fine() or
+# _show_far() (VungTau.chunk_record()), the physics steps of the frame, and the values of over_sea (report 0034, D-0034-04).
 tools/playtest.sh start_by_time --only-phase=4   # R19: with --web-start, the scooter starts before the town is complete,
 # and no frame after it is longer than the median frame plus 250 ms (until is_settled())
 # (GameState.web_start(): no test street, only the town near the start before the first frame)

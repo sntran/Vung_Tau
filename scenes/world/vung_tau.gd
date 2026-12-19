@@ -211,7 +211,7 @@ var _surface_image: Image
 var _rock_image: Image
 ## The preset of the far boulders now.
 var _boulder_preset := ""
-var _chunks: Dictionary = {}  # Vector2i -> {"detail", "wanted", "far", "tile", "fine", "busy", "asked", "patches", "heights"}
+var _chunks: Dictionary = {}  # Vector2i -> {"detail", "wanted", "far", "tile", "fine", "busy", "asked", "patches", "heights", "changed_frame"}
 var _far_tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
 var _far_strides: Dictionary = {}  # Vector2i -> the grid step of the tile now, in overview samples
 ## The preset of the far clumps of the hill trees now.
@@ -665,6 +665,17 @@ func set_canopy(on: bool) -> void:
 func detail_at(point: Vector3) -> int:
 	var state: Dictionary = _chunks.get(data.chunk_of(point.x, point.z), {})
 	return state.get("detail", -1)
+
+
+## The chunk at a game point, for the record of a miss of PT-37 (report 0034,
+## D-0034-04): its key, its detail (-1 when there is no chunk), the detail that
+## it needs, and the frame (Engine.get_process_frames()) of its last change by
+## _show_fine() or _show_far() (-1 when it did not change).
+func chunk_record(point: Vector3) -> Dictionary:
+	var key := data.chunk_of(point.x, point.z)
+	var state: Dictionary = _chunks.get(key, {})
+	return {"key": key, "detail": int(state.get("detail", -1)), "wanted": int(state.get("wanted", -1)),
+			"changed_frame": int(state.get("changed_frame", -1))}
 
 
 ## True when each chunk, each patch of a near chunk, and each far tile has the
@@ -1305,6 +1316,8 @@ func _show_fine(key: Vector2i, result: Dictionary) -> void:
 	var was_far: bool = state.detail == Detail.FAR
 	state.fine = node
 	state.detail = result.detail
+	# Only for the record of a miss of PT-37 (report 0034, D-0034-04).
+	state.changed_frame = Engine.get_process_frames()
 	if was_far:
 		_rebuild_far_tile(state.tile)
 
@@ -1421,6 +1434,8 @@ func _show_far(key: Vector2i) -> void:
 	state.erase("heights")
 	trees.remove_source(key)
 	state.detail = Detail.FAR
+	# Only for the record of a miss of PT-37 (report 0034, D-0034-04).
+	state.changed_frame = Engine.get_process_frames()
 	_rebuild_far_tile(state.tile)
 
 
