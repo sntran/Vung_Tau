@@ -161,7 +161,7 @@ With the runs one after the other, the median frame, the frames of the packs (R1
 
 ### The finding: the heaps at the end of the ride on Bãi Trước (R16, +19 %)
 
-One number of PT-85 is worse by more than 15 % with the runs one after the other: the heaps of the engine and of JavaScript at the end of the ride on Bãi Trước (R16), 672 MB with 4.7.2 and 799 MB with 4.8 (+19 %). The limit of R16 is 1 000 MB, and all the runs passed (the highest: 935 MB with 4.8).
+One number of PT-85 is worse by more than 15 % with the runs one after the other: the heaps of the engine and of JavaScript at the end of the ride on Bãi Trước (R16), 672 MB with 4.7.2 and 799 MB with 4.8 (+19 %). The limit of R16 is 1 000 MB, and all the runs passed (the highest: 938 MB with 4.8, `ba_cu_no_traffic`, run 1 on `0249d5798120`).
 
 The number has two parts (`tools/web/page.js`, `vt.times()`): the size of the memory of the engine (the WebAssembly memory) and the used JavaScript heap.
 
@@ -170,7 +170,7 @@ The number has two parts (`tools/web/page.js`, `vt.times()`): the size of the me
 
 **The cause:** the engine of 4.8 needs a bit more memory than the engine of 4.7.2 on the ride on Bãi Trước. The peak is just above 412 MB, thus the WebAssembly memory grows one more step, and the number gets 83 MB more. The step of 20 % makes a small change of the use into a large change of the number. I did not find which part of the engine uses more memory: Godot counts its memory only in a debug build, and I did not make a debug web build. The two web builds also have a different Emscripten (4.0.20 for 4.7.2, 6.0.12 for 4.8). The JavaScript heap adds about 40 MB more at the end in 2 of 3 runs, but its spread in one ride is larger than that.
 
-I did not merge plan 0034: two numbers of D2 are worse by more than 15 % (PT-96 in the table, and R16 on Bãi Trước), and the merge waits for my decision.
+I did not merge plan 0034: two numbers of D2 are worse by more than 15 % (PT-96 in the table, and R16 on Bãi Trước), and the merge waits for my decision. My decision (2026-12-18): I accept the two numbers (report 0034, D-0034-02 and D-0034-03). The merge waits only for the correction of D-0034-01 (section 5).
 
 ## 2. D3: the notes of AGENTS.md section 5, tested again
 
@@ -295,7 +295,7 @@ I ran all the unit tests (`tools/test.sh`) with 4.8 after a full import with no 
 
 ## 5. What waits for my decision
 
-- **The merge of plan 0034.** Two numbers of D2 are worse by more than 15 % (section 1): PT-96, the man at 1.16 m/s (+15.3 % in three rounds; −8 % in ten runs of each engine), and R16 at the end of the ride on Bãi Trước (+19 %: one more step of the WebAssembly memory; R16 passes). The branch has all the corrections (F1, F2, F3).
-- **The shortcut of full screen** (section 3). With 4.8, Alt+Enter makes the window full screen, but the setting "Full screen" of the game stays off, and a change of a setting in the phone makes the window windowed again. To turn the shortcut off (`enable_toggle_fullscreen_shortcut=false`) or to make the setting follow the window is a change for a later plan.
+- **The merge of plan 0034.** Two numbers of D2 are worse by more than 15 % (section 1): PT-96, the man at 1.16 m/s (+15.3 % in three rounds; −8 % in ten runs of each engine), and R16 at the end of the ride on Bãi Trước (+19 %: one more step of the WebAssembly memory; R16 passes). The branch has all the corrections (F1, F2, F3). **My decision (2026-12-18):** I accept the two numbers (report 0034, D-0034-02 for PT-96 and D-0034-03 for R16). The merge waits only for the correction of D-0034-01.
+- **The shortcut of full screen** (section 3, report 0034, D-0034-01). With 4.8, Alt+Enter makes the window full screen, but the setting "Full screen" of the game stays off, and a change of a setting in the phone makes the window windowed again. My decision (2026-12-18): the shortcut is off in this plan (`display/window/size/enable_toggle_fullscreen_shortcut=false`), and a step of PT-16 finds the defect. A shortcut that follows the setting is a feature for a later plan.
 - **The iOS Simulator build** (F2). CI now builds for a device. A simulator build needs new templates of Godot.
 - **The packs on the web** (section 2). With 4.8, `HTTPRequest.download_file` writes the file on the web. The page still gives the packs to the engine; a later plan can use `download_file`.
