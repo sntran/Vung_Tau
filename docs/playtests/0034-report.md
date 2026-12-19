@@ -34,7 +34,7 @@
 
   The limit is 3 cm. The walk in the screenshots of 4.8 looks the same as with 4.7.2.
 
-- **D2.** The table has 58 rows, with three rounds of each engine on the same day. The draw calls, the triangles, and the nodes are the same. The first frame is 6 % to 8 % earlier with 4.8. The heap of PT-95 is 3 % to 5 % larger.
+- **D2.** The table has 58 rows, with three rounds of each engine on the same day. The draw calls, the triangles, and the nodes are the same. The first frame of PT-37 is 6 % to 9 % earlier with 4.8. The heap of PT-95 is 3 % to 5 % larger.
 - **The sea (D4).** I looked at the six pictures side by side. The water, the shallow water at the shore, the sky, and the light of the hour are the same. The differences at 18:00 are on the crests of the waves.
 - **F1, F2, and F3.** Each has its cause, a small project that shows it, a test that failed first, and a work-around.
   - F2: the CI log of run 49454695855 has "Undefined symbols for architecture x86_64" and the functions of AccessKit, as the document says. The new job builds for a device (arm64). That is also the build that goes to a phone.
