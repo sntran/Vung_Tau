@@ -25,6 +25,14 @@ func test_look_time_and_traffic_give_their_arguments() -> void:
 			"a key that the game does not know, or with no value, gives no argument")
 
 
+func test_times_gives_its_argument() -> void:
+	# Plan 0031, D11: the build of main shows the line of the times only with
+	# ?times. The key gave no argument, so the build of main never showed the
+	# line (report 0034, section 6.3; PT-85 adds "times" to each page).
+	assert_eq(GameState.args_of_query("?start=bai_truoc&ride&times"),
+			PackedStringArray(["--start=bai_truoc", "--ride", "--times", "--world=vung_tau"]))
+
+
 func test_the_start_time_sets_the_clock() -> void:
 	# The web has no play test: the game takes the start time itself.
 	assert_eq(GameState.start_minutes(PackedStringArray(["--start-time=17:00"])), 17 * 60)

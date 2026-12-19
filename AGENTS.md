@@ -262,12 +262,17 @@ node tools/web/check.js "URL?start=bai_truoc" OUT --loading       # R6: the load
 python3 tools/web/r2.py prune --keep 5 --protect MAIN_BUILD --dry-run   # what the deploy removes
 tools/playtest.sh far_first      # PT-86 (D14): --packs-sim=30 keeps the pack "models" out on a computer
 tools/playtest.sh geo_chunks --only-phase=5   # R20: --web-start takes the start of the web build on a computer
+# PT-37 writes a record of the first five misses of a run (a frame with no ground under the eye) in log.json and in
+# the log: the frame, the eye, the chunk under the eye and its detail, the frames since its last _show_fine() or
+# _show_far() (VungTau.chunk_record()), the physics steps of the frame, and the values of over_sea (report 0034, D-0034-04).
 tools/playtest.sh start_by_time --only-phase=4   # R19: with --web-start, the scooter starts before the town is complete,
 # and no frame after it is longer than the median frame plus 250 ms (until is_settled())
 # (GameState.web_start(): no test street, only the town near the start before the first frame)
 # The URL parameters: world=hem (the test street; the Vũng Tàu world is the default), start=ID
 # (data/geo/starts.json: hem, bai_truoc, cho_xom_luoi, truong_cong_dinh), debug (the debug screen),
-# ride (plan 0018, R8: the game starts on the scooter of the start; the argument --ride does the same).
+# ride (plan 0018, R8: the game starts on the scooter of the start; the argument --ride does the same),
+# times (plan 0031, D11: the build of main shows the line of the times only with it; PT-85 adds it to each page,
+# tools/web/tests/test_pt85_pages.py; before report 0034 the game did not read it).
 # feat/0018-scooter: https://feat-0018-scooter-vung-tau.fifo.workers.dev/?start=bai_truoc&ride
 
 # The scooter (plan 0018)

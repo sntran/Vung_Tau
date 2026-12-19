@@ -17,10 +17,11 @@
 // traffic takes at most one frame in ten: on the main thread (the line of the
 // times), and in the frames each second with and without the traffic.
 // --only=LABEL,LABEL runs only these pages.
+// Each page has "times" in its address: the build of main shows the line of
+// the times only with it (plan 0031, D11; report 0034, section 6.3).
 // Usage: node tools/web/check.js URL OUT --pt85
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../..');
 // Plan 0031, item 7: the window of PT-85 (--window=WxH). SwiftShader of the
@@ -108,7 +109,21 @@ async function rideAlong(page, cdp, route, meters, limitS) {
   return ridden;
 }
 
-async function openPage(base, query, label, ctx, pageOptions = {}) {
+// The pages of PT-85 for the URL of a build: the address, the query of the
+// page, the label, and the options of the page. The query of the URL is not
+// used, and each address gets "times" (plan 0031, D11).
+function pages(url) {
+  const base = url.replace(/[?#].*$/, '');
+  return [
+    ['?start=bai_truoc&ride', 'bai_truoc_ride', {}],
+    ['?start=hem', 'hem', {}],
+    [`${TRAFFIC_QUERY}&traffic=some`, 'ba_cu_traffic', { ways: BA_CU_WAYS, roadsText: 'Ba Cu', traffic: 'some' }],
+    [`${TRAFFIC_QUERY}&traffic=off`, 'ba_cu_no_traffic', { ways: BA_CU_WAYS, roadsText: 'Ba Cu', traffic: 'off' }],
+  ].map(([query, label, options]) => ({ address: `${base}${query}&times`, query, label, options }));
+}
+
+async function openPage(address, query, label, ctx, pageOptions = {}) {
+  const { chromium } = require('playwright');
   const ways = pageOptions.ways || ROUTE_WAYS;
   const roadsText = pageOptions.roadsText || 'Quang Trung and Hạ Long';
   const { out, options, ARGS, WASM_HOOK, memoryOf } = ctx;
@@ -136,11 +151,11 @@ async function openPage(base, query, label, ctx, pageOptions = {}) {
   });
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('crash', () => errors.push('the page crashed'));
-  const r = { label, url: base + query, mbps, window: `${WINDOW.width}x${WINDOW.height}`, errors, checks: [] };
+  const r = { label, url: address, mbps, window: `${WINDOW.width}x${WINDOW.height}`, errors, checks: [] };
   const t0 = Date.now();
   const expect = (ok, text) => { r.checks.push({ ok: Boolean(ok), text }); if (!ok) console.log(`FAIL ${label}: ${text}`); };
   try {
-    await page.goto(base + query, { waitUntil: 'commit', timeout: 600000 });
+    await page.goto(address, { waitUntil: 'commit', timeout: 600000 });
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${out}/${label}_1_loading.png`, timeout: 120000 }).catch(() => {});
     await page.waitForFunction(() => window.vungTau && window.vungTau.firstFrameMs >= 0, null, { timeout: 1800000, polling: 250 });
@@ -174,7 +189,8 @@ async function openPage(base, query, label, ctx, pageOptions = {}) {
     expect(moved > 0.5, `a touch on the joystick moves the ${after && after.riding ? 'scooter' : 'player'}: ${r.firstMoveM} m`);
     // Plan 0018, R8: with ride, the page starts on the scooter of the start.
     if (/[?&]ride(&|$)/.test(query)) expect(after && after.riding, 'the page starts on the scooter of the start (ride)');
-    // R11: the line of the times shows at the top after the first move (a build of a branch).
+    // R11: the line of the times shows at the top after the first move (a build
+    // of a branch, and the build of main with "times" in the address).
     r.timesLine = await page.evaluate(() => window.vungTau.timesLine || '').catch(() => '');
     r.parts = await page.evaluate(() => window.vungTau.marks || {}).catch(() => ({}));
     expect(r.timesLine !== '', `the line of the times shows after the first move: "${r.timesLine}"`);
@@ -261,18 +277,11 @@ function trafficFrames(withTraffic, without) {
 }
 
 async function run(ctx) {
-  const base = ctx.url.replace(/[?#].*$/, '');
   const results = [];
-  const pages = [
-    ['?start=bai_truoc&ride', 'bai_truoc_ride', {}],
-    ['?start=hem', 'hem', {}],
-    [`${TRAFFIC_QUERY}&traffic=some`, 'ba_cu_traffic', { ways: BA_CU_WAYS, roadsText: 'Ba Cu', traffic: 'some' }],
-    [`${TRAFFIC_QUERY}&traffic=off`, 'ba_cu_no_traffic', { ways: BA_CU_WAYS, roadsText: 'Ba Cu', traffic: 'off' }],
-  ];
   const only = ctx.options.only ? String(ctx.options.only).split(',') : null;
-  for (const [query, label, pageOptions] of pages) {
+  for (const { address, query, label, options: pageOptions } of pages(ctx.url)) {
     if (only && !only.includes(label)) continue;
-    const r = await openPage(base, query, label, ctx, pageOptions);
+    const r = await openPage(address, query, label, ctx, pageOptions);
     results.push(r);
     console.log(JSON.stringify(r, null, 2));
   }
@@ -289,4 +298,4 @@ async function run(ctx) {
   return failed.length ? 1 : 0;
 }
 
-module.exports = { run };
+module.exports = { run, pages };

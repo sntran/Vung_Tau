@@ -24,6 +24,10 @@ extends RefCounted
 # 2026-12-10). Run 1 is the first start in the part, with no cache of the
 # graphics driver: lavapipe compiles each pipeline with LLVM (45 s to 52 s). It
 # gives the time of its first frame and does not check it.
+# Report 0034, D-0034-04: one CI run had one frame with no ground under the eye,
+# and the cause is not known. The first RECORDED_MISSES misses of a run go in
+# log.json and in the log of the run, with the values that can give the cause.
+# The rule stays: no miss.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
@@ -44,6 +48,9 @@ const FIRST_FRAME_CHECK_RUN := 2
 ## Plan 0031, D17: on the web, before the first frame the town makes only the
 ## chunks near the start (at most this count); on a computer all of them.
 const MAX_FIRST_FRAME_TOWN_CHUNKS := 16
+## Report 0034, D-0034-04: the misses of a run that get a record.
+const RECORDED_MISSES := 5
+const DETAILS := ["far", "mid", "near"]
 
 
 func run(d: PlaytestDriver) -> void:
@@ -108,15 +115,22 @@ func run(d: PlaytestDriver) -> void:
 	var misses := [0]
 	var frames := [0]
 	var frame_ms := [0.0]
+	var physics_before := [Engine.get_physics_frames()]
 	var check := func() -> void:
 		var eye: Vector3 = d.state().eye
 		frames[0] += 1
 		frame_ms[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		# The physics steps since the frame before (D-0034-04).
+		var physics_steps: int = Engine.get_physics_frames() - physics_before[0]
+		physics_before[0] = Engine.get_physics_frames()
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye - Vector3(0, 500, 0),
 				Layers.FLOOR))
-		var over_sea := eye.y > w.sea_level and w.ground_height(eye.x, eye.z) < w.sea_level
+		var ground := w.ground_height(eye.x, eye.z)
+		var over_sea := eye.y > w.sea_level and ground < w.sea_level
 		if hit.is_empty() and not over_sea:
 			misses[0] += 1
+			if misses[0] <= RECORDED_MISSES:
+				_record_miss(d, w, misses[0], eye, ground, physics_steps)
 	d.main().get_tree().process_frame.connect(check)
 	d.set_time_scale(5.0)
 	var taps := 0
@@ -154,3 +168,33 @@ func run(d: PlaytestDriver) -> void:
 	d.expect(w.chunks_without_ground().is_empty(), "at the end, each near chunk shows its ground: %s have no patches" % [
 			w.chunks_without_ground()])
 	await d.screenshot("end_%d" % d.phase)
+
+
+## Report 0034, D-0034-04: the record of a frame where the ray down from the eye
+## hits nothing, in log.json and in the log of the run. The chunk is the chunk
+## under the eye; "frames_since_change" counts the frames since its last
+## _show_fine() or _show_far() (-1 when it did not change). The check runs at
+## the start of a frame, after the physics steps of the frame and before the
+## chunks change in it: a change in the frame before gives 1.
+func _record_miss(d: PlaytestDriver, w: VungTau, count: int, eye: Vector3, ground: float, physics_steps: int) -> void:
+	var frame := Engine.get_process_frames()
+	var chunk: Dictionary = w.chunk_record(eye)
+	var changed: int = chunk.changed_frame
+	var since := frame - changed if changed >= 0 else -1
+	var key: Vector2i = chunk.key
+	var record := {"miss": count, "frame": frame, "eye": [snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01)],
+			"chunk": [key.x, key.y], "detail": _detail_name(chunk.detail), "wanted": _detail_name(chunk.wanted),
+			"frames_since_change": since, "physics_steps": physics_steps,
+			"over_sea": {"eye_y": snappedf(eye.y, 0.01), "sea_level": snappedf(w.sea_level, 0.01),
+				"ground_height": snappedf(ground, 0.01), "eye_over_sea_level": eye.y > w.sea_level,
+				"ground_under_sea_level": ground < w.sea_level}}
+	d.step("miss %d: frame %d, eye (%.2f, %.2f, %.2f), chunk (%d, %d) with the detail %s (it needs %s), %s, %d physics steps in the frame; over_sea is false: the eye at %.2f m %s the sea level %.2f m, the ground height %.2f m %s it" % [
+			count, frame, eye.x, eye.y, eye.z, key.x, key.y, record.detail, record.wanted,
+			("the frames since its last _show_fine() or _show_far(): %d" % since) if since >= 0 else "no _show_fine() or _show_far() of it",
+			physics_steps, eye.y, "over" if eye.y > w.sea_level else "not over", w.sea_level, ground,
+			"under" if ground < w.sea_level else "not under"])
+	(d.steps[d.steps.size() - 1] as Dictionary)["record"] = record
+
+
+static func _detail_name(detail: int) -> String:
+	return DETAILS[detail] if detail >= 0 and detail < DETAILS.size() else "none (no chunk)"
