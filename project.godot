@@ -13,7 +13,7 @@ config_version=5
 config/name="Vũng Tàu"
 config/description="A game about Vietnamese food and daily life in a hẻm in Vũng Tàu."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.0627451, 0.129412, 0.117647, 1)
 config/icon="res://icon.svg"
 
@@ -35,6 +35,7 @@ enabled=PackedStringArray("res://addons/gpu_instancing/plugin.cfg")
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/enable_toggle_fullscreen_shortcut=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4

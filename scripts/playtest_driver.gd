@@ -1342,11 +1342,14 @@ func hem_views() -> Array[Dictionary]:
 
 # --- Keyboard, mouse, and gamepad (plan 0004) ----------------------------------
 
-## Presses a key. With "hold_s", the key stays down for that time.
-func key(keycode: Key, hold_s := 0.0) -> void:
+## Presses a key. With "hold_s", the key stays down for that time. With
+## "alt", the key event has Alt down, as a player who holds Alt and presses the
+## key (report 0034, D-0034-01: Alt+Enter).
+func key(keycode: Key, hold_s := 0.0, alt := false) -> void:
 	var down := InputEventKey.new()
 	down.physical_keycode = keycode
 	down.keycode = keycode
+	down.alt_pressed = alt
 	down.pressed = true
 	Input.parse_input_event(down)
 	if hold_s > 0.0:
@@ -1357,7 +1360,7 @@ func key(keycode: Key, hold_s := 0.0) -> void:
 	up.pressed = false
 	Input.parse_input_event(up)
 	await wait_frames(2)
-	step("key %s" % OS.get_keycode_string(keycode))
+	step("key %s%s" % ["Alt+" if alt else "", OS.get_keycode_string(keycode)])
 
 
 ## A click of a real mouse (not a touch) at a screen point.

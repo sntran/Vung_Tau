@@ -156,7 +156,7 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
           mkdir -p ~/.config/godot
-          for name in editor_settings-4.tres editor_settings-4.7.tres; do
+          for name in editor_settings-4.tres editor_settings-4.8.tres; do
             cat > ~/.config/godot/$name <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
 
@@ -221,7 +221,7 @@ jobs:
           include-hidden-files: true
 
   ios:
-    name: iOS Simulator build
+    name: iOS build (device, no signature)
     needs: ios-project
     runs-on: macos-latest
     timeout-minutes: 60
@@ -232,17 +232,21 @@ jobs:
           name: ios-xcode-project
           path: build/ios
 
-      # The simulator library in the official Godot templates has only
-      # x86_64 code, so the build is for x86_64 (Rosetta on an arm64 Mac).
-      - name: Build for the iOS Simulator
+      # Plan 0034, F2 (docs/engine/godot-4-8.md): in the templates of
+      # Godot 4.8, the simulator library of the engine has only x86_64 code,
+      # and the simulator library of AccessKit has only arm64 code. No
+      # simulator build can link the two. The device libraries of the two
+      # have arm64 code, so the build is for a device (arm64), with no
+      # signature.
+      - name: Build for an iOS device
         run: |
           set -o pipefail
           cd build/ios
           xcodebuild -list -project VungTau.xcodeproj
           xcodebuild -project VungTau.xcodeproj -scheme VungTau \
-            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -sdk iphoneos -destination "generic/platform=iOS" \
             -configuration Debug CODE_SIGNING_ALLOWED=NO \
-            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS=arm64 \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             build 2>&1 | tee ../ios-build.log
 
       - name: Upload the build log

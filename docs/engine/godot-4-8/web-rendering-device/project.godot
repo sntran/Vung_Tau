@@ -1,0 +1,19 @@
+; A small project for plan 0034, D6: a script that names the class
+; RenderingDevice, in a web build of Godot 4.7.2 and of Godot 4.8.
+; See README.md.
+
+config_version=5
+
+[application]
+
+config/name="RenderingDevice on the web"
+run/main_scene="res://main.tscn"
+
+[autoload]
+
+Early="*res://early.gd"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

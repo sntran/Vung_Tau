@@ -767,6 +767,24 @@ func _global_of(node: Node3D) -> Transform3D:
 	var t := node.transform
 	var parent := node.get_parent()
 	while parent != null and parent != self and parent is Node3D:
-		t = (parent as Node3D).transform * t
+		t = _local_of(parent as Node3D) * t
 		parent = parent.get_parent()
 	return t
+
+
+# The transform of a node in its parent, outside a tree. Godot 4.8 saves a
+# BoneAttachment3D of an imported glTF with no transform, and sets it only in
+# the tree (plan 0034, F1 in docs/engine/godot-4-8.md): outside the tree, the
+# hat of non_rong_vanh was at its feet. The pose of the bone is the transform
+# that the attachment gets in the tree (and that 4.7.2 saved).
+static func _local_of(node: Node3D) -> Transform3D:
+	var attachment := node as BoneAttachment3D
+	if attachment == null or attachment.use_external_skeleton:
+		return node.transform
+	var skeleton := attachment.get_parent() as Skeleton3D
+	if skeleton == null:
+		return node.transform
+	var bone := skeleton.find_bone(attachment.bone_name)
+	if bone < 0:
+		return node.transform
+	return skeleton.get_bone_global_pose(bone)
