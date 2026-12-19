@@ -128,7 +128,7 @@ The next CI failure must give the cause. At each miss, PT-37 must write the fram
 **Notes.**
 
 - **The line of the times on the build of `main`.** Its two checks fail on each page of PT-85. The game is correct: on `main` it shows the line only with `times` in the address (plan 0031, D11, `LoadTimes.shows()`). `tools/web/pt85.js` removes the query of the address that it gets (`ctx.url.replace(/[?#].*$/, '')`) and does not add `times`. That is a defect of the test tool.
-- **R18** fails on the pack `models` on the three pages (606 ms to 742 ms), as in each measure of plans 0032 to 0034. It fails on the pack `people` on Bãi Trước (515 ms against 440 ms): this was also so in 6 of 8 runs of the head of plan 0033 (2026-12-14) and in the runs of 4.7.2 of 2026-12-15. It is not new.
+- **R18** fails on the pack `models` on the three pages (606 ms to 742 ms), as in each measure of plans 0032 to 0034. It fails on the pack `people` on Bãi Trước (515 ms against 440 ms): it was also over its limit in 7 of the 8 rows of plan 0033 of 2026-12-14 and in the two runs of 4.7.2 of 2026-12-15. It is not new.
 - **R16** on Bãi Trước is 932 MB, against the limit of 1 000 MB (D-0034-03). My question of plan 0031 (the JavaScript heap after a garbage collection) waits for my answer.
 - **52 warnings "invalid UID … using text path instead"** on each page, for the files of the pack `people`. They were also so with 4.7.2. The files of a later pack are not in the UID cache of the start pack. The game loads them by their path, so this is not a defect that a player sees. A later step of plan 0031 can put the UIDs of each pack in its pack.
 
