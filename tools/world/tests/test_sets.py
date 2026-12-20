@@ -1,8 +1,10 @@
-"""Tests of the sets of World in tools/world (plan 0033, D3 and R3).
+"""Tests of the sets of World in tools/world (plan 0033, D3 and R3; plan 0035, R2 and R3).
 
-The people of the game are one set with one atlas (World, POST /sets with
+The people of the game are sets with one atlas (World, POST /sets with
 "atlas": true): each member has its level files from the set, and the
-pictures of the set are files of their own, which each member refers to.
+pictures and the photos of the set are files of their own, which each member
+refers to. A clone of World builds a set with `mix world.set` (World plan
+0022, D1), and gives each photo one time (World plan 0022, D3).
 """
 
 from __future__ import annotations
@@ -103,102 +105,145 @@ def test_a_variant_refers_to_the_pictures_of_the_set_by_their_names():
     assert bin_kind == b"BIN\0" and bin_length == 12 and out[28 + json_length:28 + json_length + 10] == binary
     # A picture of another set is an error: the variant is not of this set.
     doc["images"][0]["uri"] = "../" + "f" * 32 + ".mid.color.png"
-    with pytest.raises(ValueError, match="not a picture of the set"):
+    with pytest.raises(ValueError, match="not a file of the set"):
         wf.set_variant_glb(_glb(doc, binary), HASH, "people")
 
 
-def test_a_variant_keeps_the_images_in_its_glb():
-    # World.Atlas: a material that is not a bake (a photo, a texture that
-    # repeats: the eyes and the skin of a person) keeps its image in the GLB
-    # of the variant, with no URI (the job of the models, 2026-12-13:
-    # "aerobics_leader at mid: None is not a picture of the set").
+def test_an_image_in_the_glb_of_a_variant_is_an_error():
+    # World plan 0022, D3: each image out of the atlas (a photo, a texture that
+    # repeats) is a file of the set. An image in a GLB is a World before it.
     binary = bytes(range(10))
     doc = {"asset": {"version": "2.0"}, "images": [{"uri": f"../{HASH}.mid.color.png"},
                                                    {"bufferView": 0, "mimeType": "image/png"}],
            "bufferViews": [{"buffer": 0, "byteLength": 10}], "buffers": [{"byteLength": 10}]}
-    out = wf.set_variant_glb(_glb(doc, binary), HASH, "people")
-    images = wf.glb_json(out)["images"]
-    assert images == [{"uri": "people.mid.color.png"}, {"bufferView": 0, "mimeType": "image/png"}]
-    assert wf.set_pictures(out) == ["people.mid.color.png"]
+    with pytest.raises(ValueError, match="an image in the GLB"):
+        wf.set_variant_glb(_glb(doc, binary), HASH, "people")
 
 
-def test_a_photo_of_a_variant_is_one_file_of_the_set():
-    # Plan 0033, R3: the skin of a person is a photo in the GLB of each
-    # member (6 photos in the 52 level files of the sets, 4.9 MB). Godot 4.7
-    # makes a copy of each picture of a scene that imports with Basis
-    # Universal, so a picture is shared only when it is a file. fetch.py
-    # writes each photo one time, as a file of the set, and each GLB refers to it.
-    photo = b"\xff\xd8 a photo of a skin"
-    first, second = b"A" * 8, b"B" * 6
-    binary = first + photo + b"\0" * (-len(photo) % 4) + second
-    doc = {"asset": {"version": "2.0"},
-           "images": [{"uri": "people.mid.color.png"}, {"bufferView": 1, "mimeType": "image/jpeg"}],
-           "bufferViews": [{"buffer": 0, "byteLength": 8},
-                           {"buffer": 0, "byteOffset": 8, "byteLength": len(photo)},
-                           {"buffer": 0, "byteOffset": 8 + len(photo) + (-len(photo) % 4), "byteLength": 6}],
-           "accessors": [{"bufferView": 0, "count": 2}, {"bufferView": 2, "count": 3}],
-           "buffers": [{"byteLength": len(binary)}]}
-    out, photos = wf.set_photos(_glb(doc, binary), "people")
-    name = f"people.photo.{wf.sha256(photo)[:12]}.jpg"
-    assert photos == {name: photo}
-    got = wf.glb_json(out)
-    assert got["images"] == [{"uri": "people.mid.color.png"}, {"uri": name, "mimeType": "image/jpeg"}]
-    assert wf.set_pictures(out) == ["people.mid.color.png", name]
-    # The other views keep their bytes, at new places in the buffer.
-    assert [a["bufferView"] for a in got["accessors"]] == [0, 1]
-    json_length = struct.unpack_from("<I", out, 12)[0]
-    bin_length, kind = struct.unpack_from("<I4s", out, 20 + json_length)
-    stored = out[28 + json_length:28 + json_length + bin_length]
-    assert kind == b"BIN\0" and len(out) == 28 + json_length + bin_length
-    for view, data in zip(got["bufferViews"], (first, second)):
-        assert stored[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]] == data
-        assert view.get("byteOffset", 0) % 4 == 0
-    assert got["buffers"] == [{"byteLength": 14}]
-    # A GLB with no photo stays as it is.
-    assert wf.set_photos(out, "people") == (out, {})
+def test_the_name_of_a_photo_is_the_name_of_the_game():
+    # Plan 0035, D3: the game keeps its names (SET.photo.SHA.EXT, with the first
+    # 12 digits of the SHA-256 of the bytes), so a photo with the same bytes
+    # keeps its name and its file.
+    sha = wf.sha256(b"a skin")
+    assert wf.set_photo(f"{HASH}.photo.{sha}.jpg") == (HASH, sha, "jpg")
+    assert wf.set_photo(f"../{HASH}.photo.{sha}.png") == (HASH, sha, "png")
+    assert wf.set_photo(f"{HASH}.mid.color.png") is None
+    assert wf.set_photo_name("people", sha, "jpg") == f"people.photo.{sha[:12]}.jpg"
+    with pytest.raises(ValueError, match="only jpg, png"):
+        wf.set_photo_name("people", sha, "ktx2")
 
 
-def test_set_files_names_the_files_of_each_member(tmp_path, monkeypatch):
+def _world_set(out: Path, members: int, levels: list[str], photos: dict[int, bytes], hash_: str = HASH) -> None:
+    """The folder of `mix world.set` (World plan 0022, D1): the names and the form of /s/ of World.
+    photos: the photo of the skin of each member (by its index)."""
+    (out / hash_).mkdir(parents=True, exist_ok=True)
+    for photo in set(photos.values()):
+        (out / f"{hash_}.photo.{wf.sha256(photo)}.jpg").write_bytes(photo)
+    for level in levels:
+        suffix = "" if level == "near" else f".{level}"
+        for i in range(members):
+            images = [{"uri": f"../{hash_}{suffix}.color.png"}]
+            if i in photos:
+                images.append({"uri": f"../{hash_}.photo.{wf.sha256(photos[i])}.jpg", "mimeType": "image/jpeg"})
+            doc = {"asset": {"version": "2.0"}, "images": images, "i": i, "buffers": [{"byteLength": 4}]}
+            (out / hash_ / f"{i}{suffix}.glb").write_bytes(_glb(doc, b"mesh"))
+        (out / f"{hash_}{suffix}.color.png").write_bytes(f"png {level}".encode())
+    answer = {"set": hash_, "atlas": True, "images": "png", "variants": [{"hash": f"h{i}"} for i in range(members)]}
+    (out / f"{hash_}.json").write_text(json.dumps(answer), encoding="utf-8")
+
+
+class _Done:
+    def __init__(self, returncode=0, stdout="", stderr=""):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def test_set_files_builds_a_set_with_mix_world_set(tmp_path, monkeypatch):
+    # Plan 0035, R2: a set with two members at mid and far, and its hash.
     members = [_person("a", 30.0), _person("b", 60.0)]
     entry = {"id": "people", "members": ["a", "b"], "atlas": True, "levels": ["mid", "far"]}
     calls: list = []
 
     def run(command, cwd=None, capture_output=True, text=True):
         calls.append((command, cwd))
-        set_path, out = Path(command[-4]), Path(command[-3])
-        given = json.loads(set_path.read_text(encoding="utf-8"))
+        given = json.loads(Path(command[2]).read_text(encoding="utf-8"))
         assert given == {"orders": [m["order"] for m in members], "atlas": True}
-        assert command[-2:] == ["mid", "far"]
-        for level in ("mid", "far"):
-            for i in range(2):
-                images = [{"uri": f"../{HASH}.{level}.color.png"}, {"bufferView": 0, "mimeType": "image/png"}]
-                (out / HASH).mkdir(parents=True, exist_ok=True)
-                doc = {"asset": {"version": "2.0"}, "images": images, "i": i,
-                       "bufferViews": [{"buffer": 0, "byteLength": 4}], "buffers": [{"byteLength": 4}]}
-                (out / HASH / f"{i}.{level}.glb").write_bytes(_glb(doc, b"skin"))
-            (out / f"{HASH}.{level}.color.png").write_bytes(f"png {level}".encode())
-        (out / f"{HASH}.set.json").write_text(json.dumps({"set": HASH, "atlas": True, "images": "png",
-                                                           "variants": [{"hash": "h0"}, {"hash": "h1"}]}))
-
-        class Done:
-            returncode = 0
-            stdout = HASH + "\n"
-            stderr = ""
-        return Done()
+        _world_set(Path(command[3]), 2, ["mid", "far"], {})
+        return _Done(stdout=f"Wrote the files of the set {HASH} in {command[3]}.\n")
 
     monkeypatch.setattr(fetch.subprocess, "run", run)
     hash_, files = fetch.set_files(entry, members, tmp_path, "mix.com")
     assert hash_ == HASH
-    # The same photo in the four level files is one file of the set.
-    photo = f"people.photo.{wf.sha256(b'skin')[:12]}.png"
-    assert sorted(files) == ["a.far.glb", "a.mid.glb", "b.far.glb", "b.mid.glb", "people.far.color.png",
-                             "people.mid.color.png", photo]
-    assert files[photo] == b"skin"
-    assert wf.glb_json(files["b.mid.glb"])["i"] == 1
-    assert wf.glb_json(files["a.far.glb"])["images"] == [{"uri": "people.far.color.png"},
-                                                         {"uri": photo, "mimeType": "image/png"}]
-    assert calls[0][0][:2] == ["mix.com", "run"] and calls[0][0][2].endswith("tools/world/set.exs")
+    assert len(calls) == 1
+    assert calls[0][0][:2] == ["mix.com", "world.set"] and calls[0][0][4:] == ["mid", "far"]
     assert calls[0][1] == tmp_path
+    assert sorted(files) == ["a.far.glb", "a.mid.glb", "b.far.glb", "b.mid.glb", "people.far.color.png",
+                             "people.mid.color.png"]
+    assert wf.glb_json(files["b.mid.glb"])["i"] == 1
+    assert wf.set_pictures(files["a.far.glb"]) == ["people.far.color.png"]
+    assert files["people.mid.color.png"] == b"png mid"
+    # With no command of mix, a set cannot build.
+    with pytest.raises(fetch.FetchError, match="needs `mix world.set`"):
+        fetch.set_files(entry, members, tmp_path, None)
+
+
+def test_a_set_that_world_refuses_is_an_error(tmp_path, monkeypatch):
+    # Plan 0035, R2: the errors of World (the errors of POST /sets) stop the set.
+    members = [_person("a", 30.0)]
+    entry = {"id": "people", "members": ["a"], "atlas": True, "levels": ["mid"]}
+    refused = "** (Mix) The set is not correct:\n- orders.0.options.age: must be a number from 1 to 90"
+    monkeypatch.setattr(fetch.subprocess, "run", lambda command, **kw: _Done(1, "", refused))
+    with pytest.raises(fetch.FetchError, match="mix.com world.set .* failed:(.|\n)*orders.0.options.age"):
+        fetch.set_files(entry, members, tmp_path, "mix.com")
+
+
+def test_two_members_with_the_same_photo_have_one_file(tmp_path):
+    # Plan 0035, R3: World gives each photo one time (World plan 0022, D3). Each
+    # GLB refers to it by the name of the game, at each level.
+    skin, other = b"\xff\xd8 a photo of a skin", b"\xff\xd8 another skin"
+    members = [_person("a", 30.0), _person("b", 60.0), _person("c", 45.0)]
+    entry = {"id": "people", "members": ["a", "b", "c"], "atlas": True, "levels": ["mid", "far"]}
+    _world_set(tmp_path, 3, ["mid", "far"], {0: skin, 1: skin, 2: other})
+    hash_, files = fetch.set_out(entry, members, tmp_path)
+    name = f"people.photo.{wf.sha256(skin)[:12]}.jpg"
+    other_name = f"people.photo.{wf.sha256(other)[:12]}.jpg"
+    assert sorted(n for n in files if ".photo." in n) == sorted([name, other_name])
+    assert files[name] == skin and files[other_name] == other
+    for member in ("a", "b"):
+        for level in ("mid", "far"):
+            assert wf.set_pictures(files[f"{member}.{level}.glb"]) == [f"people.{level}.color.png", name]
+            assert not wf.has_photo(files[f"{member}.{level}.glb"])
+    assert wf.set_pictures(files["c.far.glb"]) == ["people.far.color.png", other_name]
+
+
+@pytest.mark.parametrize("fault, message", [
+    ("sha", "does not have the SHA-256 of its name"),
+    ("ktx2", "only jpg, png"),
+    ("lost", "which mix world.set did not write"),
+    ("glb", "wrote no"),
+    ("answer", "0 answers"),
+])
+def test_a_wrong_folder_of_mix_world_set_is_an_error(tmp_path, fault, message):
+    skin = b"\xff\xd8 a photo of a skin"
+    members = [_person("a", 30.0)]
+    entry = {"id": "people", "members": ["a"], "atlas": True, "levels": ["mid"]}
+    _world_set(tmp_path, 1, ["mid"], {0: skin})
+    photo = tmp_path / f"{HASH}.photo.{wf.sha256(skin)}.jpg"
+    if fault == "sha":
+        photo.write_bytes(b"other bytes")
+    elif fault == "ktx2":
+        photo.rename(photo.with_suffix(".ktx2"))
+        glb = tmp_path / HASH / "0.mid.glb"
+        doc = wf.glb_json(glb.read_bytes())
+        doc["images"][1]["uri"] = doc["images"][1]["uri"].replace(".jpg", ".ktx2")
+        glb.write_bytes(_glb(doc, b"mesh"))
+    elif fault == "lost":
+        photo.unlink()
+    elif fault == "glb":
+        (tmp_path / HASH / "0.mid.glb").unlink()
+    elif fault == "answer":
+        (tmp_path / f"{HASH}.json").unlink()
+    with pytest.raises(fetch.FetchError, match=message):
+        fetch.set_out(entry, members, tmp_path)
 
 
 def _write_set_assets(assets: Path, lock: dict, members: list, set_id="people", hash_=None) -> None:
@@ -249,7 +294,7 @@ def test_check_knows_the_pictures_of_a_set(tmp_path):
     (assets / "a.mid.glb").write_bytes(_glb({"asset": {"version": "2.0"}, "images": [{"uri": "x.png"}]}))
     lock["models"]["a"]["files"]["a.mid.glb"] = wf.sha256((assets / "a.mid.glb").read_bytes())
     assert any("a.mid.glb refers to x.png" in p for p in wf.check(members, lock, assets, sets))
-    # A member with a photo in its GLB (the form before fetch.set_photos()): the check
+    # A member with a photo in its GLB (World before its plan 0022, D3): the check
     # fails, and fetch.py builds the set again.
     doc = {"asset": {"version": "2.0"}, "images": [{"uri": "people.mid.color.png"}, {"bufferView": 0}],
            "bufferViews": [{"buffer": 0, "byteLength": 4}], "buffers": [{"byteLength": 4}]}

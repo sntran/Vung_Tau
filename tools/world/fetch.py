@@ -21,10 +21,11 @@ The lock (data/world/lock.json) has the commit of World and, for each id,
 the hash of the order and the SHA-256 of each file.
 
 A set of orders.json (plan 0033, D3: the people, with one atlas) comes from
-a clone (World has no task for a set: tools/world/set.exs with `mix run`,
-CI only), after its members. The level files of each member are then the
-files of the set, and refer to the pictures of the set (SET.LEVEL.MAP.png),
-which the lock has under "sets".
+a clone with `mix world.set` (World plan 0022, D1; CI only), after its
+members. The level files of each member are then the files of the set, and
+refer to the pictures of the atlas (SET.LEVEL.MAP.png) and to the photos of
+the set (SET.photo.SHA.EXT, World plan 0022, D3), which the lock has under
+"sets".
 """
 
 from __future__ import annotations
@@ -49,8 +50,8 @@ FACTORY = "https://world.mkfifo.com"
 ## The files of World on GitHub, by commit (the version of the app, for a receipt that fetch.py makes).
 WORLD_RAW = "https://raw.githubusercontent.com/sntran/World"
 LEVEL_FILES = {"near": "glb", "mid": "mid.glb", "far": "far.glb"}
-## The script that builds the files of a set in a clone of World (`mix run`).
-SET_SCRIPT = Path(__file__).resolve().parent / "set.exs"
+## The answer of `mix world.set` (the answer of POST /sets): DIR/HASH.json.
+SET_ANSWER = re.compile(r"\A[0-9a-f]{32}\.json\Z")
 
 
 class FetchError(Exception):
@@ -212,40 +213,65 @@ def checkout_files(model: dict, clone: Path, mix: str | None) -> dict[str, bytes
 
 
 def set_files(entry: dict, members: list[dict], clone: Path, mix: str | None) -> tuple[str, dict[str, bytes]]:
-    """The hash of a set of orders.json and its files from a clone of World (tools/world/set.exs), by their
-    names in assets/world/: the level files of each member, and the pictures of the atlas."""
+    """The hash of a set of orders.json and its files from a clone of World (`mix world.set`, World plan
+    0022, D1), by their names in assets/world/: the level files of each member, the pictures of the
+    atlas, and the photos of the set."""
     if not mix:
-        raise FetchError(f"{entry['id']}: a set needs `mix run tools/world/set.exs` (give --mix=COMMAND, in CI only).")
+        raise FetchError(f"{entry['id']}: a set needs `mix world.set` (give --mix=COMMAND, in CI only).")
     with tempfile.TemporaryDirectory() as tmp:
         set_path = Path(tmp) / "set.json"
         set_path.write_text(json.dumps({"orders": [m["order"] for m in members], "atlas": True}), encoding="utf-8")
         out = Path(tmp) / "out"
         out.mkdir()
-        command = shlex.split(mix) + ["run", str(SET_SCRIPT), str(set_path), str(out)] + list(entry["levels"])
+        command = shlex.split(mix) + ["world.set", str(set_path), str(out)] + list(entry["levels"])
         result = subprocess.run(command, cwd=clone, capture_output=True, text=True)
         if result.returncode != 0:
             raise FetchError(f"{entry['id']}: {' '.join(command)} failed:\n{result.stdout}\n{result.stderr}")
-        placed = list(out.glob("*.set.json"))
-        if len(placed) != 1:
-            raise FetchError(f"{entry['id']}: set.exs wrote {len(placed)} sets")
-        hash_ = placed[0].name.split(".")[0]
-        files: dict[str, bytes] = {}
-        for level in entry["levels"]:
-            suffix = "" if level == "near" else f".{level}"
-            for i, member in enumerate(members):
-                glb = out / hash_ / f"{i}{suffix}.glb"
-                if not glb.exists():
-                    raise FetchError(f"{entry['id']}: set.exs wrote no {glb.name} for {member['id']}")
-                try:
-                    variant, photos = wf.set_photos(wf.set_variant_glb(glb.read_bytes(), hash_, entry["id"]), entry["id"])
-                    files[member["id"] + wf.LEVEL_SUFFIX[level]] = variant
-                    files.update(photos)
-                except ValueError as error:
-                    raise FetchError(f"{entry['id']}: {member['id']} at {level}: {error}") from error
-            for map_name in wf.SET_MAPS:
-                picture = out / f"{hash_}{suffix}.{map_name}.png"
-                if picture.exists():
-                    files[wf.set_picture_name(entry["id"], level, map_name)] = picture.read_bytes()
+        return set_out(entry, members, out)
+
+
+def set_out(entry: dict, members: list[dict], out: Path) -> tuple[str, dict[str, bytes]]:
+    """The hash and the files of a set in the folder of `mix world.set` (the names of /s/ of World:
+    HASH/I.LEVEL.glb, HASH.LEVEL.MAP.png, HASH.photo.SHA.EXT, and HASH.json), by their names in
+    assets/world/ (worldfiles.set_variant_glb())."""
+    answers = [path for path in out.iterdir() if SET_ANSWER.match(path.name)]
+    if len(answers) != 1:
+        raise FetchError(f"{entry['id']}: mix world.set wrote {len(answers)} answers (HASH.json)")
+    hash_ = answers[0].name.split(".")[0]
+    answer = json.loads(answers[0].read_text(encoding="utf-8"))
+    if answer.get("set") != hash_ or answer.get("atlas") is not True or len(answer.get("variants", [])) != len(members):
+        raise FetchError(f"{entry['id']}: the answer of mix world.set is not a set of {len(members)} with an atlas")
+    files: dict[str, bytes] = {}
+    for path in sorted(out.iterdir()):
+        photo = wf.set_photo(path.name)
+        if photo is None or photo[0] != hash_:
+            continue
+        data = path.read_bytes()
+        if wf.sha256(data) != photo[1]:
+            raise FetchError(f"{entry['id']}: {path.name} does not have the SHA-256 of its name")
+        try:
+            files[wf.set_photo_name(entry["id"], photo[1], photo[2])] = data
+        except ValueError as error:
+            raise FetchError(f"{entry['id']}: {path.name}: {error}") from error
+    for level in entry["levels"]:
+        suffix = "" if level == "near" else f".{level}"
+        for i, member in enumerate(members):
+            glb = out / hash_ / f"{i}{suffix}.glb"
+            if not glb.exists():
+                raise FetchError(f"{entry['id']}: mix world.set wrote no {hash_}/{glb.name} for {member['id']}")
+            try:
+                files[member["id"] + wf.LEVEL_SUFFIX[level]] = wf.set_variant_glb(glb.read_bytes(), hash_, entry["id"])
+            except ValueError as error:
+                raise FetchError(f"{entry['id']}: {member['id']} at {level}: {error}") from error
+        for map_name in wf.SET_MAPS:
+            picture = out / f"{hash_}{suffix}.{map_name}.png"
+            if picture.exists():
+                files[wf.set_picture_name(entry["id"], level, map_name)] = picture.read_bytes()
+    for name, data in files.items():
+        if name.endswith(".glb"):
+            missing = [uri for uri in wf.set_pictures(data) if uri not in files]
+            if missing:
+                raise FetchError(f"{entry['id']}: {name} refers to {missing}, which mix world.set did not write")
     return hash_, files
 
 
@@ -276,7 +302,7 @@ def import_params(model: dict, in_set: bool = False) -> dict[str, str]:
     of a person stay compressed in its scenes (Basis Universal): with no
     compression the scenes of the people were three times their files, and
     their pictures took 263 MB of the memory of the textures (docs/web/load.md).
-    Plan 0033, R3: a member of a set has no picture in its GLB (set_photos()):
+    Plan 0033, R3: a member of a set has no picture in its GLB (plan 0035, D3):
     it refers to the files of the set, which import as Basis Universal
     (PICTURE_PARAMS). Godot 4.7 with form 2 makes a copy of each of those
     files in each scene, so a member imports with form 3."""
