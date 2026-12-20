@@ -142,3 +142,30 @@ Done (2026-12-19), but for D-0034-04.
 2. The requests W1 to W5 of `docs/world/new-world.md` go to World as its plan 0022 (Draft, 2026-12-19).
 3. My look at the walkers on my phone (plan 0033, acceptance 2): https://vung-tau.fifo.workers.dev/?start=bai_truoc
 4. My answers to the questions of plan 0031 (section 3) and of plan 0032 (Q1, Q3, Q4, Q5).
+
+## 7. Audit 3 (2026-12-19): the record of PT-37, and `times`
+
+I read the report of the builder and the commits `13ab0f0`, `706610b`, `8b647e8`, and `754ec1a`, and I checked each CI run of it: Test 50507281632 (attempts 2 and 3 green; attempt 1 failed in part 8), Test 50536990749 and Export 50536991776 on the merge, Export 50550467533 and Test 50550468288 (attempt 2 green; attempt 1 failed in part 11).
+
+### 7.1 What is good
+
+- **The record of a miss of PT-37 (D-0034-04).** It writes what section 6.3 asks for, in the log and in `log.json`. `VungTau` keeps only the frame of the last change of each chunk (`changed_frame`), and `chunk_record()` reads it: the collision does not change. The builder forced misses in a probe to show a line, then removed the probe. No CI run had a miss after the change, so D-0034-04 stays open.
+- **Frames with no physics step occur.** The small test of the builder shows them. Thus the possible cause of section 6.3 (a ray in a frame with no physics step, after a change of the collision of a chunk) can occur. The record will show if it is the cause.
+- **`times` in the addresses of PT-85.** `tools/web/pt85.js` adds `&times` to each page, with a test of the addresses (`tools/web/tests/test_pt85_pages.py`). On the build `8b647e8cfddc` of `main`, the two checks of the line of the times pass on the three pages.
+
+### 7.2 Findings
+
+**D-0034-05: the game did not read `times` from the address (medium, my error in section 6.3).** Section 6.3 says that the game is correct and that only the test tool is wrong. That is false. `GameState.args_of_query()` did not know the key `times`, so the build of `main` never showed the line of the times, also with `?times` (plan 0031, D11). I read `LoadTimes.shows()` and `pt85.js`, but not the function that reads the address. The builder found it, wrote a unit test that failed first (`tests/unit/test_web_args.gd`), and corrected it in `706610b`.
+
+**D-0034-06: two checks of time failed one time each in CI on commits that do not change the start of the game (low).**
+
+- PT-95 `data_memory`, run 3 (Test 50507281632, attempt 1): the first frame with `look=data` was 12 % later (16.0 s against 14.2 s; the limit is 10 %). In four green runs of 4.8 the value was +2 %, −2 %, −4 %, and +6 %. The limit came from report 0032 (D-0032-02), where the defect gave +41 %. A limit of 10 % is too near the spread of CI. My decision for the prompt of 2026-12-19: the limit is 15 %. It still finds a change as large as D-0032-02.
+- `old_center_streets`, run 4 (Test 50550468288, attempt 1): one frame of 834 ms against a median of 327 ms (507 ms over; the limit is 400 ms over). The same tree of the game passed this check four times before. The re-run passed. I keep the limit, and I write each such failure here.
+- With the miss of PT-37 (D-0034-04), these are three rare failures in about eight Test runs with 4.8. Each passed on a re-run. I watch the count.
+
+**Not a finding: the later start of the PT-85 run of `8b647e8cfddc`.** The first frame was 3 s to 7 s later and "can move" 6 s to 25 s later than on `34512bd5e216`. But the median frame was also 27 % to 30 % longer on each page (190 to 241 ms, 216 to 280 ms, 202 to 262 ms). The change of the game is one number for each change of a chunk and one key of the address: it cannot make each frame 27 % longer. The computer of the workspace was slower in that run. The next PT-85 runs will show it.
+
+### 7.3 What comes next
+
+1. The prompt of 2026-12-19: the limit of D-0034-06 for PT-95, then plan 0035.
+2. D-0034-04 stays open until a CI run gives a record of a miss.
