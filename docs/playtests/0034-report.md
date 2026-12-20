@@ -161,7 +161,7 @@ I read the report of the builder and the commits `13ab0f0`, `706610b`, `8b647e8`
 
 - PT-95 `data_memory`, run 3 (Test 50507281632, attempt 1): the first frame with `look=data` was 12 % later (16.0 s against 14.2 s; the limit is 10 %). In four green runs of 4.8 the value was +2 %, −2 %, −4 %, and +6 %. The limit came from report 0032 (D-0032-02), where the defect gave +41 %. A limit of 10 % is too near the spread of CI. My decision for the prompt of 2026-12-19: the limit is 15 %. It still finds a change as large as D-0032-02.
 - `old_center_streets`, run 4 (Test 50550468288, attempt 1): one frame of 834 ms against a median of 327 ms (507 ms over; the limit is 400 ms over). The same tree of the game passed this check four times before. The re-run passed. I keep the limit, and I write each such failure here.
-- With the miss of PT-37 (D-0034-04), these are three rare failures in about eight Test runs with 4.8. Each passed on a re-run. I watch the count.
+- With the miss of PT-37 (D-0034-04), these are three rare failures in about 14 full Test runs with 4.8. Each passed on a re-run. I watch the count.
 
 **Not a finding: the later start of the PT-85 run of `8b647e8cfddc`.** The first frame was 3 s to 7 s later and "can move" 6 s to 25 s later than on `34512bd5e216`. But the median frame was also 27 % to 30 % longer on each page (190 to 241 ms, 216 to 280 ms, 202 to 262 ms). The change of the game is one number for each change of a chunk and one key of the address: it cannot make each frame 27 % longer. The computer of the workspace was slower in that run. The next PT-85 runs will show it.
 
