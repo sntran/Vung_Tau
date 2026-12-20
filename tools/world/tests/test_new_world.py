@@ -55,3 +55,16 @@ def test_the_difference_of_a_pair_is_the_mean_difference_of_the_pixels(tmp_path)
     _sheet(after / "sheet_b.png", (150, 100, 100))
     assert new_world.difference(before / "sheet_a.png", after / "sheet_a.png") == 0.0
     assert abs(new_world.difference(before / "sheet_b.png", after / "sheet_b.png") - 50.0 / 3.0 / 255.0) < 1e-6
+
+
+def test_only_gives_the_chosen_models_in_the_order_of_the_orders():
+    # Plan 0035, R4: the pairs of the models whose files changed.
+    models = [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+    assert new_world.chosen(models, None) == ["a", "b", "c"]
+    assert new_world.chosen(models, ["c", "a"]) == ["a", "c"]
+    try:
+        new_world.chosen(models, ["x"])
+    except SystemExit as error:
+        assert "no model ['x']" in str(error)
+    else:
+        raise AssertionError("an unknown id is an error")

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-19) |
+| Status | In progress (2026-12-20), on `feat/0035-world-plan-0022`. Approved (2026-12-19). |
 | Depends on | Plan 0033 (the new World, the sets of people), plan 0034 (Godot 4.8), World plan 0022 (`82a4a77` on `main` of `sntran/World`) |
 | Branch | `feat/0035-world-plan-0022` |
 
@@ -86,3 +86,16 @@ No new scenario. These must pass on the branch, and their screenshots must look 
 ## 9. Open questions
 
 - The builder writes here each choice that the plan does not give, and each finding of D1.
+
+The choices of the builder (2026-12-20):
+
+- **D1: no finding.** The files of 26 models changed, and each is a member of the set `people` or `riders`: only their levels `mid` and `far`. The 37 other models, the pictures of the atlas, and the photos have the same bytes. The list and the causes (World D2 and D5) are in `docs/world/new-world.md`, section 8.
+- **How the job built the files.** The first commit of the branch (`c5b4715a`) gave the lock the commit `82a4a77` and kept only the models that `tools/bikes/build.py` makes (`cub_50` and `dream_100`). Thus `fetch.py --check` failed in the job "Models of World" (run 50568058282), and the job built the 61 models of World and the two sets from the clone. It took 4 h 42 min of its limit of 300 min, and it pushed `6bade12e`. I stopped the runs of Test (50568058290) and Export (50568058289) of `c5b4715a`, because that commit had no files of World. The push of the job does not start Test.
+- **The name of a photo (D3).** `fetch.py` checks that the bytes of each photo of World have the SHA-256 of its name, and gives it the name of the game with the first 12 digits of that SHA-256, as before. A photo of a type that the game does not take (only `jpg` and `png`), a GLB of a member with an image in it, and a URI that is not a file of the set are errors.
+- **The impostors.** The riders have impostors. I made them again with `tools/world/impostors.py` (Blender 5.2.3 as a module of Python): 5 of the 6 pictures changed, and `impostors.py --check` is green.
+- **The sheets of R4.** `tools/world/new_world.py` has a new option `--only ID...`. The sheets of the 26 changed models are in `docs/world/new-world/0035/`, and the sheets of plan 0033 stay in `docs/world/new-world/`.
+- **The measures of R5.** "Before" is `main` at `cbfc1679` (World `e22e001`), and "after" is the branch, in the same workspace (llvmpipe). I did the measure of W5 on the files of the game too (`docs/world/new-world.md`, section 8).
+- **The credits.** The unit test of the credits failed on the branch: `assets/CREDITS.md` and `data/credits.json` named World `e22e001`. Now they name `82a4a77` (`6089e144`).
+- **PT-93 in the workspace.** Its first run on the branch failed on "no walker stands for more than 4 s: 4.6 s at most" (run 5, frames of about 0.93 s of game time). The next run passed (runs 5 and 6: 1.1 s and 1.3 s). The same check failed on `main` before the branch (Test 50567614179, part 8, run 6: 4.8 s). The branch does not change the clips or the boids of the walkers.
+- **CI on the head `6089e144`.** Test 50606986332 is green two times (attempts 1 and 2), and Export 50606986340 is green. The push did not change `orders.json` or `lock.json`, so I started the job "Models of World" by hand on the branch (run 50607027586): `fetch.py --check` is green, and the job built nothing.
+- **The web.** The build `6089e14407a1` is at `https://feat-0035-world-plan-0022-vung-tau.fifo.workers.dev`. PT-85 ran one time on it (`docs/web/load.md`): R16 passes (932 MB at most), and R18 fails only on the pack `models`, as before.
