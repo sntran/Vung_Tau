@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-12-19) |
+| Status | Approved (2026-12-19) |
 | Depends on | Plan 0033 (the new World, the sets of people), plan 0034 (Godot 4.8), World plan 0022 (`82a4a77` on `main` of `sntran/World`) |
 | Branch | `feat/0035-world-plan-0022` |
 
