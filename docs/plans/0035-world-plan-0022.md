@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress (2026-12-20), on `feat/0035-world-plan-0022`. Approved (2026-12-19). |
+| Status | Done (2026-12-20). In `main` since 2026-12-20: the merge `014939e7` of `feat/0035-world-plan-0022`, after my look at the pictures of R4 (report 0035, audit 1, acceptance 3). Approved (2026-12-19). |
 | Depends on | Plan 0033 (the new World, the sets of people), plan 0034 (Godot 4.8), World plan 0022 (`82a4a77` on `main` of `sntran/World`) |
 | Branch | `feat/0035-world-plan-0022` |
 
