@@ -287,7 +287,7 @@ The walkers and the sitters of the showcase (PT-75, S5 at 17:00):
 | PT-95, the heap 20 s after the ground | 250 MB | +51 MB (627 MB, 576 MB) | +51 MB (627 MB, 576 MB) |
 | PT-95, the nodes more (at the start, after 20 s) | 5 000 | +812, +2 810 | +671, +2 810 |
 | PT-95, the first frame of look=data | 15 % later | −13 % (15.8 s, 18.0 s) | −4 % (16.9 s, 17.7 s) |
-| R16 of plan 0031 on the web (PT-85) | 1 000 MB | 939 MB (`main` at `8b647e8c`) | R16_AFTER |
+| R16 of plan 0031 on the web (PT-85) | 1 000 MB | 939 MB (`main` at `8b647e8c`) | 932 MB (the branch at `6089e144`; 748 MB to 932 MB on the three pages, `docs/web/load.md`) |
 
 The bytes of the files of the two sets (the photos are the same files at the two levels):
 

@@ -756,3 +756,23 @@ The build of `main` at `8b647e8cfddc`: the merge `8b647e8c` of `fix/0034-report-
 - **D11** passes: 3.6 frames each second with the traffic against 3.8 with no traffic (95 %). The traffic takes 7.7 % of the time of the frames on the main thread.
 - **R18** fails on the pack `models` on the three pages (587 ms to 957 ms), as in all the measures of plans 0032 to 0034. It also fails on the pack `people` on Bãi Trước (799 ms against 491 ms) and on Ba Cu with no traffic (585 ms against 512 ms).
 - **The times of the start** are later than in the rows of `34512bd5e216`: the first frame by 3 s to 7 s, and "can move" by 6 s to 25 s. The two builds differ only in the record of a miss of PT-37 (one number in each change of a chunk) and in the key `times`. The line of the times shows only after "can move", so it does not change these times. The times of the workspace change from one measure to the next (plan 0031, item 1: by about 10 s). With one run, I cannot give a cause.
+
+## Plan 0035: the new World (`82a4a77`) on the web, on Bãi Trước and on Ba Cu with `look=data` (6089e14407a1). No old Godot process (2026-12-20)
+
+The build of the branch `feat/0035-world-plan-0022` at `6089e14407a1`: the lock at World `82a4a77` (plan 0035), with the new files of the 26 members of the sets `people` and `riders`. I deployed it to its preview URL, `https://feat-0035-world-plan-0022-vung-tau.fifo.workers.dev` (`BRANCH=feat/0035-world-plan-0022 tools/web/deploy.sh` in a worktree at the head of the branch), and ran `node tools/web/check.js https://feat-0035-world-plan-0022-vung-tau.fifo.workers.dev OUT --pt85 --only=bai_truoc_ride,ba_cu_traffic,ba_cu_no_traffic` one time.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride`, run 1 | 33.8 s | 41.4 s | 306 m | 181 ms / 666 ms | – | – | **671 ms** / 411 ms (431 ms) | 932 MB (2 041 MB) | FAIL (R18) |
+| `ba_cu_traffic`, run 1 | 33.8 s | 58.5 s | 301 m | 188 ms / 746 ms | 222, 44.6 s, 2 997 ms, 60 | 6.7 % | **659 ms** / 320 ms (438 ms) | 748 MB (2 188 MB) | FAIL (R18) |
+| `ba_cu_no_traffic`, run 1 | 32.1 s | 53.6 s | 308 m | 172 ms / 776 ms | 229, 41.5 s, 8 ms, 0 | 0 % | **503 ms** / 353 ms (422 ms) | 924 MB (2 242 MB) | FAIL (R18) |
+
+- **The line of the times.** Its two checks pass on the three pages. The lines:
+  - `bai_truoc_ride`: "100.8 MB · first frame 29.7 s · ride 39.8 s · 5 fps · page 615 MB · longest frame 259 ms".
+  - `ba_cu_traffic`: "100.8 MB · first frame 29.7 s · ride 58.0 s · 3 fps · page 858 MB · longest frame 657 ms · traffic 3 % · 4 fps without it".
+  - `ba_cu_no_traffic`: "100.8 MB · first frame 28.5 s · ride 53.2 s · 4 fps · page 681 MB · longest frame 493 ms · traffic 0 % · 5 fps without it".
+- **The console.** The check "no script error or engine error in the console" passes on the three pages. Each console has the 52 warnings "invalid UID ... using text path instead" for the files of the pack `people`, as before. The pages of Ba Cu also have the occlusion warning of the web engine.
+- **R16** passes on the three pages: 748 MB to 932 MB. On Bãi Trước the memory of the engine was 495 MB and the JavaScript heap 437 MB at the end. The highest value of R16 until now stays 939 MB (`8b647e8cfddc`).
+- **D11** passes: 5.3 frames each second with the traffic against 5.8 with no traffic (91 %). The traffic takes 6.7 % of the time of the frames on the main thread.
+- **R18** fails on the pack `models` on the three pages (503 ms to 671 ms), as in all the measures of plans 0032 to 0034. The pack `people` passes on the three pages (320 ms to 411 ms). On `8b647e8cfddc` it failed on two pages (799 ms and 585 ms). The new files make the pack `people` 5 kB smaller (17 948 644 bytes against 17 953 956). With one run, I cannot give a cause.
+- **The times of the start** are earlier than in the rows of `8b647e8cfddc`: the first frame by 4 s to 8 s, and "can move" by 6 s to 31 s. The times of the workspace change from one measure to the next (plan 0031, item 1: by about 10 s).
