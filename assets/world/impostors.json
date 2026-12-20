@@ -53,7 +53,7 @@
 			}
 		},
 		"rider_1": {
-			"glb": "0bbd95493578c90b5bb7b87a26287e56f2d31776298c317f7c77fbff1dc19c00",
+			"glb": "d55b98d90559ec5bfd4640fb3759eb7d1e72375053ea94d03a9482f42e3b0efe",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
@@ -61,12 +61,12 @@
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_1_impostor.png": "d2baab2cefbc85b71d8c70a153ec609f46102ef4c52acaeead7355089182e15d",
+				"rider_1_impostor.png": "81cd35f94de23f7b8411c573c71b3ecea35495748630916aa54dab1e7373f5ce",
 				"rider_1_impostor_normal.png": "15b3b8a2adfb670ae96f8d911e789a6d792488fe864ca67714661e014caa78f5"
 			}
 		},
 		"rider_2": {
-			"glb": "b5d8919ea8a4bdc2f480761f41928df0957ec6888687f5b3f5e161715ec9036b",
+			"glb": "f880d1346455fd5ef4927815e9375ba7842b7f59c9ffe90eaccf24c431f000f3",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
@@ -74,12 +74,12 @@
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_2_impostor.png": "5bd9d2d1b85bd257f523e4b0e05c9c940a232633fa478aacd21e70f3429a366b",
+				"rider_2_impostor.png": "f605de79510a8ca7e405350e90ff43f61130c4f9a4d6a1f9f08b810943e21417",
 				"rider_2_impostor_normal.png": "1514de3f82d5c7933da7deae834d2558ce1faa2256d68ecee7936b287f341c7a"
 			}
 		},
 		"rider_3": {
-			"glb": "45a35f03ed7d2f678620058d9a54ee3bf574a4a35eb74a2ae1ea89b781cbc685",
+			"glb": "a9daa3046406b5a916daca51af0cb17bff37ad1a20583187b2eddd5730cd0928",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
@@ -87,12 +87,12 @@
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_3_impostor.png": "114636448fad84a7be18e4edc1ea77d240a0027e0a94cfaf435d3d93086637cd",
+				"rider_3_impostor.png": "1af523eb41bc8d6f6df0f3e7a47e4315f0a1e182a1385e17efccea9ba38bd0de",
 				"rider_3_impostor_normal.png": "1358d6836d1fc687c8f42cc91951ee04f2e517345978b4c79a2fda2f64a87a80"
 			}
 		},
 		"rider_4": {
-			"glb": "ee4e167f93f6ae6137d2eeebf80fe7f69800576c613cf62b6610da4d1c813372",
+			"glb": "b06d79ea2884c1ff0e96fecb5e919b005624dcd3cd818dc43eb8d8243b4898f8",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
@@ -100,12 +100,12 @@
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_4_impostor.png": "8f03b30d7f7ebc17cd2807bdf6fcc90f125f2bf832ea5df9b0bc0e111f03fc1d",
+				"rider_4_impostor.png": "0f95418acf2d84c69a7e29f1ffb8194c959a27851555a51d0907e1ce07805a7d",
 				"rider_4_impostor_normal.png": "e727ab1a7cd005dbccfa9e0b897f321b8dca333cc2e26c915513a3ae680404cd"
 			}
 		},
 		"rider_5": {
-			"glb": "0a6ad1f14369ee12badabe131817c9430c0a0854801eb4cc763f3793ff422393",
+			"glb": "14bb7d4826f90ab6f96bf865942c2a4474c54426fd7d58a3148efc878dbde050",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
@@ -118,7 +118,7 @@
 			}
 		},
 		"rider_6": {
-			"glb": "21ed37ab4825ff57733b42b4d62a7e998acc1f537cd3ca023e29bd257c3947f0",
+			"glb": "03cd90d453c9f4af170826cdb78aa6f268d45ca32b0d644cf462ae208305d09c",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
 			"version": 1,
@@ -126,7 +126,7 @@
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"rider_6_impostor.png": "539ea2c051117724e7eedbf2173bfa9a53c73ecae9571ffb7082755673ff9551",
+				"rider_6_impostor.png": "eeb5ddb372fca9d2f31514c06849b455788ec3388b75a97a73a8a1c0c7c48367",
 				"rider_6_impostor_normal.png": "270d936d0d1fd2967fe49effc522002c8dd39a7b09cc673c23188100f6cd570c"
 			}
 		},

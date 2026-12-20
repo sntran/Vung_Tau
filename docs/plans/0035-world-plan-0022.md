@@ -86,3 +86,12 @@ No new scenario. These must pass on the branch, and their screenshots must look 
 ## 9. Open questions
 
 - The builder writes here each choice that the plan does not give, and each finding of D1.
+
+The choices of the builder (2026-12-20):
+
+- **D1: no finding.** The files of 26 models changed, and each is a member of the set `people` or `riders`: only their levels `mid` and `far`. The 37 other models, the pictures of the atlas, and the photos have the same bytes. The list and the causes (World D2 and D5) are in `docs/world/new-world.md`, section 8.
+- **How the job built the files.** The first commit of the branch (`c5b4715a`) gave the lock the commit `82a4a77` and kept only the models that `tools/bikes/build.py` makes (`cub_50` and `dream_100`). Thus `fetch.py --check` failed in the job "Models of World" (run 50568058282), and the job built the 61 models of World and the two sets from the clone. It took 4 h 42 min of its limit of 300 min, and it pushed `6bade12e`. I stopped the runs of Test (50568058290) and Export (50568058289) of `c5b4715a`, because that commit had no files of World. The push of the job does not start Test.
+- **The name of a photo (D3).** `fetch.py` checks that the bytes of each photo of World have the SHA-256 of its name, and gives it the name of the game with the first 12 digits of that SHA-256, as before. A photo of a type that the game does not take (only `jpg` and `png`), a GLB of a member with an image in it, and a URI that is not a file of the set are errors.
+- **The impostors.** The riders have impostors. I made them again with `tools/world/impostors.py` (Blender 5.2.3 as a module of Python): 5 of the 6 pictures changed, and `impostors.py --check` is green.
+- **The sheets of R4.** `tools/world/new_world.py` has a new option `--only ID...`. The sheets of the 26 changed models are in `docs/world/new-world/0035/`, and the sheets of plan 0033 stay in `docs/world/new-world/`.
+- **The measures of R5.** "Before" is `main` at `cbfc1679` (World `e22e001`), and "after" is the branch, in the same workspace (llvmpipe). I did the measure of W5 on the files of the game too (`docs/world/new-world.md`, section 8).

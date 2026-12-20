@@ -3,10 +3,13 @@
 side in docs/world/new-world/ (plan 0033, R1).
 
     python tools/world/new_world.py BEFORE AFTER --before-commit=e8754d6 --after-commit=e22e001
+    python tools/world/new_world.py BEFORE AFTER --before-commit=e22e001 --after-commit=82a4a77 \
+        --out=docs/world/new-world/0035 --only aerobics_1 aerobics_2
 
 BEFORE and AFTER are folders with the sheets of PT-56 (sheet_ID.png, the
 output of tools/playtest.sh world_models; in CI, the artifact of its part).
-For each model of data/world/orders.json, the tool writes ID.jpg: the sheet
+For each model of data/world/orders.json (or each model of --only: the
+models whose files changed, plan 0035, R4), the tool writes ID.jpg: the sheet
 before on the left and the sheet after on the right, each with the commit of
 World over it. It prints the mean difference of the pixels of each pair (0
 to 1), the largest first, as a help for the review: I look at each pair.
@@ -77,6 +80,17 @@ def pairs(before: Path, after: Path, out: Path, ids: list[str], before_commit: s
     return made
 
 
+def chosen(models: list[dict], only: list[str] | None) -> list[str]:
+    """The ids of the models of orders.json, or only the ids of --only (each must be a model)."""
+    ids = [m["id"] for m in models]
+    if only is None:
+        return ids
+    unknown = sorted(set(only) - set(ids))
+    if unknown:
+        raise SystemExit(f"ERROR: no model {unknown} in orders.json")
+    return [i for i in ids if i in only]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("before", type=Path)
@@ -84,8 +98,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--before-commit", required=True)
     parser.add_argument("--after-commit", required=True)
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--only", nargs="*", help="only these ids (the models whose files changed)")
     args = parser.parse_args(argv)
-    ids = [m["id"] for m in wf.load_orders()]
+    ids = chosen(wf.load_orders(), args.only)
     for model_id, side in missing(args.before, args.after, ids).items():
         print(f"ERROR: {model_id} has no sheet {side}.")
     made = pairs(args.before, args.after, args.out, ids, args.before_commit, args.after_commit)
