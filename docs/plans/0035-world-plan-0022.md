@@ -1,0 +1,88 @@
+# Plan 0035: the game takes World plan 0022
+
+| Field | Value |
+|---|---|
+| Status | Draft (2026-12-19) |
+| Depends on | Plan 0033 (the new World, the sets of people), plan 0034 (Godot 4.8), World plan 0022 (`82a4a77` on `main` of `sntran/World`) |
+| Branch | `feat/0035-world-plan-0022` |
+
+## 1. Goal
+
+The game moves its lock of World from `e22e001` to `82a4a77`. Then:
+
+- The people wear the colors of their orders. A red aerobics suit is red, not near black, and a yellow suit has no green top.
+- The game stops two of its own steps for the sets: `tools/world/set.exs` and the extraction of the photos (`worldfiles.set_photos()`).
+- No budget gets worse.
+
+## 2. What changed in World
+
+World plan 0022 (`docs/plans/0022-what-a-set-needs.md` of World) did the five requests of `docs/world/new-world.md`, section 7:
+
+| Request | World plan 0022 | What it changes in the game |
+|---|---|---|
+| W1: no task for a set | D1: `mix world.set SET.json DIR LEVEL... [--origin URL]` writes the files of a set with the names and the bytes of `/s/`, and `DIR/SET.json`, and prints the hash. | `fetch.py` uses it in place of `tools/world/set.exs`. |
+| W2: the materials of an atlas were full metal | D2: a group of an atlas with no finish image has the roughness and the metal of its members (0.75 and 0.0 for the people of the game). | Nothing in the game: the game gives the roles `atlas` and `atlas_*` its own material `person_atlas` (plan 0023, D3: a material of the game for each role). |
+| W3: the photo of the skin in each GLB | D3: each image that is not in the atlas is one file of the set, `HASH.photo.SHA.EXT`, and each GLB refers to it by a URI. | `fetch.py` takes these files in place of `set_photos()`. |
+| W4: the documents did not say that a level with no maps has no UVs | D4: text in `docs/format.md` and `docs/projects.md`. | Nothing: the import files already have `meshes/ensure_tangents=false`. |
+| W5: the color of a garment was not the color of its order | D5: the texture of a garment gives only the light (0.85 to 1.2 of its median), and the order gives the color. 35 of the 52 garments of MakeHuman failed before, with one color or more. | Each person of the sets with a color in its order changes. |
+
+World measured the two sets of the game (section 8 of World plan 0022): the count of the materials of the atlas does not change (people: 8 at `mid`, 1 at `far`; riders: 4 and 1). The files of `mid` and `far` together are 17.1 % smaller for `people` and 10.0 % smaller for `riders`.
+
+World also puts the hair under the clothes at `far`, so that a hat shows. No person of the game has a hat of MakeHuman.
+
+## 3. Out of scope
+
+- The trim of a garment (a belt, a buckle, a sole, a stripe) now takes the color of the order too. That is an idea in `TODO.md` of World, for a later World plan. At `mid` and `far` these parts are small.
+- The patch of skin at the left hip of `female_sportsuit01` at `mid`. It was there before. It is open in World.
+- A deploy of the factory of World. The job "Models of World" builds the files in a clone.
+- New people, new clothes, new colors.
+
+## 4. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | The lock goes to World `82a4a77`: the job "Models of World" (`.github/workflows/world.yml`) builds the files with a clone at that commit (`fetch.py --source=checkout --mix=mix.com`), as in plan 0033. Only the members of the two sets and their impostors may change. Another model whose files change is a finding: write it in section 9 and stop. | World `main` had only plan 0022 after `e22e001`. |
+| D2 | `fetch.py` builds a set with `mix world.set` (World D1). `tools/world/set.exs` goes away. | The functions that `set.exs` called are not an interface of World. The task is. |
+| D3 | The photos of a set come from World as files of the set (World D3). The game keeps its names, `SET.photo.SHA.jpg` with the id of the set, and changes the URI of each GLB as it does for the pictures of the atlas. A photo with the same bytes keeps its name and its file. `set_photos()` goes away. The check of `worldfiles.py` that no GLB of a member has a photo in it stays. | World gives one file for each photo now. The game must not do it again. |
+| D4 | The material `person_atlas` of the game stays as it is. | The look of the people in the game was reviewed with it (plan 0033). |
+| D5 | The budgets hold: PT-73 on Low (at most 560 draw calls, at most 1 024 MB of video memory), PT-95, and R16 of plan 0031 on the web (at most 1 000 MB; the highest until now is 939 MB). The bytes of the files of the two sets, and of the pack `people` of the web, before and after, go in a table. | The new files must not make the game heavier. |
+| D6 | The sheets of each changed model, before and after, are in `docs/world/new-world.md` (`tools/world/new_world.py`), with a picture of the morning exercise and of the walkers in the game, before and after, for my look. | I cannot judge a color from a number. |
+
+## 5. Requirements
+
+- **R1.** The lock at `82a4a77` (D1), with `fetch.py --check` green in CI. A list of the models whose files changed.
+- **R2.** `fetch.py` with `mix world.set` (D2), and `tools/world/set.exs` removed. The tests of `tools/world/tests/` for the set change with it: a set with two members at `mid` and `far`, the hash, and the error of a set that World refuses.
+- **R3.** The photos of D3, with a test: two members with the same photo give one file, and each GLB refers to it by the name of the game.
+- **R4.** The sheets of D6:
+  - PT-56 before and after for each changed model (`tools/world/new_world.py`).
+  - PT-58 `morning_exercise` at 05:30: the screenshots of the group, before (`main`) and after (the branch), side by side.
+  - PT-75 `showcase_people`: one screenshot of the walkers, before and after.
+- **R5.** The measures of D5, in a table in `docs/world/new-world.md`, section 9.
+- **R6.** AGENTS.md, section 5e: the lock, `mix world.set`, the photos of World. `docs/world/new-world.md`, section 7: each of W1 to W5, done in World `82a4a77`.
+
+## 6. Play-test scenarios
+
+No new scenario. These must pass on the branch, and their screenshots must look correct:
+
+- PT-56 `world_models`, PT-57 `parked_rows`, PT-58 `morning_exercise`, PT-73 `showcase_budget`, PT-75 `showcase_people`, PT-93 `walkers_boids`, PT-95 `data_memory`, PT-96 `walk_feet`.
+- PT-90 to PT-92 (the riders of the traffic).
+- PT-85 on the web build of the branch (R16, and the console).
+
+## 7. Acceptance
+
+1. All unit tests and all play tests pass. CI is green two times on the head.
+2. `fetch.py --check` is green, and the job "Models of World" is green on the head.
+3. I looked at the sheets of R4 and said yes.
+4. The table of R5: no budget of D5 is worse than its limit.
+
+## 8. Steps
+
+1. A branch from `main`. The lock and the files (D1, R1), with the new `fetch.py` (D2, D3, R2, R3).
+2. The sheets (R4) and the measures (R5).
+3. The documents (R6).
+4. The web build of the branch (`tools/web/deploy.sh`) and PT-85.
+5. Stop for my look. The merge comes after it.
+
+## 9. Open questions
+
+- The builder writes here each choice that the plan does not give, and each finding of D1.
