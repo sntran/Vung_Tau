@@ -5,10 +5,11 @@ extends RefCounted
 # limits of report 0032, section 5.1 (look=data less the houses of today): the
 # heap at the first frame at most +100 MB, the heap 20 s after the ground is
 # ready at most +250 MB, the nodes at most +5 000, and the first frame at most
-# 10 % later. Each phase writes its values to the out dir, and phase 3 compares
-# them. The first start of a part of CI fills the caches of the files (PT-37):
-# thus the first frame of phase 2 is compared with phase 3, which also starts
-# with full caches. The heap and the nodes are compared with phase 3 too.
+# 15 % later (report 0034, D-0034-06; it was 10 %). Each phase writes its values
+# to the out dir, and phase 3 compares them. The first start of a part of CI
+# fills the caches of the files (PT-37): thus the first frame of phase 2 is
+# compared with phase 3, which also starts with full caches. The heap and the
+# nodes are compared with phase 3 too.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off --look=data
@@ -19,7 +20,7 @@ const MAX_START_HEAP_MB := 100.0
 const MAX_HEAP_MB := 250.0
 const MAX_NODES := 5000
 ## The first frame of look=data is at most this part later.
-const MAX_FIRST_FRAME := 0.10
+const MAX_FIRST_FRAME := 0.15
 const AFTER_GROUND_S := 20.0
 
 
