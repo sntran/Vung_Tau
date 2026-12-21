@@ -13,7 +13,12 @@ extends RefCounted
 #   other (a turn at the end of a way does not count);
 # - a walker in a wall, a bench, a tree, or another solid thing (a shape query
 #   of its body on Layers.SOLID), or in my body;
-# - the longest time that a walker stands (at most HOLD_S and one second).
+# - the longest time that a walker stands (at most HOLD_S and one second), in
+#   the steps of the simulation of the walkers (each TownSim.TICK_MS, or a
+#   step of at most ShowcasePeople.MAX_DT in a long frame), and not in the
+#   frames. Report 0035 (D-0035-02, CI run 50567614179, part 8): in run 6 a
+#   frame was 1.58 s of game time, and a stand of at most 2.5 s (WAIT_MAX_S)
+#   can touch three frames: 4.8 s.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=17:00 --quality=low
 # phase: --world=vung_tau --start-time=17:00 --quality=low
@@ -37,8 +42,10 @@ const HOLD_S := 3.0
 ## A hold: I go less than MOVE_M (m) while a walker is within NEAR_M (m).
 const MOVE_M := 0.5
 const NEAR_M := 1.5
-## A walker that goes less than STILL_SPEED (m/s) stands.
+## A walker that goes less than STILL_SPEED (m/s) stands. A gap of more than
+## GAP_S (s) between two steps of a walker ends its stand.
 const STILL_SPEED := 0.15
+const GAP_S := 1.0
 ## The body of a walker for the shape query: a little smaller than its body,
 ## and from LIFT_M over its feet (the curbs and the steps of the ground do not
 ## count).
@@ -66,10 +73,17 @@ func run(d: PlaytestDriver) -> void:
 	var check := func() -> void:
 		_check_frame(d, w, people, player, stats)
 	tree.process_frame.connect(check)
+	# The stands of the walkers, after each step of the simulation.
+	var sim: TownSim = people._the_sim()
+	var game_step: Callable = sim.after_step
+	sim.after_step = func(id: Variant, b: BoidsBoid) -> void:
+		game_step.call(id, b)
+		_check_step(id, b.pos, sim.time, stats)
 	if d.phase <= OPENING_RUNS:
 		await _openings(d, w, stats)
 	else:
 		await _walk(d, w, stats)
+	sim.after_step = game_step
 	tree.process_frame.disconnect(check)
 	_report(d, stats)
 	d.fly_end()
@@ -193,14 +207,6 @@ func _check_frame(d: PlaytestDriver, w: VungTau, people: ShowcasePeople, player:
 				if collider != null:
 					var parent := collider.get_parent()
 					stats.solid_names["%s/%s" % [str(parent.name) if parent else "", str(collider.name)]] = true
-		# A walker that stands.
-		var last: Vector2 = stats.last.get(id, p2)
-		if dt > 0.0 and p2.distance_to(last) < STILL_SPEED * dt:
-			stats.still[id] = float(stats.still.get(id, 0.0)) + dt
-			stats.longest_still = maxf(stats.longest_still, stats.still[id])
-		else:
-			stats.still[id] = 0.0
-		stats.last[id] = p2
 		var walk: Variant = entry.walk
 		if not stats.turns_at_start.has(id):
 			stats.turns_at_start[id] = [walk.ends, walk.holds]
@@ -223,6 +229,27 @@ func _check_frame(d: PlaytestDriver, w: VungTau, people: ShowcasePeople, player:
 			var rel := nearest_at - me2
 			stats.hold_walker = Vector2(rel.dot(f2), rel.dot(Vector2(-f2.y, f2.x)))
 	_check_meetings(people, places, stats, dt)
+
+
+## A walker that stands, after each of its steps in the simulation (at "time",
+## s of the simulation): it went less than STILL_SPEED in the time from its
+## last step. After a gap of more than GAP_S (the walker was not in the
+## simulation) the count starts again.
+func _check_step(id: Variant, at: Vector2, time: float, stats: Dictionary) -> void:
+	if not id is int:
+		return
+	var last: Array = stats.last.get(id, [])
+	stats.last[id] = [time, at]
+	if last.is_empty():
+		return
+	var dt: float = time - float(last[0])
+	if dt <= 0.0:
+		return
+	if dt <= GAP_S and at.distance_to(last[1]) < STILL_SPEED * dt:
+		stats.still[id] = float(stats.still.get(id, 0.0)) + dt
+		stats.longest_still = maxf(stats.longest_still, stats.still[id])
+	else:
+		stats.still[id] = 0.0
 
 
 ## Two walkers that come near from the front, and if they pass each other
@@ -275,5 +302,5 @@ func _report(d: PlaytestDriver, stats: Dictionary) -> void:
 	d.expect(stats.in_solid == 0, "run %d: no walker goes through a wall, a bench, a tree, or a solid thing: %d times%s" % [
 			d.phase, stats.in_solid, "" if names.is_empty() else ", the first at (%.1f, %.1f): %s" % [
 				stats.solid_at.x, stats.solid_at.z, ", ".join(names.slice(0, 6))]])
-	d.expect(stats.longest_still <= HOLD_S + 1.0, "run %d: no walker stands for more than %.0f s: %.1f s at most" % [
+	d.expect(stats.longest_still <= HOLD_S + 1.0, "run %d: no walker stands for more than %.0f s (in the steps of the simulation): %.1f s at most" % [
 			d.phase, HOLD_S + 1.0, stats.longest_still])
