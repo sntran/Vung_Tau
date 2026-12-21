@@ -32,6 +32,15 @@ const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.2
 		[0.26, 163], [0.26, 257], [0.247, 51], [0.333, 42], [0.333, 19], [0.3, 22], [0.25, 78],
 		[0.2, 84], [0.25, 85], [0.247, 91], [0.3, 72], [0.333, 81]]
 
+## The rides [frame, seed] of my probes of 300 rides against the stream (seeds
+## 1 to 100, frames of 0.25 s, 0.27 s, and 0.3 s) that had a touch: with the
+## traffic of 298a56b4 (CI run 50698328995 had a touch of -0.57 m) and with
+## the traffic of main before it (09a14d91). Then the rides with a touch in
+## the probes of my changes before the last (plan 0032, section 9).
+const WRONG_RIDES := [[0.25, 4], [0.25, 54], [0.25, 57], [0.27, 42], [0.27, 87], [0.3, 9], [0.3, 40], [0.3, 59], [0.3, 96],
+		[0.25, 42], [0.27, 32], [0.27, 49], [0.27, 84], [0.3, 42],
+		[0.25, 44], [0.25, 90], [0.27, 34], [0.27, 40], [0.3, 13]]
+
 var routes: TrafficRoutes
 
 
@@ -131,6 +140,122 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 			passed.size(), rides_with_touch, rides.size(), touches, least[0], least[1]])
 	assert_gt(passed.size(), 10, "the vehicles pass me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## PT-91, run 1 (CI run 50698328995 on 298a56b4: a box touched my scooter,
+## -0.57 m): after the stop of 20 s in my lane at 310 m along Ba Cu, I go to
+## the line of the lane of the other way 15 m on, stand 3 s, and wait for a
+## vehicle of the other way 25 m to 60 m ahead. Then I ride 50 m against the
+## stream at up to 25 km/h, and slow down at the end as ride_along() does.
+## The vehicles go around me, and no box touches my scooter. The physics
+## steps move me in a frame against the bodies of the last update().
+func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() -> void:
+	var chain := _ba_cu_chain(420.0)
+	var h := 1.0 / 60.0
+	var top := 25.0 / 3.6
+	var least := [INF, ""]
+	var rides := 0
+	var rides_with_touch := 0
+	var met := {}
+	for ride: Array in WRONG_RIDES:
+		var frame: float = ride[0]
+		var seed_value: int = ride[1]
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
+		t.minute = 17.0 * 60.0
+		t.level = "town"
+		t.preset = "low"
+		var stop := _chain_point(chain, 310.0)
+		var stop_f := _chain_tangent(chain, 310.0)
+		# On my scooter at rest, the game gives the forward of the scooter
+		# (main.gd).
+		t.set_player(Vector3(stop.x, 0.0, stop.y), Vector3.ZERO, true, Vector3(stop_f.x, 0.0, stop_f.y))
+		for k in int(20.0 / frame):
+			t.update(Vector3(stop.x, 1.6, stop.y), Vector3(stop_f.x, 0.0, stop_f.y), frame)
+		var s := 325.0
+		var f := _chain_tangent(chain, s)
+		var me := _other(_chain_point(chain, s), f)
+		t.set_player(Vector3(me.x, 0.0, me.y), Vector3.ZERO, true, Vector3(f.x, 0.0, f.y))
+		var waited := 0.0
+		var coming := false
+		while waited < 63.0 and not coming:
+			t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), frame)
+			waited += frame
+			if waited < 3.0:
+				continue
+			for v: Dictionary in t.vehicles():
+				var rel := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z) - me
+				var a := rel.dot(f)
+				if a > 25.0 and a < 60.0 and absf(rel.dot(Vector2(-f.y, f.x))) < 5.5 and (v.vel as Vector2).dot(f) < -1.0:
+					coming = true
+		if not coming:
+			t.close()
+			continue
+		rides += 1
+		var speed := 0.0
+		var start := s
+		var touched := false
+		var ahead := {}
+		while s < start + 50.0 - 0.3 or speed > 0.0:
+			var bodies := t.vehicles()
+			for k in int(round(frame / h)):
+				var want := minf(top, sqrt(2.0 * 3.0 * maxf(start + 50.0 - s, 0.0)))
+				if speed < want:
+					speed = minf(speed + ScooterMotion.ACCELERATION * h, want)
+				else:
+					speed = maxf(speed - 3.0 * h, want)
+				s += speed * h
+				f = _chain_tangent(chain, s)
+				me = _other(_chain_point(chain, s), f)
+				for v: Dictionary in bodies:
+					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+					if at.distance_to(me) < 6.0:
+						var one := [INF, ""]
+						_least_scooter_gap(one, me, f, v)
+						if float(one[0]) < 0.0:
+							touched = true
+						if float(one[0]) < float(least[0]):
+							least = [one[0], "%s, my speed %.1f m/s, %.1f m along my ride, frame %.2f s, seed %d" % [
+									one[1], speed, s - start, frame, seed_value]]
+			if speed <= 0.0:
+				break
+			t.set_player(Vector3(me.x, 0.0, me.y), Vector3(f.x, 0.0, f.y) * speed, true, Vector3(f.x, 0.0, f.y))
+			t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), frame)
+			for v: Dictionary in t.vehicles():
+				var rel := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z) - me
+				if absf(rel.dot(Vector2(-f.y, f.x))) > 8.0 or absf(rel.dot(f)) > 25.0:
+					continue
+				if rel.dot(f) > 1.0:
+					ahead[v.id] = true
+				elif rel.dot(f) < -1.0 and ahead.has(v.id):
+					met["%d_%d_%s" % [seed_value, v.id, frame]] = true
+		if touched:
+			rides_with_touch += 1
+		t.close()
+	gut.p("against the stream on Ba Cu: %d rides, %d vehicles went around me, %d rides with a touch; the least gap %.2f m (%s)" % [
+			rides, met.size(), rides_with_touch, least[0], least[1]])
+	assert_gt(rides, WRONG_RIDES.size() / 2, "a vehicle of the other way comes in most rides")
+	assert_gt(met.size(), rides, "the vehicles go around me")
+	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## The nearest point to "p" on a lane of Ba Cu of the other way ("f" is my
+## direction), within 15 m.
+func _other(p: Vector2, f: Vector2) -> Vector2:
+	var best := p
+	var best_d := INF
+	for e in routes.edges.size():
+		if routes.name_of(e) != "Ba Cu" or routes.length(e) <= 0.0:
+			continue
+		var s := routes.along_near(e, p, routes.length(e) / 2.0, routes.length(e))
+		if routes.tangent_at(e, s).dot(f) > -0.7:
+			continue
+		var d := routes.point_at(e, s).distance_to(p)
+		if d < best_d and d < 15.0:
+			best_d = d
+			best = routes.point_at(e, s)
+	return best
 
 
 ## The lanes of Ba Cu from Lê Lợi on the right side, the straightest next

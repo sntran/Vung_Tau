@@ -466,7 +466,8 @@ func test_the_path_of_a_vehicle_is_the_part_of_its_lanes_near_it() -> void:
 		for id: Variant in t._cars:
 			var b: BoidsBoid = t.sim.boid(id)
 			for rule: Dictionary in b.rules:
-				if rule.base != &"follow":
+				# The rule dodge of the traffic is a function (Traffic._dodge()).
+				if not (rule.base is StringName and rule.base == &"follow"):
 					continue
 				var path: Array = rule.opts.path
 				var length := 0.0
