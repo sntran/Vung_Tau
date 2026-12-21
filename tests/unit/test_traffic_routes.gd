@@ -120,6 +120,90 @@ func test_a_line_turns_into_its_next_lane_at_the_corner_of_the_two() -> void:
 	assert_almost_eq(inner[1].distance_to(Vector2(-3.0, 3.0)), 0.0, 0.001)
 
 
+## D-0035-01 (report 0035, PT-91): the next lane of a right turn from Ba Cu
+## into Trần Hưng Đạo starts across Ba Cu, on its far side, and its line
+## crosses the line of Ba Cu 4 m before the end of the lane. The two lines
+## cross in segments before the last segment of the lane and after the first
+## segment of the next lane. join() looked only at these two segments, and
+## the line went to the end of the lane, then back across my way to the start
+## of the next lane: a vehicle stopped in my way and then came toward me.
+func test_a_turn_meets_the_next_lane_where_the_two_lines_cross_also_before_their_ends() -> void:
+	var r := TrafficRoutes.from_record(_cross())
+	# The lane along +x (z = 0) in segments of 3 m to its end at x = 0. The
+	# next lane along +z (a right turn) at x = -4 in segments of 3.4 m, from
+	# z = -5 (across the road) to z = 25.
+	var a := PackedVector2Array()
+	for k in 11:
+		a.append(Vector2(-30.0 + 3.0 * k, 0.0))
+	var b := PackedVector2Array()
+	for k in 10:
+		b.append(Vector2(-4.0, -5.0 + 3.4 * k))
+	var line: PackedVector2Array = r.join(a, b)
+	var corner := -1
+	for k in line.size():
+		if line[k].distance_to(Vector2(-4.0, 0.0)) < 0.001:
+			corner = k
+		assert_gte(line[k].y, 0.0, "no point toward the start of the next lane: %s" % line)
+		assert_lte(line[k].x, -3.999 if line[k].y > 0.0 else 0.0, "no point past the corner: %s" % line)
+	assert_gt(corner, 0, "the corner at (-4, 0): %s" % line)
+	assert_almost_eq(line[line.size() - 1].distance_to(b[b.size() - 1]), 0.0, 0.001)
+	# A vehicle 2 m past the corner (its line from x = -2) goes on into the
+	# next lane, and not back to the corner or to the start of the next lane.
+	var past: PackedVector2Array = r.join(PackedVector2Array([Vector2(-2.0, 0.0), Vector2(0.0, 0.0)]), b)
+	assert_eq(past[0], Vector2(-2.0, 0.0))
+	for k in range(1, past.size()):
+		assert_gte(past[k].y, 1.0, "after the first point, all points into the next lane: %s" % past)
+		assert_gte(past[k].x - past[0].x, -2.001, "%s" % past)
+		assert_gte(past[k].y - past[k - 1].y, 0.0, "the line does not go back: %s" % past)
+
+
+## D-0035-01: join() makes no turn back. At each point that join() puts in
+## the line (the end of the lane, the corner, the start of the next lane), for
+## each place of a vehicle across its lane (the spread) before the corner: when
+## the turn is more than the turn from the lane to its next lane and
+## TURN_MORE_DEG, the line does not go back more than BACK_M. The points of the
+## line nearer than 1 m are one point (a step to the side from the end of a
+## lane to the start of the next is not a turn back).
+func test_join_makes_no_turn_back_in_the_lines_of_the_game() -> void:
+	const TURN_MORE_DEG := 30.0
+	const BACK_M := 1.0
+	var r := TrafficRoutes.load_file()
+	var back := []
+	var lines := 0
+	for e in r.edges.size():
+		var half := r.half_of(e)
+		var length := r.length(e)
+		for n in r.next_of(e):
+			if r.edges[n].to == r.edges[e].from and r.edges[n].from == r.edges[e].to:
+				continue  # A U-turn at the end of a road.
+			var lanes_turn := absf(rad_to_deg(r.tangent_at(e, length).angle_to(r.tangent_at(n, 0.0))))
+			for spread in [-Traffic.SPREAD, 0.0, Traffic.SPREAD]:
+				for from in [length - 30.0, length - 2.0 * TrafficRoutes.CORNER_M]:
+					if from < 0.0:
+						continue
+					var a := r.line(e, spread * half, from)
+					var b := r.line(n, spread * r.half_of(n), 0.0, 30.0)
+					var own := {}
+					for p in a.slice(1, a.size() - 1) + b.slice(1, b.size() - 1):
+						own[p] = true
+					var line := PackedVector2Array()
+					for p in r.join(a, b):
+						if line.is_empty() or p.distance_to(line[line.size() - 1]) >= 1.0:
+							line.append(p)
+					lines += 1
+					for k in range(1, line.size() - 1):
+						if own.has(line[k]):
+							continue
+						var come := (line[k] - line[k - 1]).normalized()
+						var go := line[k + 1] - line[k]
+						var turn := absf(rad_to_deg(come.angle_to(go)))
+						if turn > lanes_turn + TURN_MORE_DEG and -go.dot(come) > BACK_M:
+							back.append("%d to %d, spread %.1f, from %.1f: %.0f°, %.1f m back at (%.1f, %.1f)" % [e, n, spread, from, turn, -go.dot(come), line[k].x, line[k].y])
+							break
+	assert_gt(lines, 1000)
+	assert_eq(back.size(), 0, "%d lines turn back, as %s" % [back.size(), back.slice(0, 4)])
+
+
 func test_a_point_off_the_road_goes_to_the_nearest_point_of_the_road() -> void:
 	var r := TrafficRoutes.from_record(_cross())
 	# The road A is 8 m wide (z from -4 to 4), the road B too (x from -4 to 4).

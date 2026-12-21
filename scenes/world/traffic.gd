@@ -203,13 +203,18 @@ const IN_BAND := 0.05
 ## PT-91: a vehicle gives way to me when its lane is at more than 11.5° to my
 ## way (_give_way()). Along my way, the other rules keep it out of my way.
 const GIVE_WAY_SIN := 0.2
-## PT-91: a vehicle that turns at the end of its lane looks for me this far
-## (m) from it, and to the end of its lane (_give_way()). At MAX_SPEED, it stops
+## PT-91: a vehicle that turns at the end of its lane, or goes straight on
+## across my way (D-0035-01), looks for me this far (m) from the end of its
+## lane, and to that end (_give_way()). At MAX_SPEED, it stops
 ## in 19 m (BRAKING), and my way can go across its lane 8 m before its end.
 const GIVE_WAY_LOOK := 40.0
 ## PT-91: a vehicle gives way to me only while I move at this speed (m/s) or
 ## more (_give_way()). When I stand, the other rules keep it out of my body.
 const GIVE_WAY_SPEED := 1.0
+## D-0035-01: a vehicle that gives way to me goes faster from rest by at least
+## this (m/s^2) (_time_to()). The force of a boid is 6 m/s^2 (max_force), and
+## the other rules (separation, dodge) take a part of it.
+const GO_ACCEL := 2.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
@@ -540,9 +545,10 @@ func vehicle_count() -> int:
 	return _cars.size()
 
 
-## The vehicles now: id, pos (Vector3, as shown), vel (Vector2), edge, name,
-## side (the distance to the right of the line of its lane), half, kind,
-## rider, and speed (the speed it wants, m/s).
+## The vehicles now: id, pos (Vector3, as shown), vel (Vector2), heading
+## (Vector2: the front of its body, also at rest), edge, name, side (the
+## distance to the right of the line of its lane), half, kind, rider, and
+## speed (the speed it wants, m/s).
 func vehicles() -> Array:
 	var out: Array = []
 	for id: int in _cars:
@@ -550,7 +556,7 @@ func vehicles() -> Array:
 		if v.render == Vector3.INF:
 			continue
 		var at := Vector2(v.render.x, v.render.z)
-		out.append({"id": id, "pos": v.render, "vel": v.vel, "edge": v.edge, "name": routes.name_of(v.edge),
+		out.append({"id": id, "pos": v.render, "vel": v.vel, "heading": v.h_now, "edge": v.edge, "name": routes.name_of(v.edge),
 				"side": routes.side(v.edge, at), "half": routes.half_of(v.edge), "kind": v.kind, "rider": v.rider,
 				"speed": v.speed})
 	return out
@@ -608,7 +614,7 @@ func _upkeep(center: Vector2, delta: float) -> void:
 		var near := to_me < far_look * far_look
 		if near:
 			look = _look(v)
-		if (near and to_me < look * look) or (to_me < give_way_sq and _turns_in(v, v.s)):
+		if (near and to_me < look * look) or (to_me < give_way_sq and _gives_way_in(v, v.s)):
 			_react(v, pos, player, delta, look)
 		elif v.stop_speed != INF or v.wait > 0.0 or v.pass_speed != INF or v.pass_line != INF:
 			v.wait = 0.0
@@ -724,7 +730,11 @@ func _along_curb_to_lane(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, out:
 ## vehicle across my line in front of me (dodge, a line on my other side): in
 ## my test of 40 rides on Ba Cu at 17:00, a vehicle went 28° to the left
 ## across my line 2.7 m in front of my scooter, and I rode into it. A vehicle
-## that is in the band (I came to it) is not moved. The result: its place.
+## that is in the band (I came to it) is not moved out of it, but it does not
+## come nearer to my line from its side. D-0035-01 (my probe of 500 rides of
+## PT-91): my way went 0.1 m into the band of a vehicle 1 m in front of me.
+## Then the rule did not hold it, and the dodge from a vehicle on its other
+## side took it 1.1 m to my line in 1 s. The result: its place.
 func _out_of_my_band(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vector2:
 	var frame := _band_frame(v, pos, s)
 	var edge: int = frame[0]
@@ -738,11 +748,15 @@ func _out_of_my_band(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vecto
 	var band := VEHICLE_RADIUS + _step_radius + PASS_GAP
 	var was := (v.place if edge == v.edge else routes.side_at(edge, v.at, s_on)) - side
 	var now := routes.side_at(edge, pos, s_on) - side
-	if absf(was) < band - IN_BAND or (signf(now) == signf(was) and absf(now) >= band):
+	var in_band := absf(was) < band - IN_BAND
+	if signf(now) == signf(was) and absf(now) >= (absf(was) if in_band else band):
 		return pos
+	if in_band and signf(now) != signf(was):
+		return pos
+	var to := absf(was) if in_band else band
 	var d := routes.tangent_at(edge, s_on)
 	var out := Vector2(-d.y, d.x) * signf(was)
-	b.pos = pos + out * (band - now * signf(was))
+	b.pos = pos + out * (to - now * signf(was))
 	b.vel += out * maxf(0.0, -b.vel.dot(out))
 	return b.pos
 
@@ -876,7 +890,16 @@ func _on_next(v: _Vehicle, pos: Vector2, s: float) -> bool:
 
 
 ## A vehicle comes to the lane "edge": its next lane, its speed, its line.
+## D-0035-01 (my probe of 500 rides of PT-91): near me, a vehicle that goes
+## around me keeps its line around me on the next lane, at the same distance
+## from its body. The middle of the next lane of Ba Cu can be 0.9 m to the side
+## of the middle of the lane before it: with no line, the place of the vehicle
+## on the next lane was in my band, so the rules did not give it a line again.
+## It went to its own line, which was my line, 0.1 m to 2 m in front of me.
 func _enter(v: _Vehicle, b: BoidsBoid, edge: int, pos: Vector2, near_player: bool) -> void:
+	var from_body := INF
+	if near_player and v.pass_line != INF:
+		from_body = v.pass_line - routes.side_at(v.edge, pos, minf(v.s, routes.length(v.edge)))
 	v.turned = _turns(v.edge, edge)
 	v.prev = v.edge
 	v.edge = edge
@@ -884,6 +907,9 @@ func _enter(v: _Vehicle, b: BoidsBoid, edge: int, pos: Vector2, near_player: boo
 	v.next = routes.pick_next(edge, rng.randf())
 	v.turns_next = v.next >= 0 and _turns(edge, v.next)
 	v.s = routes.along(edge, pos)
+	if from_body != INF and not v.turned:
+		var half := routes.half_of(edge)
+		v.pass_line = clampf(routes.side_at(edge, pos, v.s) + from_body, -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
 	v.speed = _speed_of(v)
 	v.brake = near_player or routes.starts_at_junction(edge)
 	v.slow = v.turned and v.s < NEAR_JUNCTION
@@ -965,10 +991,11 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 			if not way[1]:
 				passing = minf(passing, way[0])
 				pass_line = _pass_line(v, side, radius, half, routes.side_at(v.edge, pos, s))
-			elif ahead - reach - VEHICLE_REACH > 0.0:
+			elif ahead - reach - VEHICLE_REACH > 0.0 and not _in_my_way(v, s, pos, at, radius, reach):
 				# I go into its way: it stops behind me, and before the place
 				# where my way goes across its body (way[2]). When its box is
-				# at my body along the lane, it goes on, out of my way.
+				# at my body along the lane, or in my way (D-0035-01), it goes
+				# on, out of my way.
 				stop = minf(stop, ahead + minf(way[2], 0.0) - reach - VEHICLE_REACH - STOP_GAP)
 		if ahead <= 0.0:
 			continue
@@ -995,8 +1022,9 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 		v.wait = 0.0
 
 
-## PT-91: a vehicle that turns at the end of its lane, and whose lane goes
-## across my way before that end, gives way to me. When its back is not past
+## PT-91: a vehicle that turns at the end of its lane, or goes straight on
+## across my way (_gives_way_in()), and whose lane goes across my way before
+## that end, gives way to me. When its back is not past
 ## my way CUT_S s before my body comes to its way, it stops before my way. My
 ## way is my line, and my body, its body, and PASS_GAP to each side. When its
 ## body is in my way, or when my body is past its way, it goes on. It looks at
@@ -1008,38 +1036,95 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 ## way, it was 25 m from me, and the rules did not look at me (LOOK). The
 ## result: the distance to its stop along its lane (m), or INF.
 func _give_way(v: _Vehicle, s: float, pos: Vector2, me: Vector2, radius: float, reach: float) -> float:
-	var mine := Vector2(_player_vel.x, _player_vel.z)
-	var speed := mine.length()
-	if speed < GIVE_WAY_SPEED or not _turns_in(v, s):
+	if not _gives_way_in(v, s):
 		return INF
-	var dir := mine / speed
-	var d := routes.tangent_at(v.edge, s)
-	var sin_a := d.cross(dir)
-	if absf(sin_a) < GIVE_WAY_SIN:
+	var x := _across_me(v, s, pos, me, radius, reach)
+	if x.is_empty():
 		return INF
-	var cos_a := absf(d.dot(dir))
-	var rel := me - pos
-	# Along its lane from its place, and along my way from me, to the point
-	# where my line goes across its lane.
-	var to_me := rel.cross(dir) / sin_a
-	var to_it := rel.cross(d) / sin_a
-	var gap := VEHICLE_RADIUS + radius + PASS_GAP
-	var band := (gap + reach * cos_a) / absf(sin_a)
-	var band_me := (gap + VEHICLE_REACH * cos_a) / absf(sin_a)
+	var to_me: float = x[0]
+	var to_it: float = x[1]
+	var band: float = x[2]
+	var band_me: float = x[3]
+	var speed: float = x[4]
 	if to_it + reach + band_me < 0.0 or to_me - VEHICLE_REACH - band < 0.0:
 		return INF
 	if to_me - VEHICLE_REACH - band > routes.length(v.edge) - s:
 		return INF
-	var its := clampf(v.vel.length(), TURN_SPEED, TURN_SPEED * 1.15)
-	if (to_me + VEHICLE_REACH + band) / its + CUT_S < (to_it - reach - band_me) / speed:
+	if _time_to(v, to_me + VEHICLE_REACH + band) + CUT_S < (to_it - reach - band_me) / speed:
 		return INF
 	return maxf(to_me - VEHICLE_REACH - band - STOP_GAP, 0.0)
 
 
-## True when the vehicle turns at the end of its lane, less than GIVE_WAY_LOOK
-## m in front of it (_give_way()).
-func _turns_in(v: _Vehicle, s: float) -> bool:
-	return v.turns_next and routes.length(v.edge) - s < GIVE_WAY_LOOK
+## The time (s) of the vehicle to go "distance" m along its lane: from its
+## speed now, faster by GO_ACCEL to the speed of a turn (TURN_SPEED, at most
+## 15 % more), or at its speed when it is faster. D-0035-01 (my probe of 500
+## rides of PT-91): a vehicle that stood to give way to me started again when
+## it could go past my way at the speed of a turn, but from rest it went
+## slower, and its box was in my way when I came.
+func _time_to(v: _Vehicle, distance: float) -> float:
+	var now := v.vel.length()
+	var top := clampf(now, TURN_SPEED, TURN_SPEED * 1.15)
+	var t_up := (top - now) / GO_ACCEL
+	var d_up := (now + top) / 2.0 * t_up
+	if distance <= d_up:
+		return (sqrt(now * now + 2.0 * GO_ACCEL * distance) - now) / GO_ACCEL
+	return t_up + (distance - d_up) / top
+
+
+## True when the vehicle gives way to me (_give_way()): the end of its lane is
+## less than GIVE_WAY_LOOK m in front of it, and it turns at that end, or its
+## lane goes across my way (GIVE_WAY_SIN) while I move. D-0035-01 (report 0035,
+## PT-91, my probe of 500 rides): a vehicle that went straight on along Trần
+## Hưng Đạo across Ba Cu did not give way to me. It went across my line 1 s
+## before me, slower in the junction, and I rode into it.
+func _gives_way_in(v: _Vehicle, s: float) -> bool:
+	if routes.length(v.edge) - s >= GIVE_WAY_LOOK:
+		return false
+	if v.turns_next:
+		return true
+	var mine := Vector2(_player_vel.x, _player_vel.z)
+	var speed := mine.length()
+	return speed >= GIVE_WAY_SPEED and absf(routes.tangent_at(v.edge, s).cross(mine / speed)) >= GIVE_WAY_SIN
+
+
+## PT-91: where my way goes across the lane of the vehicle at "pos" ("s" along
+## its lane), while I move at GIVE_WAY_SPEED or more and its lane is at
+## GIVE_WAY_SIN or more to my way. My way is my line, and my body, its body,
+## and PASS_GAP to each side. The result: [the distance along its lane from
+## its place to my line, the distance along my way from me to its line, the
+## half of my way along its lane, the half of its way along my way, my speed],
+## or [] when my way does not go across its lane.
+func _across_me(v: _Vehicle, s: float, pos: Vector2, me: Vector2, radius: float, reach: float) -> Array:
+	var mine := Vector2(_player_vel.x, _player_vel.z)
+	var speed := mine.length()
+	if speed < GIVE_WAY_SPEED:
+		return []
+	var dir := mine / speed
+	var d := routes.tangent_at(v.edge, s)
+	var sin_a := d.cross(dir)
+	if absf(sin_a) < GIVE_WAY_SIN:
+		return []
+	var cos_a := absf(d.dot(dir))
+	var rel := me - pos
+	var gap := VEHICLE_RADIUS + radius + PASS_GAP
+	return [rel.cross(dir) / sin_a, rel.cross(d) / sin_a, (gap + reach * cos_a) / absf(sin_a),
+			(gap + VEHICLE_REACH * cos_a) / absf(sin_a), speed]
+
+
+## D-0035-01: true when the middle of the vehicle is in the path of my body
+## (my body and its body to each side of my line), in front of me, while I
+## move across its lane (_across_me()). Then it goes on, out of my way, and
+## does not stop for me (_react()): a stop there keeps its box in front of me.
+## A vehicle at the edge of the path stops there. Report 0035 (PT-91, CI run
+## 50568212692, part 11): a vehicle that turned from Ba Cu into Trần Hưng Đạo
+## in front of me, or went across Ba Cu on it, stopped for me with its box in
+## my way. It started again slowly when I was 1 m from it, and I rode into it.
+func _in_my_way(v: _Vehicle, s: float, pos: Vector2, me: Vector2, radius: float, reach: float) -> bool:
+	if _across_me(v, s, pos, me, radius, reach).is_empty():
+		return false
+	var dir := Vector2(_player_vel.x, _player_vel.z).normalized()
+	var rel := pos - me
+	return absf(rel.cross(dir)) < radius + VEHICLE_RADIUS and rel.dot(dir) > -reach
 
 
 ## PT-91: how a vehicle at "pos" meets me when it comes to me. "gap" is the
@@ -1098,11 +1183,16 @@ func _my_way(v: _Vehicle, pos: Vector2, s: float, s_at: float, gap: float, side:
 ## when I am not in its line, a vehicle whose body is on my other side from
 ## its own line goes around me on the side of its body (it came straight
 ## through the junction on my left, and its own line was on my right).
+## D-0035-01 (my probe of 500 rides of PT-91): a vehicle whose line to go
+## around me is on my other side from its own line keeps it while it is
+## beside me, also when the two lines are out of the band. Its body was in
+## the band, at my side, and it went across my line to its own line.
 func _pass_line(v: _Vehicle, side: float, radius: float, half: float, place: float) -> float:
 	var band := VEHICLE_RADIUS + radius + PASS_GAP
 	var line := v.spread * half
 	var now := line if v.pass_line == INF else v.pass_line
-	if absf(side - line) > band and absf(side - now) > band and not _goes_across(side, band, line, place):
+	if absf(side - line) > band and absf(side - now) > band and signf(line - side) == signf(now - side) \
+			and not _goes_across(side, band, line, place):
 		return INF
 	var need := 2.0 * VEHICLE_RADIUS + PASS_GAP
 	var low_room := side - radius + half

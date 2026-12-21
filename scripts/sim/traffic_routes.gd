@@ -252,32 +252,90 @@ func line(edge: int, offset: float, from := 0.0, to := INF) -> PackedVector2Arra
 ## two turn, they meet at the point where their lines cross (the corner of the
 ## turn), and not at the end of "a" and the start of "b": from the end of a
 ## lane to the start of the next lane, a vehicle went past the corner and back.
+## D-0035-01 (report 0035, PT-91): the lines can cross in a segment of "a"
+## before its last segment and in a segment of "b" after its first segment (a
+## right turn from Ba Cu into Trần Hưng Đạo, where the next lane starts across
+## Ba Cu). Thus join() looks at each segment of "a" within CORNER_M of its end
+## and at each segment of "b" within CORNER_M of its start, from the end of
+## "a" back. The last segment of "a" goes on past its end, the first segment
+## of "b" starts before its start, and the last segment of a short "b" (a lane
+## in a junction) goes on past its end. When the corner is behind the first
+## point of "a" (the vehicle is past the corner), the line goes from that
+## point into "b", as far past the corner as the vehicle is. With no corner,
+## the line does not go back to the points of "b" behind the end of "a".
 func join(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
 	var out := a.duplicate()
 	if a.size() < 2 or b.size() < 2:
 		out.append_array(b)
 		return out
-	var a0 := a[a.size() - 2]
 	var a1 := a[a.size() - 1]
 	var b0 := b[0]
-	var b1 := b[1]
-	var da := a1 - a0
-	var db := b1 - b0
-	var cross := da.cross(db)
 	var start := 1 if a1.distance_squared_to(b0) < 0.0001 else 0
-	if absf(cross) < 0.05 * da.length() * db.length():
+	var da_last := a1 - a[a.size() - 2]
+	var db_first := b[1] - b0
+	if absf(da_last.cross(db_first)) < 0.05 * da_last.length() * db_first.length():
 		# Straight on.
 		out.append_array(b.slice(start))
 		return out
-	# The corner: a0 + da * t = b0 + db * u.
-	var t := (b0 - a0).cross(db) / cross
-	var u := (b0 - a0).cross(da) / cross
-	var corner := a0 + da * t
-	if t < 0.0 or u > 1.0 or corner.distance_to(a1) > CORNER_M or corner.distance_to(b0) > CORNER_M:
-		out.append_array(b.slice(start))
+	var last := a.size() - 2
+	var back := 0.0
+	for i in range(last, -1, -1):
+		var a0 := a[i]
+		var da := a[i + 1] - a0
+		var ahead := 0.0
+		for j in b.size() - 1:
+			var db := b[j + 1] - b[j]
+			var cross := da.cross(db)
+			ahead += db.length()
+			if absf(cross) < 0.05 * da.length() * db.length():
+				continue
+			# The corner: a0 + da * t = b[j] + db * u.
+			var t := (b[j] - a0).cross(db) / cross
+			var u := (b[j] - a0).cross(da) / cross
+			var corner := a0 + da * t
+			if (t >= 0.0 or i == 0) and (t <= 1.0 or i == last) and (u >= 0.0 or j == 0) and (u <= 1.0 or j == b.size() - 2) \
+					and corner.distance_to(a1) <= CORNER_M and corner.distance_to(b0) <= CORNER_M:
+				return _turned(a, i, t, corner, b, j)
+			if ahead > CORNER_M:
+				break
+		back += da.length()
+		if back > CORNER_M:
+			break
+	# No corner (two lanes side by side, as at a fork): not to the points of
+	# "b" behind the end of "a", if a point of "b" is ahead of it.
+	var ahead_of := start
+	while ahead_of < b.size() - 1 and (b[ahead_of] - a1).dot(da_last) < 0.0:
+		ahead_of += 1
+	if (b[ahead_of] - a1).dot(da_last) < 0.0:
+		ahead_of = start
+	out.append_array(b.slice(ahead_of))
+	return out
+
+
+## The line "a" to its segment i, the corner (at t on that segment), and the
+## line "b" after its segment j (join()).
+func _turned(a: PackedVector2Array, i: int, t: float, corner: Vector2, b: PackedVector2Array, j: int) -> PackedVector2Array:
+	var out := a.slice(0, i + 1)
+	if t >= 0.0:
+		if corner.distance_squared_to(out[out.size() - 1]) > 0.000001:
+			out.append(corner)
+		out.append_array(b.slice(j + 1))
 		return out
-	out[out.size() - 1] = corner
-	out.append_array(b.slice(1))
+	# Past the corner: into "b" as far past the corner as the first point of "a".
+	var rest := a[0].distance_to(corner)
+	var at := corner
+	var k := j
+	while k < b.size() - 1:
+		var step := at.distance_to(b[k + 1])
+		if step >= rest:
+			if step > 0.0:
+				at += (b[k + 1] - at) * (rest / step)
+			break
+		rest -= step
+		at = b[k + 1]
+		k += 1
+	out.append(at)
+	out.append_array(b.slice(k + 1))
 	return out
 
 

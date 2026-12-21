@@ -15,9 +15,22 @@ extends GutTest
 ## seed 14; 0.27 s: seeds 18, 22, 27, and 36). A vehicle that turned from a
 ## side street into the lane of Ba Cu that I came to went into it just in
 ## front of me (0.27 s: seeds 32, 33, and 39; 0.175 s: seed 39).
+## Report 0035, D-0035-01 (my probes of 1 500 rides, frames of 0.2 s to
+## 0.346 s, seeds 1 to 300): a vehicle turned from Ba Cu into Trần Hưng Đạo
+## on a line that went back across my way (0.26 s: seeds 163 and 257); a
+## vehicle went straight on across Ba Cu on Trần Hưng Đạo, or on Lý Thường
+## Kiệt, and did not give way to me (0.247 s: seed 51; 0.333 s: seed 42;
+## 0.3 s: seed 22; 0.25 s: seed 78); a vehicle that turned into Lý Thường
+## Kiệt stopped for me, and started again slowly in my way (0.333 s: seed
+## 19); after Trần Hưng Đạo, a vehicle in my band in front of me went across
+## my line (0.2 s: seed 84; 0.25 s: seed 85); after Lê Văn Tám, a vehicle that
+## went around me came back into my line at the start of the next lane of Ba
+## Cu (0.247 s: seed 91; 0.3 s: seed 72; 0.333 s: seed 81).
 const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.27, 21], [0.175, 13],
 		[0.175, 14], [0.27, 18], [0.27, 22], [0.27, 27], [0.27, 36],
-		[0.27, 32], [0.27, 33], [0.27, 39], [0.175, 39]]
+		[0.27, 32], [0.27, 33], [0.27, 39], [0.175, 39],
+		[0.26, 163], [0.26, 257], [0.247, 51], [0.333, 42], [0.333, 19], [0.3, 22], [0.25, 78],
+		[0.2, 84], [0.25, 85], [0.247, 91], [0.3, 72], [0.333, 81]]
 
 var routes: TrafficRoutes
 
@@ -175,11 +188,14 @@ func _chain_tangent(chain: Array[int], s: float) -> Vector2:
 
 
 ## The gap between the capsule of my scooter and the box of a vehicle, as in
-## test_traffic.gd.
+## test_traffic.gd. The box is along the heading of the vehicle, as the game
+## shows it, also at rest and slower than 0.3 m/s. D-0035-01: with the box of
+## a vehicle at rest along +Z, my probe of 500 rides found touches with
+## vehicles at rest that were 0.40 m and 0.55 m from my scooter.
 func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictionary) -> void:
 	var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
 	var vel: Vector2 = v.vel
-	var h := vel.normalized() if vel.length() > 0.05 else Vector2(0.0, 1.0)
+	var h: Vector2 = v.get("heading", vel.normalized() if vel.length() > 0.05 else Vector2(0.0, 1.0))
 	var c := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 	for k: float in [0.0, -1.0, -0.5, 0.5, 1.0]:
 		var rel := me + forward * reach * k - c
