@@ -5,6 +5,7 @@
 | Plan | [0035](../plans/0035-world-plan-0022.md) |
 | Branch | `feat/0035-world-plan-0022` at `ad2eab3` |
 | Audit 1 | 2026-12-20 |
+| Audit 2 | 2026-12-21, `main` at `d96f4b5` (section 6) |
 | Result | The plan is built as it says. The people wear the colors of their orders, and no budget is worse. The merge waits for my look (acceptance 3). Two findings are on `main`, not on the branch: a bump of PT-91 (D-0035-01) and three checks that depend on the frame rate (D-0035-02). |
 
 ## 1. What I audited
@@ -50,3 +51,50 @@ Built (2026-12-20). The merge waits for my look at the pictures of R4 (acceptanc
 1. My look at the pictures of R4, and the merge of plan 0035.
 2. D-0035-01 and D-0035-02.
 3. D-0034-04 (the miss of PT-37) stays open until a CI run gives a record.
+
+## 6. Audit 2 (2026-12-21)
+
+### 6.1 What I audited
+
+- The report of the builder, and the commits from `2e50abc` to `d96f4b5` on `main`.
+- Each CI run of the report. The merge of plan 0035 (`014939e`) has the tree of `2e50abc`, and the merge of `fix/0035-report-1` (`d96f4b5`) has the tree of `bd2ed7a`. Each commit has my identity and no trailer.
+- The changes of `TrafficRoutes.join()`, `Traffic` (`_gives_way_in()`, `_in_my_way()`, `_comes_toward_me()`, `_dodge()`, `_pass_line()`), the three play tests of D-0035-02, and the notes in plan 0032, section 9, and in `docs/sim/boids-requests.md` (item 19).
+- My runs on `main` at `d96f4b5`, with Godot 4.8 in the workspace: the unit tests, PT-91 two times, PT-93 run 5 with PLAYTEST_MAX_FPS=3, `hem_walk` run 8 at 2400 × 1080, and PT-94 (all four runs, then run 4 again on `d96f4b5` and on `09a14d9`, the commit before the corrections).
+- The logs of each failed part of a Test run since 2026-11-25: 179 runs, 227 failed parts of the play tests.
+
+### 6.2 What is good
+
+- **The merge of plan 0035.** Test 50671177664, Export 50671177679, and Models of World 50671177630 on `014939e` are green. The status is Done (2026-12-20). The web build of `main` is at `09a14d9`.
+- **D-0035-01.** The builder found the true cause, and my text of audit 1 was wrong (section 6.3). The correction has five parts, and each has a test that failed first: `test_traffic_routes.gd` (384 lines of the game went back across a corner, now 0) and `test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter` (12 of 40 rides with a touch, now 0). The first push failed in CI on a touch against the stream (Test 50698328995, part 11). The builder did not run it again, found that the cause was on `main` before, and corrected it with a second test that failed first (`test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter`: 6 of 19 rides on `main`, now 0). The builder also wrote what the library boids does not have (request 19, a side for `dodge`).
+- **My runs of PT-91 on `main`.** Two full runs: no bump, no frame with a touch. The least gap on the ride 0.59 m and 0.82 m, against the stream 0.53 m and 0.67 m. At the stop of 20 s, 9 and 11 vehicles went around me. In my first run, run 1 failed before the ride: "wait timed out after 30.0 s: the ground is ready", with 3 builds of the houses of the data not done (the first frame 31.8 s after the start of the engine, against 24.0 s in the second run). The last such failure in CI was on 2026-11-28 (7 of the 227 failed parts, all from 2026-11-26 to 2026-11-28). It is the slow start of my workspace, not a finding.
+- **PT-93.** The stand of a walker now counts the steps of its simulation. A step is at most 0.4 s (`ShowcasePeople.MAX_DT`), less than `GAP_S` (1 s), so a long frame cannot hide a long stand. My run 5 with PLAYTEST_MAX_FPS=3 passes.
+- **PT-12.** Run 4 is the beach wall, and run 15 the two palm trees, with a setup step on the sand. The walk from the hẻm onto the sand stays in run 12. The runs of the builder with PLAYTEST_MAX_FPS=3 at 2400 × 1080: 149.0 s and 112.2 s of the limit of 180 s.
+- **The unit tests.** 350 of 350 pass in my workspace.
+
+### 6.3 My errors in audit 1
+
+- **D-0035-01.** I wrote that the vehicle came toward me faster than my speed, because the record said "the hit: 25.0 km/h". That number is the speed of my own scooter (`Player.hit_note`, `ride.speed`), not the speed of the hit. The velocity of vehicle 4 in the same record was 0.27 m/s. The vehicle stood almost still in my way, and I rode into it, as the builder found. The finding was correct (a defect of the traffic); my reading of its record was not.
+- **D-0035-02, PT-80.** My guess was `Player.ride_hold`. The builder showed that it is not the cause: the hold acts only under 0.05 m/s, and the measure starts at 0.5 km/h.
+
+### 6.4 Findings
+
+**D-0035-02, PT-80, stays open.** The builder did not find the cause of the 7.50 s, and did not change the check. When the check fails, a new step writes the record of each frame of the start (the speed, the stick, the hold, a hit). That is correct: the next failure gives the cause.
+
+**D-0035-03: `hem_walk` run 8 at 2400 × 1080 stops at the same point (low, on `main`).** Two failures in about 180 Test runs since 2026-11-25, each at 18:01, with the same point: Test 49358342634 on `50ba0069` (job 151898233042), the player stops at (21.48, 0.72), and Test 50734910976 on `d96f4b5` (job 156556949205), at (21.50, 0.70); each 6.75 m before the point (28.25, 0.15). A failure at the same point two times is not chance. In my run on `main` (it passes): the narrowest free path at 18:00 is 1.00 m at x 21.8, and the walk turns at (20.25, −0.20), (21.00, 0.15), and (28.25, 0.15). A free path of 1.00 m with the line at z 0.15 goes from z −0.35 to z 0.65. The player stopped at z 0.70: out of the free path. With the radius of the player (0.25 m), the middle of the player must stay from z −0.10 to z 0.40 there. `stick_straight()` stops 0.6 m or less from its point, and the next part of the walk starts where the player is, not on the line. My guess: at a low frame rate the walk to (21.00, 0.15) ended up to 0.55 m to the side, and the straight walk from there to (28.25, 0.15) went into the thing at the edge of the free path. I did not find the thing, and I did not prove the guess.
+
+**D-0035-04: PT-94 run 4 is at its limit (low, on `main`).** PT-94 fails when the traffic takes more than 2 ms of the main thread in a frame (`MAIN_MS`, the mean). This is a time on the clock of the computer, not the game time. My full run on `main` failed in run 4 (the junction, High): 2.02 ms. Run 4 again: 1.93 ms on `d96f4b5`, and 1.94 ms on `09a14d9`, before the corrections. Thus the corrections of D-0035-01 did not make the traffic slower (the rules, "upkeep", 0.40 ms to 0.42 ms), but the check has no room: the builder gave 1.22 ms to 1.92 ms. The largest part is "show", the draw of the vehicles (`TrafficView`): 1.15 ms to 1.23 ms of the 1.93 ms to 2.02 ms. In runs 1 to 3 the means were 1.36 ms, 1.35 ms, and 1.58 ms.
+
+**Not a finding, but a note: a job run again outside my rule.** After the merge of `fix/0035-report-1`, `hem_walk` failed in part 9 of Test 50734910976. That is not a check of time, and my rule said to stop. The builder ran the job again (job 156607380376, green) and told me why: the same failure was on `main` before, and the tree of `d96f4b5` is the tree of `bd2ed7a`, where the part passed two times. The reasons are correct, and the builder wrote them in the report. My rule did not cover a failure that was on `main` before; the next prompt covers it.
+
+### 6.5 The status
+
+- Plan 0035: Done (2026-12-20).
+- D-0035-01: corrected.
+- D-0035-02: PT-93 and PT-12 corrected; PT-80 open until a CI run gives its record.
+- D-0035-03 and D-0035-04: open.
+- D-0034-04 (the miss of PT-37): open. No miss in this round.
+
+### 6.6 What comes next
+
+1. D-0035-03 and D-0035-04.
+2. The web build of `main` after the corrections of the traffic (it is at `09a14d9`), and PT-85 with the traffic.
