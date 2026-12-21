@@ -76,6 +76,13 @@ var _watch_stop := false
 var _phys_stop := -1
 var _phys_brake := -1
 var _brake_kmh := 0.0
+## Report 0035, D-0035-02: the record of the start, from 0.5 km/h to 20 km/h
+## (each frame: the physics frames from 0.5 km/h, the speed, the stick, the
+## hold, a new hit). The step writes it when the check of 0 to 20 km/h fails.
+## In CI run 50567614179 (part 1) the start took 7.50 s, and the record of
+## the run did not show the cause.
+var _start_rows: Array[String] = []
+var _start_hit := ""
 
 
 func run(d: PlaytestDriver) -> void:
@@ -154,11 +161,17 @@ func _check(d: PlaytestDriver) -> void:
 	if _last_usec > 0:
 		_frames.append((now - _last_usec) / 1000.0)
 	_last_usec = now
+	var player: Player = d.main().player
 	if _phys_start < 0 and s.speed_kmh > 0.5:
 		_phys_start = Engine.get_physics_frames()
+		_start_hit = player.hit_note
+	if _phys_start >= 0 and _phys_20 < 0 and _start_rows.size() < 200:
+		var hit := "" if player.hit_note == _start_hit else ", hit: " + player.hit_note
+		_start_hit = player.hit_note
+		_start_rows.append("p%d %.1f km/h, stick (%.2f, %.2f)%s%s" % [Engine.get_physics_frames() - _phys_start, s.speed_kmh,
+				player.move_input.x, player.move_input.y, ", hold" if player.ride_hold else "", hit])
 	if _phys_20 < 0 and s.speed_kmh >= 20.0:
 		_phys_20 = Engine.get_physics_frames()
-	var player: Player = d.main().player
 	if _watch_stop and _phys_brake < 0 and player.move_input.y < -0.9:
 		_phys_brake = Engine.get_physics_frames()
 		_brake_kmh = s.speed_kmh
@@ -263,7 +276,8 @@ func _report(d: PlaytestDriver) -> void:
 	d.expect(_max_kmh >= TOP_KMH - 1.0, "the scooter reaches its top speed: %.1f km/h" % _max_kmh)
 	if _phys_start >= 0 and _phys_20 >= 0:
 		var seconds := (_phys_20 - _phys_start) / float(Engine.physics_ticks_per_second)
-		d.expect(absf(seconds - 4.0) <= 0.5, "0 to 20 km/h takes %.2f s of game time (about 4 s, D2)" % seconds)
+		if not d.expect(absf(seconds - 4.0) <= 0.5, "0 to 20 km/h takes %.2f s of game time (about 4 s, D2)" % seconds):
+			d.step("the start, each frame from 0.5 km/h: " + " | ".join(PackedStringArray(_start_rows)))
 	d.expect(_overlaps.is_empty(), "the scooter never goes into a solid thing: %s" % [_overlaps])
 	d.expect(_bad_ground.is_empty(), "the scooter never goes onto the sand or into the water: %s" % [_bad_ground])
 	# R9: the frames along the ride.
