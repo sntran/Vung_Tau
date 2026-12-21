@@ -83,28 +83,64 @@ var _riders: Array[Dictionary] = []
 var _patch: _Part
 var _parts: Array[_Part] = []
 var _shadows := false
+## D-0035-04: the shadows that the parts cast now (-1: not set yet).
+var _shadows_set := -1
 var _mesh_vehicles: Array[int] = []
 var _wheel_at: Dictionary = {}
 var _counts := {}
 var _pending: Array = []
 ## mesh_triangles() of each preset.
 var _mesh_triangles := {}
+## D-0035-04: the parts of the kinds and the riders in arrays for
+## show_vehicles() (_index()), so that a frame does not look for them by name
+## in the dictionaries. A level is MID, FAR, or LOW (LEVEL_IDS).
+var _kind_levels: Array = []
+var _kind_lift := PackedFloat32Array()
+var _kind_cards: Array = []
+var _rider_parts: Array = []
+var _rider_cards: Array = []
+var _rider_low := PackedFloat32Array()
+## D-0035-04: the parts with instances in the last frame.
+var _used: Array[_Part] = []
+
+const MID := 0
+const FAR := 1
+const LOW := 2
+const LEVEL_IDS := {"mid": MID, "far": FAR, "low": LOW}
+const WHEEL_KEYS: Array[String] = ["front", "rear"]
 
 
-## One MultiMesh of the view, and its buffer.
+## One MultiMesh of the view.
 class _Part:
 	var node: MultiMeshInstance3D
 	var multimesh: MultiMesh
-	var buffer := PackedFloat32Array()
-	var stride := 12
+	## The MultiMesh in the RenderingServer (_put()).
+	var rid: RID
+	## The view gives a color to each instance (false: no colors, or white in
+	## each instance from _new_part()).
 	var colors := false
 	var count := 0
+	## The visible instances that the MultiMesh has now.
+	var shown := 0
+	## The node shows now, and its box (show_vehicles()).
+	var on := false
+	var box := AABB()
 	## The most instances: MESH_COUNT of the presets for a part with meshes.
 	var capacity := 0
 	var triangles := 0
 	var surfaces := 0
 	## "mesh", "card", or "patch": a part with meshes casts the shadows of the preset.
 	var group := "mesh"
+
+
+## The parts of one level of a kind (_index()).
+class _Level:
+	var paint: _Part
+	var rest: _Part
+	var wheel_parts: Array[_Part] = []
+	var wheel_pivots: Array[Transform3D] = []
+	var wheel_axes: Array[Vector3] = []
+	var wheel_keys: Array[String] = []
 
 
 ## Makes the parts at once. False when a model has no files.
@@ -123,6 +159,7 @@ func begin(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, m
 	capacity = most
 	built = false
 	failed = false
+	_shadows_set = -1
 	_pending.clear()
 	for id: String in vehicle_ids:
 		_pending.append(["kind", id])
@@ -152,9 +189,46 @@ func build_step() -> bool:
 				return false
 			_riders.append(rider)
 		"patch":
-			_patch = _new_part(_patch_mesh(), true, "patch")
+			_patch = _new_part(_patch_mesh(), true, "patch", true)
 	built = _pending.is_empty()
+	if built:
+		_index()
 	return built
+
+
+## D-0035-04: puts the parts of the kinds and the riders in the arrays of
+## show_vehicles().
+func _index() -> void:
+	_kind_levels.clear()
+	_kind_lift.clear()
+	_kind_cards.clear()
+	for kind: Dictionary in _kinds:
+		for level: String in LEVEL_IDS:
+			if not kind.parts.has(level):
+				_kind_levels.append(null)
+				continue
+			var parts: Dictionary = kind.parts[level]
+			var l := _Level.new()
+			l.paint = parts.paint
+			l.rest = parts.rest
+			for wheel: String in WHEELS:
+				if parts.wheels.has(wheel):
+					var w: Dictionary = parts.wheels[wheel]
+					l.wheel_parts.append(w.part)
+					l.wheel_pivots.append(w.pivot)
+					l.wheel_axes.append(w.axis)
+					l.wheel_keys.append(wheel.trim_suffix("_wheel"))
+			_kind_levels.append(l)
+		_kind_lift.append(float(kind.lift))
+		_kind_cards.append(kind.card)
+	_rider_parts.clear()
+	_rider_cards.clear()
+	_rider_low.clear()
+	for rider: Dictionary in _riders:
+		for level: String in LEVEL_IDS:
+			_rider_parts.append(rider.parts.get(level, rider.parts.get("far")))
+		_rider_cards.append(rider.card)
+		_rider_low.append(float(rider.low))
 
 
 ## The box of the mesh of a rider at a level, in the frame of its vehicle.
@@ -185,7 +259,10 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 	if most_meshes >= 0:
 		most = mini(most, most_meshes)
 	_set_shadows(SHADOW_PRESETS.has(preset))
-	for part in _parts:
+	# D-0035-04: only the parts of the last frame have instances.
+	var last := _used
+	_used = []
+	for part in last:
 		part.count = 0
 	_mesh_vehicles = _nearest(vehicles, eye, mini(most, vehicles.size()), ends.y)
 	var with_mesh := {}
@@ -202,67 +279,72 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 	var mid_end_sq := ends.x * ends.x
 	var lift_patch := Vector3(0.0, 0.03, 0.0)
 	var rider_count := _riders.size()
-	var far_level := _far_level(preset)
+	var far_level: int = LEVEL_IDS[_far_level(preset)]
 	for i in vehicles.size():
 		var v: Dictionary = vehicles[i]
 		var at: Transform3D = v.at
-		var d_sq := eye.distance_squared_to(at.origin)
+		var o := at.origin
+		var d_sq := eye.distance_squared_to(o)
 		if d_sq > card_end_sq:
 			continue
-		var kind: Dictionary = _kinds[int(v.kind)]
-		var rider: Dictionary = _riders[int(v.rider) % rider_count]
-		var lifted := Transform3D(at.basis, at.origin + at.basis.y * float(kind.lift))
+		var b := at.basis
+		var k := int(v.kind)
+		var r := int(v.rider) % rider_count
+		var lifted_origin := o + b.y * _kind_lift[k]
 		if with_mesh.has(i):
-			var level := "mid" if d_sq < mid_end_sq and kind.parts.has("mid") else far_level
-			if not kind.parts.has(level):
-				level = "far"
-			var parts: Dictionary = kind.parts[level]
+			var level := MID if d_sq < mid_end_sq and _kind_levels[k * 3 + MID] != null else far_level
+			if _kind_levels[k * 3 + level] == null:
+				level = FAR
+			var parts: _Level = _kind_levels[k * 3 + level]
 			if parts.paint != null:
 				_put(parts.paint, at, v.paint)
 			if parts.rest != null:
 				_put(parts.rest, at, Color.WHITE)
 			var turn := deg_to_rad(float(v.get("wheel", 0.0)))
 			var wheels := {}
-			for wheel: String in WHEELS:
-				if not parts.wheels.has(wheel):
-					continue
-				var w: Dictionary = parts.wheels[wheel]
-				var t: Transform3D = at * (w.pivot as Transform3D) * Transform3D(Basis(w.axis as Vector3, turn), Vector3.ZERO)
-				_put(w.part, t, Color.WHITE)
-				wheels[wheel.trim_suffix("_wheel")] = t
+			for w in parts.wheel_parts.size():
+				var t: Transform3D = at * parts.wheel_pivots[w] * Transform3D(Basis(parts.wheel_axes[w], turn), Vector3.ZERO)
+				_put(parts.wheel_parts[w], t, Color.WHITE)
+				wheels[parts.wheel_keys[w]] = t
 			_wheel_at[i] = wheels
-			var rider_part: _Part = rider.parts.get(level, rider.parts.get("far"))
-			_put(rider_part, lifted, Color.WHITE)
+			_put(_rider_parts[r * 3 + level], Transform3D(b, lifted_origin), Color.WHITE)
 			meshes += 1
-			mids += 1 if level == "mid" else 0
+			mids += 1 if level == MID else 0
 			if not _shadows:
-				_put(_patch, Transform3D(at.basis, at.origin + lift_patch), Color.WHITE)
+				_put(_patch, Transform3D(b, o + lift_patch), Color.WHITE)
 				patches += 1
 			continue
-		var card: Variant = kind.card
+		var card: Variant = _kind_cards[k]
 		if card != null:
 			_put(card, at, v.paint)
-		var rider_card: Variant = rider.card
+		var rider_card: Variant = _rider_cards[r]
 		if rider_card != null:
-			var to_eye := eye - at.origin
+			var to_eye := eye - o
 			to_eye.y = 0.0
 			var ahead := to_eye.normalized() * RIDER_CARD_AHEAD if to_eye.length_squared() > 0.0001 else Vector3.ZERO
-			_put(rider_card, Transform3D(at.basis, lifted.origin + at.basis.y * float(rider.low) + ahead), Color.WHITE)
+			_put(rider_card, Transform3D(b, lifted_origin + b.y * _rider_low[r] + ahead), Color.WHITE)
 			rider_cards += 1
 		cards += 1
-		_put(_patch, Transform3D(at.basis, at.origin + lift_patch), Color.WHITE)
+		_put(_patch, Transform3D(b, o + lift_patch), Color.WHITE)
 		patches += 1
 	var counts := {"meshes": meshes, "cards": cards, "mid": mids, "far": meshes - mids, "rider_meshes": meshes,
 			"rider_cards": rider_cards, "patches": patches}
 	_counts = counts
 	var box := AABB(eye - Vector3(CARD_END, 60.0, CARD_END), Vector3(2.0 * CARD_END, 120.0, 2.0 * CARD_END))
-	for part in _parts:
-		part.node.visible = part.count > 0
+	for part in last:
 		if part.count == 0:
-			continue
-		part.multimesh.buffer = part.buffer
-		part.multimesh.visible_instance_count = part.count
-		part.node.custom_aabb = box
+			part.node.visible = false
+			part.on = false
+	for part in _used:
+		if not part.on:
+			part.node.visible = true
+			part.on = true
+		if part.shown != part.count:
+			part.multimesh.visible_instance_count = part.count
+			part.shown = part.count
+		if part.box != box:
+			part.node.custom_aabb = box
+			part.box = box
 
 
 ## D11, PT-69: the most vehicles with meshes on a preset, when "count"
@@ -371,57 +453,56 @@ static func _nearest(vehicles: Array, eye: Vector3, most: int, end: float) -> Ar
 	return best
 
 
+## D-0035-04: the RenderingServer keeps the instances of a MultiMesh, and
+## sends to the GPU only the instances that changed. Before, the view wrote
+## each instance in a buffer of the script (12 or 16 numbers, each a step of
+## the script) and gave all the buffer to the renderer at each frame.
 func _put(part: _Part, t: Transform3D, c: Color) -> void:
 	if part.count >= part.capacity:
 		return
-	var o := part.count * part.stride
-	# PT-94: the buffer leaves the part while it changes (one reference: no
-	# copy of the buffer at a change).
-	var buffer := part.buffer
-	part.buffer = PackedFloat32Array()
-	buffer[o] = t.basis.x.x
-	buffer[o + 1] = t.basis.y.x
-	buffer[o + 2] = t.basis.z.x
-	buffer[o + 3] = t.origin.x
-	buffer[o + 4] = t.basis.x.y
-	buffer[o + 5] = t.basis.y.y
-	buffer[o + 6] = t.basis.z.y
-	buffer[o + 7] = t.origin.y
-	buffer[o + 8] = t.basis.x.z
-	buffer[o + 9] = t.basis.y.z
-	buffer[o + 10] = t.basis.z.z
-	buffer[o + 11] = t.origin.z
+	if part.count == 0:
+		_used.append(part)
+	RenderingServer.multimesh_instance_set_transform(part.rid, part.count, t)
 	if part.colors:
-		buffer[o + 12] = c.r
-		buffer[o + 13] = c.g
-		buffer[o + 14] = c.b
-		buffer[o + 15] = c.a
-	part.buffer = buffer
+		RenderingServer.multimesh_instance_set_color(part.rid, part.count, c)
 	part.count += 1
 
 
+## D-0035-04: the shadows change only with the preset. A change of
+## cast_shadow is a call to the RenderingServer for each part (64), and the
+## view made it at each frame.
 func _set_shadows(on: bool) -> void:
 	_shadows = on
+	if _shadows_set == int(on):
+		return
+	_shadows_set = int(on)
 	for part in _parts:
 		var cast := on and part.group == "mesh"
 		part.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _new_part(mesh: Mesh, colors: bool, group: String) -> _Part:
+## "white": each instance of the part is white (the view gives no color).
+func _new_part(mesh: Mesh, colors: bool, group: String, white := false) -> _Part:
 	var part := _Part.new()
 	part.multimesh = MultiMesh.new()
 	part.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	part.multimesh.use_colors = colors
 	part.multimesh.mesh = mesh
 	# PT-94 (D11): only the vehicles with meshes have a part with meshes. The
-	# game gives all the buffer of a part to the renderer at each frame.
+	# renderer sends the instances of a part to the GPU at each frame.
 	part.capacity = mini(capacity, _most_meshes()) if group == "mesh" else capacity
 	part.multimesh.instance_count = part.capacity
 	part.multimesh.visible_instance_count = 0
-	part.colors = colors
-	part.stride = 16 if colors else 12
-	part.buffer.resize(part.capacity * part.stride)
+	part.rid = part.multimesh.get_rid()
+	# The RenderingServer keeps a copy of the instances on the CPU from the
+	# first instance that the view puts: it makes the copy here, while the
+	# view is built, not in the first frame with the traffic.
+	RenderingServer.multimesh_instance_set_transform(part.rid, 0, Transform3D())
+	if colors and white:
+		for i in part.capacity:
+			RenderingServer.multimesh_instance_set_color(part.rid, i, Color.WHITE)
+	part.colors = colors and not white
 	part.group = group
 	part.surfaces = mesh.get_surface_count()
 	for s in mesh.get_surface_count():
@@ -505,7 +586,7 @@ func _make_rider(id: String) -> Dictionary:
 		return {}
 	rider.parts["low"] = _new_part(_simpler((rider.parts.far as _Part).multimesh.mesh), false, "mesh")
 	if not WorldRow.impostor_values(id).is_empty():
-		rider.card = _new_part(_card(id), true, "card")
+		rider.card = _new_part(_card(id), true, "card", true)
 	return rider
 
 
