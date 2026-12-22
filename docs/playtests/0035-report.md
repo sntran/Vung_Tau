@@ -185,8 +185,8 @@ In CI the count went from 47 to 34, so CI passes. The builder gave the two value
 
 ### 8.4 The status
 
-- D-0035-05 and D-0035-06: corrected on the branch.
-- D-0035-07 to D-0035-10: open. I want D-0035-07 corrected before the merge. Later the same day: corrected on `fix/0035-report-3` (the notes of plan 0032, section 9). The price: the traffic takes 1.4 ms to 1.6 ms of a frame in PT-94 run 1, against 1.1 ms to 1.3 ms on `main` (the limit is 2 ms).
+- D-0035-05 and D-0035-06: corrected. In `main` since 2026-12-22 (the merge `f0a423a7` of `fix/0035-report-3`).
+- D-0035-07 to D-0035-10: open. I want D-0035-07 corrected before the merge. Later the same day: corrected on `fix/0035-report-3` (the notes of plan 0032, section 9), and in `main` with the same merge. CI was green two times on the head `cac12e5b` (run 51152016423, attempts 1 and 2). The price: the traffic takes 1.4 ms to 1.6 ms of a frame in PT-94 run 1, against 1.1 ms to 1.3 ms on `main` (the limit is 2 ms).
 - PT-91 failed two times in CI on the branch: a touch at 5 cm, and a scooter that a vehicle pushed at the place where the test put it. Both are corrected (the notes of plan 0032, section 9).
 - D-0035-02 (PT-80) and D-0034-04 (PT-37): open until a CI run gives a record.
 - D-0035-11: open.
