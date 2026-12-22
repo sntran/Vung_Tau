@@ -87,6 +87,9 @@ const SOURCE_AHEAD := 3.0
 ## costs 0.3 ms (D11, PT-94).
 const SIGHT_HEIGHT := 0.9
 const SIGHT_S := 2.0
+## PT-94 (D11): my eye looks at most at this many vehicles past reach() in one
+## frame. The next one stays until its turn.
+const SIGHT_LOOKS := 1
 ## The eye looks this far to each side: a point out of this angle is behind it (degrees).
 const VIEW_HALF_DEG := 75.0
 ## An eye that moves this far in one frame jumps: the lanes fill again (m).
@@ -435,6 +438,11 @@ var _reach := RADIUS
 ## over PAST_S, and its value at the last reach().
 var _past := 0.0
 var _ring_past := 0.0
+## PT-94: the sums of the rings round _ring_center (sums_by_ring()): when only
+## _past changes, they stay.
+var _rings := PackedFloat32Array()
+## The looks of _stays() that are left in this frame (SIGHT_LOOKS).
+var _looks := 0
 ## After a jump: the samples of the lanes that I see (_look_along_lanes()).
 var _seen: Array = []
 ## The vehicles of the hour within reach() (by the density of their lanes).
@@ -671,6 +679,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 	var player := Vector2(_player.x, _player.z)
 	var has_player := _player != Vector3.INF
 	var past := 0
+	_looks = SIGHT_LOOKS
 	var leave := _reach + LEAVE - RADIUS
 	var leave_sq := leave * leave
 	# _look() is at most this far (m).
@@ -721,6 +730,9 @@ func _stays(v: _Vehicle, eye: Vector3, look: Vector2) -> bool:
 		return false
 	if clock < v.seen_until or to.dot(v.vel) < 0.0:
 		return true
+	if _looks <= 0:
+		return true
+	_looks -= 1
 	if not _in_sight(eye, look, v.render, v.h_show):
 		return false
 	v.seen_until = clock + SIGHT_S
@@ -1896,14 +1908,19 @@ func _pick_before(edge: int) -> int:
 ## with no lane that comes in, the density of their lanes).
 func _refresh_ring(center: Vector2) -> void:
 	_refresh_density()
-	if _ring_center != Vector2.INF and _ring_center.distance_to(center) < 20.0 and _ring_key == _density_key \
-			and (not sees.is_valid() or absf(_past - _ring_past) < PAST_STEP):
+	# PT-94: with a new _past only, the rings are the same, and the lanes too when
+	# reach() stays: to make the circle again took 4 ms.
+	var same := _ring_center != Vector2.INF and _ring_center.distance_to(center) < 20.0 and _ring_key == _density_key
+	if same and (not sees.is_valid() or absf(_past - _ring_past) < PAST_STEP):
 		return
-	_ring_center = center
-	_ring_key = _density_key
+	var old_reach := _reach
+	if not same:
+		_ring_center = center
+		_ring_key = _density_key
+		_rings = routes.sums_by_ring(center, RADIUS, REACH_STEP, _density)
 	_reach = RADIUS
 	var total := 0.0
-	var rings := routes.sums_by_ring(center, RADIUS, REACH_STEP, _density)
+	var rings := _rings
 	# D-0035-07: the places of the vehicles that I see past reach().
 	var share := REACH_SHARE_SEEN if sees.is_valid() else REACH_SHARE
 	var places := share * (most() - (_past if sees.is_valid() and _seen.is_empty() else 0.0))
@@ -1919,6 +1936,9 @@ func _refresh_ring(center: Vector2) -> void:
 	_ring_past = _past
 	for k in mini(rings.size(), roundi(_reach / REACH_STEP)):
 		_reach_demand += rings[k]
+	if same and _reach == old_reach:
+		return
+	center = _ring_center
 	_ring = []
 	_ring_weights.resize(0)
 	var sum := 0.0

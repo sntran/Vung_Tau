@@ -350,6 +350,48 @@ func test_no_vehicle_comes_or_goes_where_I_see_it() -> void:
 	t.close()
 
 
+## PT-94, D-0035-07: the count of the vehicles past reach() changes each few
+## seconds. The circle came again from all its samples each time, and my eye
+## looked at all these vehicles in one frame: 1.55 ms of a frame, and 1.12 ms
+## before. The work of a frame stays small, and reach() is the same.
+func test_the_vehicles_past_the_circle_do_not_make_it_again() -> void:
+	var t := _traffic(17.0 * 60.0)
+	var eye := Vector3(318.4, 1.6, -686.3)
+	var look := Vector3(0.862, 0.0, -0.507)
+	var looks := [0]
+	t.sees = func(_from: Vector3, at: Vector3) -> bool:
+		looks[0] += 1
+		var rel := Vector2(at.x - eye.x, at.z - eye.z)
+		return rel.dot(Vector2(look.x, look.z)) > 0.0 and absf(rel.cross(Vector2(look.x, look.z))) < 9.0
+	var center := Vector2(eye.x, eye.z)
+	var most := 0
+	for f in int(30.0 / DT):
+		t.update(eye, look, DT)
+		if f % 60 == 59:
+			# The time of the last look at each vehicle is over.
+			t.clock += Traffic.SIGHT_S
+			looks[0] = 0
+			t._upkeep(eye, Vector2(look.x, look.z), 0.0)
+			most = maxi(most, looks[0])
+	assert_gt(most, 0, "my eye looks at the vehicles past reach()")
+	assert_lte(most, 3 * Traffic.SIGHT_LOOKS, "the lines of sight in one frame")
+	var again := 0
+	for past: float in [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0]:
+		var ring := t._ring
+		var before := t.reach()
+		t._past = past
+		t._refresh_ring(center)
+		var short := [t.reach(), t._target, t._ring.size()]
+		if not is_same(ring, t._ring):
+			again += 1
+			assert_ne(t.reach(), before, "with %.0f vehicles, the circle comes again only for a new reach()" % past)
+		t._ring_center = Vector2.INF
+		t._refresh_ring(center)
+		assert_eq(short, [t.reach(), t._target, t._ring.size()], "with %.0f vehicles past reach(), as from the start" % past)
+	assert_lt(again, 7, "the times that the circle came again")
+	t.close()
+
+
 func test_the_horns_near_me_come_at_least_3_s_apart() -> void:
 	# Plan 0032, Q7 (my answer of 2026-12-10; report 0032, D-0032-07): at most
 	# one horn in 3 s within 40 m of me. In the middle of a junction 66 horns
