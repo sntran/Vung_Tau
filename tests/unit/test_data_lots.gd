@@ -18,6 +18,31 @@ func test_low_has_shorter_ranges_for_the_houses_of_the_data() -> void:
 	assert_eq(low.y - low.x, DataLots.MERGED_RANGE - DataLots.NEAR_RANGE, "the same overlap of the houses and the boxes")
 
 
+# Report 0035, D-0035-05: with the 12 m of Ba Cu, the houses, the trees, and the
+# poles are nearer. On Low the repeated parts of the houses and the wires end nearer.
+func test_low_has_shorter_ranges_for_the_parts_and_the_wires() -> void:
+	assert_eq(DataLots.parts_range("high"), HouseParts.VISIBLE_RANGE, "the other presets keep the range of the parts")
+	assert_lt(DataLots.parts_range("low"), HouseParts.VISIBLE_RANGE, "on Low the parts end nearer")
+	assert_eq(StreetPoles.wire_range("high"), StreetPoles.WIRE_RANGE, "the other presets keep the range of the wires")
+	assert_lt(StreetPoles.wire_range("low"), StreetPoles.WIRE_RANGE, "on Low the wires end nearer")
+	var parts := HouseParts.new()
+	parts.visible_range = DataLots.parts_range("low")
+	parts.add("rail_bar", Transform3D())
+	parts.commit()
+	assert_eq((parts.get_child(0) as GeometryInstance3D).visibility_range_end, DataLots.LOW_PARTS_RANGE)
+	parts.free()
+	var poles := StreetPoles.new()
+	poles.add_to_group(WorldRow.GROUP)
+	var wires := MeshInstance3D.new()
+	wires.name = "Wires_0_0"
+	poles.add_child(wires)
+	add_child_autofree(poles)
+	WorldModel.set_ranges("high")
+	assert_eq(wires.visibility_range_end, StreetPoles.WIRE_RANGE, "the wires follow the preset")
+	WorldModel.set_ranges("low")
+	assert_eq(wires.visibility_range_end, StreetPoles.LOW_WIRE_RANGE, "the wires follow the preset")
+
+
 func test_a_point_in_a_lot_goes_out_to_the_nearest_edge_of_the_lot() -> void:
 	# Plan 0032, R7: a house is solid for the traffic. Some lots of the data
 	# go into a road (report of plan 0032): a vehicle slides on their edge.

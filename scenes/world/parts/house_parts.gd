@@ -10,6 +10,9 @@ const CHUNK := 15.0
 const VISIBLE_RANGE := 70.0
 const KINDS: Array[String] = ["rail_bar", "baluster", "pot", "ac_unit"]
 
+## The range of the parts of this node (m): set it before commit() (DataLots
+## gives a shorter range on Low).
+var visible_range := VISIBLE_RANGE
 ## kind -> chunk -> [[transform, color]].
 var _parts: Dictionary = {}
 var _meshes: Dictionary = {}
@@ -64,7 +67,7 @@ func commit() -> void:
 			instance.name = "Parts_%s_%d" % [kind, chunk]
 			instance.multimesh = multimesh
 			instance.material_override = material
-			instance.visibility_range_end = VISIBLE_RANGE
+			instance.visibility_range_end = visible_range
 			instance.visibility_range_end_margin = 5.0
 			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			add_child(instance)

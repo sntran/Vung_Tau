@@ -52,6 +52,11 @@ const STEP_MS := 4.0
 ## on Ba Cu, and the frame was over the budget of Low (PT-69: 300 000).
 const LOW_NEAR_RANGE := 55.0
 const LOW_SMALL_RANGE := 30.0
+## Report 0035, D-0035-05: on Low the repeated parts (HouseParts: the bars of the
+## rails, the balusters, the pots) end at this distance (m), not at
+## HouseParts.VISIBLE_RANGE. With the 12 m of Ba Cu, the ride came to 300 042 of
+## 300 000 triangles, and the parts made up to 20 000 of them.
+const LOW_PARTS_RANGE := 45.0
 ## The size of a tile of the far boxes and of the sidewalks (m).
 const FAR_TILE := 256.0
 ## The sidewalks show to this distance of the middle of their tile (m).
@@ -139,6 +144,11 @@ static func ranges_for(preset: String) -> Vector3:
 	if preset == "low":
 		return Vector3(LOW_NEAR_RANGE, LOW_NEAR_RANGE + (MERGED_RANGE - NEAR_RANGE), LOW_SMALL_RANGE)
 	return Vector3(NEAR_RANGE, MERGED_RANGE, SMALL_RANGE)
+
+
+## The end of the repeated parts of the houses (HouseParts) on a quality preset (m).
+static func parts_range(preset: String) -> float:
+	return LOW_PARTS_RANGE if preset == "low" else HouseParts.VISIBLE_RANGE
 
 
 static func wanted() -> bool:
@@ -434,6 +444,7 @@ func _start_side(piece: Dictionary, side: String) -> void:
 	add_child(group)
 	var parts := HouseParts.new()
 	parts.name = "HouseParts"
+	parts.visible_range = parts_range(WorldModel.preset)
 	group.add_child(parts)
 	var row: Array[TubeHouse] = []
 	var by_id := {}

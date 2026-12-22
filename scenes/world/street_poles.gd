@@ -18,6 +18,8 @@ const FILE := "street_poles.json"
 const TILE := 128.0
 const WIRE_RANGE := 160.0
 const POLE_RANGE := 320.0
+## Report 0035, D-0035-05: the end of the wires on Low (m), for the budget of Low (PT-69).
+const LOW_WIRE_RANGE := 110.0
 ## The concrete pole: its height, its radius at the base and at the top (m).
 const POLE_HEIGHT := 9.5
 const POLE_BASE := 0.17
@@ -68,6 +70,7 @@ class Parts:
 
 func setup(w: VungTau) -> bool:
 	_world = w
+	add_to_group(WorldRow.GROUP)
 	var path := w.data.root.path_join(FILE)
 	if not GeoData.has_file(path):
 		push_warning("StreetPoles: %s is not there (tools/city/poles.py makes it)." % path)
@@ -94,6 +97,18 @@ func _show() -> void:
 	if not _shown and is_inside_tree():
 		_commit()
 		_shown = true
+
+
+## The end of the wires on a quality preset (m).
+static func wire_range(preset: String) -> float:
+	return LOW_WIRE_RANGE if preset == "low" else WIRE_RANGE
+
+
+## WorldModel.set_ranges() calls this on the nodes of WorldRow.GROUP: the
+## quality preset changed.
+func apply_ranges() -> void:
+	for node: Node in find_children("Wires_*", "MeshInstance3D", false, false):
+		(node as MeshInstance3D).visibility_range_end = wire_range(WorldModel.preset)
 
 
 ## 1 until the poles and the wires show (after the first frame), else 0.
@@ -328,7 +343,7 @@ func _commit() -> void:
 			node.mesh = mesh
 			node.material_override = solid if form == "solid" else wire
 			node.position = origin
-			node.visibility_range_end = POLE_RANGE if form == "solid" else WIRE_RANGE
+			node.visibility_range_end = POLE_RANGE if form == "solid" else wire_range(WorldModel.preset)
 			node.visibility_range_end_margin = 10.0
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if form == "solid" \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
