@@ -205,11 +205,18 @@ func _add_span(a: Dictionary, b: Dictionary, count: int, seed: int) -> void:
 		_wire(pa + Vector3.UP * h + out_a * lateral, pb + Vector3.UP * h + out_b * lateral, sag, CABLE_WIDTH)
 
 
+## The end of the wires at the front of a house (game x, z): HOUSE_WIRE_HEIGHT
+## over the ground there.
+func drop_end(front: Vector2) -> Vector3:
+	var to := Vector3(front.x, 0.0, front.y)
+	to.y = _world.ground_height(to.x, to.z) + HOUSE_WIRE_HEIGHT
+	return to
+
+
 ## Wires from a pole to the front of a house (game x, z) at HOUSE_WIRE_HEIGHT.
 func _add_drop(a: Dictionary, front: Vector2, count: int, sag: float) -> void:
 	var pa: Vector3 = a.base
-	var to := Vector3(front.x, 0.0, front.y)
-	to.y = _world.ground_height(to.x, to.y) + HOUSE_WIRE_HEIGHT
+	var to := drop_end(front)
 	for k in count:
 		var from := pa + Vector3.UP * (BUNDLE_HEIGHT - 0.1 - 0.15 * float(k))
 		_wire(from, to + Vector3.UP * (0.25 * float(k)), sag + 0.2 * float(k), WIRE_WIDTH)
