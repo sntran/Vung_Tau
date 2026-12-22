@@ -51,6 +51,24 @@ func test_the_asphalt_at_the_end_of_a_median_looks_up_and_covers_the_ground() ->
 	var lawn: Array = [[Vector3(0, 0, 0), Vector3(6, 0, 0), true, false], [Vector3(0, 0, 2), Vector3(6, 0, 2), true, false]]
 	for v in Showcase.median_end_faces(lawn, ground):
 		assert_eq(v.y, 0.0, "the asphalt under the lawn at %s" % v)
+	# A strip under the lawn and a strip with no median have the same points on
+	# their common section: each side of a face there is a side of two faces.
+	var mixed: Array = [[Vector3(0, 0, 0), Vector3(6, 0, 0.7), true, false], [Vector3(0, 0, 2), Vector3(6, 0, 2.7), true, false],
+			[Vector3(0, 0, 4), Vector3(5, 0, 4.7), true, true]]
+	var sides := {}
+	var faces := Showcase.median_end_faces(mixed, ground)
+	for i in range(0, faces.size(), 3):
+		for k in 3:
+			var side: Array = [faces[i + k], faces[i + (k + 1) % 3]]
+			side.sort()
+			sides[side] = int(sides.get(side, 0)) + 1
+	var open := 0
+	for side: Array in sides:
+		var on_section := true
+		for v: Vector3 in side:
+			on_section = on_section and absf(v.z - 2.0 - v.x * 0.7 / 6.0) < 0.001
+		open += 1 if on_section and sides[side] != 2 else 0
+	assert_eq(open, 0, "the sides on the common section that only one face has")
 
 
 ## Report 0026, D-0026-23 (audit 5): the autocorrelation length of PT-72 grows

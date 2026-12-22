@@ -884,40 +884,59 @@ static func _is_median_end(s0: Variant, s1: Variant) -> bool:
 	return s0 != null and s1 != null and (s0[2] or s1[2])
 
 
-## The points of the triangles of _median_ends(). Where the space has no median
-## (the fourth value of a section), its points are MEDIAN_END_OVER m over the
-## ground or more, so the ground does not come through. Under the lawn of the
-## median the asphalt is flat. Each triangle is clockwise when
-## seen from above (the front faces in Godot), also when the second road is on
-## the left of the first and when the edges of the two roads cross: a face
-## that looks down is black.
+## The points of the triangles of _median_ends(). Beside a strip with no median
+## (the fourth value of its sections), the points of a section are each
+## MEDIAN_END_STEP m, MEDIAN_END_OVER m over the ground or more, so the ground
+## does not come through. Under the lawn of the median the asphalt is flat. Two
+## strips have the same points on their common section, so there is no crack.
+## Each triangle is clockwise when seen from above (the front faces in Godot),
+## also when the second road is on the left of the first and when the edges of
+## the two roads cross: a face that looks down is black.
 static func median_end_faces(ends: Array, ground: Callable) -> PackedVector3Array:
+	var rows: Array[PackedVector3Array] = []
+	for i in ends.size():
+		var row := PackedVector3Array()
+		if ends[i] != null:
+			# The next sections with a strip to this one that has no median.
+			var bare: Array = []
+			for j: int in [i - 1, i + 1]:
+				if j >= 0 and j < ends.size() and _is_median_end(ends[i], ends[j]) and (ends[i][3] or ends[j][3]):
+					bare.append(ends[j])
+			var from: Vector3 = ends[i][0]
+			var to: Vector3 = ends[i][1]
+			var parts := 1 if bare.is_empty() else maxi(1, ceili(from.distance_to(to) / MEDIAN_END_STEP))
+			for k in parts + 1:
+				var v := from.lerp(to, float(k) / parts)
+				# The two edges are under the asphalt of the roads: they stay.
+				if k > 0 and k < parts:
+					var high: float = ground.call(v.x, v.z)
+					for other: Array in bare:
+						var half := (v + (other[0] as Vector3).lerp(other[1], float(k) / parts)) / 2.0
+						high = maxf(high, ground.call(half.x, half.z))
+					v.y = maxf(v.y, high + MEDIAN_END_OVER)
+				row.append(v)
+		rows.append(row)
 	var faces := PackedVector3Array()
 	for i in ends.size() - 1:
 		if not _is_median_end(ends[i], ends[i + 1]):
 			continue
-		var parts := 1
-		var bare: bool = ends[i][3] or ends[i + 1][3]
-		if bare:
-			var width := maxf((ends[i][0] as Vector3).distance_to(ends[i][1]), (ends[i + 1][0] as Vector3).distance_to(ends[i + 1][1]))
-			parts = maxi(1, ceili(width / MEDIAN_END_STEP))
-		var rows: Array[PackedVector3Array] = []
-		for s: Array in [ends[i], ends[i + 1]]:
-			var row := PackedVector3Array()
-			for k in parts + 1:
-				var v := (s[0] as Vector3).lerp(s[1], float(k) / parts)
-				# The two edges are under the asphalt of the roads: they stay.
-				if bare and k > 0 and k < parts:
-					# The ground at the point, and half way to the other section.
-					var other: Array = ends[i + 1] if s == ends[i] else ends[i]
-					var half := (v + (other[0] as Vector3).lerp(other[1], float(k) / parts)) / 2.0
-					v.y = maxf(v.y, maxf(ground.call(v.x, v.z), ground.call(half.x, half.z)) + MEDIAN_END_OVER)
-				row.append(v)
-			rows.append(row)
-		for k in parts:
-			for face: Array in [[rows[0][k], rows[1][k], rows[0][k + 1]], [rows[0][k + 1], rows[1][k], rows[1][k + 1]]]:
-				var up: float = ((face[1] - face[0]) as Vector3).cross(face[2] - face[0]).y
-				faces.append_array(PackedVector3Array([face[0], face[1], face[2]] if up <= 0.0 else [face[0], face[2], face[1]]))
+		var a := rows[i]
+		var b := rows[i + 1]
+		var n := a.size() - 1
+		var m := b.size() - 1
+		var p := 0
+		var q := 0
+		while p < n or q < m:
+			var third: Vector3
+			var at := [a[p], b[q]]
+			if q == m or (p < n and (p + 1) * m <= (q + 1) * n):
+				p += 1
+				third = a[p]
+			else:
+				q += 1
+				third = b[q]
+			var up := ((at[1] - at[0]) as Vector3).cross(third - at[0]).y
+			faces.append_array(PackedVector3Array([at[0], at[1], third] if up <= 0.0 else [at[0], third, at[1]]))
 	return faces
 
 
