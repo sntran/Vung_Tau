@@ -465,6 +465,8 @@ On Quang Trung at the junctions south of the start `bai_truoc`, and on Hạ Long
 
 The correction, in phase 3: no ground shows on the surface of a road or of a junction (a check along each road of the streets of phase 3, as PT-74 run 5 does between the two roads of Quang Trung), and a sidewalk that stops at a junction ends with a curb, not with bare ground.
 
+Corrected on the streets of `routes.json` (2026-12-22, report 0035, D-0035-08; the numbers are in the notes of plan 0032, section 9): a step of the build lowers the ground under these streets and their junctions (`tools/geo/geodata/road_ground.py`), and no ground is over their asphalt now (24 371 points of 0.25 m before, at most 1.52 m). The other roads of the town are not checked.
+
 ### 10.4 Notes for phase 3 and the later pass of the look
 
 - **The trees of the hills** are three times as bright as the canopy of the photos (0.49 against 0.16). This is the one cause of the open value of PT-33 and of the box `hill` of S1 (Q8, Q11).
