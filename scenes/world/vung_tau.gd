@@ -1250,7 +1250,7 @@ func _build_chunk(key: Vector2i, detail: int, strides: Dictionary) -> void:
 			result.strides = strides
 			result.patches = {}
 			for at: Vector2i in strides:
-				result.patches[at] = _patch_arrays(heights, at, strides[at])
+				result.patches[at] = _patch_arrays(key, heights, at, strides[at])
 			result.shape = TerrainBuilder.height_shape(heights, n, data.grid)
 			var origin := Vector3(key.x * data.chunk_size, 0.0, key.y * data.chunk_size)
 			result.roads = RoadBuilder.build(data, key, origin)
@@ -1386,9 +1386,9 @@ func chunks_without_ground() -> Array[Vector2i]:
 
 
 ## Runs in a worker thread: the mesh arrays of a patch with a grid of "stride" samples.
-func _patch_arrays(heights: PackedFloat32Array, at: Vector2i, stride: int) -> Array:
+func _patch_arrays(key: Vector2i, heights: PackedFloat32Array, at: Vector2i, stride: int) -> Array:
 	var cells := (data.samples - 1) / PATCHES
-	return TerrainBuilder.arrays(heights, data.samples, data.samples, at.x * cells, at.y * cells, cells / stride + 1,
+	return TerrainBuilder.arrays(data.heights_for(key, stride, heights), data.samples, data.samples, at.x * cells, at.y * cells, cells / stride + 1,
 			stride, data.grid)
 
 
@@ -1428,7 +1428,7 @@ func _update_patches() -> void:
 
 ## Runs in a worker thread.
 func _build_patch(key: Vector2i, at: Vector2i, stride: int, heights: PackedFloat32Array) -> void:
-	var result := {"key": key, "patch": at, "stride": stride, "ground": _patch_arrays(heights, at, stride)}
+	var result := {"key": key, "patch": at, "stride": stride, "ground": _patch_arrays(key, heights, at, stride)}
 	_mutex.lock()
 	_done.append(result)
 	_mutex.unlock()

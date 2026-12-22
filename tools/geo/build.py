@@ -30,7 +30,7 @@ from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
 from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
-from geodata import trees as trees_module  # noqa: E402
+from geodata import road_ground, trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -432,6 +432,15 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     for road in roads:
         if road.points is not None and len(road.points) > 0:
             road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
+    # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
+    routes_config = geo / "routes.json"
+    route_record = routes_module.make(load_json(routes_config), roads) if routes_config.exists() else None
+    street_ways = {e["road"] for e in route_record["edges"]} if route_record else set()
+    # Report 0009, D-0009-29: no ground on the asphalt of these streets and of their junctions.
+    asphalt_numbers, coarse = road_ground.clear_streets(grid, roads, street_ways,
+                                                        round(area["chunk_size_m"] / area["grid_m"]))
+    log(f"ground over the asphalt of the streets (points of {road_ground.POINT_M} m, and the most in m): "
+        f"{asphalt_numbers}")
     (out / "height").mkdir(parents=True)
     chunks = terrain.write_chunks(grid, land_mask, area["chunk_size_m"], area["sea_chunk_margin_m"],
                                   area["height_offset_m"], area["height_step_m"], out / "height")
@@ -439,12 +448,12 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                                       area["height_step_m"], out / "height" / "overview.png")
     for png in (out / "height").glob("*.png"):
         write_keep_import(png)
-    # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
-    routes_config = geo / "routes.json"
-    route_record = routes_module.make(load_json(routes_config), roads) if routes_config.exists() else None
+    write_json(out / "ground_coarse.json", {
+        "note": "Made by tools/geo/build.py (geodata/road_ground.py). Do not change by hand. The samples that the "
+                "grids of each second and each fourth sample lower, so that no ground is over the asphalt: "
+                "[column, row, centimeters] for each chunk.", "strides": coarse}, None)
     # Plan 0009, phase 2 (R6): the boxes of the buildings of 2019, on the final ground.
-    town_numbers = write_town(grid, raw, out, area, on_water, roads,
-                              {e["road"] for e in route_record["edges"]} if route_record else set())
+    town_numbers = write_town(grid, raw, out, area, on_water, roads, street_ways)
     water_numbers = inland_water.write(out / "inland_water.json", inland, water_config)
     # Report 0009, Q14: the land around the play area on the horizon.
     mainland_numbers = None
@@ -582,7 +591,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         world["mainland"] = {"file": "mainland.json", **mainland_numbers}
     write_report(out / "report.md", world, data, roads, block_list, buildings, found, home, problems,
                  town_change, dem_max, raw, rock_cells, out, anchor_list, works, sea_objects, tree_record, tree_counts,
-                 cover_record, water_numbers)
+                 cover_record, water_numbers, asphalt_numbers)
     log(f"done in {time.time() - started:.0f} s")
     return 0
 
@@ -1454,7 +1463,7 @@ def homestay_record(home: dict) -> dict:
 
 def write_report(path, world, data, roads, block_list, buildings, found, home, problems, town_change, dem_max, raw,
                  rock_cells=0, out=None, anchor_list=None, works=None, sea_objects=None, tree_record=None,
-                 tree_counts=None, cover_record=None, water_numbers=None):
+                 tree_counts=None, cover_record=None, water_numbers=None, asphalt_numbers=None):
     manifest = load_json(raw / "manifest.json") if (raw / "manifest.json").exists() else {"files": []}
     lines = ["# Geodata report", "", f"Made by `tools/geo/build.py` on {datetime.date.today().isoformat()}.", ""]
     lines += ["## Extents", "", "| Item | Value |", "|---|---|",
@@ -1483,6 +1492,17 @@ def write_report(path, world, data, roads, block_list, buildings, found, home, p
               "| Type | Roads | Length (km) |", "|---|---|---|"]
     for kind in sorted(counts, key=lambda k: -sum(r.length for r in counts[k])):
         lines.append(f"| {kind} | {len(counts[kind])} | {sum(r.length for r in counts[kind]) / 1000:.2f} |")
+    if asphalt_numbers and asphalt_numbers["points"]:
+        point_m2 = road_ground.POINT_M ** 2
+        lines += ["", "### The ground on the asphalt (report 0009, D-0009-29)", "",
+                  f"The streets of `routes.json` and their junctions, {asphalt_numbers['points'] * point_m2 / 1e4:.1f} ha of "
+                  f"asphalt with a point each {road_ground.POINT_M} m. {asphalt_numbers['samples']} samples of the ground "
+                  f"went down, the most by {asphalt_numbers['most_m']:.2f} m.", "",
+                  "| Grid of the ground | Ground over the asphalt before | After |", "|---|---|---|"]
+        for stride in road_ground.STRIDES:
+            (n0, m0), (n1, m1) = asphalt_numbers["before"][stride], asphalt_numbers["after"][stride]
+            lines.append(f"| {stride * world['grid']:.0f} m | {n0 * point_m2:.0f} m², at most {m0:.2f} m | "
+                         f"{n1 * point_m2:.0f} m², at most {m1:.2f} m |")
     with_buildings = sum(1 for b in block_list if b["buildings"] > 0)
     lines += ["", "## Blocks and buildings", "", f"- Blocks: {len(block_list)}.",
               f"- Blocks with OSM building outlines: {with_buildings}.", f"- Buildings: {len(buildings)}.", ""]

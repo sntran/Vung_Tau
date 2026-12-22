@@ -52,6 +52,16 @@ Total road length: 692.3 km. Roads with a width tag: 6 of 4124. Hẻm: 2366.
 | cycleway | 1 | 0.14 |
 | living_street | 1 | 0.08 |
 
+### The ground on the asphalt (report 0009, D-0009-29)
+
+The streets of `routes.json` and their junctions, 33.8 ha of asphalt with a point each 0.25 m. 6125 samples of the ground went down, the most by 1.65 m.
+
+| Grid of the ground | Ground over the asphalt before | After |
+|---|---|---|
+| 2 m | 1523 m², at most 1.52 m | 0 m², at most 0.00 m |
+| 4 m | 4405 m², at most 1.60 m | 0 m², at most 0.00 m |
+| 8 m | 39715 m², at most 2.87 m | 0 m², at most 0.00 m |
+
 ## Blocks and buildings
 
 - Blocks: 1975.
