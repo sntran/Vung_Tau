@@ -6,6 +6,7 @@
 | Branch | `feat/0035-world-plan-0022` at `ad2eab3` |
 | Audit 1 | 2026-12-20 |
 | Audit 2 | 2026-12-21, `main` at `d96f4b5` (section 6) |
+| Audit 3 | 2026-12-21, `main` at `9be17db` (section 7) |
 | Result | The plan is built as it says. The people wear the colors of their orders, and no budget is worse. The merge waits for my look (acceptance 3). Two findings are on `main`, not on the branch: a bump of PT-91 (D-0035-01) and three checks that depend on the frame rate (D-0035-02). |
 
 ## 1. What I audited
@@ -98,3 +99,41 @@ Built (2026-12-20). The merge waits for my look at the pictures of R4 (acceptanc
 
 1. D-0035-03 and D-0035-04.
 2. The web build of `main` after the corrections of the traffic (it is at `09a14d9`), and PT-85 with the traffic.
+
+## 7. Audit 3 (2026-12-21)
+
+### 7.1 What I audited
+
+- The report of the builder, and the commits from `efe0a70` to `9be17db` on `main`. The merge `7b9029d` has the tree of `28b1f1b`. Each commit has my identity and no trailer.
+- Each CI run of the report. All are green, and Test 50854942992 is green in attempts 1 and 2.
+- The changes of `scenes/world/traffic_view.gd` and `playtests/hem_walk.gd`, and the code of PT-85.
+- My runs on `main` at `9be17db`: the unit tests (350 of 350 pass), PT-94 (all runs), `hem_walk` run 8 at 2400 × 1080 with PLAYTEST_MAX_FPS=3, PT-90, and PT-91. All pass. I looked at the screenshots of PT-90 and PT-91.
+- I did not open the web build: my workspace cannot reach its address. The values of PT-85 are those of the builder.
+
+### 7.2 What is good
+
+- **D-0035-04, corrected.** My run of PT-94: 1.01 ms, 0.95 ms, 1.02 ms, and 1.21 ms in runs 1 to 4 (the limit is 2 ms). Run 4 was 1.93 ms to 2.02 ms in audit 2, and its part "show" went from about 1.2 ms to 0.61 ms. The view now keeps which parts show. I looked for other code that hides a part and leaves the view with an old value: there is none. The switch of the traffic (off, some, town) passes in PT-90.
+- **D-0035-03, corrected.** My guess of audit 2 was correct: the walk ended out of the free path at a low frame rate. The thing is a plant pot. In my run the player ended at (21.42, 0.67), stepped back to (21.42, 0.07), and the run passed. The walk also has a record now for the next stop.
+- **PT-91.** No bump and no touch. The least gap is 0.60 m on the ride and 0.82 m against the stream.
+
+### 7.3 Findings
+
+**D-0035-05: buildings stand on the asphalt of the traffic streets, and riders go through them (medium).** In the two screenshots of PT-91 on Ba Cu, a grey box and an orange box stand on the right lane. In the first picture, parts of a rider come out of the grey wall. All checks of the run passed.
+
+![Boxes of the town on the asphalt of Ba Cu](0035/boxes_on_ba_cu.jpg)
+
+- These are the plain boxes of the town (`TownField`), not the lots of the data. They have no collision. PT-90 looks for a vehicle off the road, in a lot, or in a parked row, but not in a box of the town. D-0032-05 corrected the lots only. I saw the same screenshots in audits 1 and 2 of this report and did not report it: my error.
+- The box `bc0f3067-0ac` is 2.1 m from the place of my stop, and it goes 4.4 m into the asphalt.
+- My count from `data/geo/build/town/` and `roads.json`, on the streets of `routes.json`: 406 boxes go more than 0.3 m into the asphalt, and 303 more than 1 m. This is the most that can show: the game leaves out a box under a lot. The most are on Ba Cu (96 boxes), Trần Phú (91), Trương Công Định (33), Thống Nhất (17), and Lê Lai (15).
+- One cause on Ba Cu is its width: 26 m of asphalt in the data, but the fronts of 2019 are 22.5 m apart (plan 0032, Q5). With 12 m, 40 boxes stay on the asphalt. Thus the width is not the only cause: the boxes also need the cut of the roads, which only the boxes of the raster have now (D-0009-27).
+
+**D-0035-06: PT-85 passes a page that got no pack (low).** In run 1 with the traffic, no pack came, and the page passed. `packFrameFailures()` gives no failure when there is no pack, and R16 (650 MB) had no pack in it. A test with nothing to measure must not pass.
+
+**Not new: R18 and R19 on the web.** The longest frames of 759 ms to 896 ms are over the limits. Plan 0031, section 9, round 4, says that these limits are out of reach on the web, and I accepted it. PT-85 measures with a slow software renderer. The web build is for a quick review. No work now.
+
+### 7.4 The status
+
+- D-0035-01, D-0035-03, and D-0035-04: corrected.
+- D-0035-02: PT-80 open until a CI run gives its record.
+- D-0034-04 (the miss of PT-37): open. No miss in this round.
+- D-0035-05 and D-0035-06: open.
