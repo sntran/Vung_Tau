@@ -1533,7 +1533,7 @@ func _update_road_name(delta: float) -> void:
 	var moving := Vector2(player.velocity.x, player.velocity.z).length() > ROAD_NAME_MOVING
 	var road := vung_tau.road_at(at) if moving else {}
 	if not road.is_empty():
-		var road_name := str(road.get("name", ""))
+		var road_name := vung_tau.data.road_name_at(at.x, at.z, _road_name_last)
 		if road_name != _road_name_last:
 			_road_name_last = road_name
 			if road_name != "":
