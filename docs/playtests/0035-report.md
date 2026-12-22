@@ -7,6 +7,7 @@
 | Audit 1 | 2026-12-20 |
 | Audit 2 | 2026-12-21, `main` at `d96f4b5` (section 6) |
 | Audit 3 | 2026-12-21, `main` at `9be17db` (section 7) |
+| Audit 4 | 2026-12-22, `fix/0035-report-3` at `0637d0d` (section 8) |
 | Result | The plan is built as it says. The people wear the colors of their orders, and no budget is worse. The merge waits for my look (acceptance 3). Two findings are on `main`, not on the branch: a bump of PT-91 (D-0035-01) and three checks that depend on the frame rate (D-0035-02). |
 
 ## 1. What I audited
@@ -137,3 +138,51 @@ Built (2026-12-20). The merge waits for my look at the pictures of R4 (acceptanc
 - D-0035-02: PT-80 open until a CI run gives its record.
 - D-0034-04 (the miss of PT-37): open. No miss in this round.
 - D-0035-05 and D-0035-06: open.
+
+## 8. Audit 4 (2026-12-22)
+
+### 8.1 What I audited
+
+- The report of the builder, and the five commits of `fix/0035-report-3`. Each has my identity and no trailer.
+- Each CI run of the report. The results are as the report gives them. Test 50999005164 on the head `0637d0d` is green in attempts 1 and 2. The first run of the branch (50969843917) failed in three jobs, and the report names them.
+- The change of the traffic, of the play tests, and of PT-85. I looked at the nine sheets.
+- My runs on the branch: the unit tests (356 of 356 pass), PT-91 (one time), and PT-90 run 1 (four times, and three times on `main`). I did not finish PT-94: the values are those of CI.
+- I did not open the preview: my workspace cannot reach its address.
+
+### 8.2 What is good
+
+- **D-0035-05, corrected.** No box of the town stands on the asphalt of a traffic street in the test of the data. In my run of PT-91, no vehicle was in a box. Ba Cu now looks like a street: 12 m of asphalt, sidewalks, trees, and shop fronts on the two sides.
+- **The ride.** No bump and no touch. The least gap is 1.11 m with the stream and 0.67 m against it.
+- **D-0035-06, corrected.** A page of PT-85 that must get a pack and gets none now fails.
+- The builder made the tests first, and did not change a limit. The questions Q9 to Q14 give the measurements for each street.
+
+### 8.3 Findings
+
+**D-0035-07: fewer vehicles pass me at the busy hour (medium, on the branch).** PT-90 run 1 needs 20 vehicles past me in 60 s at 17:00. In my workspace:
+
+| Version | Vehicles that passed me | Result |
+|---|---|---|
+| `main` | 29, 29, 29 | 3 of 3 pass |
+| the branch | 19, 17, 23, 19 | 3 of 4 fail |
+
+In CI the count went from 47 to 34, so CI passes. The builder gave the two values in plan 0032, but did not name the drop in the report. More vehicles are in the view along the street (about 15 in place of 5), but not nearer: 4.6 to 6.0 within 100 m, as on `main`. The cap of 60 is full in each run. My guess: a vehicle that I see now stays to the end of the cards, and it takes a place of the 60, so fewer come near me. I did not prove it. D-0032-04 (the street is thin at the busy hour) was the reason for this work, so the flow at my place must not go down.
+
+**D-0035-08: a sidewalk goes across the road at the junctions (medium, on `main` also).** At Ba Cu and Lê Lai, the sidewalk of Lê Lai covers the full width of Ba Cu (the first picture).
+
+![A sidewalk across Ba Cu at Lê Lai, and ground on the asphalt of Trương Công Định](0035/sidewalk_across_the_road.jpg)
+
+- The cause of the sidewalk: `DataLots._add_sidewalk()` draws one strip along the full piece of a street. It does not stop at another road. The sidewalk of `RoadBuilder` stops there (D-0026-30).
+- My count from `lots.json` and `roads.json`: about 120 places where such a strip lies on another road.
+- The second picture is a different thing: triangles and bands of light ground lie on the asphalt of the junction of Trương Công Định. This is D-0009-29 of 2026-11-25, which is still open.
+
+**D-0035-09: the wires end at a wrong height at the houses (low, on `main`).** The builder found it: `StreetPoles._add_drop()` reads the height of the ground at the wrong point. 216 of 371 ends are more than 1 m wrong.
+
+**D-0035-10: PT-91 stops at the wait for the ground on a slow computer (low, a test).** In my run, five houses of the data were not built after 30 s. All the other checks passed. The time of a setup wait says nothing about the game. It can be longer.
+
+**PT-37, one slow chunk in CI (3 577 ms).** It did not come again, and PT-37 now writes the parts of the slowest load. No work until it comes again.
+
+### 8.4 The status
+
+- D-0035-05 and D-0035-06: corrected on the branch.
+- D-0035-07 to D-0035-10: open. I want D-0035-07 corrected before the merge.
+- D-0035-02 (PT-80) and D-0034-04 (PT-37): open until a CI run gives a record.
