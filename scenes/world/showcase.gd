@@ -27,6 +27,10 @@ const LIFT := 0.04
 ## Report 0026, D-0026-30: the asphalt between the two roads of a median where
 ## the median ends, up to this gap between their edges (m).
 const MEDIAN_END_GAP := 12.0
+## The asphalt there is this far over the ground (m), with a point each
+## MEDIAN_END_STEP m across.
+const MEDIAN_END_OVER := 0.03
+const MEDIAN_END_STEP := 0.5
 ## The color of a part that a model of this game replaces: the part keeps its
 ## collision and draws nothing (report 0026, D-0026-09).
 const HIDDEN := "hidden"
@@ -854,24 +858,15 @@ static func _in_gaps(at: float, gaps: Array[Vector2], margin: float) -> bool:
 ## where it ends (report 0026, D-0026-30), with the material of the roads of
 ## the world, a little under them.
 func _median_ends(ends: Array) -> void:
+	var faces := median_end_faces(ends, world.ground_height if world != null else func(_x: float, _z: float) -> float: return -INF)
+	if faces.is_empty():
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count := 0
-	for i in ends.size() - 1:
-		if ends[i] == null or ends[i + 1] == null:
-			continue
-		var s0: Array = ends[i]
-		var s1: Array = ends[i + 1]
-		if not s0[2] and not s1[2]:
-			continue
-		# Clockwise when seen from above (the front faces in Godot).
-		for v: Vector3 in [s0[0], s1[0], s0[1], s0[1], s1[0], s1[1]]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(v.x, v.z) / RoadBuilder.TEXTURE_M)
-			st.add_vertex(v)
-		count += 1
-	if count == 0:
-		return
+	for v in faces:
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(v.x, v.z) / RoadBuilder.TEXTURE_M)
+		st.add_vertex(v)
 	var node := MeshInstance3D.new()
 	node.name = "MedianEnds"
 	node.mesh = st.commit()
@@ -879,7 +874,51 @@ func _median_ends(ends: Array) -> void:
 	if world != null and world._road_materials.has("asphalt"):
 		node.material_override = world._road_materials["asphalt"]
 	add_child(node)
+	var count := 0
+	for i in ends.size() - 1:
+		count += 1 if _is_median_end(ends[i], ends[i + 1]) else 0
 	_add_length("median_ends", float(count) * STEP)
+
+
+static func _is_median_end(s0: Variant, s1: Variant) -> bool:
+	return s0 != null and s1 != null and (s0[2] or s1[2])
+
+
+## The points of the triangles of _median_ends(). Where the space has no median
+## (the fourth value of a section), its points are MEDIAN_END_OVER m over the
+## ground or more, so the ground does not come through. Under the lawn of the
+## median the asphalt is flat. Each triangle is clockwise when
+## seen from above (the front faces in Godot), also when the second road is on
+## the left of the first and when the edges of the two roads cross: a face
+## that looks down is black.
+static func median_end_faces(ends: Array, ground: Callable) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for i in ends.size() - 1:
+		if not _is_median_end(ends[i], ends[i + 1]):
+			continue
+		var parts := 1
+		var bare: bool = ends[i][3] or ends[i + 1][3]
+		if bare:
+			var width := maxf((ends[i][0] as Vector3).distance_to(ends[i][1]), (ends[i + 1][0] as Vector3).distance_to(ends[i + 1][1]))
+			parts = maxi(1, ceili(width / MEDIAN_END_STEP))
+		var rows: Array[PackedVector3Array] = []
+		for s: Array in [ends[i], ends[i + 1]]:
+			var row := PackedVector3Array()
+			for k in parts + 1:
+				var v := (s[0] as Vector3).lerp(s[1], float(k) / parts)
+				# The two edges are under the asphalt of the roads: they stay.
+				if bare and k > 0 and k < parts:
+					# The ground at the point, and half way to the other section.
+					var other: Array = ends[i + 1] if s == ends[i] else ends[i]
+					var half := (v + (other[0] as Vector3).lerp(other[1], float(k) / parts)) / 2.0
+					v.y = maxf(v.y, maxf(ground.call(v.x, v.z), ground.call(half.x, half.z)) + MEDIAN_END_OVER)
+				row.append(v)
+			rows.append(row)
+		for k in parts:
+			for face: Array in [[rows[0][k], rows[1][k], rows[0][k + 1]], [rows[0][k + 1], rows[1][k], rows[1][k + 1]]]:
+				var up: float = ((face[1] - face[0]) as Vector3).cross(face[2] - face[0]).y
+				faces.append_array(PackedVector3Array([face[0], face[1], face[2]] if up <= 0.0 else [face[0], face[2], face[1]]))
+	return faces
 
 
 ## R2: the median between the two roads of Quang Trung: a raised lawn with a
@@ -902,7 +941,8 @@ func _median(cfg: Dictionary) -> void:
 	var sections: Array = []
 	# Report 0026, D-0026-30 (audit 6): where the median ends (near the
 	# junction, or where the two roads come together), the space between the
-	# two roads is asphalt, not the ground: [the edge of a, the edge of b] or null.
+	# two roads is asphalt, not the ground: [the edge of a, the edge of b, in the
+	# area, no median there] or null.
 	var ends: Array = []
 	for p: Vector3 in _dense(_line(a), STEP):
 		var q := _nearest(line_b, p)
@@ -916,11 +956,13 @@ func _median(cfg: Dictionary) -> void:
 		if gap > -3.0 and gap < MEDIAN_END_GAP:
 			var d := across.normalized()
 			ends.append([p + d * (float(a.width) / 2.0 - 0.3) + Vector3(0, LIFT - 0.005, 0),
-					q - d * (float(b.width) / 2.0 - 0.3) + Vector3(0, LIFT - 0.005, 0), contains(mid.x, mid.z)])
+					q - d * (float(b.width) / 2.0 - 0.3) + Vector3(0, LIFT - 0.005, 0), contains(mid.x, mid.z), false])
 		else:
 			ends.append(null)
 		if not contains(mid.x, mid.z) or gap < float(cfg.get("min_gap_m", 1.2)) or _near_other(mid, others, gap / 2.0):
 			sections.append(null)
+			if ends[ends.size() - 1] != null:
+				ends[ends.size() - 1][3] = true
 			continue
 		var dir := across.normalized()
 		var edge_a := p + dir * (float(a.width) / 2.0)
