@@ -65,6 +65,11 @@ func is_paint(material: String, material_set := "") -> bool:
 	return bool(values(material, material_set).get("paint", false))
 
 
+## True when a surface with this role shows nothing (the collision boxes of a house).
+func is_hidden(role: String, material_set := "") -> bool:
+	return bool(values(material_name(role, material_set), material_set).get("hidden", false))
+
+
 ## The material of the game for a surface of a GLB. "source" is the material
 ## of the GLB (its texture stays when the game material asks for it). Gives
 ## null for a role with no material.

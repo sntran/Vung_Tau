@@ -236,6 +236,9 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 				continue
 			for node in level_node.find_children("*", "MeshInstance3D", true, false):
 				var m := node as MeshInstance3D
+				# A collision box of a house shows nothing (WorldModel).
+				if not m.visible:
+					continue
 				var batch_key := "%s/%s/%s/%s" % [level, item.id, material_set, template.level(level).get_path_to(m)]
 				if not batches.has(batch_key):
 					batches[batch_key] = {"level": level, "mesh": _row_mesh(batch_key, m, material_set),

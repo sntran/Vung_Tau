@@ -456,6 +456,7 @@ func _apply_materials(root: Node, level: String) -> bool:
 		var mesh := mesh_node.mesh
 		if mesh == null:
 			continue
+		var shows := false
 		for i in mesh.get_surface_count():
 			var source := mesh.surface_get_material(i)
 			var role := source.resource_name if source != null else ""
@@ -464,6 +465,7 @@ func _apply_materials(root: Node, level: String) -> bool:
 				push_error("WorldModel: the role \"%s\" of the model \"%s\" (%s level) has no material in %s." % [
 						role, id, level, WorldMaterials.PATH])
 				return false
+			shows = shows or not library.is_hidden(role, material_set)
 			# A sculpture of this game (data/world/drawings/) and a level of World
 			# with no maps have the colors at their points: a material that keeps
 			# the look of the GLB, with no image map, shows them. (Plan 0033, R1:
@@ -473,6 +475,9 @@ func _apply_materials(root: Node, level: String) -> bool:
 			if library.keeps_look(role, material_set) and (mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0:
 				material = library.with_vertex_colors(material)
 			mesh_node.set_surface_override_material(i, material)
+		# A collision box of a house of World (NAME-colonly) shows nothing: a
+		# mesh that is drawn with no color is still a draw call.
+		mesh_node.visible = shows
 	for node in root.find_children("*", "MultiMeshInstance3D", true, false):
 		var multi := node as MultiMeshInstance3D
 		var mesh := multi.multimesh.mesh if multi.multimesh else null

@@ -166,6 +166,35 @@ func test_a_house_merges_its_roles_into_six_materials() -> void:
 	assert_eq(library.material_name("aluminum"), "aluminum", "outside a house, a role keeps its own material")
 
 
+func test_the_collision_boxes_of_a_house_are_not_drawn() -> void:
+	# The boxes NAME-colonly of a house of World have the material "hidden": they
+	# were drawn with no color, 12 to 15 draw calls for each house model in each
+	# cell of a street (PT-79 went over the 600 draw calls of Low).
+	for id: String in ["nha_ong_4x16", "nha_ong_5x20", "nha_ong_cu_4x18"]:
+		var house: WorldModel = add_child_autofree(WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "house"))
+		var boxes := 0
+		var drawn := 0
+		for node in house.find_children("*-colonly", "MeshInstance3D", true, false):
+			boxes += 1
+			drawn += 1 if (node as MeshInstance3D).visible else 0
+		assert_gt(boxes, 0, "%s has collision boxes" % id)
+		assert_eq(drawn, 0, "%s: the collision boxes that are drawn (of %d)" % [id, boxes])
+		var row := WorldRow.new()
+		row.material_set = "house"
+		add_child_autofree(row)
+		row.add(id, Transform3D.IDENTITY)
+		row.build()
+		var in_row := 0
+		var others := 0
+		for node in row.find_children("*", "MultiMeshInstance3D", true, false):
+			if str(node.name).contains("colonly"):
+				in_row += 1
+			else:
+				others += 1
+		assert_eq(in_row, 0, "%s: the collision boxes in a row of houses" % id)
+		assert_gt(others, 0, "%s: the row has the house" % id)
+
+
 func test_each_role_of_the_palette_of_world_has_a_material() -> void:
 	var library := WorldMaterials.shared()
 	for role in ["paint", "glass", "tire", "skin", "hair", "cloth", "clothes_shirt", "color_hair", "eyes", "collision", "atlas", "atlas_2", "atlas_3"]:
