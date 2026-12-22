@@ -51,6 +51,18 @@ const REACH_STEP := 10.0
 ## are more than that (they also turn in from the side streets): with all of
 ## most(), the cap stopped 16 % of them on Ba Cu at 17:00 (PT-90).
 const REACH_SHARE := 0.8
+## D-0035-07: with the line of sight (sees), the vehicles that I see past
+## reach() stay to the end of the cards, and they take places of most(). At the
+## spot of PT-90 they were 8 of 60, and 34 vehicles passed me in a minute, not
+## 40 (the mean of 4 runs). The circle is for the lanes that I do not see: it gets the places that
+## are left, and it is smaller. A vehicle comes and goes out of my sight at each
+## distance, thus reach() can be less than SPAWN_MIN.
+const REACH_MIN_SEEN := 110.0
+const REACH_SHARE_SEEN := 0.5
+## D-0035-07: the count of the vehicles past reach() is a mean over this time
+## (s), and reach() follows when it changes by this many vehicles.
+const PAST_S := 4.0
+const PAST_STEP := 1.5
 ## _fill(): with the target at most(), the fill chooses this many times the
 ## places, because some are too near to a vehicle or to me.
 const FILL_MORE := 1.25
@@ -67,6 +79,8 @@ const SPAWN_HIDDEN := 45.0
 ## the end of the cards (TrafficView.CARD_END) or past a corner.
 const SOURCE_REACH := 200.0
 const SOURCE_STEP := 10.0
+## The first part of the way of a new vehicle, which I must not see (m).
+const SOURCE_AHEAD := 3.0
 ## D-0035-05: my eye looks at the middle and at the two ends of a vehicle, this
 ## far over the ground (m; _in_sight()). A vehicle past reach() that I see stays
 ## SIGHT_S seconds of the clock, and then my eye looks again: a line of 250 m
@@ -318,6 +332,8 @@ class _Vehicle:
 	var wheel := 0.0
 	var render := Vector3.INF
 	var vel := Vector2.ZERO
+	## The velocity at the start of the frame, for vehicles().
+	var vel_show := Vector2.ZERO
 	var wait := 0.0
 	var honked := false
 	## PT-91: the highest speed to go around me (PASS_SPEED, INF: none). Not
@@ -415,6 +431,12 @@ var _ring_center := Vector2.INF
 var _ring_key := ""
 var _target := 0.0
 var _reach := RADIUS
+## D-0035-07: the vehicles past the end of reach() that stay (_stays()): a mean
+## over PAST_S, and its value at the last reach().
+var _past := 0.0
+var _ring_past := 0.0
+## After a jump: the samples of the lanes that I see (_look_along_lanes()).
+var _seen: Array = []
 ## The vehicles of the hour within reach() (by the density of their lanes).
 var _reach_demand := 0.0
 var _player := Vector3.INF
@@ -560,9 +582,11 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	var look := Vector2(forward.x, forward.z).normalized()
 	_upkeep(eye, look, delta)
 	c = _cost("upkeep", c)
+	if jumped:
+		_look_along_lanes(eye, look)
 	_refresh_ring(center)
 	if jumped:
-		_fill(center)
+		_fill(eye)
 	else:
 		for i in SPAWN_EACH_FRAME:
 			if float(_cars.size()) + 0.5 > _target:
@@ -600,7 +624,8 @@ func vehicle_count() -> int:
 	return _cars.size()
 
 
-## The vehicles now: id, pos (Vector3, as shown), vel (Vector2), heading
+## The vehicles now: id, pos (Vector3, as shown), vel (Vector2, at that place:
+## the thread of the simulation can be one step farther), heading
 ## (Vector2: the front of its body as it shows, also at rest), edge, name, side (the
 ## distance to the right of the line of its lane), half, kind, rider, and
 ## speed (the speed it wants, m/s).
@@ -611,7 +636,7 @@ func vehicles() -> Array:
 		if v.render == Vector3.INF:
 			continue
 		var at := Vector2(v.render.x, v.render.z)
-		out.append({"id": id, "pos": v.render, "vel": v.vel, "heading": v.h_show, "edge": v.edge, "name": routes.name_of(v.edge),
+		out.append({"id": id, "pos": v.render, "vel": v.vel_show, "heading": v.h_show, "edge": v.edge, "name": routes.name_of(v.edge),
 				"side": routes.side(v.edge, at), "half": routes.half_of(v.edge), "kind": v.kind, "rider": v.rider,
 				"speed": v.speed})
 	return out
@@ -645,6 +670,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 	var center := Vector2(eye.x, eye.z)
 	var player := Vector2(_player.x, _player.z)
 	var has_player := _player != Vector3.INF
+	var past := 0
 	var leave := _reach + LEAVE - RADIUS
 	var leave_sq := leave * leave
 	# _look() is at most this far (m).
@@ -662,9 +688,12 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 		var i := k * TownSim.PACKED
 		var pos := Vector2(_values[i], _values[i + 1])
 		v.vel = Vector2(_values[i + 2], _values[i + 3])
-		if v.gone or (pos.distance_squared_to(center) > leave_sq and not _stays(v, eye, look_to)):
+		v.vel_show = v.vel
+		var is_past := pos.distance_squared_to(center) > leave_sq
+		if v.gone or (is_past and not _stays(v, eye, look_to)):
 			_remove(v)
 			continue
+		past += 1 if is_past else 0
 		var look := LOOK
 		var to_me := pos.distance_squared_to(player) if has_player else INF
 		var near := to_me < far_look * far_look
@@ -678,6 +707,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 			v.pass_speed = INF
 			_set_limit(v)
 			_set_pass_line(v, INF)
+	_past = lerpf(_past, past, minf(delta / PAST_S, 1.0))
 
 
 ## D-0032-04, D-0035-05: true when a vehicle past the end of reach() stays: it
@@ -1671,8 +1701,7 @@ func _set_limit(v: _Vehicle) -> void:
 ## A new vehicle at the distance s of a lane. False when another vehicle or
 ## I am near that point.
 ## "next": the lane that it takes after its lane, or -1 (it picks one).
-func _add(edge: int, s: float, check_near := true, next := -1) -> bool:
-	var spread := rng.randf_range(-SPREAD, SPREAD)
+func _add(edge: int, s: float, check_near := true, next := -1, spread := rng.randf_range(-SPREAD, SPREAD)) -> bool:
 	var d := routes.tangent_at(edge, s)
 	var at := routes.point_at(edge, s) + Vector2(-d.y, d.x) * spread * routes.half_of(edge)
 	if check_near and sim.has_near(at, 4.0):
@@ -1729,8 +1758,11 @@ func _clear() -> void:
 ## farthest go. PT-90: when reach() holds less than the target (REACH_SHARE),
 ## the chance is more, so that the fill gives the target. Some places are too
 ## near to a vehicle or to me (_add()): the fill chooses FILL_MORE times the
-## places, and the nearest go in first.
-func _fill(center: Vector2) -> void:
+## places, and the nearest go in first. D-0035-07: the lanes that I see past
+## reach() fill too, and they go in first. With no vehicle there, the end of the
+## street was empty after a jump, and for 27 s no vehicle came from it.
+func _fill(eye: Vector3) -> void:
+	var center := Vector2(eye.x, eye.z)
 	for id: int in _cars.keys():
 		var v: _Vehicle = _cars[id]
 		if v.render != Vector3.INF and Vector2(v.render.x, v.render.z).distance_to(center) > _reach:
@@ -1738,6 +1770,11 @@ func _fill(center: Vector2) -> void:
 	var room := most() - _cars.size()
 	var chosen: Array = []
 	var more := maxf(1.0, _target / _reach_demand) if _reach_demand > 0.0 else 1.0
+	for sample: Array in _seen:
+		var e := int(sample[0])
+		if float(sample[2]) > _reach and rng.randf() < _density[e] * TrafficRoutes.SAMPLE_M * more:
+			chosen.append([-1.0, e, float(sample[1])])
+	_seen = []
 	if _target >= float(most()):
 		more *= FILL_MORE
 	for sample: Array in routes.samples_in(center, 0.0, _reach):
@@ -1750,6 +1787,26 @@ func _fill(center: Vector2) -> void:
 			break
 		if _add(int(c[1]), float(c[2])):
 			room -= 1
+
+
+## D-0035-07: after a jump, the samples of the lanes that I see from the least
+## reach() to the end of the cards: [lane, s, distance]. The first reach() and the
+## first fill count them; later, the vehicles past reach() count (_past).
+func _look_along_lanes(eye: Vector3, look: Vector2) -> void:
+	_seen = []
+	if not sees.is_valid():
+		return
+	_refresh_density()
+	var center := Vector2(eye.x, eye.z)
+	for sample: Array in routes.samples_in(center, REACH_MIN_SEEN, TrafficView.CARD_END):
+		var e := int(sample[0])
+		var s := float(sample[1])
+		if _density[e] <= 0.0:
+			continue
+		var p := routes.point_at(e, s)
+		if _in_sight(eye, look, Vector3(p.x, routes.height_at(e, s), p.y), routes.tangent_at(e, s)):
+			_seen.append([e, s, p.distance_to(center)])
+	_ring_center = Vector2.INF
 
 
 ## One new vehicle out of my sight (D4).
@@ -1768,38 +1825,46 @@ func _spawn(eye: Vector3, look: Vector2) -> void:
 		var s := float(_ring[k][1])
 		var to := routes.point_at(e, s) - center
 		var d := to.length()
-		var hidden := d >= SPAWN_MIN or (look != Vector2.ZERO and to.dot(look) < cos_half * d)
-		if not hidden:
+		# With the line of sight, _source() looks for a place that I do not see.
+		if not sees.is_valid() and d < SPAWN_MIN and (look == Vector2.ZERO or to.dot(look) >= cos_half * d):
 			continue
 		var next := -1
+		var spread := rng.randf_range(-SPREAD, SPREAD)
 		if sees.is_valid():
-			var source := _source(e, s, eye, look)
+			var source := _source(e, s, spread, eye, look)
 			if source.x < 0.0:
 				continue
 			e = int(source.x)
 			s = source.y
 			next = int(source.z)
-		if _add(e, s, true, next):
+		if _add(e, s, true, next, spread):
 			return
 
 
 ## D-0035-05: the place where a vehicle comes that goes to a place of a lane:
 ## the place itself when I do not see it there, else the first place up its
 ## lanes past the end of the cards, or on the other side of a corner that I do
-## not see (lane, s, the lane after it or -1). x is -1 when there is none within
-## SOURCE_REACH. sees() is slow (a step for each 1 m of the line): on a straight
-## street, only the distance counts.
-func _source(edge: int, s: float, eye: Vector3, look: Vector2) -> Vector3:
+## not see (lane, s, the lane after it or -1). D-0035-07: "spread" is its side in
+## the lane, and I also do not see it SOURCE_AHEAD farther on its way: beside my
+## line of sight, a new vehicle came in my view with its side in the lane or in
+## its first step. x is -1 when there is no place within SOURCE_REACH. sees() is
+## slow (a step for each 1 m of the line): on a straight street, only the
+## distance counts.
+func _source(edge: int, s: float, spread: float, eye: Vector3, look: Vector2) -> Vector3:
 	var next := -1
 	var look_again := true
 	var went := 0.0
 	while went <= SOURCE_REACH:
-		var p := routes.point_at(edge, s)
+		var heading := routes.tangent_at(edge, s)
+		var p := routes.point_at(edge, s) + Vector2(-heading.y, heading.x) * spread * routes.half_of(edge)
 		var at := Vector3(p.x, routes.height_at(edge, s), p.y)
-		if Vector2(at.x - eye.x, at.z - eye.z).length() > TrafficView.CARD_END \
-				or (look_again and not _in_sight(eye, look, at, routes.tangent_at(edge, s))):
+		if Vector2(at.x - eye.x, at.z - eye.z).length() > TrafficView.CARD_END:
 			return Vector3(edge, s, next)
-		look_again = false
+		if look_again:
+			if _in_sight(eye, look, at, heading):
+				look_again = false
+			elif not _in_sight(eye, look, at + Vector3(heading.x, 0.0, heading.y) * SOURCE_AHEAD, heading):
+				return Vector3(edge, s, next)
 		went += SOURCE_STEP
 		s -= SOURCE_STEP
 		if s < 0.0:
@@ -1831,19 +1896,27 @@ func _pick_before(edge: int) -> int:
 ## with no lane that comes in, the density of their lanes).
 func _refresh_ring(center: Vector2) -> void:
 	_refresh_density()
-	if _ring_center != Vector2.INF and _ring_center.distance_to(center) < 20.0 and _ring_key == _density_key:
+	if _ring_center != Vector2.INF and _ring_center.distance_to(center) < 20.0 and _ring_key == _density_key \
+			and (not sees.is_valid() or absf(_past - _ring_past) < PAST_STEP):
 		return
 	_ring_center = center
 	_ring_key = _density_key
 	_reach = RADIUS
 	var total := 0.0
 	var rings := routes.sums_by_ring(center, RADIUS, REACH_STEP, _density)
+	# D-0035-07: the places of the vehicles that I see past reach().
+	var share := REACH_SHARE_SEEN if sees.is_valid() else REACH_SHARE
+	var places := share * (most() - (_past if sees.is_valid() and _seen.is_empty() else 0.0))
 	for k in rings.size():
 		total += rings[k]
-		if total >= REACH_SHARE * most():
-			_reach = clampf((k + 1) * REACH_STEP, REACH_MIN, RADIUS)
+		var end := (k + 1) * REACH_STEP
+		if total + _seen_past(end) >= places:
+			_reach = clampf(end, REACH_MIN_SEEN if sees.is_valid() else REACH_MIN, RADIUS)
 			break
-	_reach_demand = 0.0
+	_reach_demand = _seen_past(_reach)
+	if not _seen.is_empty():
+		_past = _reach_demand / share
+	_ring_past = _past
 	for k in mini(rings.size(), roundi(_reach / REACH_STEP)):
 		_reach_demand += rings[k]
 	_ring = []
@@ -1872,6 +1945,16 @@ func _refresh_ring(center: Vector2) -> void:
 			sum += _density[int(_ring[k][0])]
 			_ring_weights[k] = sum
 	_target = target(Vector3(center.x, 0.0, center.y))
+
+
+## The vehicles of the hour on the lanes that I see past a distance, after a
+## jump (_look_along_lanes()).
+func _seen_past(distance: float) -> float:
+	var total := 0.0
+	for sample: Array in _seen:
+		if float(sample[2]) > distance:
+			total += _density[int(sample[0])] * TrafficRoutes.SAMPLE_M
+	return total
 
 
 ## The vehicles on each meter of each lane at this minute, with the switch.

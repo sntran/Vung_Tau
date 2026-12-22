@@ -69,6 +69,11 @@ const PARKED_M := 0.7
 ## D-0035-05: the boxes of the town within this distance of me are in the test
 ## (m): the vehicles are within Traffic.LEAVE of my eye, and I ride up to 380 m.
 const TOWN_RADIUS := 700.0
+## The lines of sight of _watch() are slow: one look at all the vehicles in this
+## time (ms of the clock).
+const LOOK_MS := 1000
+## The size of a cell of the lookup of the roads (m; _roads_near()).
+const ROAD_CELL := 8.0
 ## The size of a cell of the lookup of those boxes (m).
 const TOWN_CELL := 20.0
 ## A vehicle and its rider, from the ground to this height (m).
@@ -84,6 +89,8 @@ const SLOW := 0.001
 ## lands in the next frame.
 const HOLD_FRAMES := 2
 const STEP_M := 0.5
+
+static var _road_cells := {}
 
 
 func run(d: PlaytestDriver) -> void:
@@ -177,10 +184,13 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	var near_since := {}
 	c["frames_from"] = Engine.get_process_frames()
 	c["ms_from"] = Time.get_ticks_msec()
+	c["clock_from"] = w.traffic.clock
 	c["id_from"] = w.traffic._next_id
 	c["along"] = 0
 	c["names"] = {}
 	c["near60"] = 0
+	var next_look := 0
+	c["looks"] = 0
 	var last_ms := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_S * 1000.0 / Engine.time_scale):
 		await d.wait_seconds(SAMPLE_S)
@@ -188,9 +198,15 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 		last_ms = Time.get_ticks_msec()
 		var cars: Array = w.traffic.vehicles()
 		c.samples += 1
+		var look := Time.get_ticks_msec() >= next_look
+		if look:
+			next_look = Time.get_ticks_msec() + LOOK_MS
+			c.looks += 1
 		for v0: Dictionary in cars:
 			if str(v0.name) == "Ba Cu" and ((v0.pos as Vector3) - at).length() < 60.0:
 				c.near60 += 1
+			if not look:
+				continue
 			match _view_of(w, sight, v0):
 				0:
 					c.in_view += 1
@@ -248,6 +264,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 		near_since = now_near
 	w.get_tree().process_frame.disconnect(track)
 	c["frames"] = Engine.get_process_frames() - int(c.frames_from)
+	c["game_s"] = w.traffic.clock - float(c.clock_from)
 	c["came"] = w.traffic._next_id - int(c.id_from)
 	c["reach"] = w.traffic.reach()
 	return c
@@ -256,8 +273,10 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	var speeds: Array = c.passed.values()
 	speeds.sort()
-	d.step("in %.0f s (%d frames): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
-			WATCH_S, c.frames, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
+	# D-0035-07: on a slow computer the game has less time than the clock of the
+	# computer (a frame has at most 16 steps of 1/60 s), and fewer vehicles pass.
+	d.step("in %.0f s (%d frames, %.0f s of the game): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
+			WATCH_S, c.frames, c.game_s, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
 			", ".join(speeds.map(func(s: float) -> String: return "%.0f" % s)), c.most, c.positions, c.came,
 			float(c.near60) / maxf(c.samples, 1), c.reach])
 	if night:
@@ -279,7 +298,7 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	d.expect(c.no_rider == 0, "each vehicle in the view has a rider (%d of %d samples with one without)" % [c.no_rider, c.samples])
 	var slow := speeds.filter(func(s: float) -> bool: return s < SPEED_KMH.x or s > SPEED_KMH.y)
 	d.expect(slow.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SPEED_KMH.x, SPEED_KMH.y, slow.size(), speeds.size()])
-	var n := maxf(c.samples, 1)
+	var n := maxf(c.looks, 1)
 	var in_view: float = c.in_view / n
 	d.step("in the view along the street: %.1f vehicles on average (%.1f within 100 m of my eye); out of the view %.1f, past the end of the cards %.1f, behind a house %.1f, behind a tree %.1f; %d vehicles came in the view and %d went in the view; at the density of the hour, the lanes in the view hold %.1f vehicles" % [
 			in_view, c.view_near / n, c.out_of_view / n, c.past_end / n, c.behind_house / n, c.behind_tree / n,
@@ -617,18 +636,36 @@ static func _on_road(data: GeoData, x: float, z: float) -> bool:
 	if not here.is_empty() and not here.has("asphalt"):
 		return true
 	var p := Vector2(x, z)
-	var key := data.chunk_of(x, z)
+	for e: Array in _roads_near(data, p):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) <= e[2]:
+			return true
+	return false
+
+
+## The segments of the roads that a point of the cell of "p" can be on:
+## [[from, to, the largest distance], ...]. D-0035-07: _on_road() looked at each
+## road of 9 chunks for each vehicle on Ba Cu, 46 ms a frame of the 60 s of
+## _watch(), so that the game had fewer frames and fewer vehicles passed me.
+static func _roads_near(data: GeoData, p: Vector2) -> Array:
+	var cell := Vector2i((p / ROAD_CELL).floor())
+	if _road_cells.has(cell):
+		return _road_cells[cell]
+	var result: Array = []
+	var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * ROAD_CELL
+	var key := data.chunk_of(p.x, p.y)
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			for part: Array in data.road_parts.get(key + Vector2i(dx, dz), []):
 				var road: Dictionary = data.roads[part[0]]
 				var points: Array = road.points
+				var far := GeoData.asphalt_of(road) / 2.0 + 0.5
 				for i in range(maxi(int(part[1]) - 1, 0), int(part[2])):
 					var a := Vector2(points[i][0], points[i][2])
 					var b := Vector2(points[i + 1][0], points[i + 1][2])
-					if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= GeoData.asphalt_of(road) / 2.0 + 0.5:
-						return true
-	return false
+					if middle.distance_to(Geometry2D.get_closest_point_to_segment(middle, a, b)) <= far + ROAD_CELL:
+						result.append([a, b, far])
+	_road_cells[cell] = result
+	return result
 
 
 ## R11: the switch "Traffic" of the Settings app: off (no vehicle), some (half

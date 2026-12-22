@@ -635,6 +635,56 @@ func test_the_lanes_of_ba_cu_near_me_have_the_vehicles_of_the_hour() -> void:
 	t.close()
 
 
+## Report 0035, D-0035-07: at the place of PT-90 I see Ba Cu to 250 m. The
+## vehicles that I see past reach() stay, and they took places of the cap: 34
+## vehicles passed me in the first minute, against 40 with no line of sight.
+## With the sight, at least as many must pass, with the same cap.
+func test_as_many_vehicles_pass_me_where_i_see_the_street_to_its_end() -> void:
+	var with_sight := 0
+	var without := 0
+	for seed: int in [7, 138, 269, 400]:
+		with_sight += _passed_in_a_minute(seed, true)
+		without += _passed_in_a_minute(seed, false)
+	assert_gte(with_sight, without, "the vehicles that pass me in the first minute, on average of 4 runs: %.1f with the line of sight, %.1f with none" % [
+			with_sight / 4.0, without / 4.0])
+
+
+## The vehicles that pass the place of PT-90 in 60 s, from 8 s after the first
+## fill, with frames as long as the game has them on a slow computer.
+func _passed_in_a_minute(seed: int, sight: bool) -> int:
+	var at := Vector2(317.0, -694.0)
+	var along := Vector2(0.862, -0.507).normalized()
+	var right := Vector2(-along.y, along.x)
+	var me := at + right * 6.8
+	var t := Traffic.new()
+	add_child(t)
+	assert_true(t.setup(routes, Content.traffic, {"seed": seed, "view": false}))
+	t.minute = 17.0 * 60.0
+	t.level = "town"
+	t.preset = "low"
+	if sight:
+		# I see the street: a band of 14 m to each side of my line.
+		t.sees = func(_from: Vector3, p: Vector3) -> bool: return absf((Vector2(p.x, p.z) - me).dot(right)) < 14.0
+	t.set_player(Vector3(me.x, 0.0, me.y), Vector3.ZERO, false)
+	var last := {}
+	var passed := 0
+	var most := 0
+	for f in int(68.0 / 0.267):
+		t.update(Vector3(me.x, 1.6, me.y), Vector3(along.x, 0.0, along.y), 0.267)
+		most = maxi(most, t.vehicle_count())
+		for v: Dictionary in t.vehicles():
+			var rel := Vector2(v.pos.x, v.pos.z) - at
+			var a := rel.dot(along)
+			if absf(rel.dot(right)) < 7.0 and absf(a) < 15.0:
+				if last.has(v.id) and signf(last[v.id]) != signf(a) and f >= int(8.0 / 0.267):
+					passed += 1
+				last[v.id] = a
+	assert_lte(most, int(Traffic.MOST.low), "the cap")
+	t.close()
+	t.queue_free()
+	return passed
+
+
 ## PT-90: when the demand is more than the most, the first fill gives the
 ## most, and not REACH_SHARE of it: else the rest came at one time at the edge
 ## of reach(), and all drove to me (57 vehicles passed me in the first minute).
