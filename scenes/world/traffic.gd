@@ -68,10 +68,11 @@ const SPAWN_HIDDEN := 45.0
 const SOURCE_REACH := 200.0
 const SOURCE_STEP := 10.0
 ## D-0035-05: my eye looks at the middle and at the two ends of a vehicle, this
-## far over the ground (m; _in_sight()), and at a vehicle past reach() one time
-## in SIGHT_S seconds of the clock.
+## far over the ground (m; _in_sight()). A vehicle past reach() that I see stays
+## SIGHT_S seconds of the clock, and then my eye looks again: a line of 250 m
+## costs 0.3 ms (D11, PT-94).
 const SIGHT_HEIGHT := 0.9
-const SIGHT_S := 0.4
+const SIGHT_S := 2.0
 ## The eye looks this far to each side: a point out of this angle is behind it (degrees).
 const VIEW_HALF_DEG := 75.0
 ## An eye that moves this far in one frame jumps: the lanes fill again (m).

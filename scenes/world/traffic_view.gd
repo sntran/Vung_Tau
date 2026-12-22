@@ -46,16 +46,13 @@ const CARD_END := 250.0
 ## card of its rider, and its patch.
 const CARD_TRIANGLES := 6
 ## D11, PT-69: on Low the vehicles with meshes have the level "low": each
-## mesh of the far level with fewer triangles (_simpler(): at least LOW_SHARE
-## of them; ImporterMesh.generate_lods() with LOW_MERGE_DEG and
-## LOW_SPLIT_DEG), made when the view is built. The streets of the data leave
+## mesh of the far level with fewer triangles (WorldRow.simpler(): at least
+## LOW_SHARE of them), made when the view is built. The streets of the data leave
 ## about 13 000 triangles of the budget of Low (300 000; 286 872 at most in CI
 ## with no traffic, on the ride of old_center_streets). The five meshes of the
 ## far level took 31 600 triangles. A vehicle with its rider and its patch at
 ## the level "low" has at most LOW_MESH_TRIANGLES.
 const LOW_SHARE := 0.2
-const LOW_MERGE_DEG := 25.0
-const LOW_SPLIT_DEG := 60.0
 const LOW_MESH_TRIANGLES := 1900
 ## The presets on which the vehicles with meshes cast shadows.
 const SHADOW_PRESETS: Array[String] = ["medium", "high", "ultra"]
@@ -584,7 +581,7 @@ func _make_rider(id: String) -> Dictionary:
 	if not rider.parts.has("far"):
 		push_error("TrafficView: the rider \"%s\" has no far level." % id)
 		return {}
-	rider.parts["low"] = _new_part(_simpler((rider.parts.far as _Part).multimesh.mesh), false, "mesh")
+	rider.parts["low"] = _new_part(WorldRow.simpler((rider.parts.far as _Part).multimesh.mesh, LOW_SHARE), false, "mesh")
 	if not WorldRow.impostor_values(id).is_empty():
 		rider.card = _new_part(_card(id), true, "card", true)
 	return rider
@@ -597,40 +594,12 @@ func _low_parts(far: Dictionary) -> Dictionary:
 	for key: String in ["paint", "rest"]:
 		var part: Variant = far[key]
 		if part != null:
-			parts[key] = _new_part(_simpler((part as _Part).multimesh.mesh), (part as _Part).colors, "mesh")
+			parts[key] = _new_part(WorldRow.simpler((part as _Part).multimesh.mesh, LOW_SHARE), (part as _Part).colors, "mesh")
 	for wheel: String in far.wheels:
 		var w: Dictionary = far.wheels[wheel]
-		parts.wheels[wheel] = {"part": _new_part(_simpler((w.part as _Part).multimesh.mesh), false, "mesh"),
+		parts.wheels[wheel] = {"part": _new_part(WorldRow.simpler((w.part as _Part).multimesh.mesh, LOW_SHARE), false, "mesh"),
 				"pivot": w.pivot, "axis": w.axis}
 	return parts
-
-
-## A mesh of one surface with fewer triangles: of the levels that
-## ImporterMesh.generate_lods() makes, the one with the fewest triangles that
-## still has LOW_SHARE of them. The mesh itself when no level has that.
-static func _simpler(mesh: Mesh) -> Mesh:
-	var arrays := mesh.surface_get_arrays(0)
-	var index: Variant = arrays[Mesh.ARRAY_INDEX]
-	if index == null or (index as PackedInt32Array).size() < 30:
-		return mesh
-	var count := (index as PackedInt32Array).size()
-	var source := ImporterMesh.new()
-	source.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	source.generate_lods(LOW_MERGE_DEG, LOW_SPLIT_DEG, [])
-	var best := PackedInt32Array()
-	for k in source.get_surface_lod_count(0):
-		var fewer := source.get_surface_lod_indices(0, k)
-		if fewer.size() >= count * LOW_SHARE and fewer.size() < count and (best.is_empty() or fewer.size() < best.size()):
-			best = fewer
-	if best.is_empty():
-		return mesh
-	# The levels are on the points of the surface after generate_lods().
-	var out_arrays := source.get_surface_arrays(0)
-	out_arrays[Mesh.ARRAY_INDEX] = best
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
-	out.surface_set_material(0, mesh.surface_get_material(0))
-	return out
 
 
 static func _card(id: String) -> QuadMesh:

@@ -406,10 +406,9 @@ func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
 
 
 # Report 0009, D-0009-30: a parked row has the merged mid level, and on Low
-# the near level to 6 m and the mid level to 16 m (ParkedRows.LOW_RANGES; it
-# was 25 m before the 12 m of Ba Cu, report 0035, D-0035-05): the motorbikes
-# of the streets of the old center made 100 000 triangles of a frame of the
-# ride on Ba Cu. The other presets keep the ranges of World.
+# the near level to 6 m and the mid level to 25 m (ParkedRows.LOW_RANGES): the
+# motorbikes of the streets of the old center made 100 000 triangles of a frame
+# of the ride on Ba Cu. The other presets keep the ranges of World.
 func test_a_parked_row_has_short_ranges_on_low() -> void:
 	var row := ParkedRows.new_row("Parked_test")
 	assert_true(row.merge_mid, "the mid level of each motorbike is merged")
@@ -419,12 +418,49 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 	row.apply_ranges()
 	var cell: Dictionary = row.cells[0]
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near level ends at 6 m")
-	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 16.0, "on Low the mid level ends at 16 m")
+	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 25.0, "on Low the mid level ends at 25 m")
 	WorldModel.set_ranges("high")
 	row.apply_ranges()
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")
 	WorldModel.set_ranges("low")
 	row.free()
+
+
+# Report 0035, D-0035-05: on Low, the mid level of a parked motorbike has about
+# a half of its triangles (ParkedRows.LOW_MID_SHARE), with the same materials
+# and almost the same box. The other presets have all of them.
+func test_a_parked_row_has_a_simpler_mid_level_on_low() -> void:
+	for id: String in Parked.MODELS:
+		var row := ParkedRows.new_row("Parked_test")
+		row.add(id, Transform3D(), Color("#B0302A"), {"stand": Parked.stand_angle(id), "fork": 20.0})
+		WorldModel.set_ranges("high")
+		row.build()
+		var cell: Dictionary = row.cells[0]
+		var full := _mid_facts(cell)
+		WorldModel.set_ranges("low")
+		row.apply_ranges()
+		var low := _mid_facts(cell)
+		assert_between(float(low.triangles) / full.triangles, ParkedRows.LOW_MID_SHARE, 0.6,
+				"%s: %d of %d triangles on Low" % [id, low.triangles, full.triangles])
+		assert_eq(low.materials, full.materials, "%s: the materials stay" % id)
+		assert_lt(low.box.position.distance_to(full.box.position), 0.05, "%s: the box stays" % id)
+		assert_lt(low.box.end.distance_to(full.box.end), 0.05, "%s: the box stays" % id)
+		WorldModel.set_ranges("high")
+		row.apply_ranges()
+		assert_eq(_mid_facts(cell).triangles, full.triangles, "%s: High has all the triangles again" % id)
+		WorldModel.set_ranges("low")
+		row.free()
+
+
+static func _mid_facts(cell: Dictionary) -> Dictionary:
+	var facts := {"triangles": 0, "materials": [], "box": AABB()}
+	for node: MultiMeshInstance3D in cell.mid:
+		var mesh := node.multimesh.mesh
+		facts.box = mesh.get_aabb() if facts.triangles == 0 else (facts.box as AABB).merge(mesh.get_aabb())
+		for i in mesh.get_surface_count():
+			facts.triangles += (mesh as ArrayMesh).surface_get_array_index_len(i) / 3
+			facts.materials.append(mesh.surface_get_material(i))
+	return facts
 
 
 # Report 0009, D-0009-30: the pose of the merged mid level snaps for each copy

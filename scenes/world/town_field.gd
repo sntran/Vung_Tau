@@ -646,14 +646,15 @@ func boxes_seen(camera: Camera3D, max_distance: float, frame := Rect2(0, 0, 1, 1
 
 
 ## True when the ray from the eye to the point stays over the ground and over
-## the roofs of the boxes (PT-68: the water of the land shows).
-func clear_line(eye: Vector3, target: Vector3) -> bool:
-	return _clear(eye, target, -1)
+## the roofs of the boxes (PT-68: the water of the land shows). It looks each
+## "step" m near the eye, and each 1 % of the distance farther.
+func clear_line(eye: Vector3, target: Vector3, step := 1.0) -> bool:
+	return _clear(eye, target, -1, step)
 
 
 ## True when the ray from the eye to the point stays over the ground and over
 ## the roofs of the other boxes.
-func _clear(eye: Vector3, target: Vector3, tag: int) -> bool:
+func _clear(eye: Vector3, target: Vector3, tag: int, step := 1.0) -> bool:
 	var length := eye.distance_to(target)
 	var d := 1.0
 	while d < length - 1.0:
@@ -664,7 +665,7 @@ func _clear(eye: Vector3, target: Vector3, tag: int) -> bool:
 			pass
 		elif p.y < float(roof[0]) or p.y < world.ground_height(p.x, p.z):
 			return false
-		d += clampf(d * 0.01, 1.0, TOP_CELL)
+		d += clampf(d * 0.01, step, maxf(step, TOP_CELL))
 	return true
 
 

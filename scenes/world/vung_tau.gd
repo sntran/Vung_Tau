@@ -84,6 +84,8 @@ const TEXTURE_ROOT := "res://assets/textures/ground/"
 ## The tint of the asphalt texture: the roads of the photos of Bãi Trước (S3, S4,
 ## 2014) are dark grey, about #3c3d3f in the sun (report 0026, D-0026-18).
 const ASPHALT_TINT := Color(0.68, 0.68, 0.71)
+## _line_is_open(): the distance between two looks (m).
+const SIGHT_STEP := 4.0
 ## The tiles of the footways (report 0026, D-0026-17): the side of the texture
 ## (m), the tiles on a side, and the colors of the tiles and of the joints.
 const PAVING_TEXTURE_M := 1.6
@@ -113,6 +115,10 @@ var ridge_top := -INF
 var ridge_width := 4.0
 ## The load time in milliseconds of each near chunk, for PT-37.
 var load_times: Array[float] = []
+## The parts of the load of each near chunk, for PT-37 (ms): {"key", "ms" (from the question
+## to the frame that shows it), "queue" (the wait for a thread), "build" (the
+## work of the thread), "show" (the wait for the main thread)}.
+var loads: Array[Dictionary] = []
 var _ground_material: ShaderMaterial
 var _sea_material: ShaderMaterial
 ## The colors of the sea of shaders/water.gdshader, before the grading of the hour.
@@ -914,9 +920,12 @@ func _make_traffic() -> void:
 
 
 ## D-0032-04: true when no lot, no box of the town, and no ground is on the line
-## from an eye to a point.
+## from an eye to a point. It looks each SIGHT_STEP m (D11: the traffic asks for
+## many lines). The corner of a house between two looks counts as open: then a
+## vehicle stays, or comes at another place.
 func _line_is_open(eye: Vector3, at: Vector3) -> bool:
-	return not data_lots.on_line(Vector2(eye.x, eye.z), Vector2(at.x, at.z)) and (town == null or town.clear_line(eye, at))
+	return not data_lots.on_line(Vector2(eye.x, eye.z), Vector2(at.x, at.z), SIGHT_STEP) \
+			and (town == null or town.clear_line(eye, at, SIGHT_STEP))
 
 
 # --- Streaming ---------------------------------------------------------------
@@ -1230,7 +1239,7 @@ func _start_tasks() -> void:
 ## near chunk gets its patches with the grids of "strides" (patch -> samples),
 ## and a shadow mesh of 8 m.
 func _build_chunk(key: Vector2i, detail: int, strides: Dictionary) -> void:
-	var result := {"key": key, "detail": detail}
+	var result := {"key": key, "detail": detail, "started": Time.get_ticks_msec()}
 	var heights := data.chunk_heights(key)
 	if not heights.is_empty():
 		var n := data.samples
@@ -1247,6 +1256,7 @@ func _build_chunk(key: Vector2i, detail: int, strides: Dictionary) -> void:
 			result.roads = RoadBuilder.build(data, key, origin)
 			result.trees = _tree_transforms(key, heights)
 			result.boulders = _boulder_transforms(key, heights, result.trees)
+	result.built = Time.get_ticks_msec()
 	_mutex.lock()
 	_done.append(result)
 	_mutex.unlock()
@@ -1270,7 +1280,10 @@ func _apply_done() -> void:
 			continue
 		_show_fine(key, result)
 		if result.detail == Detail.NEAR:
-			load_times.append(Time.get_ticks_msec() - float(state.asked))
+			var now := Time.get_ticks_msec()
+			load_times.append(now - float(state.asked))
+			loads.append({"key": key, "ms": now - int(state.asked), "queue": int(result.started) - int(state.asked),
+					"build": int(result.built) - int(result.started), "show": now - int(result.built)})
 
 
 func _show_fine(key: Vector2i, result: Dictionary) -> void:

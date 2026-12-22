@@ -28,6 +28,10 @@ extends RefCounted
 # and the cause is not known. The first RECORDED_MISSES misses of a run go in
 # log.json and in the log of the run, with the values that can give the cause.
 # The rule stays: no miss.
+# Report 0035, audit 3: one CI run had a chunk that took 3 577 ms, and the other
+# chunks took 0.5 s or less. The test now writes the parts of the slowest load
+# (the wait for a thread, the build, the wait for the main thread) and the
+# longest frame of the walk.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
@@ -107,7 +111,7 @@ func run(d: PlaytestDriver) -> void:
 	var point := PlaytestDriver.route_point(route, from)
 	var next := PlaytestDriver.route_point(route, from + 5.0)
 	await d.start_at(point, rad_to_deg(atan2(-(next.x - point.x), -(next.z - point.z))))
-	w.load_times.clear()
+	w.loads.clear()
 	# The chunks of the start point are made at once, not in a worker thread.
 	d.expect(w.chunks_without_ground().is_empty(), "at the start, each near chunk shows its ground: %s have no patches" % [
 			w.chunks_without_ground()])
@@ -115,10 +119,18 @@ func run(d: PlaytestDriver) -> void:
 	var misses := [0]
 	var frames := [0]
 	var frame_ms := [0.0]
+	# The longest frame: [its time (ms), the time of the run at its end (ms)].
+	var longest := [0.0, 0]
+	var last_frame := [Time.get_ticks_msec()]
 	var physics_before := [Engine.get_physics_frames()]
 	var check := func() -> void:
 		var eye: Vector3 = d.state().eye
 		frames[0] += 1
+		var now := Time.get_ticks_msec()
+		if now - last_frame[0] > longest[0]:
+			longest[0] = now - last_frame[0]
+			longest[1] = now
+		last_frame[0] = now
 		frame_ms[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		# The physics steps since the frame before (D-0034-04).
 		var physics_steps: int = Engine.get_physics_frames() - physics_before[0]
@@ -155,15 +167,16 @@ func run(d: PlaytestDriver) -> void:
 	var walked := PlaytestDriver.route_distance(route, d.state().player) - from
 	d.expect(walked >= (to - from) - 3.0, "the player walks %.0f m with tap to walk: %.0f m in %d taps" % [to - from, walked, taps])
 	d.expect(misses[0] == 0, "a ray down from the camera hits the ground or the sea at each frame: %d of %d frames miss" % [misses[0], frames[0]])
-	var times: Array = w.load_times
-	var slowest := 0.0
-	for t: float in times:
-		slowest = maxf(slowest, t)
-	d.step("chunk load times: %d chunks, slowest %.0f ms" % [times.size(), slowest])
+	var slowest := {"key": Vector2i.ZERO, "ms": 0, "queue": 0, "build": 0, "show": 0}
+	for entry: Dictionary in w.loads:
+		if entry.ms > slowest.ms:
+			slowest = entry
+	d.step("chunk load times: %d chunks, slowest %d ms (chunk %s: %d ms to a thread, %d ms the build, %d ms to the main thread); the longest frame of the walk %d ms, at %d ms of the run" % [
+			w.loads.size(), slowest.ms, slowest.key, slowest.queue, slowest.build, slowest.show, longest[0], longest[1]])
 	# The frame time under lavapipe, only for a comparison between builds (R16).
 	d.step("frame time under lavapipe: %.0f fps, %.1f ms of process time in a frame" % [
 			Engine.get_frames_per_second(), frame_ms[0] / maxf(frames[0], 1.0)])
-	d.expect(slowest <= MAX_LOAD_MS, "no chunk takes more than 2 s to load: %.0f ms" % slowest)
+	d.expect(slowest.ms <= MAX_LOAD_MS, "no chunk takes more than 2 s to load: %d ms" % slowest.ms)
 	await d.wait_ground(60.0)
 	d.expect(w.chunks_without_ground().is_empty(), "at the end, each near chunk shows its ground: %s have no patches" % [
 			w.chunks_without_ground()])
