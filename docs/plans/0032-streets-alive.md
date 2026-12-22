@@ -360,10 +360,15 @@ The questions Q9 to Q14 are from report 0035, D-0035-05 (2026-12-22). For each s
   | The branch, with the correction | 36, 31, 34, 32, 35 | 33.6 | 136 | 22.7 |
   | `main`, with the new watch, again | 25, 28, 23, 33, 33 | 28.4 | 151 | 5.6 |
   | The branch on `baceb2cc` (after the change for PT-94) | 24, 36, 29, 30, 33 | 30.4 | 136 | 23.0 |
+  | `main`, with the new watch, a third time | 28, 32, 32, 29, 32 | 30.6 | 145 | 5.7 |
+  | The branch on `3bd3d2e4` (its last change of the traffic) | 29, 32, 32, 30, 39 | 32.4 | 138 | 22.8 |
+
+  On `3bd3d2e4`, 8.6 of the vehicles in the view are within 100 m of my eye, against 4.8 on `main`.
 
   In each run, 0 vehicles came or went where I see them. To check this, the unit test of the view found one more defect: a new vehicle came 116 m from me, beside my line of sight, because the rule looked at the middle of its lane and not at its place in the lane. `_source()` now looks at its true place, and 3 m farther. A second defect was in `vehicles()`: it gave the place of the frame with the velocity after the next step of the thread, so a unit test (the speed of a vehicle that goes around me) could fail by chance, on `main` too. The two values are now from the same step.
 
   **The price: PT-94 is slower than on `main`, and passes.** Run 1 in my workspace, alone, three runs each (the mean of the main thread in a frame, limit 2 ms): `main` 1.14 ms, 1.10 ms, and 1.17 ms; the branch with the correction 1.50 ms, 1.61 ms, and 1.41 ms. Two causes: the circle came again from all its samples each time that `_past` changed (4 ms, each few seconds), and my eye looked at all the vehicles past the circle in one frame. Now the circle comes again only for a new `reach()`, and my eye looks at one of these vehicles in a frame (`SIGHT_LOOKS`). After: 1.32 ms, 1.31 ms, and 1.30 ms. The rest is the price of the vehicles past the circle: their lines of sight, and their steps.
+  On `3bd3d2e4`, with the correction for two vehicles side by side (below), the three runs have 1.37 ms, 1.46 ms, and 1.62 ms, and `main` 1.28 ms, 1.19 ms, and 1.12 ms on the same day. The mean is 24 % more than on `main`. The keep of the vehicles ("upkeep") takes 0.43 ms to 0.51 ms, against 0.22 ms to 0.26 ms, and the search for a place for a new vehicle ("spawn") 0.23 ms to 0.28 ms, against 0.15 ms to 0.16 ms.
   **A touch in PT-91 on the branch, and its correction.** CI run 51103396381 on `baceb2cc` (job 157804281690, part 11): PT-91 run 1 failed, against the stream, with a bump and a gap of −0.05 m to vehicle 190. The cause is in the same change: more vehicles come toward me now, and two of them came side by side. The two went around me on the same side. The outer one stayed at the edge of my band, or it came back from the curb to the line that each vehicle takes to go around me, and it pushed the inner one back into my way. Now the outer one of two goes to the edge of its half of the road, and a vehicle that is farther from me than its line stays there (`Traffic._room_beside()`). My probe rides against the stream, with my line of sight:
 
   | Frames of the rides | Before | After |
@@ -373,6 +378,7 @@ The questions Q9 to Q14 are from report 0035, D-0035-05 (2026-12-22). For each s
   | Uneven, to 0.7 s: the game does not have these, because it takes at most 16 steps of 1/60 s in a frame | 2 of 300 (at most −0.39 m) | the same rides 0 of 300; 280 other rides 2 (at most −0.30 m) |
 
   With the stream, 0 of 180 rides had a touch after the correction. The two rides of the first line are in `tests/unit/test_traffic_ride_ba_cu.gd`: it failed on `baceb2cc`.
+  **A second failure of PT-91, an error of the test.** CI run 51126891687 on `3bd3d2e4` (job 157886968091, part 11): PT-91 run 1 waited 60 s for a vehicle that comes toward me, and none came. My scooter was 8.5 m beside the place where the test put it. To ride against the stream, the test puts me in the lane of the other way in one step, which I cannot do in the game. A vehicle was at that place: it went to the side to pass me, and its body pushed my scooter across the road. In my workspace, 1 of 5 such steps gave a push (4.4 m). Now the test waits until the place is free, and a new check fails when my scooter moves 0.1 m or more there. After it, 0 of 16 steps gave a push (8 waited for a free place). No limit changed.
 - **Report 0035, audit 4, D-0035-08: no sidewalk and no ground on the asphalt of a junction (2026-12-22).**
   - `tests/unit/test_sidewalks.gd` counts the places where a strip of the sidewalk of the lots (`DataLots`) is on the carriageway of another road. Before: 137. After: 0. `DataLots._add_sidewalk()` now cuts each step of the strip at the other roads (`scripts/geo/road_cut.gd`), and a curb closes each end. `RoadBuilder` also closes the end of its sidewalk with a curb.
   - D-0009-29, the ground: `tools/geo/geodata/road_ground.py` is a new step of the build. It lowers the samples of the ground under the streets of `routes.json` and their junctions, each one as little as possible, until no triangle of the ground is over the asphalt that the game draws. For the coarse grids of the ground far from me (each second and each fourth sample), it writes the samples that the game lowers (`data/geo/build/ground_coarse.json`). The checks failed first: `tools/geo/tests/test_road_ground.py` (all these streets, a point each 0.5 m) and `tests/unit/test_road_ground.gd` (the meshes of the game at five junctions).
@@ -386,6 +392,18 @@ The questions Q9 to Q14 are from report 0035, D-0035-05 (2026-12-22). For each s
     6 410 samples went down. My first check of this day missed some asphalt: at a turn, on a part of a road shorter than 1 m, the calculation of the place across the road did not come to an end. 40 points of 0.5 m stayed with ground over the asphalt, at most 0.08 m. The step and the check now use the two triangles that the game draws for each part of a road, and a test has the place that I found (the roundabout Lam Sơn).
 
     The price: a person walks on the ground, and at a junction with a steep side road the ground is now a little lower under the asphalt of the side road. More than 0.3 m: 401 m², against 289 m² before, of 34 ha. The deepest are at side roads that climb a cliff beside Trần Phú (at (−1076, −1005), 8 m up in 10 m).
+
+  - D-0009-29, the concrete: many bands on the asphalt were not ground. The concrete of a hẻm went to the middle line of the asphalt road that it meets, and also the earth of a path and the tiles of a park. At Lê Lợi, they looked like ground. Now `RoadBuilder` cuts them at the asphalt (`_Strip.ribbon_outside()`). `tests/unit/test_road_ends.gd` makes the meshes at five places (9 chunks each) and failed first:
+
+    | The place | Area over the asphalt, before | After |
+    |---|---|---|
+    | Lê Lợi at Trưng Nhị | 774.9 m² | 0.1 m² |
+    | Lê Lợi at Ba Cu | 665.4 m² | 0.1 m² |
+    | Ba Cu at Lê Lai | 919.2 m² | 0.1 m² |
+    | Trương Công Định at Quang Trung | 1 995.6 m² | 0.6 m² |
+    | Hoàng Hoa Thám | 1 960.5 m² | 0.4 m² |
+
+    The largest piece that stays has 0.11 m² (before: 12.4 m²). This correction is for all the roads of the town, not only for the streets of `routes.json`.
 
 - **Report 0035, audit 4, D-0035-09: the wire ends (2026-12-22).** `StreetPoles` takes the height of the ground at the front of the house (`drop_end()`), not at z = 0. `tests/unit/test_street_poles.gd` failed first with 366 of 371 ends more than 0.05 m wrong (the most 5.9 m); now 0.
 - **Report 0035, audit 4, D-0035-10: the wait of PT-91 (2026-12-22).** The wait for the ground can take up to 120 s. No other limit changed.
