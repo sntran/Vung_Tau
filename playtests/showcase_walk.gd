@@ -489,7 +489,11 @@ func _check_junction_sidewalks(d: PlaytestDriver, w: VungTau, at: Vector2) -> vo
 	var points := PackedVector2Array()
 	for road: Dictionary in w.showcase._roads.values():
 		var half := RoadBuilder.carriageway_half(road)
-		var line: PackedVector3Array = w.showcase._dense(w.showcase._line(road), 1.0)
+		# The middle of the asphalt: a road with a sidewalk on one side has it beside its line.
+		var middle := PackedVector3Array()
+		for q in RoadBuilder.carriageway_line(road):
+			middle.append(Vector3(q.x, 0.0, q.y))
+		var line: PackedVector3Array = w.showcase._dense(middle, 1.0)
 		for i in line.size() - 1:
 			var p := Vector2(line[i].x, line[i].z)
 			if p.distance_to(at) > JUNCTION_M:

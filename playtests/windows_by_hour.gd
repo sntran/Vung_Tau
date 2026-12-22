@@ -22,8 +22,11 @@ extends RefCounted
 # mean of its pixels in the frame of the game) than its ring; at night each lit
 # pane is brighter than its ring.
 # sizes: 1280x720
-# phase: --world=vung_tau --start-time=12:00 --quality=low
-# phase: --world=vung_tau --start-time=20:00 --quality=low
+# No traffic: the masks come some frames after the picture, and the lamps of a
+# vehicle that goes past in that time looked like panes of the house (CI run
+# 51133435050, with the houses of the data and the traffic as the default).
+# phase: --world=vung_tau --start-time=12:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=20:00 --quality=low --traffic=off
 
 const HOUSES: Array[String] = ["quang_trung_4_10", "quang_trung_12_18", "quang_trung_20_26"]
 const PLACES := "res://data/world/places/bai_truoc.json"
