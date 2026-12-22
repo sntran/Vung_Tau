@@ -35,6 +35,33 @@ The workspace draws WebGL 2 with SwiftShader (on the processor), and the throttl
 
 The result: **it works in Chromium** (HeadlessChrome 157 of the workspace), with the body in memory and FileAccess. On the web, `HTTPRequest.download_file` of Godot 4.7.2 writes a file of 0 bytes, although the request counts all the bytes; the compression is not the cause (the same with a local server and no compression). `scripts/web/web_packs.gd` uses the way that works. The workspace has no Firefox and no Safari (a download of Firefox was not permitted in the workspace): the test in those browsers is not done. Chrome on a Pixel 10 is the reference (Q3).
 
+## What the game does when a pack comes late or does not come (report 0035, D-0035-06; 2026-12-22)
+
+I read this in the code (`scripts/web/web_packs.gd`, `tools/web/page.js`, `scenes/world/showcase.gd`, `scenes/world/morning_exercise.gd`, and `scripts/world/world_model.gd`). I did not change the game.
+
+**How the game asks for a pack.**
+- One time each second, the game looks at the packs of `data/web/packs.json`, in their order. It asks the page for the first pack that is not there and whose area (with `near_m` around it) has the player. `models` has no area, thus the game asks for it at once. `people` has the area of the showcase of Bãi Trước and 300 m around it: a player who does not come there never gets it, and that is correct.
+- The game asks for one pack at a time. While `models` downloads (about 112 MB over the network), the game does not ask for `people`.
+- The page gets the parts of the pack one after another, from the Cache Storage of the browser or from the network. When all the parts are there, the page writes the pack in the file system of the engine. The game looks at the state each 0.25 s, and then it loads the pack.
+
+**Until the pack is there.** The game does not stop, and no box and no loading screen shows.
+- `models`: each model of World that is in the pack shows its far level from 0 m. When the pack comes, the models and the rows get their better levels, the nearest first, with 8 ms of work in each frame. The vehicles and the riders of the traffic are not in a pack: they are in the start pack.
+- `people`: the people of the showcase and the groups of the morning exercise are not there. When the pack comes, they come, also in front of the player.
+
+**When the pack does not come.**
+| Case | What the game does |
+|---|---|
+| The page gets an error (HTTP 404 or 503, or the network breaks the download) | The game writes a warning in the console, waits 5 s, and asks again. It does this with no limit of tries. A part that came before the error stays in the cache of the browser; the part that broke starts again from 0. |
+| The pack is there, but the engine cannot load it | The game writes a warning, waits 5 s, and asks again. The page then says at once that the pack is there, thus the game tries the same file again and again. |
+| The network gives no byte and no error | The game waits with no end: there is no limit of time. It also asks for no other pack: with `models` in this state, `people` never comes. |
+| The player goes away while the pack downloads | The download goes on, and the game loads the pack. |
+
+In the three first cases the game goes on with the far levels and without the people. The player gets no message. `window.vungTau.waiting` gives the number of the packs that the game waits for, and PT-85 now writes the state of each pack.
+
+**What I propose for later** (not done): a limit of time for a part with no new byte (for example 30 s, then the page asks again), and the next pack while one pack waits.
+
+**PT-85.** Each page writes the state of each pack at the first frame, when the player can move, at the end of the ride, and at the end: `not asked for`, `asked for` (no byte is there), `in download`, `loaded`, or `failed`, with the times in seconds from the start of the page (`packStates` in `pt85.json`, and one line for each step). At the end of a page, PT-85 waits 120 s at most for the packs that this page must get: `models` on each page, and `people` when the player came within its area. A page that does not get them, or that has no measured frame of them, is a failure.
+
 ## Base line: the build of part A, with the measures of R1 (98ff3d71277c) (2026-11-26)
 
 `https://d7325705-vung-tau.fifo.workers.dev/?start=bai_truoc&ride`, the processor 4 times slower. A value in bold is over its target of D10 (at 25 Mbit/s).
