@@ -104,6 +104,8 @@ var houses: Dictionary = {}
 var sides_built := 0
 var slowest_side_ms := 0.0
 var slowest_frame_ms := 0.0
+## The asphalt of the roads near the streets, only in setup().
+var _roads: RoadCut = null
 ## The side that the game builds now, in steps: {piece, side, group, parts,
 ## merge, row, lots, next, occluder_vertices, occluder_indices, work_usec}, or {}.
 var _job: Dictionary = {}
@@ -167,6 +169,8 @@ func setup(w: VungTau) -> bool:
 		return false
 	var far_tiles := {}
 	var walk_tiles := {}
+	_roads = RoadCut.new()
+	_roads.add_chunks(w.data, chunks_of(parsed.get("streets", []), w.data))
 	for street: Dictionary in parsed.get("streets", []):
 		var piece := _read_piece(street)
 		if piece.is_empty():
@@ -175,10 +179,28 @@ func setup(w: VungTau) -> bool:
 		for side: String in piece.sides:
 			_add_far_boxes(far_tiles, piece.sides[side])
 		for sidewalk: Dictionary in street.get("sidewalks", []):
-			_add_sidewalk(walk_tiles, sidewalk, piece.line)
+			_add_sidewalk(walk_tiles, sidewalk, piece.line, own_ways(street))
+	_roads = null
 	_later = [far_tiles, walk_tiles]
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
+
+
+## The chunks of the ground with the lines of the streets.
+static func chunks_of(streets: Array, data: GeoData) -> Array:
+	var keys := {}
+	for street: Dictionary in streets:
+		for p: Array in street.get("line", []):
+			keys[data.chunk_of(float(p[0]), float(p[1]))] = true
+	return keys.keys()
+
+
+## The ids of the ways of a street.
+static func own_ways(street: Dictionary) -> Dictionary:
+	var ways := {}
+	for id: float in street.get("ways", []):
+		ways[int(id)] = true
+	return ways
 
 
 ## Report 0032, D-0032-02 (CI run of 2eec53dc): the far boxes and the
@@ -689,18 +711,84 @@ func _commit_far_boxes(tiles: Dictionary) -> void:
 
 ## Adds the sidewalk of one side of a piece to its tile: a strip from the road
 ## to the front line of the houses, SIDEWALK_HEIGHT over the ground, with a curb
-## face. Only a look: the player walks over it on the ground (the curb is low).
-func _add_sidewalk(tiles: Dictionary, sidewalk: Dictionary, line: PackedVector2Array) -> void:
+## face. The strip stops at the asphalt of the other roads, with a curb there
+## too (report 0035, D-0035-08). Only a look: the player walks over it on the
+## ground (the curb is low).
+func _add_sidewalk(tiles: Dictionary, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary) -> void:
+	var steps := sidewalk_steps(line, sidewalk, _roads, own)
+	if steps.is_empty():
+		return
+	var middle: PackedVector2Array = steps[steps.size() / 2].corners
+	var key := _tile_of(middle[0])
+	var origin := (Vector2(key) + Vector2(0.5, 0.5)) * FAR_TILE
+	var center := Vector3(origin.x, 0.0, origin.y)
+	var tool := _tile_tool(tiles, key)
+	for step: Dictionary in steps:
+		# The top of the strip at its four corners: edge, edge, front, front.
+		var corners: PackedVector2Array = step.corners
+		var tops: Array[Vector3] = []
+		for k in 2:
+			tops.append(_on_ground(corners[k], SIDEWALK_HEIGHT))
+		for k in [2, 3]:
+			var p := _on_ground(corners[k], SIDEWALK_HEIGHT)
+			p.y = maxf(p.y, tops[3 - k].y - 0.3)
+			tops.append(p)
+		for piece: PackedVector2Array in step.pieces:
+			var points: Array[Vector3] = []
+			for p in piece:
+				points.append(_on_step(p, tops))
+			for i in range(1, points.size() - 1):
+				for p: Vector3 in [points[0], points[i], points[i + 1]]:
+					tool.set_color(SIDEWALK_COLOR)
+					tool.add_vertex(p - center)
+		for curb: Array in step.curbs:
+			var a := _on_step(curb[0], tops)
+			var b := _on_step(curb[1], tops)
+			var a_low := _on_ground(curb[0], -0.05)
+			var b_low := _on_ground(curb[1], -0.05)
+			for p: Vector3 in [a_low, b_low, b, a_low, b, a]:
+				tool.set_color(CURB_COLOR)
+				tool.add_vertex(p - center)
+
+
+func _on_ground(p: Vector2, over: float) -> Vector3:
+	return Vector3(p.x, _world.ground_height(p.x, p.y) + over, p.y)
+
+
+## A point of a step on its top: the step is the two triangles of its corners
+## 0, 1, 2 and 0, 2, 3.
+static func _on_step(p: Vector2, tops: Array[Vector3]) -> Vector3:
+	var best := tops[0].y
+	var least := -INF
+	for k in [1, 2]:
+		var a := Vector2(tops[0].x, tops[0].z)
+		var b := Vector2(tops[k].x, tops[k].z) - a
+		var c := Vector2(tops[k + 1].x, tops[k + 1].z) - a
+		var whole := b.cross(c)
+		if absf(whole) < 1e-6:
+			continue
+		var u := (p - a).cross(c) / whole
+		var v := b.cross(p - a) / whole
+		var inside := minf(minf(u, v), 1.0 - u - v)
+		if inside > least:
+			least = inside
+			best = tops[0].y + u * (tops[k].y - tops[0].y) + v * (tops[k + 1].y - tops[0].y)
+	return Vector3(p.x, best, p.y)
+
+
+## The sidewalk of one side of a piece in steps of SIDEWALK_STEP: [{corners:
+## the two points at the road and the two at the front, pieces: the convex parts
+## out of the asphalt of the roads, curbs: [[from, to], ...]}]. All in game x, z,
+## with a positive area. "roads" is null for the strip with no cut, and "own" has
+## the ids of the ways of the street.
+static func sidewalk_steps(line: PackedVector2Array, sidewalk: Dictionary, roads: RoadCut, own: Dictionary) -> Array:
+	var result: Array = []
 	var sign := 1.0 if str(sidewalk.side) == "left" else -1.0
 	var edge := maxf(float(sidewalk.edge_m) - ROAD_SIDEWALK, 0.0)
 	var front := float(sidewalk.front_m)
 	if front - edge < 0.5:
-		return
+		return result
 	var points := _resample(line, SIDEWALK_STEP)
-	var key := _tile_of(points[points.size() / 2])
-	var origin := (Vector2(key) + Vector2(0.5, 0.5)) * FAR_TILE
-	var center := Vector3(origin.x, 0.0, origin.y)
-	var tool := _tile_tool(tiles, key)
 	var rows: Array = []
 	for i in points.size():
 		var a := points[maxi(i - 1, 0)]
@@ -708,23 +796,29 @@ func _add_sidewalk(tiles: Dictionary, sidewalk: Dictionary, line: PackedVector2A
 		var d := (b - a).normalized()
 		# The normal to the left of the way (as in tools/city/lots.py).
 		var n := Vector2(d.y, -d.x) * sign
-		var e := points[i] + n * edge
-		var f := points[i] + n * front
-		var ye := _world.ground_height(e.x, e.y) + SIDEWALK_HEIGHT
-		var yf := maxf(_world.ground_height(f.x, f.y) + SIDEWALK_HEIGHT, ye - 0.3)
-		var y0 := _world.ground_height(e.x, e.y) - 0.05
-		rows.append([Vector3(e.x, ye, e.y) - center, Vector3(f.x, yf, f.y) - center, Vector3(e.x, y0, e.y) - center])
+		rows.append([points[i] + n * edge, points[i] + n * front])
 	for i in rows.size() - 1:
-		var r0: Array = rows[i]
-		var r1: Array = rows[i + 1]
-		var top := [r0[0], r1[0], r1[1], r0[1]]
-		var curb := [r0[2], r1[2], r1[0], r0[0]]
-		for quad_color: Array in [[top, SIDEWALK_COLOR], [curb, CURB_COLOR]]:
-			var quad: Array = quad_color[0]
-			var order: Array = [0, 1, 2, 0, 2, 3] if sign < 0.0 else [0, 2, 1, 0, 3, 2]
-			for k: int in order:
-				tool.set_color(quad_color[1])
-				tool.add_vertex(quad[k])
+		# On the left side, the strip goes back along the line: the area stays positive.
+		var from: Array = rows[i] if sign < 0.0 else rows[i + 1]
+		var to: Array = rows[i + 1] if sign < 0.0 else rows[i]
+		var corners := PackedVector2Array([from[0], to[0], to[1], from[1]])
+		var others: Array[PackedVector2Array] = []
+		if roads != null:
+			others = roads.near(corners, own)
+		var pieces := RoadCut.cut(corners, others)
+		# The curb is at the road, at the two ends of the strip, and at each cut.
+		var lines: Array = [[from[0], to[0]]]
+		if i == 0:
+			lines.append(rows[0])
+		if i == rows.size() - 2:
+			lines.append(rows[i + 1])
+		var curbs: Array = []
+		for piece in pieces:
+			curbs.append_array(RoadCut.shared_edges(piece, others))
+			for each: Array in lines:
+				curbs.append_array(RoadCut.edges_on(piece, each[0], each[1]))
+		result.append({"corners": corners, "pieces": pieces, "curbs": curbs})
+	return result
 
 
 func _commit_sidewalks(tiles: Dictionary) -> void:

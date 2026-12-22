@@ -68,13 +68,21 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 				# on the carriageway of another road (a junction); there the road
 				# has its surface to its edge. A sidewalk that started at the node
 				# of a junction went across the other roads.
-				for run: Array in _sidewalk_runs(dense, [a + 0.1 * side, (a + b) / 2.0, b - 0.1 * side], origin, others, part[0]):
+				var runs := _sidewalk_runs(dense, [a + 0.1 * side, (a + b) / 2.0, b - 0.1 * side], origin, others, part[0])
+				for r in runs.size():
+					var run: Array = runs[r]
 					var run_line: PackedVector3Array = run[1]
 					if run[0]:
 						# The sidewalk top and the curb face toward the road.
 						parts.sidewalk.ribbon(run_line, minf(a, b), maxf(a, b), LIFT + CURB, LIFT + CURB)
 						parts.sidewalk.wall(run_line, a, LIFT, LIFT + CURB, side > 0.0)
 						collision.append_array(parts.sidewalk.last_triangles())
+						# Report 0009, D-0009-29: a curb at each end, not a gap over the ground.
+						# A sidewalk that goes on in the next chunk has none there.
+						if r > 0 or part[1] == 0:
+							parts.sidewalk.end_wall(run_line, minf(a, b), maxf(a, b), LIFT, LIFT + CURB, true)
+						if r < runs.size() - 1 or part[2] == points.size() - 1:
+							parts.sidewalk.end_wall(run_line, minf(a, b), maxf(a, b), LIFT, LIFT + CURB, false)
 					else:
 						parts[surface].ribbon(run_line, minf(a, b), maxf(a, b), LIFT, LIFT)
 			if kind in LINE_TYPES:
@@ -89,6 +97,14 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 	return result
 
 
+## Half the width of a road without its sidewalks (m).
+static func carriageway_half(road: Dictionary) -> float:
+	var half := float(road.width) / 2.0
+	if str(road.get("sidewalk", "")) != "" and float(road.width) >= MIN_SIDEWALK_ROAD:
+		half -= SIDEWALK_WIDTH
+	return half
+
+
 ## The carriageways (the road without its sidewalks) of the roads of the chunk
 ## and of the chunks round it: [road index, points (x, z), half width, box].
 static func _carriageways(data: GeoData, key: Vector2i) -> Array:
@@ -101,9 +117,7 @@ static func _carriageways(data: GeoData, key: Vector2i) -> Array:
 					continue
 				seen[part[0]] = true
 				var road: Dictionary = data.roads[part[0]]
-				var half := float(road.width) / 2.0
-				if str(road.get("sidewalk", "")) != "" and float(road.width) >= MIN_SIDEWALK_ROAD:
-					half -= SIDEWALK_WIDTH
+				var half := carriageway_half(road)
 				var points := PackedVector2Array()
 				var box := Rect2()
 				for p: Array in road.points:
@@ -245,6 +259,21 @@ class _Strip:
 				_quad(a_high, a_low, b_high, b_low, Vector2(0, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1), normal)
 			else:
 				_quad(a_low, a_high, b_low, b_high, Vector2(0, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), normal)
+
+	## A vertical face across the line at its first or its last point, from the
+	## offset "left" to "right". The face looks away from the line.
+	func end_wall(line: PackedVector3Array, left: float, right: float, low: float, high: float, first: bool) -> void:
+		var sides := _sides(line)
+		var i := 0 if first else line.size() - 1
+		var a := line[i] + sides[i] * left
+		var b := line[i] + sides[i] * right
+		var up := Vector3(0, high, 0)
+		var down := Vector3(0, low, 0)
+		var normal := Vector3(-sides[i].z, 0.0, sides[i].x) if first else Vector3(sides[i].z, 0.0, -sides[i].x)
+		if first:
+			_quad(a + down, b + down, a + up, b + up, Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), normal)
+		else:
+			_quad(a + up, b + up, a + down, b + down, Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 0), normal)
 
 	func last_triangles() -> PackedVector3Array:
 		return vertices.slice(_last_start)
