@@ -248,6 +248,8 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     } else if (pageOptions.traffic === 'off') {
       expect(!r.traffic || r.traffic.mostVehicles === 0, `no vehicle with the traffic off: ${r.traffic ? r.traffic.mostVehicles : 0}`);
     }
+    // Plan 0032, Q3: the draw calls and the triangles of a frame, at the end of the ride and the most.
+    r.draws = await page.evaluate(() => window.vungTau.draws).catch(() => undefined);
     r.frames = await page.evaluate(() => window.vungTau.frames).catch(() => undefined);
     // D-0035-06: the packs that this page must get, with a wait of PACK_WAIT_S
     // at most until the game has their times (upgradesMs: the measure of the

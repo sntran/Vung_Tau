@@ -123,6 +123,7 @@ var _times_shown := false
 var _times_left := 0.0
 var _times_update := 0.0
 var _web_state_left := 0.0
+var _web_draws := {}
 ## The kind of the last input: "touch", "keys", or "gamepad" (D12).
 var last_input := "keys"
 @onready var ting_player: AudioStreamPlayer = $Sounds/Ting
@@ -1658,6 +1659,15 @@ func _update_web_state(delta: float) -> void:
 	var heading := player.ride.heading if player.is_riding() else player.yaw
 	JavaScriptBridge.eval("window.vungTau.state = {x: %.2f, z: %.2f, heading: %.1f, speedKmh: %.1f, riding: %s, frames: %d}" % [
 			at.x, at.z, heading, player.ride_speed_kmh(), "true" if player.is_riding() else "false", Engine.get_frames_drawn()], true)
+	# Plan 0032, Q3: the draw calls and the triangles of a frame, now and the most
+	# after "can move" (a look of the world costs these on the processor of the page).
+	if _web_can_move_ms >= 0:
+		var calls := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		var triangles := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		_web_draws = {"calls": calls, "triangles": triangles,
+				"mostCalls": maxi(calls, int(_web_draws.get("mostCalls", 0))),
+				"mostTriangles": maxi(triangles, int(_web_draws.get("mostTriangles", 0)))}
+		JavaScriptBridge.eval("window.vungTau.draws = %s" % JSON.stringify(_web_draws), true)
 	# Plan 0031, R18 and R19: the median and the longest frame after "can move".
 	JavaScriptBridge.eval("window.vungTau.frames = %s" % JSON.stringify(frames_after_move.to_dict()), true)
 	# Plan 0032, D11: the time of the traffic after "can move" (PT-85).
