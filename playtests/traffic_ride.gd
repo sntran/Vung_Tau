@@ -34,6 +34,10 @@ const WRONG := 50.0
 ## this far ahead (m).
 const COMING_FROM := 25.0
 const COMING_TO := 60.0
+## The free place for my scooter in the other lane (m).
+const FREE_AHEAD := 12.0
+const FREE_BEHIND := 5.0
+const FREE_BESIDE := 2.5
 ## At a timeout of that wait, the record has the vehicles this far along (m).
 const AROUND_M := 120.0
 ## The crossing on foot: this far along Ba Cu from Lê Lợi (m). The vehicles
@@ -175,17 +179,37 @@ func _stop(d: PlaytestDriver, w: VungTau, player: Player, touch: Dictionary) -> 
 	touch.least = minf(touch.least, touch_stop.least)
 
 
+## True when no vehicle is at a place of the other lane, or near it: FREE_AHEAD m
+## ahead (the vehicles come from there), FREE_BEHIND m behind, FREE_BESIDE m to
+## each side. "along" is my direction.
+static func place_is_free(w: VungTau, at: Vector3, along: Vector3) -> bool:
+	for v: Dictionary in w.traffic.vehicles():
+		var rel := (v.pos as Vector3) - at
+		var a := rel.dot(along)
+		if a > -FREE_BEHIND and a < FREE_AHEAD and absf(rel.dot(Vector3(-along.z, 0.0, along.x))) < FREE_BESIDE:
+			return false
+	return true
+
+
 ## I ride WRONG m on the line of the lane of the other way, against its stream.
 func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, width: float, touch: Dictionary) -> void:
 	var lane := _offset(route, -width / 4.0)
 	var from := PlaytestDriver.route_distance(lane, player.ride_middle()) + 15.0
 	var at := PlaytestDriver.route_point(lane, from)
 	var next := PlaytestDriver.route_point(lane, from + 10.0)
-	await d.start_at(at, rad_to_deg(atan2(-(next - at).x, -(next - at).z)))
-	await d.wait_seconds(3.0)
 	var along := (next - at)
 	along = Vector3(along.x, 0.0, along.z).normalized()
 	var right := Vector3(-along.z, 0.0, along.x)
+	# The test puts me there in one step, which I cannot do in the game. In CI run
+	# 51126891687 a vehicle was at that place: it went to the side to pass me, and
+	# its body pushed my scooter 8.5 m across the road. Thus I wait for a free place.
+	if not await d.wait_until(place_is_free.bind(w, at, along), 60.0, "a place with no vehicle in the other lane"):
+		return
+	await d.start_at(at, rad_to_deg(atan2(-(next - at).x, -(next - at).z)))
+	var placed := player.ride_middle()
+	await d.wait_seconds(3.0)
+	var pushed := Vector2(player.ride_middle().x - placed.x, player.ride_middle().z - placed.z).length()
+	d.expect(pushed < 0.1, "no vehicle pushes my scooter at its new place: it moved %.2f m" % pushed)
 	# The ride starts when a vehicle of the other way comes toward me in its
 	# half of the road, COMING_FROM to COMING_TO m ahead.
 	var coming := func() -> bool:
