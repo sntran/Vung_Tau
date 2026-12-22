@@ -234,6 +234,9 @@ const PASS_BESIDE := 1.0
 ## line, also my speed for CUT_S s more (_line_past_me()).
 const PASS_LINE_GAP := 0.4
 const PASS_LINE_STEP := 0.3
+## D-0035-07: two vehicles that come toward me are beside each other when they
+## are less than this apart along their lane (m; _room_beside()).
+const BESIDE_M := 3.0
 const PASS_PAST := 1.0
 const CUT_S := 1.0
 ## PT-91: a vehicle in front of me that is slower than me keeps out of my band
@@ -1374,7 +1377,10 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 			if not way[1]:
 				passing = minf(passing, way[0])
 				var toward := _comes_toward_me(v.edge, s, pos, player, Vector2(_player_vel.x, _player_vel.z), _player_forward if _riding else Vector2.ZERO)
-				pass_line = _pass_line(v, side, radius, half, routes.side_at(v.edge, pos, s), toward)
+				var place := routes.side_at(v.edge, pos, s)
+				pass_line = _pass_line(v, side, radius, half, place, toward)
+				if toward:
+					pass_line = _room_beside(v, s, side, half, place, pass_line)
 			elif ahead > 0.0 and (not _in_my_way(v, s, pos, at, radius, reach) if ahead - reach - VEHICLE_REACH > 0.0 \
 					else _beside_my_way(v, pos, at, radius, reach)):
 				# I go into its way: it stops behind me, and before the place
@@ -1614,6 +1620,31 @@ func _pass_line(v: _Vehicle, side: float, radius: float, half: float, place: flo
 		return INF
 	var to := side - band - PASS_LINE_GAP if low else side + band + PASS_LINE_GAP
 	return clampf(to, -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
+
+
+## D-0035-07 (PT-91 in CI run 51103396381: a box touched my scooter against
+## the stream, -0.05 m): more vehicles come toward me side by side now. The two
+## went around me on the same side, and the inner one had no room: the outer
+## one stayed at the edge of my band, or it came back from the curb to the line
+## of _pass_line(), and separation pushed the inner one back into my way (2 of
+## 720 rides of my probe). "line" is the line of _pass_line() ("place", "side",
+## and "half" as there; INF: its own line). A vehicle with another one beside
+## it (BESIDE_M), nearer to my line and on the same side of me, goes to the edge
+## of its half of the road. A vehicle farther from me than its line stays there.
+func _room_beside(v: _Vehicle, s: float, side: float, half: float, place: float, line: float) -> float:
+	var goes := v.spread * half if line == INF else line
+	var out := signf(goes - side)
+	if signf(place - side) != out:
+		return line
+	for w: _Vehicle in _cars.values():
+		if w == v or w.edge != v.edge or w.place == INF or absf(w.s - s) > BESIDE_M:
+			continue
+		var its_line := w.place if w.pass_line == INF else w.pass_line
+		if signf(its_line - side) == out and (w.place - side) * out < (place - side) * out:
+			return out * (half - VEHICLE_RADIUS)
+	if line != INF and absf(place - side) > absf(line - side):
+		return clampf(place, -half + VEHICLE_RADIUS, half - VEHICLE_RADIUS)
+	return line
 
 
 ## PT-91: the line that a vehicle past me keeps ("past": m from the front of

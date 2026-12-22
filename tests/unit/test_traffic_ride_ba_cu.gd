@@ -57,7 +57,14 @@ const WRONG_RIDES := [[0.25, 4], [0.25, 54], [0.25, 57], [0.27, 42], [0.27, 87],
 		[0.25, 44], [0.25, 90], [0.27, 34], [0.27, 40], [0.3, 13],
 		[0.25, 17], [0.25, 36], [0.25, 8], [0.3, 43]]
 
+## D-0035-07 (CI run 51103396381 had a touch of -0.05 m): the rides of my probe
+## of 720 rides with a touch, with the line of sight as in the game: a vehicle
+## that I see past the circle stays, and more vehicles come toward me side by
+## side. The outer one of two gave the inner one no room.
+const WRONG_RIDES_SEEN := [[0.28, 122], [0.28, 134]]
+
 var routes: TrafficRoutes
+var _ba_cu_points := PackedVector2Array()
 
 
 func before_all() -> void:
@@ -173,12 +180,14 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 	var rides := 0
 	var rides_with_touch := 0
 	var met := {}
-	for ride: Array in WRONG_RIDES:
+	for ride: Array in WRONG_RIDES + WRONG_RIDES_SEEN:
 		var frame: float = ride[0]
 		var seed_value: int = ride[1]
 		var t := Traffic.new()
 		add_child_autofree(t)
 		assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
+		if ride in WRONG_RIDES_SEEN:
+			t.sees = _sees_ba_cu
 		t.minute = 17.0 * 60.0
 		t.level = "town"
 		t.preset = "low"
@@ -254,6 +263,19 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 	assert_gt(rides, WRONG_RIDES.size() / 2, "a vehicle of the other way comes in most rides")
 	assert_gt(met.size(), rides, "the vehicles go around me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## The line of sight of the test: I see all of Ba Cu, 10 m to each side of its lanes.
+func _sees_ba_cu(_from: Vector3, p: Vector3) -> bool:
+	if _ba_cu_points.is_empty():
+		for e in routes.edges.size():
+			if routes.name_of(e) == "Ba Cu":
+				for n in int(routes.length(e) / 5.0) + 1:
+					_ba_cu_points.append(routes.point_at(e, n * 5.0))
+	for q in _ba_cu_points:
+		if q.distance_squared_to(Vector2(p.x, p.z)) < 100.0:
+			return true
+	return false
 
 
 ## The nearest point to "p" on a lane of Ba Cu of the other way ("f" is my
