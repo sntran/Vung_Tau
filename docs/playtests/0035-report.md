@@ -122,14 +122,14 @@ Built (2026-12-20). The merge waits for my look at the pictures of R4 (acceptanc
 
 ![Boxes of the town on the asphalt of Ba Cu](0035/boxes_on_ba_cu.jpg)
 
-- These are the plain boxes of the town (`TownField`), not the lots of the data. They have no collision. PT-90 looks for a vehicle off the road, in a lot, or in a parked row, but not in a box of the town. D-0032-05 corrected the lots only. I saw the same screenshots in audits 1 and 2 of this report and did not report it: my error.
+- These are the plain boxes of the town (`TownField`), not the lots of the data. They have no collision. PT-90 looks for a vehicle off the road, in a lot, or in a parked row, but not in a box of the town. D-0032-05 corrected the lots only. My runs of PT-91 in audit 2 made screenshots at the same places, and I did not report it: my error.
 - The box `bc0f3067-0ac` is 2.1 m from the place of my stop, and it goes 4.4 m into the asphalt.
 - My count from `data/geo/build/town/` and `roads.json`, on the streets of `routes.json`: 406 boxes go more than 0.3 m into the asphalt, and 303 more than 1 m. This is the most that can show: the game leaves out a box under a lot. The most are on Ba Cu (96 boxes), Trần Phú (91), Trương Công Định (33), Thống Nhất (17), and Lê Lai (15).
 - One cause on Ba Cu is its width: 26 m of asphalt in the data, but the fronts of 2019 are 22.5 m apart (plan 0032, Q5). With 12 m, 40 boxes stay on the asphalt. Thus the width is not the only cause: the boxes also need the cut of the roads, which only the boxes of the raster have now (D-0009-27).
 
 **D-0035-06: PT-85 passes a page that got no pack (low).** In run 1 with the traffic, no pack came, and the page passed. `packFrameFailures()` gives no failure when there is no pack, and R16 (650 MB) had no pack in it. A test with nothing to measure must not pass.
 
-**Not new: R18 and R19 on the web.** The longest frames of 759 ms to 896 ms are over the limits. Plan 0031, section 9, round 4, says that these limits are out of reach on the web, and I accepted it. PT-85 measures with a slow software renderer. The web build is for a quick review. No work now.
+**Not new: R18 and R19 on the web.** The longest frames of 759 ms to 896 ms are over the limits. Plan 0031, section 9, round 4, says that these limits are out of reach on the web. PT-85 measures with a slow software renderer. The web build is for a quick review. No work now.
 
 ### 7.4 The status
 
