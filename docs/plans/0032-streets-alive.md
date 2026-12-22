@@ -358,21 +358,34 @@ The questions Q9 to Q14 are from report 0035, D-0035-05 (2026-12-22). For each s
   | The branch, before the correction | 21, 20, 16 (fails), 23, 21 | 20.2 | 120 | 20 |
   | `main`, with the new watch | 27, 29, 29, 31, 29 | 29.0 | 142 | 5.6 |
   | The branch, with the correction | 36, 31, 34, 32, 35 | 33.6 | 136 | 22.7 |
+  | `main`, with the new watch, again | 25, 28, 23, 33, 33 | 28.4 | 151 | 5.6 |
+  | The branch on `baceb2cc` (after the change for PT-94) | 24, 36, 29, 30, 33 | 30.4 | 136 | 23.0 |
 
   In each run, 0 vehicles came or went where I see them. To check this, the unit test of the view found one more defect: a new vehicle came 116 m from me, beside my line of sight, because the rule looked at the middle of its lane and not at its place in the lane. `_source()` now looks at its true place, and 3 m farther. A second defect was in `vehicles()`: it gave the place of the frame with the velocity after the next step of the thread, so a unit test (the speed of a vehicle that goes around me) could fail by chance, on `main` too. The two values are now from the same step.
 
   **The price: PT-94 is slower than on `main`, and passes.** Run 1 in my workspace, alone, three runs each (the mean of the main thread in a frame, limit 2 ms): `main` 1.14 ms, 1.10 ms, and 1.17 ms; the branch with the correction 1.50 ms, 1.61 ms, and 1.41 ms. Two causes: the circle came again from all its samples each time that `_past` changed (4 ms, each few seconds), and my eye looked at all the vehicles past the circle in one frame. Now the circle comes again only for a new `reach()`, and my eye looks at one of these vehicles in a frame (`SIGHT_LOOKS`). After: 1.32 ms, 1.31 ms, and 1.30 ms. The rest is the price of the vehicles past the circle: their lines of sight, and their steps.
+  **A touch in PT-91 on the branch, and its correction.** CI run 51103396381 on `baceb2cc` (job 157804281690, part 11): PT-91 run 1 failed, against the stream, with a bump and a gap of −0.05 m to vehicle 190. The cause is in the same change: more vehicles come toward me now, and two of them came side by side. The two went around me on the same side. The outer one stayed at the edge of my band, or it came back from the curb to the line that each vehicle takes to go around me, and it pushed the inner one back into my way. Now the outer one of two goes to the edge of its half of the road, and a vehicle that is farther from me than its line stays there (`Traffic._room_beside()`). My probe rides against the stream, with my line of sight:
+
+  | Frames of the rides | Before | After |
+  |---|---|---|
+  | One length in a ride: 0.18 s to 0.28 s | 2 of 720 rides with a touch (at most −0.14 m) | 0 of 240, the longest frames |
+  | Uneven, as the game has them on a slow computer (0.14 s to 0.267 s) | 0 of 520 | 0 of 520 |
+  | Uneven, to 0.7 s: the game does not have these, because it takes at most 16 steps of 1/60 s in a frame | 2 of 300 (at most −0.39 m) | the same rides 0 of 300; 280 other rides 2 (at most −0.30 m) |
+
+  With the stream, 0 of 180 rides had a touch after the correction. The two rides of the first line are in `tests/unit/test_traffic_ride_ba_cu.gd`: it failed on `baceb2cc`.
 - **Report 0035, audit 4, D-0035-08: no sidewalk and no ground on the asphalt of a junction (2026-12-22).**
   - `tests/unit/test_sidewalks.gd` counts the places where a strip of the sidewalk of the lots (`DataLots`) is on the carriageway of another road. Before: 137. After: 0. `DataLots._add_sidewalk()` now cuts each step of the strip at the other roads (`scripts/geo/road_cut.gd`), and a curb closes each end. `RoadBuilder` also closes the end of its sidewalk with a curb.
   - D-0009-29, the ground: `tools/geo/geodata/road_ground.py` is a new step of the build. It lowers the samples of the ground under the streets of `routes.json` and their junctions, each one as little as possible, until no triangle of the ground is over the asphalt that the game draws. For the coarse grids of the ground far from me (each second and each fourth sample), it writes the samples that the game lowers (`data/geo/build/ground_coarse.json`). The checks failed first: `tools/geo/tests/test_road_ground.py` (all these streets, a point each 0.5 m) and `tests/unit/test_road_ground.gd` (the meshes of the game at five junctions).
 
     | The grid of the ground | Points of 0.25 m with ground over the asphalt, before | After |
     |---|---|---|
-    | 2 m (near me) | 24 371 (1 523 m²), at most 1.52 m | 0 |
-    | 4 m | 70 487 (4 405 m²), at most 1.60 m | 0 |
-    | 8 m (far) | 635 443 (39 715 m²), at most 2.87 m | 0 |
+    | 2 m (near me) | 24 690 (1 543 m²), at most 1.52 m | 0 |
+    | 4 m | 70 839 (4 427 m²), at most 1.60 m | 0 |
+    | 8 m (far) | 636 596 (39 787 m²), at most 2.87 m | 0 |
 
-    6 125 samples went down. The price: a person walks on the ground, and at a junction with a steep side road the ground is now a little lower under the asphalt of the side road. More than 0.3 m: 1 611 points of 0.5 m (403 m²), against 1 157 before, of 34 ha. The deepest are at side roads that climb a cliff beside Trần Phú (at (−1076, −1005), 8 m up in 10 m).
+    6 410 samples went down. My first check of this day missed some asphalt: at a turn, on a part of a road shorter than 1 m, the calculation of the place across the road did not come to an end. 40 points of 0.5 m stayed with ground over the asphalt, at most 0.08 m. The step and the check now use the two triangles that the game draws for each part of a road, and a test has the place that I found (the roundabout Lam Sơn).
+
+    The price: a person walks on the ground, and at a junction with a steep side road the ground is now a little lower under the asphalt of the side road. More than 0.3 m: 401 m², against 289 m² before, of 34 ha. The deepest are at side roads that climb a cliff beside Trần Phú (at (−1076, −1005), 8 m up in 10 m).
 
 - **Report 0035, audit 4, D-0035-09: the wire ends (2026-12-22).** `StreetPoles` takes the height of the ground at the front of the house (`drop_end()`), not at z = 0. `tests/unit/test_street_poles.gd` failed first with 366 of 371 ends more than 0.05 m wrong (the most 5.9 m); now 0.
 - **Report 0035, audit 4, D-0035-10: the wait of PT-91 (2026-12-22).** The wait for the ground can take up to 120 s. No other limit changed.

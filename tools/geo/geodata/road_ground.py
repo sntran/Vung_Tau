@@ -39,7 +39,7 @@ EDGE_M = 0.05
 # The grids of the game: each sample, each second, and each fourth.
 STRIDES = (1, 2, 4)
 ROUNDS = 200
-# The number of the segments of roads in one step of the work.
+# The number of the triangles of roads in one step of the work.
 SEGMENTS = 2000
 MOST_ROUND_M = 2.0
 # A person walks on the ground, so the ground stays near under the asphalt: at
@@ -80,6 +80,16 @@ def _dense(line: np.ndarray, step: float) -> np.ndarray:
     return np.vstack([*parts, line[-1:]])
 
 
+def _corners(line: np.ndarray) -> np.ndarray:
+    """The ends and the turns of a dense line (RoadBuilder._corners())."""
+    kept = [line[0]]
+    for i in range(1, len(line) - 1):
+        a, b = line[i] - kept[-1], line[i + 1] - line[i]
+        if float(a @ b) < 0.99999 * float(np.linalg.norm(a) * np.linalg.norm(b)):
+            kept.append(line[i])
+    return np.vstack([*kept, line[-1:]])
+
+
 def junction_bands(roads) -> list[tuple[np.ndarray, float, float]]:
     """The parts of the sidewalks that the game draws as asphalt, because they
     are on the asphalt of another road (RoadBuilder._sidewalk_runs()): the line
@@ -105,7 +115,7 @@ def junction_bands(roads) -> list[tuple[np.ndarray, float, float]]:
             on = ~(free[:-1] & free[1:])
             edges = np.flatnonzero(np.diff(np.concatenate([[False], on, [False]]).astype(int)))
             for a, b in zip(edges[::2], edges[1::2]):
-                bands.append((line[a:b + 1], *sorted((inner * side, half * side))))
+                bands.append((_corners(line[a:b + 1]), *sorted((inner * side, half * side))))
     return bands
 
 
@@ -128,42 +138,38 @@ def asphalt_tops(lines: list[tuple[np.ndarray, float, float]], step: float = POI
     """The highest asphalt at the points of a grid of "step": the keys (i, j)
     and the heights, for the points (i * step + shift, j * step + shift).
     "lines" has the points (x, height, z) of each road, and the left and the
-    right edge of its asphalt."""
-    starts, ends, starts_across, ends_across, lefts, rights = [], [], [], [], [], []
+    right edge of its asphalt. A segment has the two triangles that the game
+    draws (RoadBuilder._Strip.ribbon() and _quad())."""
+    triangles_of = []
     for line, left, right in lines:
         side = _sides(line)
-        starts.append(line[:-1])
-        ends.append(line[1:])
-        starts_across.append(side[:-1])
-        ends_across.append(side[1:])
-        lefts.append(np.full(len(line) - 1, left))
-        rights.append(np.full(len(line) - 1, right))
-    if not starts:
+        across = np.column_stack([side[:, 0], np.zeros(len(line)), side[:, 1]])
+        a, b = line + across * left, line + across * right
+        triangles_of += [np.stack([a[:-1], b[:-1], a[1:]], axis=1), np.stack([b[:-1], a[1:], b[1:]], axis=1)]
+    if not triangles_of:
         return np.zeros((0, 2), dtype=int), np.zeros(0)
-    a, b, na, nb, left, right = (np.concatenate(v) for v in (starts, ends, starts_across, ends_across, lefts, rights))
-    corners = np.stack([p[:, [0, 2]] + s[:, None] * n for p, n in ((a, na), (b, nb)) for s in (left, right)])
-    low = np.ceil((corners.min(axis=0) - shift) / step).astype(int)
-    size = np.maximum(np.floor((corners.max(axis=0) - shift) / step).astype(int) - low + 1, 0)
+    # The corners (x, z) and the heights of each triangle.
+    corners = np.concatenate(triangles_of)
+    at, tops = corners[:, :, [0, 2]], corners[:, :, 1] + ROAD_LIFT_M
+    one, two = at[:, 1] - at[:, 0], at[:, 2] - at[:, 0]
+    whole = one[:, 0] * two[:, 1] - one[:, 1] * two[:, 0]
+    low = np.ceil((at.min(axis=1) - shift) / step).astype(int)
+    size = np.maximum(np.floor((at.max(axis=1) - shift) / step).astype(int) - low + 1, 0)
+    size[np.abs(whole) < 1e-6] = 0
     keys, values = [], []
-    for part in np.array_split(np.arange(len(a)), max(1, len(a) // SEGMENTS)):
-        # All the points in the box of each segment, one segment after the other.
+    for part in np.array_split(np.arange(len(at)), max(1, len(at) // SEGMENTS)):
+        # All the points in the box of each triangle, one triangle after the other.
         count = size[part].prod(axis=1)
         k = np.repeat(part, count)
         n = np.arange(len(k)) - np.repeat(np.cumsum(count) - count, count)
         i, j = low[k, 0] + n % np.maximum(size[k, 0], 1), low[k, 1] + n // np.maximum(size[k, 0], 1)
-        x, z = i * step + shift - a[k, 0], j * step + shift - a[k, 2]
-        # t is the place along the segment, and s the distance across it.
-        dx, dz = b[k, 0] - a[k, 0], b[k, 2] - a[k, 2]
-        length2 = np.maximum(dx * dx + dz * dz, 1e-9)
-        t = (x * dx + z * dz) / length2
-        s = np.zeros(len(t))
-        for _ in range(4):
-            nx, nz = na[k, 0] * (1 - t) + nb[k, 0] * t, na[k, 1] * (1 - t) + nb[k, 1] * t
-            s = ((x - t * dx) * nx + (z - t * dz) * nz) / np.maximum(nx * nx + nz * nz, 1e-9)
-            t = ((x - s * nx) * dx + (z - s * nz) * dz) / length2
-        on = (t >= -1e-6) & (t <= 1 + 1e-6) & (s >= left[k] - 1e-6) & (s <= right[k] + 1e-6)
+        x, z = i * step + shift - at[k, 0, 0], j * step + shift - at[k, 0, 1]
+        # u and v are the weights of the second and of the third corner.
+        u = (x * two[k, 1] - z * two[k, 0]) / whole[k]
+        v = (one[k, 0] * z - one[k, 1] * x) / whole[k]
+        on = np.minimum(np.minimum(u, v), 1.0 - u - v) >= -1e-6
         keys.append(np.column_stack([i[on], j[on]]))
-        values.append((a[k, 1] + (b[k, 1] - a[k, 1]) * t + ROAD_LIFT_M)[on])
+        values.append((tops[k, 0] + u * (tops[k, 1] - tops[k, 0]) + v * (tops[k, 2] - tops[k, 0]))[on])
     keys, values = np.vstack(keys), np.concatenate(values)
     code = _code(keys)
     order = np.lexsort((values, code))

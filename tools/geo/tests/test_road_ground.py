@@ -62,6 +62,17 @@ def test_a_ground_that_is_right_does_not_change():
     assert coarse == {"2": {}, "4": {}}
 
 
+def test_a_short_part_of_a_road_at_a_turn_has_its_asphalt():
+    """The roundabout Lam Sơn, as it was built: a part of 0.4 m at a turn, with
+    the asphalt 2.6 m to 4.6 m from the line. The game draws two triangles there."""
+    line = np.array([[19.33, 5.27, -875.38], [21.99, 5.26, -875.42], [22.41, 5.26, -875.57]])
+    keys, values = road_ground.asphalt_tops([(line, 2.6, 4.6)], 0.5)
+    tops = {(i * 0.5, j * 0.5): value for (i, j), value in zip(keys.tolist(), values)}
+    for place in ((20.0, -872.0), (22.5, -872.0), (23.0, -871.5), (23.5, -871.5)):
+        assert tops[place] == pytest.approx(5.26 + road_ground.ROAD_LIFT_M, abs=0.02)
+    assert (24.5, -871.5) not in tops and (22.5, -873.5) not in tops
+
+
 def test_no_ground_is_over_the_asphalt_of_the_built_streets():
     """The built data: the heights of the chunks, the roads, and the samples of
     the coarse grids, as the game reads them."""
