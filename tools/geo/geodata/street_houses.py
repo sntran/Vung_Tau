@@ -245,12 +245,15 @@ def houses_of_street(street: dict, roads: list, boxes: list, blocked: list, phot
                 free.append((start, s))
                 start = None
             s += STEP_M
+        # The places where a photo shows that no house is on the front (data/geo/streets.json).
+        empty = [(float(part["from"]), float(part["to"])) for part in street.get("no_house", []) if part["side"] == name]
         for a, b in free:
             at = a
             for k, w in enumerate(_q12_widths(b - a, f"{street['id']}-{name}-{round(a)}")):
                 lot_id = f"{street['id']}-{name}-q12-{round(at * 10)}"
                 poly = lot_polygon(line, side, at, at + w, front, Q12_DEPTH_M)
-                if clear(poly, set()):
+                shown_empty = any(at < end and at + w > start for start, end in empty)
+                if not shown_empty and clear(poly, set()):
                     house = _house(lot_id, street, name, poly, line, side, at, w, Q12_DEPTH_M, front, 0.0, "q12",
                                    "Check", [])
                     if photo_tree is not None:

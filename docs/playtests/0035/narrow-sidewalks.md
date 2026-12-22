@@ -4,7 +4,7 @@ Made by `tools/geo/narrow_walks_list.py` from `data/geo/build/roads.json`. Do no
 
 The asphalt from curb to curb keeps its width. At these places the fronts of 2019 leave less than 2 m for the sidewalk, and the sidewalk is narrower. Where the least width is 0 m, there is a part with no sidewalk: the front is at the curb.
 
-151 places on 13 streets: 3894 m of sidewalk with less than 2 m, 1576 m of them with no sidewalk.
+150 places on 13 streets: 3888 m of sidewalk with less than 2 m, 1576 m of them with no sidewalk.
 
 ## The streets
 
@@ -20,7 +20,7 @@ The asphalt from curb to curb keeps its width. At these places the fronts of 201
 | Nguyễn Trường Tộ | 9 | 243 | 136 |
 | Phan Bội Châu | 1 | 78 | 57 |
 | Thống Nhất | 3 | 50 | 10 |
-| Trương Công Định | 19 | 605 | 331 |
+| Trương Công Định | 18 | 599 | 331 |
 | Trần Hưng Đạo | 3 | 31 | 10 |
 | Trần Phú | 76 | 1833 | 746 |
 
@@ -136,7 +136,6 @@ The asphalt from curb to curb keeps its width. At these places the fronts of 201
 | Way | Side | Between | Place | Length (m) | Least width (m) | Widths |
 |---|---|---|---|---|---|---|
 | 270016704 | north | Quang Trung – Phan Bội Châu | 158, 210 | 21 | 0.5 | 0.5 m: 8 m, 1 m: 4 m, 1.5 m: 8 m |
-| 270016704 | south | Quang Trung – Phan Bội Châu | 99, 215 | 6 | 1.5 | 1.5 m: 6 m |
 | 270016704 | south | Quang Trung – Phan Bội Châu | 115, 218 | 5 | 1.5 | 1.5 m: 5 m |
 | 270018695 | north-west | Nguyễn Trãi – Trần Hưng Đạo | 337, 109 | 24 | 0 | 0 m: 14 m, 0.25 m: 3 m, 0.5 m: 4 m, 1.5 m: 4 m |
 | 953253570 | south-east | the start – Lý Thường Kiệt | 574, -68 | 67 | 0 | 0 m: 56 m, 0.5 m: 8 m, 1 m: 3 m |

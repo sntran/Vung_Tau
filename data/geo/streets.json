@@ -1,11 +1,19 @@
 {
-	"note": "Plan 0009, phase 3 (R7 to R9): the streets with the houses of World, in the order of the work (between Bãi Trước and chợ Xóm Lưới first). ways: the OSM ways of the street in data/geo/build/roads.json. tools/geo/build.py (geodata/street_houses.py) puts the lots and the houses of each street in data/geo/build/houses.json.",
+	"note": "Plan 0009, phase 3 (R7 to R9): the streets with the houses of World, in the order of the work (between Bãi Trước and chợ Xóm Lưới first). ways: the OSM ways of the street in data/geo/build/roads.json. tools/geo/build.py (geodata/street_houses.py) puts the lots and the houses of each street in data/geo/build/houses.json. no_house: a part of a side of a street (m along the ways) where a photo shows that no house is on the front: the build puts no house of Q12 (report 0009) there.",
 	"streets": [
 		{
 			"id": "truong_cong_dinh_1",
 			"name": "Trương Công Định",
 			"about": "From Quang Trung at Cảng vụ (the corner of S3 of plan 0026) to the east, toward chợ Xóm Lưới: about 240 m.",
-			"ways": [1423071605, 270016704]
+			"ways": [1423071605, 270016704],
+			"no_house": [
+				{
+					"side": "right",
+					"from": 0.0,
+					"to": 29.0,
+					"source": "The photo of the shot S3 (data/showcase/shots.json, 2014-04-06): from the junction of Hạ Long, the camera sees the corner and the south front of Cảng vụ to its east end, with no house before them."
+				}
+			]
 		}
 	]
 }
