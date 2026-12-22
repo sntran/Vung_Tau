@@ -20,6 +20,10 @@ const ASPHALT_TYPES := ["motorway", "trunk", "primary", "secondary", "tertiary",
 		"living_street", "service"]
 const LINE_TYPES := ["motorway", "trunk", "primary", "secondary", "tertiary"]
 const DIRT_TYPES := ["path", "track"]
+## The size of a cell in the search for the asphalt near a hẻm (m).
+const ASPHALT_CELL := 16.0
+## A piece of a surface smaller than this (m²) goes out: a sliver at an edge of the asphalt.
+const LEAST_PIECE := 0.01
 ## A way with "paved" (the footways and the pedestrian ways in a park,
 ## tools/geo/build.py) has tiles, not concrete (report 0026, D-0026-17: the paths
 ## of the park of Bãi Trước looked like gravel).
@@ -33,6 +37,7 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 			"sidewalk": _Strip.new(), "lines": _Strip.new()}
 	var collision := PackedVector3Array()
 	var others: Array = []
+	var asphalt := {}
 	for part: Array in data.road_parts.get(key, []):
 		var road: Dictionary = data.roads[part[0]]
 		var points: Array = road.points
@@ -44,8 +49,7 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 			continue
 		var kind: String = road.type
 		var width: float = road.width
-		var surface := "paving" if road.get("paved", false) else ("concrete" if road.hem else ("dirt" if kind in DIRT_TYPES else
-				("asphalt" if kind in ASPHALT_TYPES else "concrete")))
+		var surface := surface_of(road)
 		var half := width / 2.0
 		var sidewalk := str(road.get("sidewalk", ""))
 		if sidewalk != "" and width >= MIN_SIDEWALK_ROAD:
@@ -87,13 +91,73 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 						parts[surface].ribbon(run_line, minf(a, b), maxf(a, b), LIFT, LIFT)
 			if kind in LINE_TYPES:
 				_lines(parts.lines, line, minf(-left_edge, right_edge), road.get("oneway", false))
-		else:
+		elif surface == "asphalt":
 			parts[surface].ribbon(line, -half, half, LIFT, LIFT)
+			if kind in LINE_TYPES:
+				_lines(parts.lines, line, half, road.get("oneway", false))
+		else:
+			# Report 0009, D-0009-29: the concrete of a hẻm, the earth of a path,
+			# and the tiles of a park stop at the asphalt of another road. They
+			# went to its middle line, and they looked like ground on the asphalt.
+			if asphalt.is_empty():
+				asphalt = _asphalt_cells(data, key, origin)
+			parts[surface].ribbon_outside(line, -half, half, LIFT, asphalt)
 			if kind in LINE_TYPES:
 				_lines(parts.lines, line, half, road.get("oneway", false))
 	var result := {"collision": collision}
 	for name: String in parts:
 		result[name] = parts[name].arrays()
+	return result
+
+
+## The surface of a road: "asphalt", "concrete", "dirt", or "paving".
+static func surface_of(road: Dictionary) -> String:
+	if road.get("paved", false):
+		return "paving"
+	if road.hem:
+		return "concrete"
+	var kind: String = road.type
+	return "dirt" if kind in DIRT_TYPES else ("asphalt" if kind in ASPHALT_TYPES else "concrete")
+
+
+## The asphalt of the chunk and of the chunks round it, as the game draws it:
+## a quad (x, z from "origin") for each segment of a road, in each cell of
+## ASPHALT_CELL m that its box touches. The asphalt goes to the outer edge of
+## the sidewalks: build() stops a sidewalk at a hẻm, and the asphalt goes on there.
+static func _asphalt_cells(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
+	var cells := {}
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for part: Array in data.road_parts.get(key + Vector2i(dx, dz), []):
+				var road: Dictionary = data.roads[part[0]]
+				if surface_of(road) != "asphalt":
+					continue
+				var line := PackedVector3Array()
+				for i in range(part[1], part[2] + 1):
+					var p: Array = road.points[i]
+					line.append(Vector3(p[0], p[1], p[2]) - origin)
+				if line.size() < 2:
+					continue
+				var half := float(road.width) / 2.0
+				var sides := _Strip._sides(line)
+				for i in line.size() - 1:
+					var quad := PackedVector2Array()
+					for corner: Vector3 in [line[i] - sides[i] * half, line[i] + sides[i] * half,
+							line[i + 1] + sides[i + 1] * half, line[i + 1] - sides[i + 1] * half]:
+						quad.append(Vector2(corner.x, corner.z))
+					var box := Rect2(quad[0], Vector2.ZERO).expand(quad[1]).expand(quad[2]).expand(quad[3])
+					for cell: Vector2i in _cells_of(box):
+						cells.get_or_add(cell, []).append(quad)
+	# Never empty: build() makes the cells one time for a chunk.
+	cells["made"] = true
+	return cells
+
+
+static func _cells_of(box: Rect2) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for cx in range(floori(box.position.x / ASPHALT_CELL), floori(box.end.x / ASPHALT_CELL) + 1):
+		for cz in range(floori(box.position.y / ASPHALT_CELL), floori(box.end.y / ASPHALT_CELL) + 1):
+			result.append(Vector2i(cx, cz))
 	return result
 
 
@@ -242,6 +306,108 @@ class _Strip:
 			var u1 := right / TEXTURE_M
 			_quad(a0, a1, b0, b1, Vector2(u0, v0), Vector2(u1, v0), Vector2(u0, v1), Vector2(u1, v1))
 			distance += length
+
+	## A flat strip as ribbon(), without its parts that are on the asphalt of
+	## another road ("asphalt": RoadBuilder._asphalt_cells()).
+	func ribbon_outside(line: PackedVector3Array, left: float, right: float, lift: float, asphalt: Dictionary) -> void:
+		_last_start = vertices.size()
+		var sides := _sides(line)
+		var up := Vector3(0, lift, 0)
+		var distance := 0.0
+		for i in line.size() - 1:
+			var length := line[i].distance_to(line[i + 1])
+			var a0 := line[i] + sides[i] * left + up
+			var a1 := line[i] + sides[i] * right + up
+			var b0 := line[i + 1] + sides[i + 1] * left + up
+			var b1 := line[i + 1] + sides[i + 1] * right + up
+			var from := Vector2(left, distance) / TEXTURE_M
+			var to := Vector2(right, distance + length) / TEXTURE_M
+			distance += length
+			var whole := PackedVector2Array([Vector2(a0.x, a0.z), Vector2(a1.x, a1.z), Vector2(b1.x, b1.z), Vector2(b0.x, b0.z)])
+			var box := Rect2(whole[0], Vector2.ZERO).expand(whole[1]).expand(whole[2]).expand(whole[3])
+			var pieces: Array[PackedVector2Array] = [whole]
+			var cut := {}
+			for cell: Vector2i in RoadBuilder._cells_of(box):
+				for quad: PackedVector2Array in asphalt.get(cell, []):
+					if cut.has(quad) or Geometry2D.intersect_polygons(whole, quad).is_empty():
+						continue
+					cut[quad] = true
+					var rest: Array[PackedVector2Array] = []
+					for piece in pieces:
+						for part: PackedVector2Array in Geometry2D.clip_polygons(piece, quad):
+							if not Geometry2D.is_polygon_clockwise(part) and area(part) >= LEAST_PIECE:
+								rest.append(part)
+					pieces = rest
+			if cut.is_empty():
+				_quad(a0, a1, b0, b1, from, Vector2(to.x, from.y), Vector2(from.x, to.y), to)
+				continue
+			for piece in pieces:
+				_piece(piece, [a0, a1, b0, b1], from, to)
+
+	## A piece of the quad of _quad(): its height and its texture are the ones
+	## of the two triangles of the quad.
+	func _piece(piece: PackedVector2Array, corners: Array[Vector3], from: Vector2, to: Vector2) -> void:
+		piece = _clean(piece)
+		var triangles := Geometry2D.triangulate_polygon(piece)
+		var normal := (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		for t in range(0, triangles.size(), 3):
+			var points := [piece[triangles[t]], piece[triangles[t + 1]], piece[triangles[t + 2]]]
+			# Clockwise when seen from above, as in _quad().
+			if (points[1] - points[0]).cross(points[2] - points[0]) < 0.0:
+				points.reverse()
+			for p: Vector2 in points:
+				var at := _in_quad(p, corners)
+				var low := corners[0].lerp(corners[1], at.x)
+				var high := corners[2].lerp(corners[3], at.x)
+				vertices.append(Vector3(p.x, lerpf(low.y, high.y, at.y), p.y))
+				uvs.append(Vector2(lerpf(from.x, to.x, at.x), lerpf(from.y, to.y, at.y)))
+				normals.append(normal)
+
+	## A polygon without its points that change its form by less than 5 mm:
+	## Geometry2D.triangulate_polygon() gives nothing for a polygon with a spike.
+	static func _clean(polygon: PackedVector2Array) -> PackedVector2Array:
+		var points := polygon.duplicate()
+		var i := 0
+		while i < points.size() and points.size() > 3:
+			var before := points[(i + points.size() - 1) % points.size()]
+			var after := points[(i + 1) % points.size()]
+			if points[i].distance_to(Geometry2D.get_closest_point_to_segment(points[i], before, after)) < 0.005 \
+					or before.distance_to(after) < 0.005:
+				points.remove_at(i)
+				i = maxi(i - 1, 0)
+			else:
+				i += 1
+		return points
+
+	## Where a point is in the quad: x from the left (0) to the right (1), and y
+	## from the start (0) to the end (1).
+	static func _in_quad(p: Vector2, corners: Array[Vector3]) -> Vector2:
+		var a0 := Vector2(corners[0].x, corners[0].z)
+		var across := Vector2(corners[1].x, corners[1].z) - a0
+		var along := Vector2(corners[2].x, corners[2].z) - a0
+		if absf(across.cross(along)) < 1e-6:
+			return Vector2(0.5, 0.0)
+		var u := (p - a0).cross(along) / across.cross(along)
+		var v := across.cross(p - a0) / across.cross(along)
+		if u + v > 1.0:
+			# The second triangle of _quad(): a1, b0, b1.
+			var b1 := Vector2(corners[3].x, corners[3].z)
+			var back := Vector2(corners[2].x, corners[2].z) - b1
+			var down := Vector2(corners[1].x, corners[1].z) - b1
+			if absf(back.cross(down)) >= 1e-6:
+				u = 1.0 - (p - b1).cross(down) / back.cross(down)
+				v = 1.0 - back.cross(p - b1) / back.cross(down)
+		return Vector2(clampf(u, 0.0, 1.0), clampf(v, 0.0, 1.0))
+
+	## The area of a polygon (m²), from its first corner: far from the origin,
+	## the products of the positions have no digits left for a small piece.
+	static func area(polygon: PackedVector2Array) -> float:
+		var sum := 0.0
+		for i in range(2, polygon.size()):
+			sum += (polygon[i - 1] - polygon[0]).cross(polygon[i] - polygon[0])
+		return absf(sum) / 2.0
 
 	## A vertical face along the line at the offset, from "low" to "high".
 	func wall(line: PackedVector3Array, offset: float, low: float, high: float, face_left: bool) -> void:
