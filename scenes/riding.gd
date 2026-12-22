@@ -56,9 +56,8 @@ func setup() -> void:
 	start_sound = _player("ScooterStart", Tones.scooter_start(), -4.0)
 	bump_sound = _player("ScooterBump", Tones.scooter_bump(), -2.0)
 	# R8: --ride (the URL parameter ride on the web) starts on the scooter of
-	# the start. On a wide road it is far from the start point (Ba Cu is 26 m
-	# wide in the data: its scooter is 12 m to the side); with no start, the
-	# nearest scooter.
+	# the start. On a wide road it can be far from the start point; with no
+	# start, the nearest scooter.
 	if GameState.has_arg("ride"):
 		var near := int(_start_scooters.get(GameState.arg_value("start"), -1))
 		if near < 0 or not scooters.is_there(scooters.parked[near]):
@@ -101,7 +100,7 @@ func _add_start_scooters(world: VungTau) -> void:
 		if along != Vector3.ZERO:
 			front = along if along.dot(front) >= 0.0 else -along
 		var right := front.cross(Vector3.UP).normalized()
-		var side := maxf(float(road.get("width", 3.0)) / 2.0 - 0.9, 0.0)
+		var side := maxf(GeoData.asphalt_of(road, 3.0) / 2.0 - 0.9, 0.0)
 		var point := at + front * START_AHEAD + right * side
 		point.y = world.ground_height(point.x, point.z)
 		var xform := Transform3D(Basis.looking_at(-front, Vector3.UP), point)

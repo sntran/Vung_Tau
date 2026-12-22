@@ -6,7 +6,8 @@ extends RefCounted
 # road, the pairs of vehicles nearer than 0.5 m, the positions on a sidewalk
 # (off each road), in a house (a lot of the data), or in a parked row, the
 # riders of the vehicles in the view, and the speed of each vehicle when it
-# passes me. Run 1: at least BUSY_LEAST vehicles pass; run 2: at most
+# passes me. Report 0035, D-0035-05: no vehicle and no rider is in a box of the
+# town that shows (in_town_box()). Run 1: at least BUSY_LEAST vehicles pass; run 2: at most
 # NIGHT_MOST. The screenshots: along the street, the junction of Lê Lợi and
 # Ba Cu, and a vehicle at 5 m. While I count, I look along the street (the
 # view "along"), and runs 1 and 2 count the vehicles in the view (report
@@ -38,6 +39,8 @@ const NEAR_S := 1.0
 const SPEED_KMH := Vector2(10.0, 45.0)
 ## I stand on the sidewalk this far from the edge of the road (m).
 const CURB_M := 0.8
+## No trunk of a tree is nearer than this to my place (m).
+const FREE_OF_TREES := 3.0
 const AHEAD_LEAST := 3
 ## Report 0032, D-0032-04: at 17:00, at least this many vehicles are in the
 ## view "along" on average over WATCH_S, with the cap of the preset as it is.
@@ -63,6 +66,19 @@ const TRUNK_M := 0.8
 ## A vehicle nearer than this to a parked scooter is in the row (m).
 const PARKED_M := 0.7
 
+## D-0035-05: the boxes of the town within this distance of me are in the test
+## (m): the vehicles are within Traffic.LEAVE of my eye, and I ride up to 380 m.
+const TOWN_RADIUS := 700.0
+## The lines of sight of _watch() are slow: one look at all the vehicles in this
+## time (ms of the clock).
+const LOOK_MS := 1000
+## The size of a cell of the lookup of the roads (m; _roads_near()).
+const ROAD_CELL := 8.0
+## The size of a cell of the lookup of those boxes (m).
+const TOWN_CELL := 20.0
+## A vehicle and its rider, from the ground to this height (m).
+const RIDER_TOP := 1.7
+
 ## The time scale for the picture of a vehicle at 5 m, and the most that a
 ## vehicle near 5 m of my eye moves in a frame (m) (_vehicle_at_5_m()): the
 ## margin of the check (3.5 m to 6.5 m) around the band where the step finds
@@ -73,6 +89,8 @@ const SLOW := 0.001
 ## lands in the next frame.
 const HOLD_FRAMES := 2
 const STEP_M := 0.5
+
+static var _road_cells := {}
 
 
 func run(d: PlaytestDriver) -> void:
@@ -93,8 +111,16 @@ func run(d: PlaytestDriver) -> void:
 	along.y = 0.0
 	along = along.normalized()
 	var right := Vector3(-along.z, 0.0, along.x)
-	var width := float(w.road_at(at).get("width", 20.0))
+	var width := GeoData.asphalt_of(w.road_at(at), 20.0)
+	# D-0035-05: on the 12 m of Ba Cu, the street trees are in the line of my
+	# place, 1.2 m from the curb. With a trunk 0.6 m from my eye, I saw no vehicle
+	# at 5 m: my place is between two trees.
 	var foot := at + right * (width / 2.0 + CURB_M)
+	await d.start_at(foot, rad_to_deg(atan2(-along.x, -along.z)))
+	while from < PlaytestDriver._length(route) - 20.0 and not w.trees.all_trees_near(foot, FREE_OF_TREES).is_empty():
+		from += 1.0
+		at = PlaytestDriver.route_point(route, from)
+		foot = at + right * (width / 2.0 + CURB_M)
 	await d.start_at(foot, rad_to_deg(atan2(-along.x, -along.z)))
 	w.data_lots.build_near(foot.x, foot.z)
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
@@ -129,10 +155,12 @@ static func _along_point(at: Vector3, along: Vector3) -> Vector3:
 ## see a new one first.
 func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: Vector3, width: float) -> Dictionary:
 	var parked := _parked_points(w, at, 400.0)
+	var town := town_boxes(w, at)
 	var c := {"positions": 0, "right": 0, "sidewalk": 0, "house": 0, "parked": 0, "longest_near": 0.0,
 			"no_rider": 0, "samples": 0, "passed": {}, "most": 0, "where": [],
 			"in_view": 0, "view_near": 0, "out_of_view": 0, "past_end": 0, "behind_house": 0, "behind_tree": 0,
-			"came_in_view": 0, "went_in_view": 0, "view_where": []}
+			"came_in_view": 0, "went_in_view": 0, "view_where": [],
+			"town_boxes": town.count, "in_box": 0, "box_ids": {}, "box_where": []}
 	var sight := _sight(w)
 	var camera: Camera3D = sight.camera
 	c["hour_in_view"] = _hour_in_view(w, sight)
@@ -156,10 +184,13 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	var near_since := {}
 	c["frames_from"] = Engine.get_process_frames()
 	c["ms_from"] = Time.get_ticks_msec()
+	c["clock_from"] = w.traffic.clock
 	c["id_from"] = w.traffic._next_id
 	c["along"] = 0
 	c["names"] = {}
 	c["near60"] = 0
+	var next_look := 0
+	c["looks"] = 0
 	var last_ms := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_S * 1000.0 / Engine.time_scale):
 		await d.wait_seconds(SAMPLE_S)
@@ -167,9 +198,15 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 		last_ms = Time.get_ticks_msec()
 		var cars: Array = w.traffic.vehicles()
 		c.samples += 1
+		var look := Time.get_ticks_msec() >= next_look
+		if look:
+			next_look = Time.get_ticks_msec() + LOOK_MS
+			c.looks += 1
 		for v0: Dictionary in cars:
 			if str(v0.name) == "Ba Cu" and ((v0.pos as Vector3) - at).length() < 60.0:
 				c.near60 += 1
+			if not look:
+				continue
 			match _view_of(w, sight, v0):
 				0:
 					c.in_view += 1
@@ -203,6 +240,12 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				if c.where.size() < 8:
 					c.where.append("%s (%.0f, %.0f) on %s" % ["off the road" if off_road else ("in a lot" if in_lot else "in a parked row"),
 							pos.x, pos.z, v.name])
+			var box := in_town_box(town, pos, v.heading)
+			if box != "":
+				c.in_box += 1
+				c.box_ids[v.id] = true
+				if c.box_where.size() < 8:
+					c.box_where.append("vehicle %d at (%.1f, %.1f) on %s in %s" % [v.id, pos.x, pos.z, v.name, box])
 			for j in range(i + 1, cars.size()):
 				var b: Vector3 = cars[j].pos
 				if Vector2(pos.x, pos.z).distance_to(Vector2(b.x, b.z)) < NEAR_M:
@@ -221,6 +264,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 		near_since = now_near
 	w.get_tree().process_frame.disconnect(track)
 	c["frames"] = Engine.get_process_frames() - int(c.frames_from)
+	c["game_s"] = w.traffic.clock - float(c.clock_from)
 	c["came"] = w.traffic._next_id - int(c.id_from)
 	c["reach"] = w.traffic.reach()
 	return c
@@ -229,8 +273,10 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	var speeds: Array = c.passed.values()
 	speeds.sort()
-	d.step("in %.0f s (%d frames): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
-			WATCH_S, c.frames, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
+	# D-0035-07: on a slow computer the game has less time than the clock of the
+	# computer (a frame has at most 16 steps of 1/60 s), and fewer vehicles pass.
+	d.step("in %.0f s (%d frames, %.0f s of the game): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
+			WATCH_S, c.frames, c.game_s, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
 			", ".join(speeds.map(func(s: float) -> String: return "%.0f" % s)), c.most, c.positions, c.came,
 			float(c.near60) / maxf(c.samples, 1), c.reach])
 	if night:
@@ -247,10 +293,12 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 			NEAR_M, NEAR_S, c.longest_near])
 	d.expect(c.sidewalk + c.house + c.parked == 0, "no vehicle is on a sidewalk (%d), in a house (%d), or in a parked row (%d)%s" % [
 			c.sidewalk, c.house, c.parked, (": " + "; ".join(c.where)) if not c.where.is_empty() else ""])
+	d.expect(c.in_box == 0, "D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m): %d positions of %d vehicles%s" % [
+			c.town_boxes, TOWN_RADIUS, c.in_box, c.box_ids.size(), (": " + "; ".join(c.box_where)) if not c.box_where.is_empty() else ""])
 	d.expect(c.no_rider == 0, "each vehicle in the view has a rider (%d of %d samples with one without)" % [c.no_rider, c.samples])
 	var slow := speeds.filter(func(s: float) -> bool: return s < SPEED_KMH.x or s > SPEED_KMH.y)
 	d.expect(slow.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SPEED_KMH.x, SPEED_KMH.y, slow.size(), speeds.size()])
-	var n := maxf(c.samples, 1)
+	var n := maxf(c.looks, 1)
 	var in_view: float = c.in_view / n
 	d.step("in the view along the street: %.1f vehicles on average (%.1f within 100 m of my eye); out of the view %.1f, past the end of the cards %.1f, behind a house %.1f, behind a tree %.1f; %d vehicles came in the view and %d went in the view; at the density of the hour, the lanes in the view hold %.1f vehicles" % [
 			in_view, c.view_near / n, c.out_of_view / n, c.past_end / n, c.behind_house / n, c.behind_tree / n,
@@ -506,7 +554,7 @@ func _junction(d: PlaytestDriver, w: VungTau) -> void:
 	along.y = 0.0
 	along = along.normalized()
 	var right := Vector3(-along.z, 0.0, along.x)
-	var width := float(w.road_at(PlaytestDriver.route_point(route, 20.0)).get("width", 20.0))
+	var width := GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 20.0)), 20.0)
 	var foot := middle + along * 14.0 + right * (width / 2.0 + 1.5)
 	await d.start_at(foot, rad_to_deg(atan2(along.x, along.z)))
 	w.data_lots.build_near(foot.x, foot.z)
@@ -528,6 +576,49 @@ func _parked_points(w: VungTau, at: Vector3, radius: float) -> PackedVector2Arra
 	return out
 
 
+## Report 0035, D-0035-05: the boxes of the town that show within TOWN_RADIUS
+## of the point, by cell of TOWN_CELL: {"cells": {cell: [[outline, base, top]]},
+## "count"}. The town must be ready (PlaytestDriver.wait_ground()).
+static func town_boxes(w: VungTau, at: Vector3) -> Dictionary:
+	var cells := {}
+	var boxes: Array = w.town.boxes_near(Vector2(at.x, at.z), TOWN_RADIUS) if w.town != null else []
+	for box: Array in boxes:
+		var ring: PackedVector2Array = box[0]
+		var area := Rect2(ring[0], Vector2.ZERO)
+		for p in ring:
+			area = area.expand(p)
+		for cz in range(floori(area.position.y / TOWN_CELL), floori(area.end.y / TOWN_CELL) + 1):
+			for cx in range(floori(area.position.x / TOWN_CELL), floori(area.end.x / TOWN_CELL) + 1):
+				var cell := Vector2i(cx, cz)
+				if not cells.has(cell):
+					cells[cell] = []
+				cells[cell].append(box)
+	return {"cells": cells, "count": boxes.size()}
+
+
+## The box of the town in which a vehicle and its rider are (the box of the
+## vehicle along its heading, Traffic.BODY_SIZE, from the ground "at" to
+## RIDER_TOP), as a text, or "" when they are in none.
+static func in_town_box(town: Dictionary, at: Vector3, heading: Vector2) -> String:
+	var forward := heading.normalized() * Traffic.BODY_SIZE.z / 2.0
+	var side := Vector2(-heading.y, heading.x).normalized() * Traffic.BODY_SIZE.x / 2.0
+	var p := Vector2(at.x, at.z)
+	var body := PackedVector2Array([p + forward + side, p + forward - side, p - forward - side, p - forward + side])
+	var cells := {}
+	for corner in body:
+		cells[Vector2i(floori(corner.x / TOWN_CELL), floori(corner.y / TOWN_CELL))] = true
+	for cell: Vector2i in cells:
+		for box: Array in town.cells.get(cell, []):
+			if at.y > float(box[2]) or at.y + RIDER_TOP < float(box[1]):
+				continue
+			if not Geometry2D.intersect_polygons(body, box[0]).is_empty():
+				var middle := Vector2.ZERO
+				for q: Vector2 in box[0]:
+					middle += q / (box[0] as PackedVector2Array).size()
+				return "the box with its middle at (%.1f, %.1f)" % [middle.x, middle.y]
+	return ""
+
+
 static func _near_any(points: PackedVector2Array, at: Vector2, radius: float) -> bool:
 	for p in points:
 		if p.distance_to(at) < radius:
@@ -538,23 +629,43 @@ static func _near_any(points: PackedVector2Array, at: Vector2, radius: float) ->
 ## On a road: road_at(), and else the parts of the roads in the chunks around
 ## the point. (road_at() looks only at the parts of the roads in the chunk of
 ## the point: near the edge of a chunk, the middle line of a wide road can be
-## in the next chunk.)
+## in the next chunk.) On a road with a known asphalt (plan 0032, Q5: Ba Cu),
+## the sidewalk is not the road.
 static func _on_road(data: GeoData, x: float, z: float) -> bool:
-	if not data.road_at(x, z).is_empty():
+	var here := data.road_at(x, z)
+	if not here.is_empty() and not here.has("asphalt"):
 		return true
 	var p := Vector2(x, z)
-	var key := data.chunk_of(x, z)
+	for e: Array in _roads_near(data, p):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) <= e[2]:
+			return true
+	return false
+
+
+## The segments of the roads that a point of the cell of "p" can be on:
+## [[from, to, the largest distance], ...]. D-0035-07: _on_road() looked at each
+## road of 9 chunks for each vehicle on Ba Cu, 46 ms a frame of the 60 s of
+## _watch(), so that the game had fewer frames and fewer vehicles passed me.
+static func _roads_near(data: GeoData, p: Vector2) -> Array:
+	var cell := Vector2i((p / ROAD_CELL).floor())
+	if _road_cells.has(cell):
+		return _road_cells[cell]
+	var result: Array = []
+	var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * ROAD_CELL
+	var key := data.chunk_of(p.x, p.y)
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			for part: Array in data.road_parts.get(key + Vector2i(dx, dz), []):
 				var road: Dictionary = data.roads[part[0]]
 				var points: Array = road.points
+				var far := GeoData.asphalt_of(road) / 2.0 + 0.5
 				for i in range(maxi(int(part[1]) - 1, 0), int(part[2])):
 					var a := Vector2(points[i][0], points[i][2])
 					var b := Vector2(points[i + 1][0], points[i + 1][2])
-					if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= float(road.width) / 2.0 + 0.5:
-						return true
-	return false
+					if middle.distance_to(Geometry2D.get_closest_point_to_segment(middle, a, b)) <= far + ROAD_CELL:
+						result.append([a, b, far])
+	_road_cells[cell] = result
+	return result
 
 
 ## R11: the switch "Traffic" of the Settings app: off (no vehicle), some (half

@@ -30,7 +30,7 @@ from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
 from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
-from geodata import trees as trees_module  # noqa: E402
+from geodata import road_ground, trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -333,13 +333,23 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     places += [a["polygon"] for a in inland]
     place_mask = terrain.rasterize(grid, [p for shape in places for p in polygons_of(shape)])
     road_mask = terrain.rasterize(grid, clearings.road_shapes(roads, config.clearings))
+    map_road_mask = None
+    if any(r.asphalt > 0.0 for r in roads):
+        # Plan 0032, Q5: the trees away from a street of the configuration stay.
+        map_road_mask = terrain.rasterize(
+            grid, clearings.road_shapes(roads_module.with_map_widths(roads), config.clearings))
     canopy = None
-    tops = None
+    tops, map_tops = None, None
     if (raw / "canopy.tif").exists():
         canopy = terrain.load_raster(grid, raw / "canopy.tif", projection, terrain.Resampling.max)
         # The tree tops of all the land, also of the town, for the street trees (report 0020, D-0020-03).
-        rows, cols = landcover.tree_places(canopy, grid.step, land_mask & ~place_mask & ~road_mask)
-        tops = np.column_stack([grid.x0 + cols * grid.step, -(grid.z0 + rows * grid.step)]).astype(float)
+        def tree_tops(mask) -> np.ndarray:
+            open_land = land_mask & ~place_mask
+            before = open_land & ~map_road_mask if map_road_mask is not None else None
+            rows, cols = landcover.tree_places(canopy, grid.step, open_land & ~mask, before=before)
+            return np.column_stack([grid.x0 + cols * grid.step, -(grid.z0 + rows * grid.step)]).astype(float)
+        tops = tree_tops(road_mask)
+        map_tops = tree_tops(map_road_mask) if map_road_mask is not None else None
         log(f"{len(tops)} tree tops of the canopy map on the land")
     tree_record, tree_counts, tree_groups = None, {}, {}
     if config.trees is not None:
@@ -378,7 +388,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
             return on_water(x, y) or (walk_keep_out is not None and walk_keep_out(x, y))
         tree_record, tree_counts, tree_groups = trees_module.make(
             config.trees, roads, land, beaches, parks, osm_trees, osm_rows, home.get("coast_road", ""), beach_outline,
-            near_point, lambda x, y: grid.sample(np.asarray(x), -np.asarray(y)), tops, keep_out, data_only)
+            near_point, lambda x, y: grid.sample(np.asarray(x), -np.asarray(y)), tops=tops, keep_out=keep_out,
+            data_only=data_only, map_tops=map_tops)
         log(f"{sum(len(v) for v in tree_record['types'].values())} trees: {tree_counts}")
 
     # Write the files. Keep the files of tide.py and footprints.py.
@@ -421,6 +432,15 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     for road in roads:
         if road.points is not None and len(road.points) > 0:
             road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
+    # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
+    routes_config = geo / "routes.json"
+    route_record = routes_module.make(load_json(routes_config), roads) if routes_config.exists() else None
+    street_ways = {e["road"] for e in route_record["edges"]} if route_record else set()
+    # Report 0009, D-0009-29: no ground on the asphalt of these streets and of their junctions.
+    asphalt_numbers, coarse = road_ground.clear_streets(grid, roads, street_ways,
+                                                        round(area["chunk_size_m"] / area["grid_m"]))
+    log(f"ground over the asphalt of the streets (points of {road_ground.POINT_M} m, and the most in m): "
+        f"{asphalt_numbers}")
     (out / "height").mkdir(parents=True)
     chunks = terrain.write_chunks(grid, land_mask, area["chunk_size_m"], area["sea_chunk_margin_m"],
                                   area["height_offset_m"], area["height_step_m"], out / "height")
@@ -428,8 +448,12 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                                       area["height_step_m"], out / "height" / "overview.png")
     for png in (out / "height").glob("*.png"):
         write_keep_import(png)
+    write_json(out / "ground_coarse.json", {
+        "note": "Made by tools/geo/build.py (geodata/road_ground.py). Do not change by hand. The samples that the "
+                "grids of each second and each fourth sample lower, so that no ground is over the asphalt: "
+                "[column, row, centimeters] for each chunk.", "strides": coarse}, None)
     # Plan 0009, phase 2 (R6): the boxes of the buildings of 2019, on the final ground.
-    town_numbers = write_town(grid, raw, out, area, on_water, roads)
+    town_numbers = write_town(grid, raw, out, area, on_water, roads, street_ways)
     water_numbers = inland_water.write(out / "inland_water.json", inland, water_config)
     # Report 0009, Q14: the land around the play area on the horizon.
     mainland_numbers = None
@@ -452,7 +476,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                             out / "surface.png", rock_mask, out / "rock.png", pebble_mask)
     write_keep_import(out / "surface.png")
     write_keep_import(out / "rock.png")
-    cover_record = write_cover(grid, raw, out, projection, land_mask, area, found_by_id, place_mask, road_mask, canopy)
+    cover_record = write_cover(grid, raw, out, projection, land_mask, area, found_by_id, place_mask, road_mask, canopy,
+                               map_road_mask)
     # Plan 0026, R3 and R4: the lawns, the paving, the raised lawns, and the wall of the showcase.
     showcase_record = write_showcase(data.areas, roads, buildings, projection, out, ROOT / "data" / "showcase" / "bai_truoc.json")
     problems += showcase_record.pop("problems", [])
@@ -521,10 +546,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         for b in beach_records]}, None)
     paved = paved_paths(roads, parks)
     write_json(out / "roads.json", {"roads": [road_record(r, r.id in paved) for r in roads]}, None)
-    # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
-    routes_config = geo / "routes.json"
-    if routes_config.exists():
-        route_record = routes_module.make(load_json(routes_config), roads)
+    if route_record is not None:
         write_json(out / "routes.json", route_record, None)
         log(f"routes: {len(route_record['edges'])} lanes, {len(route_record['nodes'])} nodes, "
             f"{sum(n['exit'] for n in route_record['nodes'])} exits")
@@ -569,7 +591,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         world["mainland"] = {"file": "mainland.json", **mainland_numbers}
     write_report(out / "report.md", world, data, roads, block_list, buildings, found, home, problems,
                  town_change, dem_max, raw, rock_cells, out, anchor_list, works, sea_objects, tree_record, tree_counts,
-                 cover_record, water_numbers)
+                 cover_record, water_numbers, asphalt_numbers)
     log(f"done in {time.time() - started:.0f} s")
     return 0
 
@@ -637,6 +659,8 @@ def road_record(road, paved: bool = False) -> dict:
         record["tunnel"] = True
     if road.oneway_reverse:
         record["oneway_reverse"] = True
+    if road.asphalt > 0.0:
+        record["asphalt"] = road.asphalt
     if road.source != "osm":
         record["source"] = road.source
     return record
@@ -910,9 +934,11 @@ def write_houses(out: Path, raw: Path, geo: Path, projection, grid, on_water=Non
             "replaced": len(set(replaced))}
 
 
-def write_town(grid, raw: Path, out: Path, area: dict, on_water=None, roads=None) -> dict | None:
+def write_town(grid, raw: Path, out: Path, area: dict, on_water=None, roads=None, street_ways=()) -> dict | None:
     """Plan 0009, phase 2 (R6, R10): data/geo/build/town/ (geodata/town.py) from
-    buildings_2019 of the store of the release. None when the store is not there."""
+    buildings_2019 of the store of the release. None when the store is not there.
+    The boxes stay out of the roads of street_ways (the streets of the traffic,
+    routes.json: report 0035, D-0035-05)."""
     manifest_path = raw / "buildings" / "manifest.json"
     if not manifest_path.exists():
         return None
@@ -941,8 +967,14 @@ def write_town(grid, raw: Path, out: Path, area: dict, on_water=None, roads=None
         log(f"town: {len(buildings) - len(dry)} buildings on the water of the land are out")
         buildings = dry
     palette = load_json(ROOT / "data" / "world" / "palette.json")
+    streets = [r for r in roads or [] if r.id in street_ways and r.points is not None and len(r.points) >= 2]
+    street_cut = town.StreetCut([shapely.LineString(r.points) for r in streets],
+                                [float(r.width) / 2.0 for r in streets]) if streets else None
     chunks, tall, numbers = town.make(buildings, lambda x, z: grid.sample(x, z), palette, float(area["chunk_size_m"]),
-                                      road_cut_of(roads) if roads else None)
+                                      road_cut_of(roads) if roads else None, street_cut)
+    if street_cut is not None:
+        log(f"town: {numbers['on_streets']['cut']} boxes cut at the streets of the traffic, and "
+            f"{numbers['on_streets']['gone']} with too little area left are out")
     numbers["raster"] = raster_count
     numbers["written"] = town.write(out / "town", chunks, float(area["chunk_size_m"]), tall, numbers["far_color"],
                                     numbers["foot_shade"])
@@ -1302,7 +1334,7 @@ def _dense_line(x: np.ndarray, z: np.ndarray, step: float) -> tuple[np.ndarray, 
 
 
 def write_cover(grid, raw, out, projection, land_mask, area, found_by_id, place_mask=None, road_mask=None,
-                canopy=None) -> dict | None:
+                canopy=None, map_road_mask=None) -> dict | None:
     """The land cover and the canopy heights (report 0005, D-0005-09; plan 0020,
     D8): cover.png (on the grid of surface.png: R tree cover, G bushes, B grass,
     A bare ground), canopy.png (the canopy height for the trees and the bushes
@@ -1328,7 +1360,8 @@ def write_cover(grid, raw, out, projection, land_mask, area, found_by_id, place_
     write_keep_import(out / "cover_map.png")
     write_keep_import(out / "canopy_map.png")
     allowed = masks["tree"] & ~road_mask if road_mask is not None else masks["tree"]
-    rows, cols = landcover.tree_places(canopy, grid.step, allowed)
+    before = masks["tree"] & ~map_road_mask if map_road_mask is not None else None
+    rows, cols = landcover.tree_places(canopy, grid.step, allowed, before=before)
     tops = landcover.write_trees(out / "canopy_trees.json", grid, canopy, rows, cols)
     hills = {}
     for hill_id, (radius, lowest) in COVER_HILLS.items():
@@ -1430,7 +1463,7 @@ def homestay_record(home: dict) -> dict:
 
 def write_report(path, world, data, roads, block_list, buildings, found, home, problems, town_change, dem_max, raw,
                  rock_cells=0, out=None, anchor_list=None, works=None, sea_objects=None, tree_record=None,
-                 tree_counts=None, cover_record=None, water_numbers=None):
+                 tree_counts=None, cover_record=None, water_numbers=None, asphalt_numbers=None):
     manifest = load_json(raw / "manifest.json") if (raw / "manifest.json").exists() else {"files": []}
     lines = ["# Geodata report", "", f"Made by `tools/geo/build.py` on {datetime.date.today().isoformat()}.", ""]
     lines += ["## Extents", "", "| Item | Value |", "|---|---|",
@@ -1459,6 +1492,17 @@ def write_report(path, world, data, roads, block_list, buildings, found, home, p
               "| Type | Roads | Length (km) |", "|---|---|---|"]
     for kind in sorted(counts, key=lambda k: -sum(r.length for r in counts[k])):
         lines.append(f"| {kind} | {len(counts[kind])} | {sum(r.length for r in counts[kind]) / 1000:.2f} |")
+    if asphalt_numbers and asphalt_numbers["points"]:
+        point_m2 = road_ground.POINT_M ** 2
+        lines += ["", "### The ground on the asphalt (report 0009, D-0009-29)", "",
+                  f"The streets of `routes.json` and their junctions, {asphalt_numbers['points'] * point_m2 / 1e4:.1f} ha of "
+                  f"asphalt with a point each {road_ground.POINT_M} m. {asphalt_numbers['samples']} samples of the ground "
+                  f"went down, the most by {asphalt_numbers['most_m']:.2f} m.", "",
+                  "| Grid of the ground | Ground over the asphalt before | After |", "|---|---|---|"]
+        for stride in road_ground.STRIDES:
+            (n0, m0), (n1, m1) = asphalt_numbers["before"][stride], asphalt_numbers["after"][stride]
+            lines.append(f"| {stride * world['grid']:.0f} m | {n0 * point_m2:.0f} m², at most {m0:.2f} m | "
+                         f"{n1 * point_m2:.0f} m², at most {m1:.2f} m |")
     with_buildings = sum(1 for b in block_list if b["buildings"] > 0)
     lines += ["", "## Blocks and buildings", "", f"- Blocks: {len(block_list)}.",
               f"- Blocks with OSM building outlines: {with_buildings}.", f"- Buildings: {len(buildings)}.", ""]

@@ -26,6 +26,10 @@ var homestay: Dictionary = {}
 ## The overview grid for the far ground.
 var overview: Dictionary = {}
 var surface: Dictionary = {}
+## Report 0009, D-0009-29: the samples that a grid of each second or each fourth
+## sample lowers, so that no ground is over the asphalt of a street:
+## stride -> chunk -> [[column, row, centimeters], ...].
+var coarse: Dictionary = {}
 ## Vector2i -> Array of [road index, first point, last point]: the road parts in each chunk.
 var road_parts: Dictionary = {}
 
@@ -57,6 +61,7 @@ static func open(folder := ROOT) -> GeoData:
 	data.landmarks = _read_json(folder.path_join("landmarks.json")).get("landmarks", [])
 	data.homestay = _read_json(folder.path_join("homestay.json"))
 	data._index_roads()
+	data._read_coarse()
 	var info: Dictionary = data.world.get("overview", {})
 	var read := Png16.read_heights(folder.path_join("height/overview.png"), data.height_offset, data.height_step)
 	if not read.has("error"):
@@ -166,6 +171,29 @@ static func _bilinear(heights: PackedFloat32Array, width: int, height: int, col:
 
 
 ## Splits each road into parts, one for each chunk that it goes through.
+func _read_coarse() -> void:
+	var strides: Dictionary = _read_json(root.path_join("ground_coarse.json")).get("strides", {}) \
+			if has_file(root.path_join("ground_coarse.json")) else {}
+	for stride: String in strides:
+		var by_chunk := {}
+		for name: String in strides[stride]:
+			var at := name.split("_")
+			by_chunk[Vector2i(int(at[0]), int(at[1]))] = strides[stride][name]
+		coarse[int(stride)] = by_chunk
+
+
+## The heights of a chunk for a grid of each "stride" sample: under the streets
+## some samples are lower than in the full grid (coarse). Safe in a worker thread.
+func heights_for(key: Vector2i, stride: int, heights: PackedFloat32Array) -> PackedFloat32Array:
+	var lower: Array = coarse.get(stride, {}).get(key, [])
+	if lower.is_empty():
+		return heights
+	var result := heights.duplicate()
+	for each: Array in lower:
+		result[int(each[1]) * samples + int(each[0])] -= float(each[2]) / 100.0
+	return result
+
+
 func _index_roads() -> void:
 	for r in roads.size():
 		var points: Array = roads[r].points
@@ -206,6 +234,13 @@ func road_at(x: float, z: float) -> Dictionary:
 				best_distance = d
 				best = road
 	return best
+
+
+## The width of the asphalt of a road, from curb to curb (plan 0032, Q5):
+## "asphalt" of the record when it is known, or else its whole width ("width",
+## with the sidewalks of the road builder). "fallback": for no road.
+static func asphalt_of(road: Dictionary, fallback := 0.0) -> float:
+	return float(road.get("asphalt", road.get("width", fallback)))
 
 
 ## The found landmark with the ID, or {}.

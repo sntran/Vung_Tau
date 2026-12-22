@@ -16,6 +16,9 @@ const CELL := 6.0
 ## Report 0009, D-0009-30: a joint of the merged mid level (merge_mid) that the
 ## copies of a cell do not share snaps to this step (degrees).
 const MID_POSE_STEP := 25.0
+## The angles of ImporterMesh.generate_lods() for simpler() (degrees).
+const SIMPLER_MERGE_DEG := 25.0
+const SIMPLER_SPLIT_DEG := 60.0
 const IMPOSTORS := "res://assets/world/impostors.json"
 const SHADER := "res://shaders/world_impostor.gdshader"
 const ROW_LEVELS: Array[String] = ["near", "mid"]
@@ -44,6 +47,9 @@ var shadow := true
 ## row of the motorbikes of plan 0009 (R13) had 36 draw calls for each model
 ## in a cell at the mid level.
 var merge_mid := false
+## Report 0035, D-0035-05: with merge_mid, the part of the triangles of the
+## merged mid level that stays on Low (simpler()); 0 keeps the mid level as it is.
+var low_mid_share := 0.0
 ## For merge_mid: model -> joint -> true when each copy of the model in the
 ## row has the same value of the joint (build()).
 var _shared_joints: Dictionary = {}
@@ -165,6 +171,7 @@ func upgrade_cell(index: int) -> bool:
 			set_hidden(int(item.index), true)
 	(old.node as Node).queue_free()
 	_apply_cell_ranges(entry, custom_ranges.get(WorldModel.preset, WorldModel.ranges))
+	_apply_mid_meshes(entry)
 	return true
 
 
@@ -189,7 +196,8 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 	# the web pack has no near level of a building), from 0 m.
 	# "far_whole" (D14): the far level of a model whose mid and near levels are
 	# in a pack that is not there yet, from 0 m (no hole), with no card.
-	var entry := {"near": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "node": cell,
+	# "merged": [node, mesh] of each merged mesh of the mid level (merge_mid).
+	var entry := {"near": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "merged": [], "node": cell,
 			"key": key, "items": items, "built": {}}
 	var far_only := {}
 	# For each level and each mesh node: the transform of each model.
@@ -215,7 +223,8 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 					continue
 				var batch_key := "mid/merged/%s/%s" % [kind, pose_key]
 				if not batches.has(batch_key):
-					batches[batch_key] = {"level": "mid", "mesh": mesh, "transforms": [], "colors": [], "items": [], "whole": false}
+					batches[batch_key] = {"level": "mid", "mesh": mesh, "transforms": [], "colors": [], "items": [], "whole": false,
+							"merged": true}
 				batches[batch_key].transforms.append(local_at)
 				batches[batch_key].colors.append(item.paint if kind == "paint" else Color.WHITE)
 				batches[batch_key].items.append(item)
@@ -251,6 +260,8 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 		elif batch.whole:
 			part = "mid_whole"
 		entry[part].append(node)
+		if batch.get("merged", false):
+			entry.merged.append([node, batch.mesh])
 	# The impostor: one card for each model.
 	var by_model := {}
 	for item: Dictionary in items:
@@ -452,6 +463,37 @@ static func merged_mid(model_id: String, set_name: String, pose: Dictionary) -> 
 	return out
 
 
+## A mesh with fewer triangles: for each surface, of the levels that
+## ImporterMesh.generate_lods() makes, the one with the fewest triangles that
+## still has "share" of them. A surface with no such level stays as it is, and
+## the mesh itself comes back when no surface changes.
+static func simpler(mesh: Mesh, share: float) -> Mesh:
+	var out := ArrayMesh.new()
+	var changed := false
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var primitive := (mesh as ArrayMesh).surface_get_primitive_type(i) if mesh is ArrayMesh else Mesh.PRIMITIVE_TRIANGLES
+		var index: Variant = arrays[Mesh.ARRAY_INDEX]
+		if primitive == Mesh.PRIMITIVE_TRIANGLES and index != null and (index as PackedInt32Array).size() >= 30:
+			var count := (index as PackedInt32Array).size()
+			var source := ImporterMesh.new()
+			source.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			source.generate_lods(SIMPLER_MERGE_DEG, SIMPLER_SPLIT_DEG, [])
+			var best := PackedInt32Array()
+			for k in source.get_surface_lod_count(0):
+				var fewer := source.get_surface_lod_indices(0, k)
+				if fewer.size() >= count * share and fewer.size() < count and (best.is_empty() or fewer.size() < best.size()):
+					best = fewer
+			if not best.is_empty():
+				# The levels are on the points of the surface after generate_lods().
+				arrays = source.get_surface_arrays(0)
+				arrays[Mesh.ARRAY_INDEX] = best
+				changed = true
+		out.add_surface_from_arrays(primitive, arrays)
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out if changed else mesh
+
+
 static func _template(model_id: String, set_name := "") -> WorldModel:
 	var key := model_id + "/" + set_name
 	if not _templates.has(key):
@@ -562,6 +604,25 @@ func apply_ranges() -> void:
 	var r: Vector3 = custom_ranges.get(WorldModel.preset, WorldModel.ranges)
 	for entry in cells:
 		_apply_cell_ranges(entry, r)
+		_apply_mid_meshes(entry)
+
+
+## On Low, the merged mid level of the cell with fewer triangles (low_mid_share);
+## on the other presets, the merged mid level as it is. The simpler mesh is made
+## when Low needs it the first time, and the rows share it.
+func _apply_mid_meshes(entry: Dictionary) -> void:
+	if low_mid_share <= 0.0:
+		return
+	for item: Array in entry.merged:
+		var multimesh: MultiMesh = (item[0] as MultiMeshInstance3D).multimesh
+		var mesh: Mesh = item[1]
+		if WorldModel.preset == "low":
+			var key := "simpler/%d/%.2f" % [mesh.get_instance_id(), low_mid_share]
+			if not _meshes.has(key):
+				_meshes[key] = simpler(mesh, low_mid_share)
+			mesh = _meshes[key]
+		if multimesh.mesh != mesh:
+			multimesh.mesh = mesh
 
 
 static func _apply_cell_ranges(entry: Dictionary, r: Vector3) -> void:

@@ -111,9 +111,14 @@ def test_road_is_flat_across(small_build):
             side = np.array([-direction[1], direction[0]]) / np.linalg.norm(direction)
             # In a curve on a slope, the inner edge is near parts of the road at other heights.
             grade = abs(pts[i + 1][1] - pts[i - 1][1]) / np.linalg.norm(direction)
+            # Report 0009, D-0009-29: no ground is over the asphalt. At a bend of the slope, a
+            # triangle of the ground (2 m) is then under the point of the bend, by at most the
+            # change of the grade times 0.5 m (Hẻm 42: 116 % and then 49 %).
+            before, after = ((b[1] - a[1]) / np.hypot(b[0] - a[0], b[2] - a[2]) for a, b in ((pts[i - 1], pts[i]), (pts[i], pts[i + 1])))
+            bend = 0.5 * abs(after - before)
             for offset in (-(road["width"] / 2 - 0.5), 0.0, road["width"] / 2 - 0.5):
                 gx, gz = np.array([x, z]) + side * offset
-                tolerance = 0.15 + 1.5 * grade * abs(offset)
+                tolerance = 0.15 + 1.5 * grade * abs(offset) + bend
                 assert ground.height(gx, gz) == pytest.approx(h, abs=tolerance), (name, i, offset)
     # The lighthouse road goes up the hill.
     heights = np.array(roads["Đường lên Hải Đăng"]["points"])[:, 1]

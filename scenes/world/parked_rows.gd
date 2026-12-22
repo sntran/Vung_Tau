@@ -14,6 +14,11 @@ const HOUSE_SHARE := 0.6
 ## of World (15, 40, 150): a motorbike has about 24 000 triangles at the near
 ## level and 7 500 at the mid level.
 const LOW_RANGES := Vector3(6.0, 25.0, 150.0)
+## Report 0035, D-0035-05: with the 12 m of Ba Cu, the rows are 7.5 m from the
+## middle of the street (17 m before), and their mid level made 105 000 of
+## 348 000 triangles of a frame. On Low, the mid level has about a half of its
+## triangles (WorldRow.simpler()): its form changes by 4 cm at most.
+const LOW_MID_SHARE := 0.35
 
 ## The rows by id: {"node": WorldRow, "from", "to", "points": the ground point of each scooter}.
 var rows: Dictionary = {}
@@ -30,13 +35,14 @@ func setup(world: VungTau, path := PATH) -> bool:
 
 
 ## A row of parked motorbikes (not in a tree yet): the mid level of each
-## model in a few surfaces (WorldRow.merge_mid), and the ranges of LOW_RANGES
-## on Low (report 0009, D-0009-30).
+## model in a few surfaces (WorldRow.merge_mid), and on Low the ranges of
+## LOW_RANGES (report 0009, D-0009-30) and a simpler mid level (LOW_MID_SHARE).
 static func new_row(row_name: String) -> WorldRow:
 	var row := WorldRow.new()
 	row.name = row_name
 	row.merge_mid = true
 	row.custom_ranges = {"low": LOW_RANGES}
+	row.low_mid_share = LOW_MID_SHARE
 	return row
 
 

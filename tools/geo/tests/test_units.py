@@ -68,6 +68,22 @@ def test_width_from_lanes_and_links():
     assert roads.width_of({"lanes": "2"}, "residential", TABLE) == (2 * TABLE["lane_width"], "lanes")
 
 
+def test_the_asphalt_of_a_street_comes_from_the_configuration():
+    """Plan 0032, Q5: the asphalt of a name in "streets" is from curb to curb,
+    before the tags; the width has the sidewalks of the game too."""
+    table = TABLE | {"streets": {"Ba Cu": 12.0}}
+    tags = {"highway": "secondary", "name": "Ba Cu", "width": "26", "lanes": "2", "sidewalk": "both"}
+    assert roads.width_of(tags, "secondary", table) == (16.0, "street")
+    assert roads.asphalt_of(tags, "secondary", table) == 12.0
+    assert roads.width_of(tags | {"sidewalk": "no"}, "secondary", table) == (12.0, "street")
+    # A hẻm of the street, a small road, and another street keep their rules.
+    assert roads.asphalt_of({"name": "Hẻm 167 Ba Cu"}, "residential", table) == 0.0
+    assert roads.asphalt_of({"name": "Ba Cu"}, "footway", table) == 0.0
+    assert roads.width_of({"width": "26", "name": "Lê Lợi"}, "secondary", table) == (26.0, "tag")
+    # My answer: 12 m in the configuration of the game.
+    assert TABLE["streets"]["Ba Cu"] == 12.0
+
+
 def test_road_types():
     assert roads.road_type({"highway": "primary_link"}) == "primary"
     assert roads.road_type({"highway": "service", "service": "alley"}) == "alley"

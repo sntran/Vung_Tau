@@ -1,5 +1,5 @@
 {
-	"note": "The road width in meters for each OSM highway type, when the road has no width tag (plan 0005, R5). These are first values. I correct them when the screenshots show a wrong width. A road whose name starts with one of hem_name_prefixes is a hẻm. Without a width tag, its width is hem_name_width. A one-way road without a width tag is one carriageway of a divided road: its width is oneway_factor times the table width, and its sidewalk is only at the right side. A link road (for example primary_link) without a width tag is link_width wide. A road with a lanes tag and no width tag is lane_width for each lane, plus the sidewalks.",
+	"note": "The road width in meters for each OSM highway type, when the road has no width tag (plan 0005, R5). These are first values. I correct them when the screenshots show a wrong width. A road whose name starts with one of hem_name_prefixes is a hẻm. Without a width tag, its width is hem_name_width. A one-way road without a width tag is one carriageway of a divided road: its width is oneway_factor times the table width, and its sidewalk is only at the right side. A link road (for example primary_link) without a width tag is link_width wide. A road with a lanes tag and no width tag is lane_width for each lane, plus the sidewalks. Each road of a name in streets has this asphalt, in meters from curb to curb, before its tags: its width is the asphalt plus the 2 m sidewalk of the game on each side that has one. The sidewalk of the lots goes on from there to the fronts of the houses (tools/city/lots.py). Ba Cu: 12 m, my decision of 2026-12-21 (plan 0032, Q5; its tag in OSM is 26 m).",
 	"default": 4.0,
 	"types": {
 		"motorway": 14.0,
@@ -40,5 +40,8 @@
 	"hem_name_width": 3.5,
 	"oneway_factor": 0.6,
 	"link_width": 5.0,
-	"lane_width": 3.0
+	"lane_width": 3.0,
+	"streets": {
+		"Ba Cu": 12.0
+	}
 }

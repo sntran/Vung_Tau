@@ -1,0 +1,113 @@
+extends GutTest
+## Report 0035, D-0035-08: no sidewalk of the houses of the data (DataLots) is
+## on the asphalt of another road, and each cut has a curb. The test reads the
+## built data, and makes the asphalt of each road in another way than the game:
+## a band along its middle line.
+
+const ROOT := "res://data/geo/build"
+## The strip goes at most this far on the asphalt (m): at a bend, the band of the
+## test is a little wider than the road of the game.
+const INTO_MOST_M := 0.15
+## A smaller part of a strip does not count (m2).
+const LEAST_AREA := 0.05
+
+static var _data: GeoData
+static var _streets: Array
+
+
+func before_all() -> void:
+	_data = GeoData.open(ROOT)
+	_streets = JSON.parse_string(GeoData.read_text(ROOT.path_join(DataLots.FILE))).streets
+
+
+static func _line_of(street: Dictionary) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for p: Array in street.line:
+		line.append(Vector2(p[0], p[1]))
+	return line
+
+
+## The places where a sidewalk is on another road: "street side road" -> m2.
+func _places(cut: RoadCut) -> Dictionary:
+	var bands := {}
+	var places := {}
+	for street: Dictionary in _streets:
+		var own := DataLots.own_ways(street)
+		var line := _line_of(street)
+		for sidewalk: Dictionary in street.get("sidewalks", []):
+			for step: Dictionary in DataLots.sidewalk_steps(line, sidewalk, cut, own):
+				var at: PackedVector2Array = step.corners
+				for road: Array in _roads_near(at[0], bands):
+					if own.has(road[0]):
+						continue
+					for piece: PackedVector2Array in step.pieces:
+						for band: PackedVector2Array in road[1]:
+							for part in Geometry2D.intersect_polygons(piece, band):
+								var name := "%s %s %d" % [street.id, sidewalk.side, road[0]]
+								if absf(RoadCut.area(part)) >= LEAST_AREA:
+									places[name] = places.get(name, 0.0) + absf(RoadCut.area(part))
+	return places
+
+
+## The roads with asphalt of the chunk of a point and the chunks round it: [id, bands].
+func _roads_near(p: Vector2, bands: Dictionary) -> Array:
+	var key := _data.chunk_of(p.x, p.y)
+	if not bands.has(key):
+		bands[key] = []
+		var seen := {}
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for part: Array in _data.road_parts.get(key + Vector2i(dx, dz), []):
+					var road: Dictionary = _data.roads[part[0]]
+					if seen.has(part[0]) or road.type in RoadCut.FOOT_TYPES or road.get("tunnel", false):
+						continue
+					seen[part[0]] = true
+					var line := PackedVector2Array()
+					var box := Rect2(Vector2(road.points[0][0], road.points[0][2]), Vector2.ZERO)
+					for q: Array in road.points:
+						line.append(Vector2(q[0], q[2]))
+						box = box.expand(line[line.size() - 1])
+					var half := RoadBuilder.carriageway_half(road)
+					bands[key].append([int(road.id), Geometry2D.offset_polyline(line, half - INTO_MOST_M,
+							Geometry2D.JOIN_MITER, Geometry2D.END_BUTT), box.grow(half + 12.0)])
+	return bands[key].filter(func(road: Array) -> bool: return (road[2] as Rect2).has_point(p))
+
+
+func test_no_sidewalk_is_on_the_asphalt_of_another_road() -> void:
+	var cut := RoadCut.new()
+	cut.add_chunks(_data, DataLots.chunks_of(_streets, _data))
+	var before := _places(null)
+	var after := _places(cut)
+	gut.p("the places where a sidewalk is on another road: %d with no cut, %d with the cut" % [before.size(), after.size()])
+	assert_gt(before.size(), 50, "the test finds the places of the strips with no cut")
+	assert_eq(after.size(), 0, "the places where a sidewalk is on another road: %s" % [after])
+
+
+## The strip has a curb along the road, at its two ends, and at each cut.
+func test_each_cut_of_a_sidewalk_has_a_curb() -> void:
+	var road := {"id": 7, "type": "residential", "width": 4.0, "points": [[20.0, 0.0, -20.0], [20.0, 0.0, 20.0]]}
+	var data := GeoData.new()
+	data.roads = [road]
+	data.road_parts = {Vector2i(0, 0): [[0, 0, 1]]}
+	var cut := RoadCut.new()
+	cut.add_chunks(data, [Vector2i(0, 0)])
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(40, 0)])
+	for side: String in ["left", "right"]:
+		var steps := DataLots.sidewalk_steps(line, {"side": side, "edge_m": 5.0, "front_m": 7.0}, cut, {})
+		var area := 0.0
+		var along := 0.0
+		var across := 0.0
+		for step: Dictionary in steps:
+			for piece: PackedVector2Array in step.pieces:
+				assert_gt(RoadCut.area(piece), 0.0)
+				area += RoadCut.area(piece)
+			for curb: Array in step.curbs:
+				var d: Vector2 = curb[1] - curb[0]
+				along += absf(d.x)
+				across += absf(d.y)
+				if absf(d.y) > 0.01:
+					assert_true([0.0, 18.0, 22.0, 40.0].any(func(x: float) -> bool: return absf(curb[0].x - x) < 0.01), str(curb))
+		assert_almost_eq(area, 36.0 * 4.0, 0.01, "%s: the strip from 3 m to 7 m, with no part on the road" % side)
+		assert_almost_eq(along, 36.0, 0.01, "%s: the curb along the road" % side)
+		assert_almost_eq(across, 16.0, 0.01, "%s: the curb at the two ends and at the two sides of the cut" % side)
+	assert_eq(DataLots.sidewalk_steps(line, {"side": "left", "edge_m": 5.0, "front_m": 7.0}, cut, {7: true})[10].pieces.size(), 1)

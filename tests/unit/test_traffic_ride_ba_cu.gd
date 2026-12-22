@@ -26,22 +26,45 @@ extends GutTest
 ## my line (0.2 s: seed 84; 0.25 s: seed 85); after Lê Văn Tám, a vehicle that
 ## went around me came back into my line at the start of the next lane of Ba
 ## Cu (0.247 s: seed 91; 0.3 s: seed 72; 0.333 s: seed 81).
+## Report 0035, D-0035-05 (the 12 m of Ba Cu: each half of the road is 6 m
+## wide; my probes of 500 rides on the new width): a vehicle in my band
+## turned to the left at the end of Ba Cu, across my line, and the rule of my
+## band held it there (0.2 s: seed 8; 0.27 s: seed 16); a vehicle that had
+## turned into Trần Hưng Đạo waited at the side of my way, and started again
+## in front of me (0.2 s: seed 84); a vehicle against me in my lane stood on my
+## line, because the rule of my band took its step to each side back (0.2 s:
+## seed 53); a vehicle at the side of my way turned its box into my way (0.27 s:
+## seeds 97 and 99).
 const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.27, 21], [0.175, 13],
 		[0.175, 14], [0.27, 18], [0.27, 22], [0.27, 27], [0.27, 36],
 		[0.27, 32], [0.27, 33], [0.27, 39], [0.175, 39],
 		[0.26, 163], [0.26, 257], [0.247, 51], [0.333, 42], [0.333, 19], [0.3, 22], [0.25, 78],
-		[0.2, 84], [0.25, 85], [0.247, 91], [0.3, 72], [0.333, 81]]
+		[0.2, 84], [0.25, 85], [0.247, 91], [0.3, 72], [0.333, 81],
+		[0.2, 8], [0.27, 16], [0.2, 53], [0.27, 97], [0.27, 99]]
 
 ## The rides [frame, seed] of my probes of 300 rides against the stream (seeds
 ## 1 to 100, frames of 0.25 s, 0.27 s, and 0.3 s) that had a touch: with the
 ## traffic of 298a56b4 (CI run 50698328995 had a touch of -0.57 m) and with
 ## the traffic of main before it (09a14d91). Then the rides with a touch in
-## the probes of my changes before the last (plan 0032, section 9).
+## the probes of my changes before the last (plan 0032, section 9). The last
+## four are from the 12 m of Ba Cu (D-0035-05): two vehicles side by side went
+## to the same line at my side, and the first came there too late (seeds 17 and
+## 36); a vehicle that stood 2 m in front of me turned across my way when it
+## went to its side (seed 8); a vehicle in my band stayed there, because its
+## step went across my line (0.3 s: seed 43).
 const WRONG_RIDES := [[0.25, 4], [0.25, 54], [0.25, 57], [0.27, 42], [0.27, 87], [0.3, 9], [0.3, 40], [0.3, 59], [0.3, 96],
 		[0.25, 42], [0.27, 32], [0.27, 49], [0.27, 84], [0.3, 42],
-		[0.25, 44], [0.25, 90], [0.27, 34], [0.27, 40], [0.3, 13]]
+		[0.25, 44], [0.25, 90], [0.27, 34], [0.27, 40], [0.3, 13],
+		[0.25, 17], [0.25, 36], [0.25, 8], [0.3, 43]]
+
+## D-0035-07 (CI run 51103396381 had a touch of -0.05 m): the rides of my probe
+## of 720 rides with a touch, with the line of sight as in the game: a vehicle
+## that I see past the circle stays, and more vehicles come toward me side by
+## side. The outer one of two gave the inner one no room.
+const WRONG_RIDES_SEEN := [[0.28, 122], [0.28, 134]]
 
 var routes: TrafficRoutes
+var _ba_cu_points := PackedVector2Array()
 
 
 func before_all() -> void:
@@ -157,12 +180,14 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 	var rides := 0
 	var rides_with_touch := 0
 	var met := {}
-	for ride: Array in WRONG_RIDES:
+	for ride: Array in WRONG_RIDES + WRONG_RIDES_SEEN:
 		var frame: float = ride[0]
 		var seed_value: int = ride[1]
 		var t := Traffic.new()
 		add_child_autofree(t)
 		assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
+		if ride in WRONG_RIDES_SEEN:
+			t.sees = _sees_ba_cu
 		t.minute = 17.0 * 60.0
 		t.level = "town"
 		t.preset = "low"
@@ -238,6 +263,19 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 	assert_gt(rides, WRONG_RIDES.size() / 2, "a vehicle of the other way comes in most rides")
 	assert_gt(met.size(), rides, "the vehicles go around me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## The line of sight of the test: I see all of Ba Cu, 10 m to each side of its lanes.
+func _sees_ba_cu(_from: Vector3, p: Vector3) -> bool:
+	if _ba_cu_points.is_empty():
+		for e in routes.edges.size():
+			if routes.name_of(e) == "Ba Cu":
+				for n in int(routes.length(e) / 5.0) + 1:
+					_ba_cu_points.append(routes.point_at(e, n * 5.0))
+	for q in _ba_cu_points:
+		if q.distance_squared_to(Vector2(p.x, p.z)) < 100.0:
+			return true
+	return false
 
 
 ## The nearest point to "p" on a lane of Ba Cu of the other way ("f" is my

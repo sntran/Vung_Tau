@@ -14,6 +14,7 @@ from shapely.prepared import prep
 from scipy.spatial import cKDTree
 
 from . import blocks as blocks_module
+from .roads import with_map_widths
 
 
 def _pick(mix: dict, rng: np.random.Generator) -> str:
@@ -40,6 +41,11 @@ def _along(line: LineString, spacing: float, jitter: float, rng: np.random.Gener
 
 # Report 0009, PT-53: a tree keeps this distance from the sand of a beach (m).
 BEACH_GAP_M = 1.0
+# Plan 0032, Q5: the trees within this distance of the edge of a street of the
+# configuration are the trees with its new width, and at the edge of that area
+# a tree keeps this distance from the other trees (m).
+NEAR_STREET_M = 2.5
+SEAM_M = 4.0
 
 
 class _Place:
@@ -104,11 +110,56 @@ class _Tops:
         return [int(i) for i in box if prepared.contains(Point(*self.points[i]))]
 
 
-def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: list, osm_rows: list,
-         coast_road: str, beach_outline, near_point, sample_height, tops=None, keep_out=None,
-         data_only=None) -> tuple[dict, dict, dict]:
+def make(spec: dict, roads: list, *places, map_tops=None, **options) -> tuple[dict, dict, dict]:
     """The trees for the build folder, the counts for the report, and the
-    points of each group (map x, y) for the report.
+    points of each group (map x, y) for the report (_make()).
+
+    A street with a width of the configuration ("streets" in road_widths.json,
+    plan 0032, Q5) changes only the trees along it. One sequence of random
+    numbers gives all the trees, so the change of one street gave other trees
+    in all the town (3 589 of 11 999 trees changed their place with the 12 m
+    of Ba Cu). Thus the trees come two times: with the widths of the map, and
+    with the widths of the configuration for the places near these streets.
+    map_tops: the tree tops of the canopy map with the widths of the map (a road
+    has no tree top on it), for the first of the two."""
+    streets = [r for r in roads if r.asphalt > 0.0 and r.map_width > 0.0]
+    if not streets:
+        return _make(spec, roads, *places, **options)[:3]
+    first = options if map_tops is None else {**options, "tops": map_tops}
+    return _join(_make(spec, with_map_widths(roads), *places, **first), _make(spec, roads, *places, **options), streets)
+
+
+def _join(first: tuple, second: tuple, streets: list) -> tuple[dict, dict, dict]:
+    """The trees of "first", but near the streets the trees of "second"."""
+    near = prep(shapely.union_all([LineString(r.points).buffer(max(r.map_width, r.width) / 2.0 + NEAR_STREET_M)
+                                   for r in streets]))
+    inside = lambda x, y: near.contains(Point(x, y))  # noqa: E731
+    types: dict[str, list] = {}
+    kept = []
+    for kind, rows in first[0]["types"].items():
+        types[kind] = [row for row in rows if not inside(row[0], -row[2])]
+        kept += [(row[0], row[2]) for row in types[kind]]
+    others = cKDTree(np.array(kept)) if kept else None
+    # At the edge of the two, a tree of "second" keeps SEAM_M from the trees of "first".
+    alone = lambda x, z: others is None or others.query((x, z))[0] >= SEAM_M  # noqa: E731
+    for kind, rows in second[0]["types"].items():
+        types.setdefault(kind, []).extend(row for row in rows if inside(row[0], -row[2]) and alone(row[0], row[2]))
+
+    def points_of(a: dict, b: dict) -> dict:
+        joined = {k: [p for p in a.get(k, []) if not inside(*p)] + [p for p in b.get(k, []) if inside(*p) and alone(p[0], -p[1])]
+                  for k in [*a, *(k for k in b if k not in a)]}
+        return {k: v for k, v in joined.items() if v}
+    groups = points_of(first[2], second[2])
+    marks = points_of(first[3], second[3])
+    counts = {k: len(v) for k, v in [*groups.items(), *marks.items()]}
+    return dict(first[0], types={k: types[k] for k in sorted(types) if types[k]}), counts, groups
+
+
+def _make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: list, osm_rows: list,
+          coast_road: str, beach_outline, near_point, sample_height, tops=None, keep_out=None,
+          data_only=None) -> tuple[dict, dict, dict, dict]:
+    """The trees, the counts, the points of each group, and the points of the
+    other counts (the trees on a tree top of the map, the trees that a rule keeps out).
     parks: park shapes (map). osm_trees: (x, y, tags). osm_rows: (LineString, tags).
     near_point: the map point of the landmark for the parks near it.
     sample_height(x, y): the ground height at map points (arrays).
@@ -126,6 +177,7 @@ def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: l
     found: dict[str, list] = {}
     counts: dict[str, int] = {}
     groups: dict[str, list] = {}
+    marks: dict[str, list] = {}
     canopy = spec.get("canopy", {})
     use_tops = tops is not None and canopy.get("use", True)
     tree_tops = _Tops(tops if use_tops else None)
@@ -142,10 +194,12 @@ def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: l
         if source != "osm":
             if keep_out is not None and keep_out(float(point[0]), float(point[1])):
                 counts["kept_off_walks"] = counts.get("kept_off_walks", 0) + 1
+                marks.setdefault("kept_off_walks", []).append((float(point[0]), float(point[1])))
                 return
             if (data_only is not None and not on_top and source not in with_photos
                     and data_only.contains(Point(float(point[0]), float(point[1])))):
                 counts["no_data_in_showcase"] = counts.get("no_data_in_showcase", 0) + 1
+                marks.setdefault("no_data_in_showcase", []).append((float(point[0]), float(point[1])))
                 return
         found.setdefault(kind, []).append((float(point[0]), float(point[1])))
         if lean is not None:
@@ -164,6 +218,7 @@ def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: l
         if i >= 0:
             tree_tops.used[i] = True
             counts[source + "_snapped"] = counts.get(source + "_snapped", 0) + 1
+            marks.setdefault(source + "_snapped", []).append(tuple(float(v) for v in tree_tops.points[i]))
 
     genus = spec["osm_trees"]["genus"]
 
@@ -302,7 +357,7 @@ def make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: l
                 row += list(leans[(kind, index)])
             rows.append(row)
         result["types"][kind] = rows
-    return result, counts, groups
+    return result, counts, groups, marks
 
 
 def _grove(grove: dict, place, found: dict, leans: dict, counts: dict, groups: dict) -> None:

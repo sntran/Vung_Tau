@@ -16,6 +16,10 @@
 // time with no traffic. With the traffic, vehicles are near me, and the
 // traffic takes at most one frame in ten: on the main thread (the line of the
 // times), and in the frames each second with and without the traffic.
+// Report 0035, D-0035-06: PT-85 writes the state of each pack of the build (not
+// asked for, asked for, in download, or loaded, with its times: pack_state.js)
+// at each step of a page. At the end, PT-85 waits PACK_WAIT_S at most for the
+// packs that the page must get. A page that does not get them is a failure.
 // --only=LABEL,LABEL runs only these pages.
 // Each page has "times" in its address: the build of main shows the line of
 // the times only with it (plan 0031, D11; report 0034, section 6.3).
@@ -49,6 +53,9 @@ const RIDE_LIMIT_S = 600;
 // Plan 0031, D18 and R18 (changed 2026-11-27): the longest frame while a pack
 // loads is at most the median frame of the run plus 250 ms (frame_limit.js).
 const { OVER_MEDIAN_MS, packFrameFailures } = require('./frame_limit');
+const { packStates, stateText, mustPacks } = require('./pack_state');
+// D-0035-06: the wait for the packs at the end of a page (s).
+const PACK_WAIT_S = 120;
 // Plan 0031, D16 and R16: the heap of the engine and the JavaScript heap at the end of the ride.
 const PAGE_END_MB = 1000;
 
@@ -71,10 +78,20 @@ async function state(page) {
   return page.evaluate(() => (window.vungTau && window.vungTau.state) ? window.vungTau.state : null).catch(() => null);
 }
 
+// The packs of the build (not the start pack): their ids, and their state now.
+async function packsNow(page) {
+  const seen = await page.evaluate(() => {
+    const v = window.vungTau || {};
+    return { ids: Object.keys((window.vungTauBuild || {}).packs || {}).filter((k) => k !== 'index'),
+      page: v.packState || {}, game: v.packs || {} };
+  }).catch(() => ({ ids: [], page: {}, game: {} }));
+  return { ids: seen.ids, game: seen.game, states: packStates(seen.ids, seen.page, seen.game) };
+}
+
 // Rides the route with the stick: the knob to the point 12 m ahead on the
 // route (the turn of the handlebars under 0.8, so no tight turn), and up for
-// the speed. Returns the meters ridden.
-async function rideAlong(page, cdp, route, meters, limitS) {
+// the speed. Returns the meters ridden; "track" gets the places of the player.
+async function rideAlong(page, cdp, route, meters, limitS, track) {
   let ridden = 0;
   let last = await state(page);
   const t0 = Date.now();
@@ -83,6 +100,7 @@ async function rideAlong(page, cdp, route, meters, limitS) {
     const now = await state(page);
     if (now && last) ridden += Math.hypot(now.x - last.x, now.z - last.z);
     last = now || last;
+    if (now) track.push({ x: now.x, z: now.z });
     let steer = 0;
     if (now && route.length > 1) {
       let best = 0;
@@ -151,7 +169,13 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
   });
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
   page.on('crash', () => errors.push('the page crashed'));
-  const r = { label, url: address, mbps, window: `${WINDOW.width}x${WINDOW.height}`, errors, checks: [] };
+  const r = { label, url: address, mbps, window: `${WINDOW.width}x${WINDOW.height}`, errors, checks: [], packStates: {} };
+  // D-0035-06: the places of the player, and the state of the packs at each step.
+  const track = [];
+  const writePacks = async (step) => {
+    r.packStates[step] = (await packsNow(page)).states;
+    console.log(`${label}, the packs, ${step}: ${Object.entries(r.packStates[step]).map(([id, s]) => stateText(id, s)).join('; ') || 'none in this build'}`);
+  };
   const t0 = Date.now();
   const expect = (ok, text) => { r.checks.push({ ok: Boolean(ok), text }); if (!ok) console.log(`FAIL ${label}: ${text}`); };
   try {
@@ -162,9 +186,11 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     r.firstFrameS = (Date.now() - t0) / 1000;
     r.bytesBeforeFirstFrameMB = Math.round(bytes / 1e5) / 10;
     r.memoryAtFirstFrame = await memoryOf(page);
+    await writePacks('at the first frame');
     await page.screenshot({ path: `${out}/${label}_2_first_frame.png`, timeout: 120000 }).catch(() => {});
     await page.waitForFunction(() => window.vungTau.canMoveMs >= 0, null, { timeout: 1800000, polling: 250 });
     r.canMoveS = (Date.now() - t0) / 1000;
+    await writePacks('when the player can move');
     // The first move: a real touch on the joystick, up.
     // The stick up until the scooter (or the player) moves 1 m, for 30 s at
     // most: SwiftShader of the workspace can give few frames a second, and
@@ -184,6 +210,7 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     r.framesPerSecond = framesAt === null ? null : Math.round(framesAt * 10) / 10;
     await page.screenshot({ path: `${out}/${label}_3_first_move.png`, timeout: 120000 }).catch(() => {});
     await touch(cdp, 'touchEnd', 0, 0);
+    for (const p of [before, after]) if (p) track.push({ x: p.x, z: p.z });
     const moved = before && after ? Math.hypot(after.x - before.x, after.z - before.z) : 0;
     r.firstMoveM = Math.round(moved * 100) / 100;
     expect(moved > 0.5, `a touch on the joystick moves the ${after && after.riding ? 'scooter' : 'player'}: ${r.firstMoveM} m`);
@@ -199,8 +226,9 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     await page.screenshot({ path: `${out}/${label}_3b_times_line.png`, timeout: 120000 }).catch(() => {});
     if (after && after.riding) {
       // Item 7: the ride ends in 10 minutes in the workspace (the window of 640 × 360).
-      const ridden = await rideAlong(page, cdp, route(ways), RIDE_M, RIDE_LIMIT_S);
+      const ridden = await rideAlong(page, cdp, route(ways), RIDE_M, RIDE_LIMIT_S, track);
       r.riddenM = Math.round(ridden);
+      await writePacks('at the end of the ride');
       await page.waitForTimeout(1000);
       await page.screenshot({ path: `${out}/${label}_4_after_${RIDE_M}m.png`, timeout: 120000 }).catch(() => {});
       expect(ridden >= RIDE_M, `the scooter rides ${RIDE_M} m along ${roadsText}: ${r.riddenM} m`);
@@ -220,13 +248,30 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     } else if (pageOptions.traffic === 'off') {
       expect(!r.traffic || r.traffic.mostVehicles === 0, `no vehicle with the traffic off: ${r.traffic ? r.traffic.mostVehicles : 0}`);
     }
+    r.frames = await page.evaluate(() => window.vungTau.frames).catch(() => undefined);
+    // D-0035-06: the packs that this page must get, with a wait of PACK_WAIT_S
+    // at most until the game has their times (upgradesMs: the measure of the
+    // pack is complete). The frames above are the frames without this wait.
+    const entries = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/web/packs.json'), 'utf8')).packs;
+    let packsThere = await packsNow(page);
+    r.mustPacks = mustPacks(entries, track, packsThere.ids);
+    const waitStart = Date.now();
+    const measured = () => r.mustPacks.every((id) => (packsThere.game[id] || {}).upgradesMs !== undefined);
+    while (!measured() && Date.now() - waitStart < PACK_WAIT_S * 1000) {
+      await page.waitForTimeout(1000);
+      packsThere = await packsNow(page);
+    }
+    r.packWaitS = Math.round((Date.now() - waitStart) / 100) / 10;
+    await writePacks('at the end');
+    const missing = r.mustPacks.filter((id) => (packsThere.states[id] || {}).state !== 'loaded');
+    expect(missing.length === 0, `the page gets its packs (${r.mustPacks.join(', ') || 'none'}), after a wait of ${r.packWaitS} s at the end: ` +
+      (missing.length ? missing.map((id) => stateText(id, packsThere.states[id])).join('; ') : 'all are loaded'));
     r.memoryEnd = await memoryOf(page);
     // Plan 0031, D18 and R18 (changed 2026-11-27): no frame longer than the
     // median frame of the run plus 250 ms while a pack loads.
     const packs = await page.evaluate(() => window.vungTau.packs || {}).catch(() => ({}));
-    r.frames = await page.evaluate(() => window.vungTau.frames).catch(() => undefined);
     r.packFrames = {};
-    const row = { label: r.label, frames: r.frames, packs: {} };
+    const row = { label: r.label, frames: r.frames, packs: {}, must: r.mustPacks, packStates: packsThere.states };
     for (const [id, t] of Object.entries(packs)) {
       if (t.longestFrameMs === undefined) continue;
       r.packFrames[id] = t.longestFrameMs;
