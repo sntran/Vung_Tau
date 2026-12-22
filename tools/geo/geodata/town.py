@@ -54,6 +54,11 @@ MAX_POINTS = 12
 # Report 0009, D-0009-27: a box of the raster after the cut of the roads.
 CUT_MAX_POINTS = 24
 MIN_AREA_M2 = 8.0
+# Report 0035, D-0035-05: a box goes at most this far into a street of the
+# traffic (m) after the cut of the street (StreetCut): its wall is 0.1 m behind
+# the edge. In an alley a vehicle goes along the wall: with 0.2 m into the
+# street, its body was in the box. The limit of the tests is 0.3 m.
+STREET_INTO_M = -0.1
 BASE_SINK_M = 0.3
 NEIGHBOR_GAP_M = 0.6
 # A hip roof of tiles: the slope, and only on buildings this small and low.
@@ -168,6 +173,44 @@ def outline_of(points, cut=None) -> Polygon | None:
     return orient(Polygon(list(simple.exterior.coords)), sign=1.0)
 
 
+class StreetCut:
+    """Report 0035, D-0035-05: takes the streets of the traffic (the roads of
+    routes.json, each way to its ends) away from each box of the town. "half" is
+    the half of the width of a road on each side of its middle line, as for the
+    lots (tools/city/lots.py). Map coordinates (x, -z)."""
+
+    def __init__(self, lines: list, halves: list) -> None:
+        self.lines = lines
+        self.halves = halves
+        # 1 m more: a box near the edge of a street is in the look-up too.
+        self.tree = STRtree([line.buffer(half + 1.0) for line, half in zip(lines, halves)])
+
+    def into(self, polygon: Polygon) -> float:
+        """How far the polygon goes into a street (m); 0 or less: into none."""
+        return max((self.halves[i] - polygon.distance(self.lines[i]) for i in self.tree.query(polygon)), default=-math.inf)
+
+    def cut(self, polygon: Polygon) -> Polygon | None:
+        """The largest part of the polygon out of the streets (at most
+        STREET_INTO_M in, less than 0: behind the edge), or None when less than MIN_AREA_M2 stays. A polygon
+        out of the streets stays as it is. No part of the building moves."""
+        if self.into(polygon) <= STREET_INTO_M:
+            return polygon
+        near = self.tree.query(polygon)
+        for tolerance in (0.05, 0.2, SIMPLIFY_M, 1.0, 1.5, 2.0):
+            # The simplification can move the cut edge back by its tolerance.
+            more = tolerance - STREET_INTO_M
+            streets = shapely.union_all([self.lines[i].buffer(self.halves[i] + more) for i in near])
+            rest = _largest_polygon(polygon.difference(streets))
+            if rest is None:
+                return None
+            simple = valid_polygon(rest.simplify(tolerance, preserve_topology=True).exterior.coords)
+            if simple is None or simple.area < MIN_AREA_M2:
+                return None
+            if len(simple.exterior.coords) - 1 <= CUT_MAX_POINTS and self.into(simple) <= STREET_INTO_M + 0.05:
+                return orient(simple, sign=1.0)
+        return None
+
+
 def _rect_axes(polygon: Polygon) -> tuple[float, float]:
     rect = polygon.minimum_rotated_rectangle
     pts = np.array(rect.exterior.coords)[:4]
@@ -202,12 +245,14 @@ def front_color(paint: str, height: float, fronts: dict) -> str:
     return _srgb_hex(_linear(paint) * (1.0 - share) + _linear(fronts["dark"]) * share)
 
 
-def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None) -> tuple[dict, dict, dict]:
+def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
+         streets: StreetCut | None = None) -> tuple[dict, dict, dict]:
     """The records of each chunk {(cx, cz): [record]}, the records of the tall
     buildings by chunk, and the numbers for the report. sample(x, z) gives the
     height of the ground at game points (arrays). road_cut(polygon) takes the
     surfaces of the roads away from a box of the raster (map coordinates x, -z;
-    D-0009-27), after the simplification of its outline."""
+    D-0009-27), after the simplification of its outline. "streets" takes the
+    streets of the traffic away from each box (D-0035-05)."""
     shares = roof_shares(palette)
     walls = palette["walls"]
     # The measured colors: the colors of the palette are 10 % lighter for the
@@ -223,11 +268,18 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None) 
     terraces = palette["terraces"]["colors"]
     tiles = palette["roof_tiles"]["colors"]
     items = []
+    on_streets = {"cut": 0, "gone": 0}
     for b in buildings:
         raster = str(b["id"]).startswith("raster-")
         polygon = outline_of(b["outline"], road_cut if raster else None)
         if polygon is None or not b.get("height"):
             continue
+        if streets is not None:
+            rest = streets.cut(polygon)
+            on_streets["gone" if rest is None else "cut"] += int(rest is not polygon)
+            if rest is None:
+                continue
+            polygon = rest
         items.append((b, polygon))
     tree = STRtree([p for _b, p in items])
     numbers = {"buildings": len(items), "left_out_small": len(buildings) - len(items),
@@ -330,6 +382,8 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None) 
     numbers["roof_shares"] = {k: round(v, 3) for k, v in shares.items()}
     numbers["far_color"] = _srgb_hex(far_sum / max(far_weight, 1e-9))
     numbers["foot_shade"] = foot_shade
+    if streets is not None:
+        numbers["on_streets"] = on_streets
     return chunks, tall, numbers
 
 

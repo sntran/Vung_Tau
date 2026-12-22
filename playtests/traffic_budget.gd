@@ -51,7 +51,7 @@ func run(d: PlaytestDriver) -> void:
 	var along := PlaytestDriver.route_point(route, from + 10.0) - at
 	along = Vector3(along.x, 0.0, along.z).normalized()
 	var right := Vector3(-along.z, 0.0, along.x)
-	var width := float(w.road_at(at).get("width", 20.0))
+	var width := GeoData.asphalt_of(w.road_at(at), 20.0)
 	var foot := at + right * (width / 2.0 + TrafficFlow.CURB_M)
 	await _view(d, w, "along", foot, at + along * 50.0, at + along * 30.0, 30.0, low)
 

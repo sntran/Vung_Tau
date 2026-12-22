@@ -30,6 +30,8 @@ const FILE := "lots.json"
 ## outside_point(): the gap out of a lot (m), and the most lots to go out of.
 const OUTSIDE_GAP := 0.05
 const OUTSIDE_TRIES := 3
+## on_line(): the distance between two looks (m).
+const LINE_STEP := 2.0
 const TubeHouseScene := preload("res://scenes/world/tube_house.tscn")
 ## The far boxes go away nearer than this (m); the houses show to it.
 const NEAR_RANGE := 75.0
@@ -795,6 +797,16 @@ func outside_point(p: Vector2) -> Vector2:
 				best = c + (c - p).normalized() * OUTSIDE_GAP if d > 0.0 else c
 		p = best
 	return p
+
+
+## True when a lot is on the line from a to b (a look each LINE_STEP m).
+func on_line(a: Vector2, b: Vector2) -> bool:
+	var steps := ceili(a.distance_to(b) / LINE_STEP)
+	for k in range(1, steps):
+		var p := a.lerp(b, float(k) / steps)
+		if lot_at(p.x, p.y) >= 0:
+			return true
+	return false
 
 
 ## True when a lot has the point (game x, z): the street trees leave it out.

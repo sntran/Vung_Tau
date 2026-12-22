@@ -90,15 +90,27 @@ def spacing(height: float) -> float:
     return min(max(height * SPACING_PER_M, SPACING_MIN_M), SPACING_MAX_M)
 
 
-def tree_places(canopy: np.ndarray, step: float, allowed: np.ndarray, seed: int = 1):
+def tree_places(canopy: np.ndarray, step: float, allowed: np.ndarray, seed: int = 1, before: np.ndarray | None = None):
     """The rows and the columns of the trees: on the cells with a canopy of
     TREE_MIN_M or more, the highest first (in a random order for the same
-    height), each one at the spacing of the higher trees or farther."""
+    height), each one at the spacing of the higher trees or farther.
+    before: the allowed cells with the widths of the map. Each of these cells
+    keeps its random number, so a street of the configuration changes only the
+    trees near it (report 0035, D-0035-05: the 12 m of Ba Cu gave 16 800 other
+    places on the hills)."""
     values = np.where(np.isfinite(canopy), canopy, 0.0)
-    rows, cols = np.nonzero((values >= TREE_MIN_M) & allowed)
+    high = values >= TREE_MIN_M
+    rows, cols = np.nonzero(high & allowed)
     heights = values[rows, cols]
     rng = np.random.default_rng(seed)
-    order = np.lexsort((rng.random(rows.size), -heights))
+    if before is None:
+        numbers = rng.random(rows.size)
+    else:
+        of_cell = np.zeros(values.shape)
+        for cells in (high & before, high & allowed & ~before):
+            of_cell[cells] = rng.random(int(np.count_nonzero(cells)))
+        numbers = of_cell[rows, cols]
+    order = np.lexsort((numbers, -heights))
     blocked = np.zeros(values.shape, dtype=bool)
     disks = {}
     kept = []

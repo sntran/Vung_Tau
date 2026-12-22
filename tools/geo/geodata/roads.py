@@ -3,7 +3,7 @@
 import heapq
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -37,6 +37,8 @@ class Road:
     source: str = "osm"
     heights: list[float] = field(default_factory=list)
     oneway_reverse: bool = False  # oneway=-1: the traffic goes against the order of the points
+    asphalt: float = 0.0  # from curb to curb (a street of "streets" in road_widths.json); 0: not known
+    map_width: float = 0.0  # the width without "streets" (the tags or the table), for a street with an asphalt
 
     @property
     def length(self) -> float:
@@ -84,8 +86,22 @@ def has_hem_name(tags: dict, table: dict) -> bool:
     return any(name.startswith(prefix + " ") for prefix in table.get("hem_name_prefixes", []))
 
 
+def asphalt_of(tags: dict, kind: str, table: dict) -> float:
+    """The asphalt from curb to curb of a street of "streets" (plan 0032, Q5), or 0."""
+    if kind not in table["sidewalk_types"]:
+        return 0.0
+    return float(table.get("streets", {}).get(tags.get("name", ""), 0.0))
+
+
+def _sidewalks_width(tags: dict, kind: str, table: dict) -> float:
+    return {"both": 2, "left": 1, "right": 1}.get(sidewalk_side(tags, kind, table), 0) * SIDEWALK_WIDTH_M
+
+
 def width_of(tags: dict, kind: str, table: dict) -> tuple[float, str]:
-    """The width of a road and where it comes from: "tag" or "table"."""
+    """The width of a road and where it comes from: "street", "tag", "lanes", or "table"."""
+    asphalt = asphalt_of(tags, kind, table)
+    if asphalt > 0.0:
+        return asphalt + _sidewalks_width(tags, kind, table), "street"
     tagged = parse_width(tags.get("width")) or parse_width(tags.get("est_width"))
     if tagged is not None:
         return tagged, "tag"
@@ -95,9 +111,7 @@ def width_of(tags: dict, kind: str, table: dict) -> tuple[float, str]:
         return float(table["link_width"]), "table"
     lanes = tags.get("lanes", "")
     if lanes.isdigit() and int(lanes) > 0:
-        side = sidewalk_side(tags, kind, table)
-        sidewalks = {"both": 2, "left": 1, "right": 1}.get(side, 0)
-        return int(lanes) * float(table["lane_width"]) + sidewalks * SIDEWALK_WIDTH_M, "lanes"
+        return int(lanes) * float(table["lane_width"]) + _sidewalks_width(tags, kind, table), "lanes"
     width = float(table["types"].get(kind, table["default"]))
     if is_oneway(tags):
         width = round(width * table.get("oneway_factor", 1.0), 2)
@@ -137,6 +151,11 @@ def has_sidewalk(tags: dict, kind: str, table: dict) -> bool:
     return sidewalk_side(tags, kind, table) != ""
 
 
+def with_map_widths(roads: list[Road]) -> list[Road]:
+    """The roads with the widths of the map and the table, without the streets of the configuration."""
+    return [replace(r, width=r.map_width) if r.asphalt > 0.0 and r.map_width > 0.0 else r for r in roads]
+
+
 def make_roads(ways, projection, table: dict) -> list[Road]:
     roads = []
     for way in ways:
@@ -154,7 +173,8 @@ def make_roads(ways, projection, table: dict) -> list[Road]:
             lanes=int(lanes) if lanes.isdigit() else 0, bridge=way.tags.get("bridge", "no") != "no",
             tunnel=way.tags.get("tunnel", "no") != "no", refs=list(way.refs),
             node_points=np.column_stack([x, y]), points=np.column_stack([x, y]), source=way.source,
-            oneway_reverse=way.tags.get("oneway") == "-1"))
+            oneway_reverse=way.tags.get("oneway") == "-1", asphalt=asphalt_of(way.tags, kind, table),
+            map_width=width_of(way.tags, kind, {**table, "streets": {}})[0]))
     return roads
 
 

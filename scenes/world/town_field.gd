@@ -356,6 +356,22 @@ func middles() -> PackedVector3Array:
 	return out
 
 
+## Report 0035, D-0035-05: the boxes that the game shows (made, and not left
+## out) with a part nearer than "radius" to the point (game x, z): [outline,
+## base, top] each.
+func boxes_near(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for made_parts: Dictionary in [_chunks, _tall_made]:
+		for key: Vector2i in made_parts:
+			var boxes: PackedFloat32Array = made_parts[key].get("boxes", PackedFloat32Array())
+			var rings: Array = made_parts[key].get("rings", [])
+			for i in rings.size():
+				var k := i * BOX_STRIDE
+				if at.distance_to(Vector2(boxes[k], boxes[k + 1])) < radius + boxes[k + 5]:
+					out.append([rings[i], boxes[k + 2], boxes[k + 3]])
+	return out
+
+
 func _show(result: Dictionary) -> void:
 	var key: Vector2i = result.key
 	_chunks[key] = {"state": 2, "middles": result.middles, "boxes": result.boxes, "rings": result.rings, "nodes": []}

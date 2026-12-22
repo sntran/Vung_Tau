@@ -12,7 +12,9 @@ The graph is cut at each node that two parts share (a junction) and at each
 end. Each part of a two-way road has two lanes, one in each direction, a
 quarter of the width to the right of the middle (traffic in Vietnam keeps to
 the right). A one-way road has one lane in the middle, in the direction of the
-road. "half" is the half width that the vehicles of a lane can use.
+road. "half" is the half width that the vehicles of a lane can use. A street
+with a known asphalt (roads.py, "streets" of road_widths.json) has its lanes
+between its curbs: the width is its asphalt (plan 0032, Q5).
 
 At the end of a lane, "next" gives the lanes that a vehicle can take and the
 chance of each: the weight of the kind of the next road (a hẻm has the weight
@@ -229,14 +231,15 @@ def _record(config, segments, kinds) -> dict:
         else:
             directions = [True, False]
         made = []
+        across = road.asphalt if road.asphalt > 0.0 else road.width
         for forward in directions:
             line = game if forward else game[::-1]
             h = heights if forward else heights[::-1]
-            lane = _offset(line, 0.0 if road.oneway else road.width / 4.0)
+            lane = _offset(line, 0.0 if road.oneway else across / 4.0)
             length = float(np.sum(np.linalg.norm(np.diff(lane, axis=0), axis=1)))
             edge = {"id": len(edges), "road": road.id, "name": road.name, "type": road.type, "hem": road.hem,
                     "oneway": road.oneway, "width": road.width, "from": a if forward else b, "to": b if forward else a,
-                    "length": round(length, 2), "half": round(road.width / (2.0 if road.oneway else 4.0), 3),
+                    "length": round(length, 2), "half": round(across / (2.0 if road.oneway else 4.0), 3),
                     "points": [[round(float(p[0]), 2), round(float(hh), 2), round(float(p[1]), 2)]
                                for p, hh in zip(lane, h)]}
             edges.append(edge)

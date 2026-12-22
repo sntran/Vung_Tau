@@ -198,6 +198,28 @@ def test_no_box_of_the_raster_stands_on_a_road():
     assert not on_roads, f"{len(on_roads)} boxes of the raster stand on a road: {sorted(on_roads, key=lambda r: -r[1])[:8]}"
 
 
+def test_a_street_is_cut_out_of_a_box_and_a_small_rest_goes_away():
+    """Report 0035, D-0035-05: a box 4 m into a street of 16 m loses this part,
+    a box beside it stays as it is, and a box on the street goes away."""
+    from shapely.geometry import LineString
+    streets = town.StreetCut([LineString([(-100, 0), (0, 5), (100, 0)])], [8.0])
+    beside = town.outline_of(_box("a", 0, 14, 10, 24)["outline"])
+    assert streets.cut(beside) is beside
+    over = town.outline_of(_box("b", 20, -9, 30, -24)["outline"])
+    deep = streets.into(over)
+    assert 2.0 < deep < 6.0, deep
+    rest = streets.cut(over)
+    assert streets.into(rest) <= 0.25
+    assert rest.area > over.area - deep * 10.0 - 6.0
+    # The other walls do not move.
+    assert rest.bounds[0] == over.bounds[0] and rest.bounds[2] == over.bounds[2] and rest.bounds[3] == over.bounds[3]
+    assert streets.cut(town.outline_of(_box("c", 40, -5, 50, 2)["outline"])) is None
+    chunks, _tall, numbers = town.make([_box("a", 0, 14, 10, 24), _box("b", 20, -9, 30, -24), _box("c", 40, -5, 50, 2)],
+                                       _flat, PALETTE, 256.0, None, streets)
+    assert sorted(r[0] for records in chunks.values() for r in records) == ["a", "b"]
+    assert numbers["on_streets"] == {"cut": 1, "gone": 1}
+
+
 def test_an_outline_that_goes_out_and_back_is_a_valid_polygon():
     """Report 0009, D-0009-27: two squares of the raster that touch at a
     corner, and a spike out and back: the outline keeps the area of the larger

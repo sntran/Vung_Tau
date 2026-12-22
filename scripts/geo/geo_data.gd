@@ -208,6 +208,13 @@ func road_at(x: float, z: float) -> Dictionary:
 	return best
 
 
+## The width of the asphalt of a road, from curb to curb (plan 0032, Q5):
+## "asphalt" of the record when it is known, or else its whole width ("width",
+## with the sidewalks of the road builder). "fallback": for no road.
+static func asphalt_of(road: Dictionary, fallback := 0.0) -> float:
+	return float(road.get("asphalt", road.get("width", fallback)))
+
+
 ## The found landmark with the ID, or {}.
 func landmark(landmark_id: String) -> Dictionary:
 	for record: Dictionary in landmarks:

@@ -907,9 +907,16 @@ func _make_traffic() -> void:
 		return
 	# Some lots of the data go into a road: their houses are solid.
 	traffic.keep_out = data_lots.outside_point
+	traffic.sees = _line_is_open
 	# R7: the arguments (on the web, the URL: traffic=off|some|town) can give the level.
 	if Traffic.LEVELS.has(GameState.arg_value("traffic")):
 		traffic.level = GameState.arg_value("traffic")
+
+
+## D-0032-04: true when no lot, no box of the town, and no ground is on the line
+## from an eye to a point.
+func _line_is_open(eye: Vector3, at: Vector3) -> bool:
+	return not data_lots.on_line(Vector2(eye.x, eye.z), Vector2(at.x, at.z)) and (town == null or town.clear_line(eye, at))
 
 
 # --- Streaming ---------------------------------------------------------------

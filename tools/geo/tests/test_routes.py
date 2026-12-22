@@ -142,6 +142,19 @@ def test_routes_of_a_cross_stay_on_their_roads():
     check_record(record, _by_id(road_list))
 
 
+def test_the_lanes_of_a_street_with_a_known_asphalt_are_between_its_curbs():
+    """Plan 0032, Q5: 12 m from curb to curb in a road of 16 m (a sidewalk of
+    2 m on each side): each lane is 3 m from the middle, and 6 m wide."""
+    road_list = _cross()
+    road_list[0].width, road_list[0].asphalt = 16.0, 12.0
+    record = routes.make(CONFIG, road_list)
+    lanes = [e for e in record["edges"] if e["road"] == 1]
+    assert lanes and all(e["half"] == 3.0 and e["width"] == 16.0 for e in lanes)
+    for lane in lanes:
+        for x, _h, z in lane["points"]:
+            assert abs(abs(z) - 3.0) < 0.01, (x, z)
+
+
 def test_the_footway_and_the_far_part_of_the_hem_are_not_routes():
     record = routes.make(CONFIG, _cross())
     assert {e["road"] for e in record["edges"]} == {1, 2, 3}
@@ -209,6 +222,22 @@ def test_the_small_build_has_routes(small_build):
     names = {e["name"] for e in record["edges"]}
     assert "Quang Trung" in names
     check_record(record, _record_lines(road_records))
+
+
+def test_the_lanes_of_ba_cu_are_on_its_asphalt():
+    """Plan 0032, Q5 (my answer of 2026-12-21): Ba Cu is 12 m from curb to curb."""
+    build = REPO / "data" / "geo" / "build"
+    road_records = json.loads((build / "roads.json").read_text(encoding="utf-8"))["roads"]
+    ba_cu = {r["id"]: r for r in road_records if r["name"] == "Ba Cu"}
+    assert ba_cu
+    for r in ba_cu.values():
+        assert r.get("asphalt") == 12.0 and r["width"] == 16.0 and r["sidewalk"] == "both", r["id"]
+    lanes = [e for e in json.loads((build / "routes.json").read_text(encoding="utf-8"))["edges"] if e["road"] in ba_cu]
+    assert lanes
+    for lane in lanes:
+        line = np.array([(p[0], p[2]) for p in ba_cu[lane["road"]]["points"]])
+        for x, _h, z in lane["points"]:
+            assert _distance_to_line(np.array([x, z]), line) + lane["half"] <= 6.0 + 0.1, (lane["id"], x, z)
 
 
 def _record_lines(road_records):

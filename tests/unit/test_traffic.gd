@@ -130,7 +130,11 @@ func test_no_vehicle_leaves_the_road() -> void:
 ## (11.4, -480.7). In my probe it stood at (9.4, -479.4) and (9.2, -479.3)
 ## after it came to the curb at (16.7, -484.0). Alone at each of these places
 ## with no speed, the vehicle goes along the curb to its lane, and does not
-## stand (slower than 0.5 m/s, as PT-92 counts) for more than 3 s.
+## stand (slower than 0.5 m/s, as PT-92 counts) for more than 3 s. Report
+## 0035, D-0035-05: with the 12 m of Ba Cu, its curb is 7 m nearer to the
+## middle, and the vehicle from the second place stood 4.7 s at
+## (17.48, -492.75): there its lane was straight across the curb, 0.7 m
+## before the corner of Lê Lợi.
 func test_a_vehicle_that_a_curb_holds_off_its_lane_goes_to_its_lane() -> void:
 	var lane := -1
 	for e in routes.edges.size():
@@ -140,7 +144,8 @@ func test_a_vehicle_that_a_curb_holds_off_its_lane_goes_to_its_lane() -> void:
 	assert_gt(lane, -1, "the lane of Lê Lợi from the node 20 m past the junction of Ba Cu")
 	var empty := {"levels": {"none": {}}, "hours": [{"from": 0, "before": 1440, "level": "none"}],
 			"mix": {"scooter_tay_ga_1": 1.0}, "speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]}}
-	for place: Vector2 in [Vector2(11.4, -480.7), Vector2(9.2, -479.3), Vector2(16.65, -483.97)]:
+	for place: Vector2 in [Vector2(11.4, -480.7), Vector2(9.2, -479.3), Vector2(16.65, -483.97),
+			Vector2(17.48, -492.75)]:
 		var t := _traffic(600.0, "town", routes, empty)
 		var eye := Vector3(place.x, 0.0, place.y)
 		t.update(eye, Vector3.FORWARD, DT)
@@ -253,7 +258,7 @@ func test_the_vehicles_go_around_me_and_one_sounds_its_horn() -> void:
 
 
 func test_the_vehicles_that_go_around_me_in_their_lane_sound_their_horns() -> void:
-	# D9, PT-91: a two-way street 26 m wide (as Ba Cu). I stand in the middle
+	# D9, PT-91: a two-way street 26 m wide (as Ba Cu before D-0035-05). I stand in the middle
 	# of the lane of +x, and the vehicles have room to go around me. The
 	# vehicles of my lane that go around me sound their horns, also when I am
 	# not in their line, each at most one time; the vehicles of the other lane
@@ -276,6 +281,72 @@ func test_the_vehicles_that_go_around_me_in_their_lane_sound_their_horns() -> vo
 	assert_gte(horns.size(), 4, "the vehicles of my lane that go around me sound their horns, at least one in 10 s: %d horns in 40 s, %d vehicles" % [
 			horns.size(), passed.size()])
 	assert_lte(horns.size(), passed.size() + 2, "one horn for each vehicle")
+	t.close()
+
+
+## Report 0035, D-0035-05 (PT-90): in the alleys, the walls of the houses are at
+## the edge of the road. In a turn of Hẻm 114 Lý Thường Kiệt, the middle of a
+## vehicle was on the road, and its body was 0.2 m in the box of a house.
+func test_the_body_of_a_vehicle_stays_on_the_road_in_an_alley() -> void:
+	var t := _traffic(17.0 * 60.0)
+	t.preset = "high"
+	# [the positions, the boxes more than 0.15 m off the road, where they are]
+	var c := [0, 0, []]
+	_run(t, Vector3(280.0, 1.6, -835.0), 60.0, func(f: int) -> void:
+		if f % 6 != 0:
+			return
+		for v: Dictionary in t.vehicles():
+			c[0] += 1
+			var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+			var off := 0.0
+			for corner: Vector2 in Traffic.body_corners(at, v.heading):
+				off = maxf(off, routes.road_point(corner).distance_to(corner))
+			if off > 0.15:
+				c[1] += 1
+				c[2].append("%.2f m: %s at %s" % [off, v.name, at]))
+	# In a turn, the box can go over the corner of a block (Traffic.TURN_LEAST).
+	# On the old rules 502 of 26 997, 315 of them on their own lane; now 24, 1 on its lane.
+	assert_lt(float(c[1]) / c[0], 0.004, "%d of %d boxes are off the road: %s" % [c[1], c[0], c[2].slice(0, 6)])
+	t.close()
+
+
+## Report 0035, D-0035-05 (PT-90, D-0032-04): on the 12 m of Ba Cu I see the
+## street to 250 m, and reach() is 180 m there. A vehicle came 168 m from my eye
+## and went 195 m from it, in my view.
+func test_no_vehicle_comes_or_goes_where_I_see_it() -> void:
+	var t := _traffic(17.0 * 60.0)
+	var eye := Vector3(318.4, 1.6, -686.3)
+	var look := Vector3(-0.862, 0.0, 0.507) * -1.0
+	# I see the street: a band of 9 m to each side of my line.
+	var band := func(at: Vector3) -> bool:
+		var rel := Vector2(at.x - eye.x, at.z - eye.z)
+		return rel.dot(Vector2(look.x, look.z)) > 0.0 and absf(rel.cross(Vector2(look.x, look.z))) < 9.0
+	t.sees = func(_from: Vector3, at: Vector3) -> bool: return band.call(at)
+	var last := {}
+	var wrong: Array[String] = []
+	var came := 0
+	var far := 0.0
+	for f in int(90.0 / DT):
+		t.update(eye, look, DT)
+		var now := {}
+		for v: Dictionary in t.vehicles():
+			now[v.id] = v.pos
+			if band.call(v.pos):
+				far = maxf(far, eye.distance_to(v.pos))
+		if f > 0:
+			for id: int in now:
+				if not last.has(id):
+					came += 1
+					if band.call(now[id]) and eye.distance_to(now[id]) < TrafficView.CARD_END:
+						wrong.append("%d came at %.0f m" % [id, eye.distance_to(now[id])])
+			for id: int in last:
+				if not now.has(id) and band.call(last[id]) and eye.distance_to(last[id]) < TrafficView.CARD_END - 1.0:
+					wrong.append("%d went at %.0f m" % [id, eye.distance_to(last[id])])
+		last = now
+	assert_eq(wrong.size(), 0, "%d vehicles came or went in my view: %s" % [wrong.size(), wrong.slice(0, 8)])
+	assert_gt(came, 30, "vehicles come")
+	assert_lt(t.reach(), TrafficView.CARD_END - 30.0, "the vehicles of the hour are nearer than the end of the cards")
+	assert_gt(far, t.reach() + 15.0, "I see vehicles past reach()")
 	t.close()
 
 
@@ -688,7 +759,8 @@ func test_on_low_the_traffic_takes_only_the_triangles_that_the_budget_has_left()
 	var rest := [150000]
 	t.frame_triangles = func() -> int: return rest[0] + int(t.view.cost().triangles)
 	_run(t, eye, 2.0)
-	assert_eq(int(t.view.counts().meshes), TrafficView.MESH_COUNT.low, "with room in the budget: the meshes of Low")
+	assert_eq(int(t.view.counts().meshes), _meshes_of_low(t, eye), "with room in the budget: the meshes of Low")
+	assert_gt(int(t.view.counts().meshes), 3, "vehicles near me")
 	rest[0] = 287000
 	_run(t, eye, 0.5)
 	var cost := int(t.view.cost().triangles)
@@ -699,7 +771,8 @@ func test_on_low_the_traffic_takes_only_the_triangles_that_the_budget_has_left()
 	t.update(eye, Vector3.FORWARD, DT)
 	assert_lte(int(t.view.counts().meshes), low_count + 1, "the meshes come back one at a time")
 	_run(t, eye, 4.0)
-	assert_eq(int(t.view.counts().meshes), TrafficView.MESH_COUNT.low, "then all the meshes of Low")
+	assert_eq(int(t.view.counts().meshes), _meshes_of_low(t, eye), "then all the meshes of Low")
+	assert_gt(int(t.view.counts().meshes), low_count, "more than with the small budget")
 	t.preset = "high"
 	rest[0] = 295000
 	_run(t, eye, 0.5)
@@ -708,8 +781,16 @@ func test_on_low_the_traffic_takes_only_the_triangles_that_the_budget_has_left()
 	t.close()
 
 
+## The vehicles with meshes on Low when the budget has room: the nearest
+## MESH_COUNT vehicles to the end of the far level (40 m).
+func _meshes_of_low(t: Traffic, eye: Vector3) -> int:
+	var end: float = TrafficView.LEVEL_ENDS.low.y
+	var near := t.vehicles().filter(func(v: Dictionary) -> bool: return (v.pos as Vector3).distance_to(eye) <= end)
+	return mini(TrafficView.MESH_COUNT.low, near.size())
+
+
 ## PT-91 (CI run of b0c5281c): the frames of CI are about 0.27 s. I stop my
-## scooter on the line of my lane of a street as Ba Cu (half 6.5 m) for 60 s.
+## scooter on the line of my lane of a wide street (half 6.5 m, as Ba Cu before D-0035-05) for 60 s.
 ## The vehicles of my lane go around me, and the box of each vehicle does not
 ## touch the capsule of my scooter.
 func test_i_stop_my_scooter_in_my_lane_and_no_vehicle_touches_it() -> void:
@@ -962,7 +1043,9 @@ func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter
 ## Cu from Lý Thường Kiệt still turns when it comes to me. Before the change,
 ## 10 of these 24 stops had a touch, to 0.47 m.
 func test_i_stop_my_scooter_after_the_junction_of_ly_thuong_kiet_and_no_vehicle_touches_it() -> void:
-	var stop_at := Vector2(287.93, -668.73)
+	# Report 0035, D-0035-05: with the 12 m of Ba Cu, its lanes are 3 m from
+	# the middle line (6.5 m before), and the stop is on the new lane.
+	var stop_at := Vector2(286.16, -671.74)
 	var lane := -1
 	for e in routes.edges.size():
 		if routes.name_of(e) != "Ba Cu" or not routes.starts_at_junction(e):

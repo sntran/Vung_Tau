@@ -100,3 +100,32 @@ def test_a_rule_with_photos_keeps_off_the_walks():
     _record, counts, groups = _make_in_showcase(with_photos, [park], keep_out=lambda x, y: 40.0 <= x <= 60.0)
     assert counts["kept_off_walks"] > 0
     assert all(not 40.0 <= p[0] <= 60.0 for p in groups["park_bai_truoc"])
+
+
+def test_a_street_of_the_configuration_changes_only_the_trees_along_it():
+    """Report 0035, D-0035-05: the 12 m of Ba Cu gave other trees in all the town,
+    because one sequence of random numbers gives the trees of all the streets."""
+    spec = SPEC | {"street": SPEC["street"] | {"jitter_m": 1.0, "mix": {"shade": 1.0, "flame": 1.0}},
+                   "named_roads": {n: {"spacing_m": 10.0, "mix": {"tall_shade": 1.0, "bang": 1.0}}
+                                   for n in ("Ba Cu", "Trần Hưng Đạo")}}
+
+    def make(street_width, asphalt=0.0, map_width=0.0):
+        street = _road(1, "Ba Cu", "primary", -40.0)
+        street.width, street.asphalt, street.map_width, street.sidewalk = street_width, asphalt, map_width, "both"
+        # A second road across the street: its trees at the junction change with the street.
+        across = _road(3, "Đường B", "primary", 0.0)
+        across.points = across.node_points = np.array([(200.0, -90.0), (200.0, 90.0)])
+        return trees.make(spec, [street, across, _road(2, "Trần Hưng Đạo", "primary", 50.0)], LAND, [], [], [], [],
+                          "Quang Trung", None, None, lambda x, y: np.zeros(len(x)), None)
+
+    def places(record, far):
+        return sorted((kind, *row) for kind, rows in record["types"].items() for row in rows
+                      if (abs(-row[2] + 40.0) > 15.5) == far)
+    before, _counts, _groups = make(26.0)
+    after, counts, groups = make(16.0, 12.0, 26.0)
+    assert places(after, True) == places(before, True) != []
+    # The trees of the street are on its sidewalk of 2 m now, 0.8 m from the edge of its width.
+    near = places(after, False)
+    assert len(near) > 60 and all(abs(abs(-z + 40.0) - 7.2) < 0.06 for kind, x, _h, z in near if abs(x - 200.0) > 12.0)
+    assert sum(len(rows) for rows in after["types"].values()) == sum(len(points) for points in groups.values())
+    assert all(counts[source] == len(points) for source, points in groups.items())

@@ -12,8 +12,11 @@ const HOUSE_SHARE := 0.6
 ## mid, and the far level, m). The motorbikes of the streets of the old center
 ## made about 100 000 triangles of a frame of the ride on Ba Cu with the ranges
 ## of World (15, 40, 150): a motorbike has about 24 000 triangles at the near
-## level and 7 500 at the mid level.
-const LOW_RANGES := Vector3(6.0, 25.0, 150.0)
+## level and 7 500 at the mid level. Report 0035, D-0035-05: with the 12 m of
+## Ba Cu, the rows are 7.5 m from the middle of the street (17 m before), and
+## with the mid level to 25 m they made 105 000 of 348 000 triangles. With the
+## mid level to 16 m, a frame has about 70 000 triangles less.
+const LOW_RANGES := Vector3(6.0, 16.0, 150.0)
 
 ## The rows by id: {"node": WorldRow, "from", "to", "points": the ground point of each scooter}.
 var rows: Dictionary = {}

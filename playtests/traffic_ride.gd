@@ -13,9 +13,13 @@ extends RefCounted
 # vehicles near me sound (R9, D12), and their caption shows. In each frame the
 # run measures the gap between my body and the box of each vehicle
 # (Traffic.BODY_SIZE). It writes the frames of the ride (plan 0018, R9).
+# Report 0035, D-0035-05: in each frame of run 1, no vehicle, no rider, and no
+# part of my scooter is in a box of the town that shows.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --look=data --ride
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
+
+const TrafficFlow := preload("res://playtests/traffic_flow.gd")
 
 ## The junction of Lê Lợi and Ba Cu.
 const START := Vector2(23, -503)
@@ -51,9 +55,8 @@ func run(d: PlaytestDriver) -> void:
 	var route := d.road_route("Ba Cu", Vector3(START.x, 0.0, START.y), RIDE + 80.0)
 	if not d.expect(PlaytestDriver._length(route) >= RIDE + 60.0, "Ba Cu is %.0f m long from Lê Lợi" % PlaytestDriver._length(route)):
 		return
-	var width := float(w.road_at(PlaytestDriver.route_point(route, 40.0)).get("width", 26.0))
-	# Run 1 starts on the scooter of the start ba_cu (Ba Cu is 26 m wide in
-	# the data: the scooter of the start is 12 m to the side of the start).
+	var width := GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 40.0)), 12.0)
+	# Run 1 starts on the scooter of the start ba_cu, at the right curb.
 	if d.phase == 1 and not d.expect(d.state().riding, "run 1 starts on the scooter of the start (--ride)"):
 		return
 	if d.state().riding:
@@ -78,6 +81,11 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 	var on_bump := func() -> void: bumps_at.append(_nearest(w, player))
 	player.bumped.connect(on_bump)
 	var touch := {"least": INF, "where": [], "count": 0}
+	# D-0035-05: the vehicles, the riders, and me in the boxes of the town.
+	var town := TrafficFlow.town_boxes(w, at)
+	var in_box := {"frames": 0, "vehicles": {}, "me": 0, "where": []}
+	var look_in_boxes := func() -> void: _in_town_boxes(w, player, town, in_box)
+	d.main().get_tree().process_frame.connect(look_in_boxes)
 	var frames: Array[float] = []
 	var off_line := {"most": 0.0, "where": ""}
 	var last := [Time.get_ticks_usec()]
@@ -101,7 +109,12 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 	await _stop(d, w, player, touch)
 	await _wrong_side(d, w, player, route, width, touch)
 	player.bumped.disconnect(on_bump)
+	d.main().get_tree().process_frame.disconnect(look_in_boxes)
 	d.expect(bumps_at.is_empty(), "no bump in all the run: %s" % [bumps_at])
+	d.expect((in_box.vehicles as Dictionary).is_empty() and int(in_box.me) == 0,
+			"D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m, %d frames): %d vehicles, and my scooter in %d frames%s" % [
+			town.count, TrafficFlow.TOWN_RADIUS, in_box.frames, in_box.vehicles.size(), in_box.me,
+			(": " + "; ".join(in_box.where)) if not (in_box.where as Array).is_empty() else ""])
 
 
 ## I stand still on the line of my lane for STOP_S s.
@@ -294,6 +307,27 @@ static func _offset(route: PackedVector3Array, by: float) -> PackedVector3Array:
 	return out
 
 
+## Report 0035, D-0035-05: counts the vehicles and the frames of my scooter in
+## a box of the town (TrafficFlow.in_town_box()).
+static func _in_town_boxes(w: VungTau, player: Player, town: Dictionary, in_box: Dictionary) -> void:
+	in_box.frames += 1
+	for v: Dictionary in w.traffic.vehicles():
+		var box := TrafficFlow.in_town_box(town, v.pos, v.heading)
+		if box != "" and not (in_box.vehicles as Dictionary).has(v.id):
+			in_box.vehicles[v.id] = true
+			if (in_box.where as Array).size() < 8:
+				in_box.where.append("vehicle %d at (%.1f, %.1f) on %s in %s" % [v.id, v.pos.x, v.pos.z, v.name, box])
+	if not player.is_riding():
+		return
+	var me := player.ride_middle()
+	var f := player.ride.forward()
+	var mine := TrafficFlow.in_town_box(town, me, Vector2(f.x, f.z))
+	if mine != "":
+		if int(in_box.me) == 0:
+			in_box.where.append("my scooter at (%.1f, %.1f) in %s" % [me.x, me.z, mine])
+		in_box.me += 1
+
+
 ## The gap between my body (on foot: the capsule; on the scooter: the capsule
 ## along it) and the box of each vehicle on the ground. A gap under 0 is a touch.
 func _touch(w: VungTau, player: Player, touch: Dictionary) -> void:
@@ -322,10 +356,7 @@ func _least_gap(w: VungTau, player: Player) -> Dictionary:
 		var pos: Vector3 = v.pos
 		if absf(pos.y - middle.y) > 2.0:
 			continue
-		var vel: Vector2 = v.vel
-		if vel.length() < 0.05:
-			vel = Vector2(0, 1)
-		var fwd := vel.normalized()
+		var fwd: Vector2 = v.heading
 		var side := Vector2(-fwd.y, fwd.x)
 		var c := Vector2(pos.x, pos.z)
 		for p in points:

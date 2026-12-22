@@ -1,6 +1,6 @@
 # Geodata report
 
-Made by `tools/geo/build.py` on 2026-11-23.
+Made by `tools/geo/build.py` on 2026-12-22.
 
 ## Extents
 
@@ -33,7 +33,7 @@ Made by `tools/geo/build.py` on 2026-11-23.
 
 ## Roads
 
-Total road length: 692.3 km. Roads with a width tag: 9 of 4124. Hẻm: 2366.
+Total road length: 692.3 km. Roads with a width tag: 6 of 4124. Hẻm: 2366.
 
 | Type | Roads | Length (km) |
 |---|---|---|
@@ -117,21 +117,22 @@ None.
 ## Trees (R12a)
 
 - araucaria: 6
-- bang: 1930
-- casuarina: 3414
-- coconut: 832
-- flame: 1648
-- frangipani: 777
-- shade: 3593
+- bang: 1862
+- casuarina: 3431
+- coconut: 833
+- flame: 1582
+- frangipani: 749
+- rain_tree: 272
+- shade: 3480
 - tall_shade: 188
-- From: bai_truoc_road 79, bai_truoc_road_snapped 8, coast_roads 3823, coast_roads_snapped 306, grove 37, kept_off_walks 10, named_roads 499, named_roads_snapped 112, no_data_in_showcase 152, osm 385, park_bai_truoc 299, park_bai_truoc_snapped 63, parks 1388, parks_snapped 1388, street 5878, street_snapped 5878.
+- From: bai_truoc_road 79, bai_truoc_road_snapped 8, coast_roads 3823, coast_roads_snapped 306, grove 37, kept_off_walks 10, named_roads 511, named_roads_snapped 141, no_data_in_showcase 152, osm 385, park_bai_truoc 301, park_bai_truoc_snapped 64, parks 1388, parks_snapped 1388, street 5879, street_snapped 5879.
 
 ## Land cover and trees (report 0005, D-0005-09; plan 0020, D8)
 
 - Sources: ESA WorldCover 2021 v200 (10 m classes) and Meta and WRI High Resolution Canopy Height Maps (v1) (about 1 m, kept on a grid of 2.0 m with the highest value). Both CC BY 4.0.
 - The canopy images over the play area are from 2019.42 to 2019.83 (decimal years, mean 2019.73).
 - A canopy of 3 m or more is a tree, and a canopy of 0.6 m to 3 m in tree cover is a bush (WorldCover has almost no shrubland here). Grassland and bare ground show the ground (R10a). The built-up and the cropland classes keep the rules of the town and of `trees.json`.
-- 86250 trees on the open land, with a mean height of 6.9 m and a mean crown radius of 4.5 m (`canopy_trees.json`, R10a). A tree stands on the highest canopy first, then on the lower canopy, at a spacing of 0.9 of its height (5 m to 12 m): the map has one height top for each group of crowns. The crown of a tree is the canopy that is nearer to it than to another tree.
+- 86270 trees on the open land, with a mean height of 6.9 m and a mean crown radius of 4.5 m (`canopy_trees.json`, R10a). A tree stands on the highest canopy first, then on the lower canopy, at a spacing of 0.9 of its height (5 m to 12 m): the map has one height top for each group of crowns. The crown of a tree is the canopy that is nearer to it than to another tree.
 - No trees and no bushes on 603.6 ha of paved places and platforms (the OSM areas and the landmarks of `data/geo/clearings.json`), and no tree trunks on the roads and the paths (report 0020, D-0020-01).
 
 | Hill | Area (km²) | Tree cover | Bushes | Grass | Bare | Trees | WorldCover classes |
@@ -156,11 +157,11 @@ The street and park trees and the canopy map (report 0020, D-0020-03): on the ro
 | Quang Trung (Bãi Trước) | 79 | 10 % | 92 % |
 | Thùy Vân, Hạ Long, Trần Phú | 3823 | 8 % | 71 % |
 | grove | 37 | 0 % | 27 % |
-| Trần Hưng Đạo, Ba Cu | 499 | 22 % | 34 % |
+| Trần Hưng Đạo, Ba Cu | 511 | 28 % | 22 % |
 | The trees of OSM | 385 | 0 % | 36 % |
-| The park of Bãi Trước | 299 | 21 % | 19 % |
+| The park of Bãi Trước | 301 | 21 % | 19 % |
 | The other parks | 1388 | 100 % | 0 % |
-| The other main roads | 5878 | 100 % | 0 % |
+| The other main roads | 5879 | 100 % | 0 % |
 
 ## Town anchors (R6a)
 

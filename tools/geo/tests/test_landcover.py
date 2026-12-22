@@ -91,6 +91,23 @@ def test_trees_are_the_same_each_time():
     assert all((a == b).all() for a, b in zip(first, second))
 
 
+def test_a_street_of_the_configuration_changes_only_the_trees_near_it():
+    """Report 0035, D-0035-05: the 12 m of Ba Cu gave 16 800 other places on the
+    hills, because the random numbers of the cells moved."""
+    canopy = np.full((60, 60), 8.0)
+    before = np.ones(canopy.shape, dtype=bool)
+    before[:, 5:18] = False
+    now = np.ones(canopy.shape, dtype=bool)
+    now[:, 8:15] = False
+    first = set(zip(*landcover.tree_places(canopy, 2.0, before)))
+    same = set(zip(*landcover.tree_places(canopy, 2.0, before, before=before)))
+    after = set(zip(*landcover.tree_places(canopy, 2.0, now, before=before)))
+    assert same == first
+    assert any(col in (5, 6, 7, 15, 16, 17) for _row, col in after), "trees stand on the new free land"
+    far = {place for place in first if place[1] >= 40}
+    assert far and far == {place for place in after if place[1] >= 40}
+
+
 def test_crowns_in_tiles_are_the_same(monkeypatch):
     shape = (60, 60)
     canopy = np.maximum(crown(shape, 20, 29, 10.0, 5), crown(shape, 31, 30, 9.0, 5))

@@ -34,6 +34,8 @@ var _cells := {}
 ## edge * SEGMENTS + k for the segment k of the lane "edge".
 var _segment_cells := {}
 const SEGMENTS := 4096
+## The lanes that go into each lane (before_of()).
+var _before: Array[PackedVector2Array] = []
 
 
 ## The routes of the file, or null when the file is not there.
@@ -115,6 +117,22 @@ func pick_next(edge: int, r: float) -> int:
 		if r < chances[k]:
 			return next[k]
 	return next[next.size() - 1]
+
+
+## The lanes that go into a lane, each with the part of its vehicles that takes
+## this lane: Vector2(lane, part).
+func before_of(edge: int) -> PackedVector2Array:
+	if _before.is_empty():
+		_before.resize(edges.size())
+		for e in edges.size():
+			_before[e] = PackedVector2Array()
+		for e in edges.size():
+			var last := 0.0
+			for k in (edges[e].next as PackedInt32Array).size():
+				var chance: float = edges[e].chances[k]
+				_before[edges[e].next[k]].append(Vector2(e, chance - last))
+				last = chance
+	return _before[edge]
 
 
 func ends_at_exit(edge: int) -> bool:
