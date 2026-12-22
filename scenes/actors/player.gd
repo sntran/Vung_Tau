@@ -637,13 +637,15 @@ func _contacts_text() -> String:
 	var parts: Array[String] = []
 	for i in get_slide_collision_count():
 		var collision := get_slide_collision(i)
-		var body := collision.get_collider() as CollisionObject3D
-		var shape_name := "?"
-		if body != null:
-			var shape := body.shape_owner_get_shape(body.shape_find_owner(collision.get_collider_shape_index()), 0)
-			shape_name = "%s/%s" % [body.name, shape.get_class() if shape != null else "?"]
-		var n := collision.get_normal()
-		parts.append("%s n(%.2f, %.2f, %.2f) at %+.2f m" % [shape_name, n.x, n.y, n.z, collision.get_position().y - global_position.y])
+		# One move can have more than one contact: a floor and a wall.
+		for k in collision.get_collision_count():
+			var body := collision.get_collider(k) as CollisionObject3D
+			var shape_name := "?"
+			if body != null:
+				var shape := body.shape_owner_get_shape(body.shape_find_owner(collision.get_collider_shape_index(k)), 0)
+				shape_name = "%s/%s" % [body.name, shape.get_class() if shape != null else "?"]
+			var n := collision.get_normal(k)
+			parts.append("%s n(%.2f, %.2f, %.2f) at %+.2f m" % [shape_name, n.x, n.y, n.z, collision.get_position(k).y - global_position.y])
 	return ", ".join(parts)
 
 
