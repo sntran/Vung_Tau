@@ -9,7 +9,7 @@ extends RefCounted
 # (no house on the road), the frame is not one flat color, and in run 2 each
 # lot of the file has its house and the player is never in a lot.
 # sizes: 1280x720
-# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low
+# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=old
 # phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=data
 
 const FrameWalk := preload("res://playtests/frame_walk.gd")
@@ -24,7 +24,7 @@ func run(d: PlaytestDriver) -> void:
 	d.hold_clock()
 	# The town builds its chunks near the player after the first frame.
 	await d.wait_seconds(8.0)
-	var data_look := GameState.arg_value("look") == "data"
+	var data_look := DataLots.wanted()
 	if data_look:
 		if not d.expect(w.data_lots != null, "the world has the houses of the data (data/geo/build/lots.json)"):
 			return
@@ -34,7 +34,7 @@ func run(d: PlaytestDriver) -> void:
 		d.step("the sides of pieces built: %d, the slowest %.0f ms (at most %.0f ms in a frame); the street trees in lots left out: %d" % [
 				w.data_lots.sides_built, w.data_lots.slowest_side_ms, w.data_lots.slowest_frame_ms, w.street_trees.skipped])
 	else:
-		d.expect(w.data_lots == null, "the world has no houses of the data without --look=data")
+		d.expect(w.data_lots == null, "the world has no houses of the data with --look=old")
 	var start := d.state().player as Vector3
 	var route := d.road_route("Lê Lợi", start, LENGTH + 30.0)
 	if not d.expect(PlaytestDriver._length(route) >= LENGTH, "Lê Lợi is %.0f m long from the start" % PlaytestDriver._length(route)):

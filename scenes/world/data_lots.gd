@@ -1,10 +1,11 @@
 class_name DataLots
 extends Node3D
 ## The houses of the streets of the old center from the data of 2019
-## (data/geo/build/lots.json, tools/city/lots.py). The game builds them only
-## with the argument --look=data (on the web, the URL parameter look=data): it
-## is a test of the look, next to the houses of World of plan 0009
-## (StreetHouses).
+## (data/geo/build/lots.json, tools/city/lots.py), next to the houses of World
+## of plan 0009 (StreetHouses). They are the default look of the Vũng Tàu world
+## (plan 0032, Q3). With the argument --look=old (on the web, the URL parameter
+## look=old), the game shows the boxes of the town in their place, with no
+## poles and no traffic.
 ##
 ## Each lot has its own house of the house kit (TubeHouse, plan 0004): its
 ## width, depth, and height come from the data, and its front from the rules of
@@ -149,9 +150,9 @@ static func parts_range(preset: String) -> float:
 	return LOW_PARTS_RANGE if preset == "low" else HouseParts.VISIBLE_RANGE
 
 
-## True when the argument --look=data asks for the houses of the data.
+## True when the world shows the houses of the data: always, but not with --look=old.
 static func wanted() -> bool:
-	return GameState.arg_value("look") == "data"
+	return GameState.arg_value("look") != "old"
 
 
 func setup(w: VungTau) -> bool:

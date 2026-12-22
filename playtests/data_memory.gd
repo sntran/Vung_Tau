@@ -11,9 +11,9 @@ extends RefCounted
 # compared with phase 3, which also starts with full caches. The heap and the
 # nodes are compared with phase 3 too.
 # sizes: 1280x720
-# phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off --look=old
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off --look=data
-# phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=off --look=old
 
 const MB := 1048576.0
 const MAX_START_HEAP_MB := 100.0
@@ -28,8 +28,8 @@ func run(d: PlaytestDriver) -> void:
 	var w := d.world()
 	if not d.expect(w != null, "the Vũng Tàu world starts"):
 		return
-	var data_look := GameState.arg_value("look") == "data"
-	d.expect((w.data_lots != null) == data_look, "the houses of the data are there only with look=data")
+	var data_look := DataLots.wanted()
+	d.expect((w.data_lots != null) == data_look, "the houses of the data are there, but not with --look=old")
 	var values := {"phase": d.phase, "look": "the data" if data_look else "today",
 			"first_frame_ms": d.main().first_frame_ms, "start_heap": OS.get_static_memory_usage(),
 			"start_nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))}

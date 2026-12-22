@@ -2,7 +2,7 @@ class_name StreetPoles
 extends Node3D
 ## The electric poles, the wires, and the street lamps of the streets of the
 ## old center (data/geo/build/street_poles.json, tools/city/poles.py), with
-## the houses of the data (--look=data, DataLots).
+## the houses of the data (DataLots, not with --look=old).
 ##
 ## A power pole is a round concrete pole with a cross arm. Its wires go to
 ## the next pole of the street: a few thin power wires at the cross arm, and a

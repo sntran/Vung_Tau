@@ -289,8 +289,8 @@ tools/playtest.sh traffic_ride     # PT-91: the ride in the stream, the stop and
 tools/playtest.sh traffic_junction # PT-92: the junction of Lê Lợi and Ba Cu
 tools/playtest.sh walkers_boids    # PT-93: the walkers of the showcase (runs 5 and 6 at 6 times the speed)
 tools/playtest.sh traffic_budget   # PT-94: the draw calls, the triangles, and the time of the main thread (four runs)
-tools/playtest.sh data_memory      # PT-95: the heap, the nodes, and the first frame at Ba Cu with and without --look=data
-# The arguments: --look=data (the houses of the data, report 0009; the traffic needs routes.json), --traffic=off|some|town
+tools/playtest.sh data_memory      # PT-95: the heap, the nodes, and the first frame at Ba Cu with the houses of the data and with --look=old
+# The arguments: --look=old (the boxes of the town in place of the houses of the data, with no poles and no traffic), --traffic=off|some|town
 # (on the web, the URL: traffic=...). Without --traffic, the switch "Traffic" of the Settings app gives the level.
 
 # Exports (they need the export templates)

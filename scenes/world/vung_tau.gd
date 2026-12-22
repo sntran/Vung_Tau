@@ -128,7 +128,7 @@ var _road_materials: Dictionary = {}
 ## The band of rocks around the Hòn Bà path (R8h): polygons in game X, Z.
 var band_polygons: Array[PackedVector2Array] = []
 var street_trees: StreetTrees
-## The poles, the wires, and the lamps of the old center (--look=data), or null.
+## The poles, the wires, and the lamps of the old center, or null (--look=old).
 var street_poles: StreetPoles
 ## All trees in their three forms (plan 0020).
 var trees: TreeField
@@ -169,9 +169,9 @@ var town: TownField
 var inland_water: InlandWater
 ## Plan 0009, phase 3: the houses of World on the streets.
 var houses: StreetHouses
-## The houses of the test streets from the data of 2019 (--look=data).
+## The houses of the streets of the old center from the data of 2019, or null (--look=old).
 var data_lots: DataLots
-## Plan 0032, R7: the traffic of the streets of the data (--look=data).
+## Plan 0032, R7: the traffic of the streets, or null (--look=old).
 var traffic: Traffic
 ## Report 0009, Q14: the land around the play area on the horizon.
 var mainland: MainlandFar
@@ -293,7 +293,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	trees.setup(TreeLibrary.shared())
 	_read_hill_settings()
 	StartProfile.mark("setup(): the tree field")
-	# The lots of the data (--look=data) come before the street trees: no tree
+	# The lots of the data (not with --look=old) come before the street trees: no tree
 	# stands in a house.
 	if DataLots.wanted():
 		data_lots = DataLots.new()
@@ -339,8 +339,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	add_child(parked)
 	parked.setup(self)
 	StartProfile.mark("setup(): the parked rows")
-	# Plan 0032, R7: the traffic on the streets of the data (Q3: with
-	# --look=data only, until I have the answer).
+	# Plan 0032, R7: the traffic on the streets of the data (Q3: not with --look=old).
 	if data_lots:
 		_make_traffic()
 		StartProfile.mark("setup(): the traffic")

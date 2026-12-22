@@ -13,9 +13,9 @@ extends RefCounted
 # (the build of a piece of the street). The ride is in its own runs because of
 # the limit of 180 s of game time for one run.
 # sizes: 1280x720
-# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low
+# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=old
 # phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=data
-# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --ride --part=ride
+# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --ride --part=ride --look=old
 # phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=data --ride --part=ride
 
 const FrameWalk := preload("res://playtests/frame_walk.gd")
@@ -43,7 +43,7 @@ func run(d: PlaytestDriver) -> void:
 		return
 	await d.wait_ground()
 	d.hold_clock()
-	var data_look := GameState.arg_value("look") == "data"
+	var data_look := DataLots.wanted()
 	if data_look:
 		if not d.expect(w.data_lots != null, "the world has the houses of the data (data/geo/build/lots.json)"):
 			return
