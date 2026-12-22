@@ -827,3 +827,27 @@ The build of `main` at `7b9029dff968`: the merge `7b9029df` of `fix/0035-report-
 - **R18** fails on the pack `models` with the traffic on the two builds: 789 ms on `09a14d9169ff`, 825 ms on `7b9029dff968` (run 2). With no traffic, it passes on `09a14d9169ff` (337 ms) and on run 1 of `7b9029dff968` (260 ms), and fails on run 2 (643 ms). The pack `people` fails one time: 529 ms with the traffic on run 2 of `7b9029dff968` (limit 460 ms); on the other pages it passes (263 ms to 370 ms).
 - **R19** (no frame after "can move" longer than the limit of R18) fails on all pages, as in all the measures since plan 0031: the longest frame is 759 ms to 896 ms against limits of 448 ms to 472 ms. On `09a14d9169ff`: 896 ms (limit 472 ms) with the traffic and 769 ms (448 ms) with no traffic. On `7b9029dff968`: 794 ms (451 ms) and 832 ms (460 ms) with the traffic, 759 ms (452 ms) and 886 ms (463 ms) with no traffic.
 - **D11.** The traffic takes 6.7 % of the time of the frames on the main thread on `09a14d9169ff`, and 7.2 % and 7.4 % on `7b9029dff968`. The frames each second with the traffic against no traffic (the median frames): on `09a14d9169ff` 4.5 against 5.0 (89 %, FAIL: the limit is 90 %); on `7b9029dff968` 5.0 against 4.9, and 4.8 against 4.7 (PASS). The median frames of the two builds are almost the same (198 ms to 222 ms). The change of `TrafficView` makes the part "show" smaller in PT-94 (plan 0032, section 9), but on the web the traffic takes 15 ms to 16 ms in each frame on the two builds (3 054 ms in 201 frames, 3 169 ms in 211 frames, and 3 274 ms in 205 frames). Thus the difference of D11 between the two builds is in the change from one run to the next, not in the build.
+
+## Report 0035, audit 3: the build of `fix/0035-report-3` at `4ff74fe7` (Ba Cu with 12 m of asphalt, and the state of the packs in PT-85). No old Godot process (2026-12-22)
+
+I deployed the branch to its preview address, `https://fix-0035-report-3-vung-tau.fifo.workers.dev`, and ran `node tools/web/check.js https://fix-0035-report-3-vung-tau.fifo.workers.dev OUT --pt85 --only=ba_cu_traffic,ba_cu_no_traffic` one time. The commits after `4ff74fe7` on the branch change documents only.
+
+| Build, page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `4ff74fe7`, `ba_cu_traffic` | 37.1 s | 62.8 s | 304 m | 265 ms / 879 ms | 203, 52.1 s, 3 656 ms, 60 | 7.0 % | **878 ms** / **521 ms** (515 ms) | 801 MB (2 188 MB) | FAIL (R18) |
+| `4ff74fe7`, `ba_cu_no_traffic` | 36.0 s | 58.4 s | 300 m | 256 ms / 791 ms | 190, 47.5 s, 8 ms, 0 | 0 % | **781 ms** / 493 ms (506 ms) | 936 MB (2 211 MB) | FAIL (R18) |
+
+**The packs.** The two pages must get `models` and `people`, and they got both. PT-85 did not wait at the end (0 s).
+
+| Page | Pack | At the first frame | When the player can move | At the end of the ride |
+|---|---|---|---|---|
+| `ba_cu_traffic` | `models` | in download (asked for at 29.9 s, 2.1 MB of 127.1 MB) | in download (97.7 MB) | loaded (downloaded at 71.4 s, loaded at 71.5 s) |
+| `ba_cu_traffic` | `people` | not asked for | not asked for | loaded (asked for at 100.7 s, downloaded at 105.2 s, loaded at 105.3 s) |
+| `ba_cu_no_traffic` | `models` | in download (asked for at 29.0 s, 4.2 MB of 127.1 MB) | in download (82.1 MB) | loaded (downloaded at 68.9 s, loaded at 69.1 s) |
+| `ba_cu_no_traffic` | `people` | not asked for | not asked for | loaded (asked for at 92.2 s, downloaded at 96.8 s, loaded at 96.8 s) |
+
+- **R16** passes: 801 MB with the traffic and 936 MB with no traffic (800 MB and 938 MB on `7b9029dff968`).
+- **R18** fails on the pack `models` on the two pages (878 ms and 781 ms), and on the pack `people` with the traffic (521 ms, the limit 515 ms). It fails also on the build of `main` (825 ms, 529 ms, and 643 ms on `7b9029dff968`).
+- **R19** fails: the longest frame after "can move" is 879 ms and 791 ms, as on the builds of `main` (759 ms to 896 ms).
+- **D11** passes: the traffic takes 7.0 % of the time of the frames, and the frames each second are 3.8 with the traffic and 3.9 without it (97 %).
+- **The console.** No script error and no engine error on the two pages.
