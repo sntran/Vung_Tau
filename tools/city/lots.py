@@ -3,6 +3,7 @@
 
 Usage:
   python tools/city/lots.py
+  python tools/city/lots.py --lines   (only when a street gets its first lots)
 
 The houses of plan 0009 (data/geo/build/houses.json) are three models of
 World, scaled to their lots. All of them look the same, and their heights do
@@ -14,6 +15,10 @@ not come from the data. This tool gives each lot its own house from the data:
   the cells on a line at a right angle to the street: the first built cell
   is the front, the built cells behind it give the depth, and their height
   is the height of the house there.
+- The tool measures from the lines and the widths of data/city/lot_lines.json,
+  not from the roads of the game. Thus no building moves when a street gets
+  another line or another width (plan 0032, Q9 to Q14). A new street of STREETS
+  gets its line from roads.json with --lines.
 - A run of built fronts is cut into lots where the height changes (a step of
   STEP_HEIGHT_M or more). A part that is wider than LOT_MAX_M is cut again
   into lots of LOT_MIN_M to LOT_MAX_M (a tube house of Vũng Tàu is about
@@ -23,7 +28,9 @@ not come from the data. This tool gives each lot its own house from the data:
   on the front that is WIDE_M wide or more is one lot (a villa, a hotel, or
   an office), not a row of tube houses.
 - A lot on the surface of another road (a side street or a hẻm) is not a
-  lot: the opening of the side street stays open.
+  lot: the opening of the side street stays open. A lot with no street of its
+  name within STREET_FAR_M of its front is out too: the street was not there in
+  January 2019, and the box of the town shows the building.
 - A place of data/city/places.json (today's data) near the front of a lot
   makes its ground floor a shop, with a sign of its kind (never its name,
   AGENTS.md, section 4).
@@ -32,10 +39,12 @@ not come from the data. This tool gives each lot its own house from the data:
   the roofs of two or three houses, so it only tells a red roof from a grey
   one.
 
-It writes data/geo/build/lots.json. The game reads it with the argument
---look=data (on the web, the URL parameter look=data): the node DataLots
+It writes data/geo/build/lots.json. The node DataLots of the game
 (scenes/world/data_lots.gd) puts a house of the house kit (TubeHouse) on
-each lot, and the town leaves out its boxes under the lots.
+each lot, and the town leaves out its boxes under the lots. With the argument
+--look=old (on the web, the URL parameter look=old), the game does not read it.
+tools/geo/build.py reads the lots of the last build for the widths of the
+sidewalks (geodata/narrow_walks.py).
 
 The data does not give the front of a house: its color, its windows, its
 balconies, its signs, and its gate. The tool and the game take these from
@@ -59,9 +68,14 @@ from PIL import Image
 from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
 
+import road_shapes
+
 ROOT = Path(__file__).resolve().parents[2]
 CITY = ROOT / "data" / "city"
 BUILD = ROOT / "data" / "geo" / "build"
+
+# The lines and the widths of the streets that the lots are cut from.
+LINES = CITY / "lot_lines.json"
 
 # The streets of the old center of the town (around Lê Lợi and Ba Cu), in the
 # order of the build: at a corner, the lot goes to the street that comes first.
@@ -93,13 +107,18 @@ STEP_HEIGHT_M = 2.5
 WIDE_M = 8.0
 DEPTH_MIN_M = 8.0
 DEPTH_MAX_M = 24.0
-# A lot stays at least ROAD_GAP_M out of the asphalt of each road (the half
-# width of the road from its middle line, as the game draws it): report 0032,
+# A lot stays at least ROAD_GAP_M out of the asphalt of each road (from curb to
+# curb, as the game draws it: road_shapes.py): report 0032,
 # D-0032-05 (the limit is 0.3 m in). A lot that goes in is cut along the street
 # in steps of CUT_STEP_M, and its depth in steps of CUT_STEP_M, to the largest
 # part that stays out with at least LOT_MIN_M and DEPTH_MIN_M; else it is out.
 ROAD_GAP_M = 0.1
 CUT_STEP_M = 0.25
+# A lot whose front is farther than this from the asphalt of each street of its name is out (m).
+STREET_FAR_M = 14.0
+# The steps of the curb of a sidewalk (m), and the largest error of its simple line (m).
+CURB_STEP_M = 1.0
+CURB_ERROR_M = 0.03
 FLOOR_M = 3.4
 # A building of more than TALL_FLOORS floors, or a lot wider than this, keeps
 # its box of the town (a hotel or an office, not a house of the kit).
@@ -276,10 +295,12 @@ def lot_polygon(line: LineString, side: int, s0: float, s1: float, front: float,
 def into_road(ctx: "Context", poly: Polygon) -> float:
     """How far the lot goes into the asphalt of a road (m): the most of the half
     width of a road less the distance of the lot from its middle line. Zero or
-    less: the lot is out of all the roads."""
+    less: the lot is out of all the roads (the roads of the game, and the lines
+    that the lots are cut from)."""
     worst = -math.inf
-    for i in ctx.line_tree.query(poly.buffer(ctx.widest / 2.0)):
-        worst = max(worst, ctx.road_widths[i] / 2.0 - poly.distance(ctx.road_lines[i]))
+    for i in ctx.keep_tree.query(poly.buffer(ctx.widest)):
+        line, half = ctx.keep[i]
+        worst = max(worst, half - poly.distance(line))
     return worst
 
 
@@ -307,18 +328,38 @@ def out_of_roads(ctx: "Context", line: LineString, side: int, s0: float, s1: flo
     return None if best is None else best[1:]
 
 
+def keep_width(road: dict) -> float:
+    """The width that a lot stays out of (m): the asphalt of a street of the
+    traffic (its sidewalk goes to the front of the lots), else the road with its
+    sidewalks."""
+    return float(road.get("asphalt") or road.get("width", 8.0))
+
+
 class Context:
     """The data that all the pieces share, with search trees."""
 
-    def __init__(self, roads: list, footprints: list, places: list, keep_out: list[Polygon]) -> None:
+    def __init__(self, game_roads: list, lines: list, footprints: list, places: list, keep_out: list[Polygon]) -> None:
+        # The roads of the measure: the streets of lot_lines.json, and the other roads of the game.
+        names = {r["name"] for r in lines}
+        roads = lines + [{**r, "width": keep_width(r)} for r in game_roads if r.get("name") not in names]
         self.roads = roads
+        self.game = road_shapes.Roads(game_roads)
+        self.streets: dict[str, list] = {}
+        self.ways: dict[str, list[int]] = {}
+        for r in self.game.roads:
+            self.streets.setdefault(r.get("name", ""), []).append(road_shapes.asphalt(r))
+            self.ways.setdefault(r.get("name", ""), []).append(r["id"])
         self.road_ids = [r["id"] for r in roads if len(r.get("points", [])) >= 2]
         by_id = {r["id"]: r for r in roads}
         self.road_lines = [LineString([(p[0], p[2]) for p in by_id[i]["points"]]) for i in self.road_ids]
         self.road_shapes = [line.buffer(float(by_id[i].get("width", 4.0)) / 2.0, cap_style="flat")
                             for i, line in zip(self.road_ids, self.road_lines)]
         self.road_widths = [float(by_id[i].get("width", 8.0)) for i in self.road_ids]
-        self.widest = max(self.road_widths, default=8.0)
+        self.keep = [(line, width / 2.0) for line, width in zip(self.road_lines, self.road_widths)]
+        self.keep += [road_shapes.asphalt(r) if "asphalt" in r else (line, float(r["width"]) / 2.0)
+                      for r, line in zip(self.game.roads, self.game.lines)]
+        self.widest = max((half for _line, half in self.keep), default=4.0)
+        self.keep_tree = STRtree([line for line, _half in self.keep])
         self.road_tree = STRtree(self.road_shapes)
         self.line_tree = STRtree(self.road_lines)
         self.footprints = []
@@ -371,7 +412,7 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
     place_points = [(ctx.places[i], ctx.place_points[i]) for i in ctx.place_tree.query(line.buffer(half + 16.0))]
     lots = []
     sidewalks = []
-    dropped = {"empty": 0, "road": 0, "tall": 0, "open": 0, "corner": 0, "kept": 0, "cut": 0}
+    dropped = {"empty": 0, "road": 0, "tall": 0, "open": 0, "corner": 0, "kept": 0, "cut": 0, "no street": 0}
     for side in (1, -1):
         name = "left" if side > 0 else "right"
         samples = []
@@ -387,7 +428,7 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
         # house that stands back from the street is the exception).
         front = float(np.percentile([r["front"] for r in built], 25))
         front = min(max(front, half + 1.5), half + 7.0)
-        sidewalks.append({"side": name, "edge_m": half, "front_m": round(front, 2)})
+        sidewalks += strips(ctx, street["name"], line, side, front)
         # The wide footprints on the front: one lot each.
         wide = []
         for f, poly in fp_polys:
@@ -455,6 +496,11 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
                 s0, s1 = sp["s0"], sp["s1"]
             if floors > TALL_FLOORS or width > 18.0:
                 dropped["tall"] += 1
+                continue
+            street_front = LineString(poly.exterior.coords[:2])
+            if min((street_front.distance(at) - to_curb for at, to_curb in ctx.streets.get(street["name"], [])),
+                   default=math.inf) > STREET_FAR_M:
+                dropped["no street"] += 1
                 continue
             # A landmark, the showcase, or a house of World (plan 0009) is there.
             if any(ctx.keep_out[i].intersects(inner) for i in ctx.keep_out_tree.query(inner)):
@@ -527,9 +573,35 @@ def lots_of_street(street: dict, ctx: Context, raster: Raster, sentinel: Sentine
             if b["s"] - (a["s"] + a["width"]) < 0.6:
                 a["next"] = b["id"]
                 b["previous"] = a["id"]
-    return {"id": street["id"], "name": street["name"], "about": street["about"], "ways": street["ways"],
+    return {"id": street["id"], "name": street["name"], "about": street["about"], "ways": ctx.ways.get(street["name"], []),
             "length_m": round(line.length, 1), "line": [[round(x, 2), round(z, 2)] for x, z in line.coords],
             "sidewalks": sidewalks, "dropped": dropped, "lots": lots}
+
+
+def strips(ctx: Context, name: str, line: LineString, side: int, front: float) -> list[dict]:
+    """The strips of the sidewalk of a side, from the curb of the street of the
+    game to the front line: [{"side", "front_m", "curb": [[s, m], ...]}], the
+    distance of the curb from the line of the piece at s (straight between two
+    entries). No strip where the street is not there."""
+    runs: list[list] = [[]]
+    count = max(1, math.ceil(line.length / CURB_STEP_M))
+    for k in range(count + 1):
+        s = line.length * k / count
+        (x, z), d = frame(line, s)
+        nx, nz = normal(d, side)
+        road = ctx.game.across((x, z), (nx, nz), name, front)
+        if road is None or front - road[0] > STREET_FAR_M:
+            if runs[-1]:
+                runs.append([])
+            continue
+        runs[-1].append((s, road[0]))
+    result = []
+    for run in runs:
+        if len(run) >= 2:
+            simple = shapely.simplify(LineString(run), CURB_ERROR_M)
+            result.append({"side": "left" if side > 0 else "right", "front_m": round(front, 2),
+                           "curb": [[round(s, 2), round(m, 2)] for s, m in simple.coords]})
+    return result
 
 
 def slug(name: str) -> str:
@@ -587,20 +659,38 @@ def keep_out_shapes() -> list[Polygon]:
     return [s if s.is_valid else s.buffer(0) for s in shapes]
 
 
+def write_lines(roads: list, old: list) -> None:
+    """lot_lines.json: the streets of STREETS that are not in it yet, from the roads of the game."""
+    names = {r["name"] for r in old}
+    new = [{"id": r["id"], "name": r["name"], "width": keep_width(r), "points": [[p[0], p[2]] for p in r["points"]]}
+           for r in roads if r.get("name") in STREETS and r["name"] not in names and len(r.get("points", [])) >= 2]
+    LINES.write_text(json.dumps({
+        "note": "The lines (game x, z) and the widths (m) of the streets that tools/city/lots.py cuts the lots from. They do "
+                "not change with the roads of the game, so that no building moves when a street gets another line or another "
+                "width (plan 0032, Q9 to Q14). tools/city/lots.py --lines adds a street of STREETS that is not in it.",
+        "roads": old + new}, ensure_ascii=False, separators=(",", ":")).replace('{"id"', '\n{"id"') + "\n")
+    print(f"{LINES.name}: {len(new)} new ways of {len({r['name'] for r in new})} streets")
+
+
 def main() -> int:
     roads = json.loads((BUILD / "roads.json").read_text())["roads"]
+    lines = json.loads(LINES.read_text())["roads"] if LINES.exists() else []
+    if "--lines" in sys.argv[1:]:
+        write_lines(roads, lines)
+        return 0
     footprints = json.loads((CITY / "footprints.json").read_text())["footprints"]
     places = json.loads((CITY / "places.json").read_text())["places"]
     raster = Raster()
     sentinel = Sentinel()
-    ctx = Context(roads, footprints, places, keep_out_shapes())
-    streets = [lots_of_street(s, ctx, raster, sentinel) for s in pieces_of_streets(roads)]
+    ctx = Context(roads, [{**r, "points": [[x, 0.0, z] for x, z in r["points"]]} for r in lines], footprints, places,
+                  keep_out_shapes())
+    streets = [lots_of_street(s, ctx, raster, sentinel) for s in pieces_of_streets(ctx.roads)]
     streets = [s for s in streets if s["lots"] or s["sidewalks"]]
     out = {
         "note": "The lots of the streets of the old center, in pieces of about 150 m, one house of the house kit on each (tools/city/lots.py): the front, the "
                 "width, the depth, and the height from the 2.5D raster of 2019, the wide footprints as one lot, the "
                 "shops from the places (today's data), and the roof color from Sentinel-2 of 28 January 2019. The "
-                "game reads it with --look=data (scenes/world/data_lots.gd).",
+                "game reads it, but not with --look=old (scenes/world/data_lots.gd).",
         "streets": streets,
     }
     (BUILD / "lots.json").write_text(json.dumps(out, ensure_ascii=False, indent="\t") + "\n")

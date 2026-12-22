@@ -33,39 +33,39 @@ Made by `tools/geo/build.py` on 2026-12-22.
 
 ## Roads
 
-Total road length: 692.3 km. Roads with a width tag: 6 of 4124. Hẻm: 2366.
+Total road length: 689.3 km. Roads with a width tag: 6 of 4115. Hẻm: 2364.
 
 | Type | Roads | Length (km) |
 |---|---|---|
-| residential | 1473 | 256.06 |
-| service | 912 | 120.35 |
+| residential | 1471 | 255.27 |
+| service | 912 | 120.39 |
 | primary | 233 | 105.85 |
-| alley | 871 | 81.38 |
-| secondary | 105 | 41.37 |
-| tertiary | 68 | 28.34 |
+| alley | 871 | 81.36 |
+| secondary | 97 | 39.11 |
+| tertiary | 69 | 28.34 |
 | footway | 252 | 17.47 |
 | unclassified | 41 | 17.21 |
 | path | 50 | 16.90 |
 | track | 24 | 4.42 |
-| steps | 88 | 2.21 |
+| steps | 88 | 2.20 |
 | pedestrian | 5 | 0.56 |
 | cycleway | 1 | 0.14 |
 | living_street | 1 | 0.08 |
 
 ### The ground on the asphalt (report 0009, D-0009-29)
 
-The streets of `routes.json` and their junctions, 33.8 ha of asphalt with a point each 0.25 m. 6410 samples of the ground went down, the most by 1.65 m.
+The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a point each 0.25 m. 7300 samples of the ground went down, the most by 1.63 m.
 
 | Grid of the ground | Ground over the asphalt before | After |
 |---|---|---|
-| 2 m | 1543 m², at most 1.52 m | 0 m², at most 0.00 m |
-| 4 m | 4427 m², at most 1.60 m | 0 m², at most 0.00 m |
-| 8 m | 39787 m², at most 2.87 m | 0 m², at most 0.00 m |
+| 2 m | 1802 m², at most 1.49 m | 0 m², at most 0.00 m |
+| 4 m | 4863 m², at most 1.89 m | 0 m², at most 0.00 m |
+| 8 m | 42124 m², at most 3.63 m | 0 m², at most 0.00 m |
 
 ## Blocks and buildings
 
-- Blocks: 1975.
-- Blocks with OSM building outlines: 409.
+- Blocks: 1948.
+- Blocks with OSM building outlines: 405.
 - Buildings: 2193.
 
 ## Landmarks
@@ -127,22 +127,22 @@ None.
 ## Trees (R12a)
 
 - araucaria: 6
-- bang: 1862
-- casuarina: 3431
-- coconut: 833
-- flame: 1582
-- frangipani: 749
+- bang: 1873
+- casuarina: 3091
+- coconut: 777
+- flame: 1576
+- frangipani: 746
 - rain_tree: 272
-- shade: 3480
-- tall_shade: 188
-- From: bai_truoc_road 79, bai_truoc_road_snapped 8, coast_roads 3823, coast_roads_snapped 306, grove 37, kept_off_walks 10, named_roads 511, named_roads_snapped 141, no_data_in_showcase 152, osm 385, park_bai_truoc 301, park_bai_truoc_snapped 64, parks 1388, parks_snapped 1388, street 5879, street_snapped 5879.
+- shade: 3454
+- tall_shade: 172
+- From: bai_truoc_road 76, bai_truoc_road_snapped 9, coast_roads 3478, coast_roads_snapped 306, grove 37, kept_off_walks 10, named_roads 447, named_roads_snapped 173, no_data_in_showcase 151, osm 385, park_bai_truoc 303, park_bai_truoc_snapped 64, parks 1391, parks_snapped 1391, street 5850, street_snapped 5850.
 
 ## Land cover and trees (report 0005, D-0005-09; plan 0020, D8)
 
 - Sources: ESA WorldCover 2021 v200 (10 m classes) and Meta and WRI High Resolution Canopy Height Maps (v1) (about 1 m, kept on a grid of 2.0 m with the highest value). Both CC BY 4.0.
 - The canopy images over the play area are from 2019.42 to 2019.83 (decimal years, mean 2019.73).
 - A canopy of 3 m or more is a tree, and a canopy of 0.6 m to 3 m in tree cover is a bush (WorldCover has almost no shrubland here). Grassland and bare ground show the ground (R10a). The built-up and the cropland classes keep the rules of the town and of `trees.json`.
-- 86270 trees on the open land, with a mean height of 6.9 m and a mean crown radius of 4.5 m (`canopy_trees.json`, R10a). A tree stands on the highest canopy first, then on the lower canopy, at a spacing of 0.9 of its height (5 m to 12 m): the map has one height top for each group of crowns. The crown of a tree is the canopy that is nearer to it than to another tree.
+- 86295 trees on the open land, with a mean height of 6.9 m and a mean crown radius of 4.5 m (`canopy_trees.json`, R10a). A tree stands on the highest canopy first, then on the lower canopy, at a spacing of 0.9 of its height (5 m to 12 m): the map has one height top for each group of crowns. The crown of a tree is the canopy that is nearer to it than to another tree.
 - No trees and no bushes on 603.6 ha of paved places and platforms (the OSM areas and the landmarks of `data/geo/clearings.json`), and no tree trunks on the roads and the paths (report 0020, D-0020-01).
 
 | Hill | Area (km²) | Tree cover | Bushes | Grass | Bare | Trees | WorldCover classes |
@@ -164,14 +164,14 @@ The street and park trees and the canopy map (report 0020, D-0020-03): on the ro
 
 | Group | Trees | Moved to a tree top | Not in the map |
 |---|---|---|---|
-| Quang Trung (Bãi Trước) | 79 | 10 % | 92 % |
-| Thùy Vân, Hạ Long, Trần Phú | 3823 | 8 % | 71 % |
+| Quang Trung (Bãi Trước) | 76 | 12 % | 86 % |
+| Thùy Vân, Hạ Long, Trần Phú | 3478 | 9 % | 70 % |
 | grove | 37 | 0 % | 27 % |
-| Trần Hưng Đạo, Ba Cu | 511 | 28 % | 22 % |
+| Trần Hưng Đạo, Ba Cu | 447 | 39 % | 24 % |
 | The trees of OSM | 385 | 0 % | 36 % |
-| The park of Bãi Trước | 301 | 21 % | 19 % |
-| The other parks | 1388 | 100 % | 0 % |
-| The other main roads | 5879 | 100 % | 0 % |
+| The park of Bãi Trước | 303 | 21 % | 18 % |
+| The other parks | 1391 | 100 % | 0 % |
+| The other main roads | 5850 | 100 % | 0 % |
 
 ## Town anchors (R6a)
 
@@ -224,7 +224,6 @@ The street and park trees and the canopy map (report 0020, D-0020-03): on the ro
 | 43 | junction | node/419939060 | Lê Lợi / Lê Quý Đôn / Thủ Khoa Huân | 11.3, -656.8 |
 | 44 | junction | node/2347538670 | Huỳnh Thúc Kháng / Hẻm 100 Xô Viết Nghệ Tĩnh / Xô Viết Nghệ Tĩnh | 1343.3, -402.1 |
 | 45 | junction | node/419939084 | Thống Nhất / Trần Hưng Đạo | 264.6, -235.5 |
-| 46 | junction | node/419939001 | Hoàng Hoa Thám / Nguyễn Trãi / Trương Công Định | 293.5, 134.3 |
 
 ## Corrections from overrides.json
 

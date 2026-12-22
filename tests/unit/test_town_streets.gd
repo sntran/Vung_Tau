@@ -6,9 +6,9 @@ extends GutTest
 ## game leaves out for a lot (TownField.is_left_out()) is not in the count.
 
 const ROOT := "res://data/geo/build"
-## A box goes at most this far into the surface of a road (m): the half of the
-## width of the road on each side of its middle line, as for the lots
-## (tools/city/tests/test_lots.py).
+## A box goes at most this far into the asphalt of a road (m), from curb to curb,
+## as for the lots (tools/city/tests/test_lots.py). The sidewalks are in
+## tools/city/tests/test_walks.py (plan 0032, Q14).
 const INTO_MOST_M := 0.3
 const CHUNK_M := 256.0
 
@@ -68,11 +68,11 @@ func _boxes_on_streets(lot_rings: Array) -> Dictionary:
 		if not ways.has(int(road.id)):
 			continue
 		var name := str(road.name) if str(road.name) != "" else str(road.type)
-		var half := float(road.width) / 2.0
-		var points: Array = road.points
+		var half := RoadBuilder.carriageway_half(road)
+		var points := RoadBuilder.carriageway_line(road)
 		for i in points.size() - 1:
-			var a := Vector2(points[i][0], points[i][2])
-			var b := Vector2(points[i + 1][0], points[i + 1][2])
+			var a := points[i]
+			var b := points[i + 1]
 			var reach := Rect2(a, Vector2.ZERO).expand(b).grow(half)
 			# A box is in the chunk of its middle, and it can go over the edge of it.
 			for cx in range(floori(reach.position.x / CHUNK_M) - 1, floori(reach.end.x / CHUNK_M) + 2):

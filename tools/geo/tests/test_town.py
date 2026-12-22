@@ -167,14 +167,17 @@ def test_the_colors_of_the_towers_are_not_bold():
 def test_no_box_of_the_raster_stands_on_a_road():
     """Report 0009, D-0009-27: in the built town, no box of the raster (its
     outline as the town keeps it) has more than 10 % of its area on the surface
-    of a road (roads.json with the width of each road)."""
+    of a road (roads.json with the width of each road). A street of the traffic
+    counts with its asphalt: its sidewalk is narrower where a box stands (plan
+    0032, Q14; tools/city/tests/test_walks.py)."""
     import glob
     import json
     import shapely
     from shapely import STRtree
     import buildings as tool
     build = Path(__file__).resolve().parents[3] / "data" / "geo" / "build"
-    surfaces = tool.road_surfaces(json.loads((build / "roads.json").read_text(encoding="utf-8"))["roads"])
+    roads = json.loads((build / "roads.json").read_text(encoding="utf-8"))["roads"]
+    surfaces = tool.road_surfaces([{**road, "width": road.get("asphalt") or road["width"]} for road in roads])
     tree = STRtree(surfaces)
     on_roads = []
     count = 0

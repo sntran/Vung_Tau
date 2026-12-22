@@ -19,6 +19,9 @@ const CELL := 50.0
 ## join(): the corner of a turn is at most this far from the end of the lane
 ## and from the start of the next lane (m).
 const CORNER_M := 12.0
+## join(): the corner of a turn has at most this much more turn than the ends of
+## the two lanes (30 degrees).
+const TURN_MORE := PI / 6.0
 
 ## Each lane: "name", "type", "hem", "oneway", "half", "from", "to",
 ## "length", "points" (PackedVector2Array), "heights" (PackedFloat32Array),
@@ -281,6 +284,10 @@ func line(edge: int, offset: float, from := 0.0, to := INF) -> PackedVector2Arra
 ## point of "a" (the vehicle is past the corner), the line goes from that
 ## point into "b", as far past the corner as the vehicle is. With no corner,
 ## the line does not go back to the points of "b" behind the end of "a".
+## Plan 0032, Q14: the two carriageways of Hạ Long meet at a point, and their
+## left lines cross 7 m before it at a small angle. That is not the corner of
+## the turn: there the line went back. A corner turns at most TURN_MORE more than
+## the lanes at their ends.
 func join(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
 	var out := a.duplicate()
 	if a.size() < 2 or b.size() < 2:
@@ -295,6 +302,7 @@ func join(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
 		# Straight on.
 		out.append_array(b.slice(start))
 		return out
+	var most_turn := absf(da_last.angle_to(db_first)) + TURN_MORE
 	var last := a.size() - 2
 	var back := 0.0
 	for i in range(last, -1, -1):
@@ -312,7 +320,8 @@ func join(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
 			var u := (b[j] - a0).cross(da) / cross
 			var corner := a0 + da * t
 			if (t >= 0.0 or i == 0) and (t <= 1.0 or i == last) and (u >= 0.0 or j == 0) and (u <= 1.0 or j == b.size() - 2) \
-					and corner.distance_to(a1) <= CORNER_M and corner.distance_to(b0) <= CORNER_M:
+					and corner.distance_to(a1) <= CORNER_M and corner.distance_to(b0) <= CORNER_M \
+					and absf(da.angle_to(db)) <= most_turn:
 				return _turned(a, i, t, corner, b, j)
 			if ahead > CORNER_M:
 				break

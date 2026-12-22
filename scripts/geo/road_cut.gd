@@ -35,19 +35,21 @@ func add_chunks(data: GeoData, keys: Array) -> void:
 
 ## The segments of a road from the point "first" to the point "last".
 func _add_part(road: Dictionary, first: int, last: int) -> void:
-	var half := RoadBuilder.carriageway_half(road)
+	var left := RoadBuilder.curb(road, -1.0)
+	var right := RoadBuilder.curb(road, 1.0)
 	var points: Array = road.points
-	var before := Vector2.ZERO
+	var side_before := Vector2.ZERO
 	for i in range(first, last + 1):
 		var p := Vector2(points[i][0], points[i][2])
 		var a: Array = points[maxi(i - 1, 0)]
 		var b: Array = points[mini(i + 1, points.size() - 1)]
 		var forward := Vector2(float(b[0]) - float(a[0]), float(b[2]) - float(a[2])).normalized()
-		var side := Vector2(-forward.y, forward.x) * half
+		var side := Vector2(-forward.y, forward.x)
 		if i > first:
 			var q := Vector2(points[i - 1][0], points[i - 1][2])
-			_add_quad(int(road.id), PackedVector2Array([q + before, q - before, p + side, p - side]))
-		before = side
+			_add_quad(int(road.id), PackedVector2Array([q + side_before * right, q - side_before * left,
+					p + side * right, p - side * left]))
+		side_before = side
 
 
 func _add_quad(id: int, corners: PackedVector2Array) -> void:

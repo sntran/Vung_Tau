@@ -449,16 +449,6 @@
 				264.6,
 				-235.5
 			]
-		},
-		{
-			"kind": "junction",
-			"osm": "node/419939001",
-			"name": "Hoàng Hoa Thám / Nguyễn Trãi / Trương Công Định",
-			"number": 46,
-			"game": [
-				293.5,
-				134.3
-			]
 		}
 	]
 }

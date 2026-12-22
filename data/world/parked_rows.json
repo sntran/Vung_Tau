@@ -1,5 +1,5 @@
 {
-	"note": "The rows of parked scooters of the Vũng Tàu world (plan 0023, R9a, PT-57). A row stands on the sidewalk of the road \"road\" near the landmark \"near\" (or near the point \"at\", x and z of the game): \"count\" scooters on the sides of the road, from the nearest point of the road to the landmark. \"sidewalk\" is the width from the edge of the road to the line of the shop fronts, in meters. \"from\" and \"to\" are the hours of the row (0 to 24: all day). The street houses of plan 0009 add the motorbikes in front of the houses (ParkedRows.add_houses()).",
+	"note": "The rows of parked scooters of the Vũng Tàu world (plan 0023, R9a, PT-57). A row stands on the sidewalk of the road \"road\" near the landmark \"near\" (or near the point \"at\", x and z of the game): \"count\" scooters on the sides of the road, from the nearest point of the road to the landmark. \"sidewalk\" is the width from the edge of the road (past the 2 m of the sidewalk that the road has) to the line of the shop fronts, in meters. \"from\" and \"to\" are the hours of the row (0 to 24: all day). The street houses of plan 0009 add the motorbikes in front of the houses (ParkedRows.add_houses()).",
 	"status": "check",
 	"rows": [
 		{
@@ -11,7 +11,7 @@
 				1,
 				-1
 			],
-			"sidewalk": 3.0,
+			"sidewalk": 1.0,
 			"gap": 0.3,
 			"seed": 1902,
 			"from": 0,
@@ -104,7 +104,7 @@
 				1,
 				-1
 			],
-			"sidewalk": 3.0,
+			"sidewalk": 1.0,
 			"gap": 0.3,
 			"seed": 3104,
 			"from": 0,
@@ -123,7 +123,7 @@
 				1,
 				-1
 			],
-			"sidewalk": 3.0,
+			"sidewalk": 1.0,
 			"gap": 0.3,
 			"seed": 3105,
 			"from": 0,
@@ -161,7 +161,7 @@
 				1,
 				-1
 			],
-			"sidewalk": 3.0,
+			"sidewalk": 1.0,
 			"gap": 0.3,
 			"seed": 3107,
 			"from": 0,

@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 import pytest
+import shapely
 
 from geodata import pngio, terrain
 
@@ -99,13 +100,20 @@ class Ground:
 def test_road_is_flat_across(small_build):
     """The ground under a road is at the height of the road (D7)."""
     ground = Ground(small_build)
-    roads = {r["name"]: r for r in load(small_build, "roads.json")["roads"] if r["name"]}
+    records = load(small_build, "roads.json")["roads"]
+    roads = {r["name"]: r for r in records if r["name"]}
     for name in ["Quang Trung", "Đường lên Hải Đăng", "Hẻm 42"]:
         road = roads[name]
+        # A narrow road starts at the line of a wider one: there the ground is the ground of the
+        # wider road, and in the next cell of the ground it goes to the height of the narrow road.
+        wider = [shapely.LineString([(p[0], p[2]) for p in r["points"]]).buffer(r["width"] / 2 + ground.world["grid"])
+                 for r in records if r["width"] > road["width"]]
         pts = np.array(road["points"])
         for i in range(2, len(pts) - 2, 7):
             x, h, z = pts[i]
             if ground.world["map_extents_m"]["z"][0] + 20 > z or z > ground.world["map_extents_m"]["z"][1] - 20:
+                continue
+            if any(shape.contains(shapely.Point(x, z)) for shape in wider):
                 continue
             direction = pts[i + 1][[0, 2]] - pts[i - 1][[0, 2]]
             side = np.array([-direction[1], direction[0]]) / np.linalg.norm(direction)

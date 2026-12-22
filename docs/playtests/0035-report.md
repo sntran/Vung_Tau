@@ -179,6 +179,8 @@ In CI the count went from 47 to 34, so CI passes. The builder gave the two value
 
 **D-0035-10: PT-91 stops at the wait for the ground on a slow computer (low, a test).** In my run, five houses of the data were not built after 30 s. All the other checks passed. The time of a setup wait says nothing about the game. It can be longer.
 
+**D-0035-11: 209 buildings of 2019 are missing in the town (medium, on `main` since `dbd6b64e`).** The builder found it in the work for Q9 to Q14. The build takes the buildings out that stand on the water of a lake. That check reads a place of the map (x, north) as a place of the game (x, south). So it looks at the mirror place, on the other side of the middle of the map: 209 buildings on land are out, and 0 buildings are really on the water. Not corrected: my rule for the streets of 2019 was that no building moves, and this change adds buildings.
+
 **PT-37, one slow chunk in CI (3 577 ms).** It did not come again, and PT-37 now writes the parts of the slowest load. No work until it comes again.
 
 ### 8.4 The status
@@ -186,3 +188,4 @@ In CI the count went from 47 to 34, so CI passes. The builder gave the two value
 - D-0035-05 and D-0035-06: corrected on the branch.
 - D-0035-07 to D-0035-10: open. I want D-0035-07 corrected before the merge. Later the same day: corrected on `fix/0035-report-3` (the notes of plan 0032, section 9).
 - D-0035-02 (PT-80) and D-0034-04 (PT-37): open until a CI run gives a record.
+- D-0035-11: open.

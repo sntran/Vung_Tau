@@ -14,7 +14,8 @@ from shapely.prepared import prep
 from scipy.spatial import cKDTree
 
 from . import blocks as blocks_module
-from .roads import with_map_widths
+from .narrow_walks import width_at
+from .street_lines import changed_shapes
 
 
 def _pick(mix: dict, rng: np.random.Generator) -> str:
@@ -45,6 +46,8 @@ BEACH_GAP_M = 1.0
 # configuration are the trees with its new width, and at the edge of that area
 # a tree keeps this distance from the other trees (m).
 NEAR_STREET_M = 2.5
+# A tree on a sidewalk needs this width (m).
+LEAST_WALK_M = 1.5
 SEAM_M = 4.0
 
 
@@ -110,29 +113,28 @@ class _Tops:
         return [int(i) for i in box if prepared.contains(Point(*self.points[i]))]
 
 
-def make(spec: dict, roads: list, *places, map_tops=None, **options) -> tuple[dict, dict, dict]:
+def make(spec: dict, roads: list, *places, map_roads=None, map_tops=None, **options) -> tuple[dict, dict, dict]:
     """The trees for the build folder, the counts for the report, and the
     points of each group (map x, y) for the report (_make()).
 
-    A street with a width of the configuration ("streets" in road_widths.json,
-    plan 0032, Q5) changes only the trees along it. One sequence of random
-    numbers gives all the trees, so the change of one street gave other trees
-    in all the town (3 589 of 11 999 trees changed their place with the 12 m
-    of Ba Cu). Thus the trees come two times: with the widths of the map, and
-    with the widths of the configuration for the places near these streets.
-    map_tops: the tree tops of the canopy map with the widths of the map (a road
-    has no tree top on it), for the first of the two."""
-    streets = [r for r in roads if r.asphalt > 0.0 and r.map_width > 0.0]
-    if not streets:
+    A street with a width or a line of the configuration (road_widths.json and
+    street_lines.json, plan 0032, Q5 and Q9 to Q14) changes only the trees along
+    it. One sequence of random numbers gives all the trees, so the change of one
+    street gave other trees in all the town (3 589 of 11 999 trees changed their
+    place with the 12 m of Ba Cu). Thus the trees come two times: with the roads
+    of the map (map_roads), and with the roads of the configuration for the
+    places near these streets. map_tops: the tree tops of the canopy map with
+    the roads of the map (a road has no tree top on it), for the first of the two."""
+    changed = changed_shapes(map_roads, roads, NEAR_STREET_M) if map_roads is not None else []
+    if not changed:
         return _make(spec, roads, *places, **options)[:3]
     first = options if map_tops is None else {**options, "tops": map_tops}
-    return _join(_make(spec, with_map_widths(roads), *places, **first), _make(spec, roads, *places, **options), streets)
+    return _join(_make(spec, map_roads, *places, **first), _make(spec, roads, *places, **options), changed)
 
 
-def _join(first: tuple, second: tuple, streets: list) -> tuple[dict, dict, dict]:
-    """The trees of "first", but near the streets the trees of "second"."""
-    near = prep(shapely.union_all([LineString(r.points).buffer(max(r.map_width, r.width) / 2.0 + NEAR_STREET_M)
-                                   for r in streets]))
+def _join(first: tuple, second: tuple, changed: list) -> tuple[dict, dict, dict]:
+    """The trees of "first", but near the streets (the shapes "changed") the trees of "second"."""
+    near = prep(shapely.union_all(changed))
     inside = lambda x, y: near.contains(Point(x, y))  # noqa: E731
     types: dict[str, list] = {}
     kept = []
@@ -246,6 +248,9 @@ def _make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: 
                 left, right = point + normal * offset, point - normal * offset
                 chosen = (1,) if beach_outline.distance(Point(left)) < beach_outline.distance(Point(right)) else (-1,)
             for side in chosen:
+                # Plan 0032, Q14: no tree on a sidewalk that is narrower than LEAST_WALK_M.
+                if road.narrow_walks and width_at(road, "left" if side > 0 else "right", line.project(Point(*point))) < LEAST_WALK_M:
+                    continue
                 tree = point + normal * offset * side
                 # A tree moves to the nearest tree top of the canopy map, where there is a free one.
                 moved, top = snapped(tree, source)
@@ -269,6 +274,10 @@ def _make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: 
             on_line = np.array(line.interpolate(along).coords[0])
             out = point - on_line
             distance = float(np.linalg.norm(out))
+            if road.narrow_walks and distance < half + 0.5:
+                ahead = np.array(line.interpolate(along + 0.5).coords[0]) - np.array(line.interpolate(max(along - 0.5, 0.0)).coords[0])
+                if width_at(road, "left" if ahead[0] * out[1] - ahead[1] * out[0] > 0 else "right", along) < LEAST_WALK_M:
+                    continue
             if distance < offset:
                 # A crown over the road: the trunk stands at the edge, on the same side.
                 if distance < 0.01:

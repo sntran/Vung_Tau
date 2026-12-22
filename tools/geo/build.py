@@ -16,6 +16,7 @@ import datetime
 import shutil
 import sys
 import time
+from types import SimpleNamespace
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,7 @@ from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
 from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
-from geodata import road_ground, trees as trees_module  # noqa: E402
+from geodata import narrow_walks, road_ground, street_lines, trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -176,11 +177,13 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     log(f"{cliffs} cliffs, {len(land_rocks) - cliffs - len(rock_coasts)} scree areas, {len(rock_coasts)} rock coasts")
 
     ridge_way = find_ridge(config, data, problems)
-    roads = roads_module.make_roads([w for w in data.ways if w is not ridge_way], projection, config.road_widths)
-    for road in roads:
-        road.points = roads_module.densify(road.points, ROAD_POINT_STEP_M)
-    network = roads_module.Network(roads)
-    log(f"{len(roads)} roads")
+    map_ways = [w for w in data.ways if w is not ridge_way]
+    # Report 0009, D-0009-16: the water of the land.
+    water_config = load_json(geo / "inland_water.json")
+    inland = inland_water.areas(water, land, float(water_config["min_area_m2"]))
+    on_water = inland_water.contains(inland)
+    streets = roads_of_2019(map_ways, projection, config, geo, raw, out, on_water)
+    roads, network = streets.roads, roads_module.Network(streets.roads)
 
     # The ground.
     grid = terrain.make_grid(box.bounds, area["chunk_size_m"], area["grid_m"])
@@ -282,13 +285,10 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     for road in roads:
         road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
     # Report 0009, D-0009-16: the water of the land, flat at its level; a road keeps its ground.
-    water_config = load_json(geo / "inland_water.json")
-    inland = inland_water.areas(water, land, float(water_config["min_area_m2"]))
     inland_water.levels(grid, copernicus, inland, terrain.rasterize)
     road_cells = terrain.rasterize(grid, [shapely.LineString(r.points).buffer(r.width / 2.0) for r in roads
                                           if r.points is not None and len(r.points) >= 2])
     water_cells = inland_water.cut(grid, inland, float(water_config["depth_m"]), terrain.rasterize, road_cells)
-    on_water = inland_water.contains(inland)
     log(f"water of the land: {len(inland)} areas, {water_cells} cells under their level")
     log("ground done")
 
@@ -336,8 +336,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     map_road_mask = None
     if any(r.asphalt > 0.0 for r in roads):
         # Plan 0032, Q5: the trees away from a street of the configuration stay.
-        map_road_mask = terrain.rasterize(
-            grid, clearings.road_shapes(roads_module.with_map_widths(roads), config.clearings))
+        map_road_mask = terrain.rasterize(grid, clearings.road_shapes(streets.map_roads, config.clearings))
     canopy = None
     tops, map_tops = None, None
     if (raw / "canopy.tif").exists():
@@ -389,7 +388,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         tree_record, tree_counts, tree_groups = trees_module.make(
             config.trees, roads, land, beaches, parks, osm_trees, osm_rows, home.get("coast_road", ""), beach_outline,
             near_point, lambda x, y: grid.sample(np.asarray(x), -np.asarray(y)), tops=tops, keep_out=keep_out,
-            data_only=data_only, map_tops=map_tops)
+            data_only=data_only, map_roads=streets.map_roads, map_tops=map_tops)
         log(f"{sum(len(v) for v in tree_record['types'].values())} trees: {tree_counts}")
 
     # Write the files. Keep the files of tide.py and footprints.py.
@@ -433,11 +432,9 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         if road.points is not None and len(road.points) > 0:
             road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
     # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
-    routes_config = geo / "routes.json"
-    route_record = routes_module.make(load_json(routes_config), roads) if routes_config.exists() else None
-    street_ways = {e["road"] for e in route_record["edges"]} if route_record else set()
+    route_record = routes_module.make(streets.routes_config, roads) if streets.routes_config else None
     # Report 0009, D-0009-29: no ground on the asphalt of these streets and of their junctions.
-    asphalt_numbers, coarse = road_ground.clear_streets(grid, roads, street_ways,
+    asphalt_numbers, coarse = road_ground.clear_streets(grid, roads, streets.ways,
                                                         round(area["chunk_size_m"] / area["grid_m"]))
     log(f"ground over the asphalt of the streets (points of {road_ground.POINT_M} m, and the most in m): "
         f"{asphalt_numbers}")
@@ -453,7 +450,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                 "grids of each second and each fourth sample lower, so that no ground is over the asphalt: "
                 "[column, row, centimeters] for each chunk.", "strides": coarse}, None)
     # Plan 0009, phase 2 (R6): the boxes of the buildings of 2019, on the final ground.
-    town_numbers = write_town(grid, raw, out, area, on_water, roads, street_ways)
+    town_numbers = write_town(grid, streets.buildings, streets.raster_count, out, area, roads, streets.cut)
     water_numbers = inland_water.write(out / "inland_water.json", inland, water_config)
     # Report 0009, Q14: the land around the play area on the horizon.
     mainland_numbers = None
@@ -661,6 +658,8 @@ def road_record(road, paved: bool = False) -> dict:
         record["oneway_reverse"] = True
     if road.asphalt > 0.0:
         record["asphalt"] = road.asphalt
+    if road.narrow_walks:
+        record["narrow_walks"] = [list(place) for place in road.narrow_walks]
     if road.source != "osm":
         record["source"] = road.source
     return record
@@ -856,13 +855,80 @@ def showcase_weight(grid) -> np.ndarray | None:
     return np.clip(1.0 - distance / SHOWCASE_BLEND_M, 0.0, 1.0).astype(np.float32)
 
 
+def houses_of_the_last_build(out: Path) -> tuple[list, list, set]:
+    """The outlines of the lots of lots.json and of the houses of World of
+    houses.json (map coordinates), and the boxes of the town that the houses of
+    World replace. tools/city/lots.py makes the lots after this build, and they
+    do not move with the streets (data/city/lot_lines.json): the lots of the
+    last build are right. The houses of World go with the line and the width of
+    their street: after a change of a street of streets.json, do this build two
+    times (tools/city/tests/test_walks.py finds it)."""
+    outlines = []
+    for name, tool in (("lots.json", "tools/city/lots.py"), ("houses.json", "this build")):
+        if not (out / name).exists():
+            log(f"no {name}: the sidewalks do not measure to its houses (run {tool}, then this build again)")
+            outlines.append([])
+            continue
+        record = load_json(out / name)
+        houses = [lot for street in record["streets"] for lot in street["lots"]] if name == "lots.json" else record["houses"]
+        outlines.append([shapely.Polygon([(x, -z) for x, z in house["outline"]]) for house in houses])
+    replaced = set(load_json(out / "houses.json")["replaced"]) if (out / "houses.json").exists() else set()
+    return outlines[0], outlines[1], replaced
+
+
+def roads_of_2019(map_ways: list, projection, config, geo: Path, raw: Path, out: Path, on_water) -> SimpleNamespace:
+    """The roads of January 2019 (plan 0032, Q9 to Q14): the ways of the map with
+    the changes of street_lines.json, the asphalt of the streets of the traffic
+    from curb to curb, and their sidewalks, narrower where a building of 2019 is.
+    map_roads: the roads as the map has them: the trees away from the streets of
+    the configuration do not change."""
+    changes = load_json(geo / "street_lines.json") if (geo / "street_lines.json").exists() else {}
+    roads = roads_module.make_roads(street_lines.ways_of_2019(map_ways, changes), projection, config.road_widths)
+    map_roads = roads_module.make_roads(map_ways, projection, roads_module.of_the_map(config.road_widths))
+    for road in roads + map_roads:
+        road.points = roads_module.densify(road.points, ROAD_POINT_STEP_M)
+    for move in street_lines.apply(roads, changes):
+        log(f"the line of {move['name']} moved by at most {move['most_m']} m ({move['length_m']} m)")
+    routes_config = load_json(geo / "routes.json") if (geo / "routes.json").exists() else None
+    ways = routes_module.street_ways(routes_config, roads) if routes_config else set()
+    roads_module.curb_to_curb(roads, ways, config.road_widths)
+    log(f"{len(roads)} roads, {len(ways)} of them with the traffic")
+    buildings, raster_count = buildings_of_2019(raw)
+    buildings = buildings_on_land(buildings, on_water)
+    cut = street_cut_of(roads, ways, config.road_widths)
+    narrow = []
+    if cut is not None:
+        # No measure: the showcase has its own sidewalks.
+        measured = [r for r in roads if r.id in ways - set(config.road_widths.get("drawn_asphalt", []))]
+        lots, houses, replaced = houses_of_the_last_build(out)
+        boxes = street_outlines(buildings, roads, ways, cut, replaced)
+        narrow = narrow_walks.make(measured, narrow_walks.shown(boxes, lots) + houses)
+        log(f"{len(narrow)} parts of a sidewalk with less than {roads_module.SIDEWALK_WIDTH_M} m, "
+            f"{sum(p['to_m'] - p['from_m'] for p in narrow):.0f} m")
+    return SimpleNamespace(roads=roads, map_roads=map_roads, routes_config=routes_config, ways=ways, cut=cut,
+                           narrow_walks=narrow, buildings=buildings, raster_count=raster_count)
+
+
+def asphalt_line(road) -> tuple[shapely.LineString, float]:
+    """The middle line of the asphalt of a road and the half of its width (map
+    coordinates). With no known asphalt, the line of the road and the half of
+    its full width."""
+    line = shapely.LineString(road.points)
+    if road.asphalt <= 0.0:
+        return line, float(road.width) / 2.0
+    side = roads_module.asphalt_side(road)
+    return (shapely.offset_curve(line, -side) if side else line), float(road.asphalt) / 2.0
+
+
 def road_cut_of(roads: list):
     """Report 0009, D-0009-27: a function that takes the surfaces of the roads
-    (each road its width) away from a polygon in map coordinates (x, -z)."""
+    (each road its width) away from a polygon in map coordinates (x, -z). A
+    street with a known asphalt takes only its asphalt: its sidewalk is narrower
+    where a building of 2019 is (plan 0032, Q14)."""
     from shapely.strtree import STRtree
     # The points of a Road are in map coordinates (x, -z), as the outlines of the town.
-    surfaces = [shapely.LineString(r.points).buffer(float(r.width) / 2.0, cap_style="flat")
-                for r in roads if r.points is not None and len(r.points) >= 2]
+    surfaces = [line.buffer(half, cap_style="flat") for line, half in
+                (asphalt_line(r) for r in roads if r.points is not None and len(r.points) >= 2)]
     tree = STRtree(surfaces)
 
     def cut(polygon):
@@ -934,19 +1000,50 @@ def write_houses(out: Path, raw: Path, geo: Path, projection, grid, on_water=Non
             "replaced": len(set(replaced))}
 
 
-def write_town(grid, raw: Path, out: Path, area: dict, on_water=None, roads=None, street_ways=()) -> dict | None:
-    """Plan 0009, phase 2 (R6, R10): data/geo/build/town/ (geodata/town.py) from
-    buildings_2019 of the store of the release. None when the store is not there.
-    The boxes stay out of the roads of street_ways (the streets of the traffic,
-    routes.json: report 0035, D-0035-05)."""
+def street_cut_of(roads: list, street_ways: set, table: dict):
+    """The cut of the streets of the traffic (town.StreetCut), or None. A way of
+    "drawn_asphalt" (the showcase) takes its full width."""
+    from geodata import town
+    streets = [r for r in roads if r.id in street_ways and r.points is not None and len(r.points) >= 2]
+    if not streets:
+        return None
+    drawn = set(table.get("drawn_asphalt", []))
+    parts = [(shapely.LineString(r.points), float(r.width) / 2.0) if r.id in drawn else asphalt_line(r) for r in streets]
+    return town.StreetCut([line for line, _half in parts], [half for _line, half in parts])
+
+
+def street_outlines(buildings: list, roads: list, street_ways: set, street_cut, replaced: set) -> list:
+    """The outlines of the buildings near the streets of the traffic, as the
+    boxes of the town have them (map coordinates), without the boxes that a
+    house of World replaces."""
+    from geodata import town
+    from shapely.strtree import STRtree
+    tree = STRtree([shapely.LineString(r.points).buffer(r.width / 2.0 + 4.0) for r in roads if r.id in street_ways])
+    road_cut = road_cut_of(roads)
+    result = []
+    for b in buildings:
+        if len(b["outline"]) < 3 or not b.get("height") or town.box_id(b) in replaced:
+            continue
+        ring = shapely.Polygon([(float(x), -float(z)) for x, z in b["outline"]])
+        if len(tree.query(ring, predicate="intersects" if ring.is_valid else None)) == 0:
+            continue
+        polygon = town.outline_of(b["outline"], road_cut if str(b["id"]).startswith("raster-") else None)
+        polygon = street_cut.cut(polygon) if polygon is not None else None
+        if polygon is not None:
+            result.append(polygon)
+    return result
+
+
+def buildings_of_2019(raw: Path) -> tuple[list, int]:
+    """The buildings of 2019 of the store of the release, and the number of them
+    that are from the raster. An empty list when the store is not there."""
     manifest_path = raw / "buildings" / "manifest.json"
     if not manifest_path.exists():
-        return None
+        return [], 0
     import geostore
-    from geodata import town
     store = geostore.load(manifest_path)
     if "buildings_2019" not in store.get("files", {}):
-        return None
+        return [], 0
     buildings = geostore.get(store, "buildings_2019")["buildings"]
     # Report 0009, D-0009-22: the boxes of the groups of the 2.5D raster of 2019
     # with no outline that touch a street (tools/geo/buildings.py raster). Their
@@ -957,19 +1054,31 @@ def write_town(grid, raw: Path, out: Path, area: dict, on_water=None, roads=None
         raster = load_json(raster_path)["buildings"]
         buildings = buildings + raster
         raster_count = len(raster)
-    if on_water is not None:
-        # D-0009-16: no box on the water of the land (an outline whose middle is on it).
-        dry = []
-        for b in buildings:
-            middle = shapely.Polygon(b["outline"]).representative_point() if len(b["outline"]) >= 3 else None
-            if middle is None or not on_water(middle.x, middle.y):
-                dry.append(b)
-        log(f"town: {len(buildings) - len(dry)} buildings on the water of the land are out")
-        buildings = dry
+    return buildings, raster_count
+
+
+def buildings_on_land(buildings: list, on_water) -> list:
+    """D-0009-16: no box on the water of the land (an outline whose middle is on
+    it). D-0035-11 (open): on_water reads map coordinates (x, -z), and this step
+    gives it game coordinates (x, z). Thus 209 buildings at the mirror places of
+    the water are out, and no building of 2019 is on the water."""
+    dry = []
+    for b in buildings:
+        middle = shapely.Polygon(b["outline"]).representative_point() if len(b["outline"]) >= 3 else None
+        if middle is None or not on_water(middle.x, middle.y):
+            dry.append(b)
+    log(f"town: {len(buildings) - len(dry)} buildings on the water of the land are out")
+    return dry
+
+
+def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, roads=None, street_cut=None) -> dict | None:
+    """Plan 0009, phase 2 (R6, R10): data/geo/build/town/ (geodata/town.py) from
+    buildings_of_2019(). None when there are none. The boxes stay out of the
+    asphalt of the streets of the traffic (street_cut: report 0035, D-0035-05)."""
+    if not buildings:
+        return None
+    from geodata import town
     palette = load_json(ROOT / "data" / "world" / "palette.json")
-    streets = [r for r in roads or [] if r.id in street_ways and r.points is not None and len(r.points) >= 2]
-    street_cut = town.StreetCut([shapely.LineString(r.points) for r in streets],
-                                [float(r.width) / 2.0 for r in streets]) if streets else None
     chunks, tall, numbers = town.make(buildings, lambda x, z: grid.sample(x, z), palette, float(area["chunk_size_m"]),
                                       road_cut_of(roads) if roads else None, street_cut)
     if street_cut is not None:

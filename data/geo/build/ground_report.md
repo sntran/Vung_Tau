@@ -104,7 +104,7 @@ The mean height of the land in a circle of the place (m): Copernicus over EGM200
 
 | Place | Copernicus over EGM2008 | Copernicus over the mean sea level | The ground of the game | Change |
 |---|---:|---:|---:|---:|
-| The beach of Bãi Trước | 4.47 | 3.31 | 2.87 | -1.60 |
+| The beach of Bãi Trước | 4.47 | 3.31 | 2.87 | -1.59 |
 | The hall with the orange roof | 7.65 | 6.49 | 6.06 | -1.59 |
 | Cao ốc Sen Biển | 13.01 | 11.85 | 11.55 | -1.46 |
 | The Grand Hotel | 8.09 | 6.93 | 5.60 | -2.49 |

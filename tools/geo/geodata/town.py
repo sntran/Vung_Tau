@@ -245,6 +245,14 @@ def front_color(paint: str, height: float, fronts: dict) -> str:
     return _srgb_hex(_linear(paint) * (1.0 - share) + _linear(fronts["dark"]) * share)
 
 
+def box_id(building: dict) -> str:
+    """The id of a box in the town (12 characters; a box of the raster keeps its
+    whole id, "raster-ROW-COLUMN": the game tags each box by its id, and the
+    start of the ids of the raster is the same)."""
+    whole = str(building["id"])
+    return whole if whole.startswith("raster-") else whole[:12]
+
+
 def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
          streets: StreetCut | None = None) -> tuple[dict, dict, dict]:
     """The records of each chunk {(cx, cz): [record]}, the records of the tall
@@ -357,10 +365,7 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
             front = _pick([c["color"] for c in towers], [float(c["weight"]) for c in towers], _unit(str(b["id"]) + "t"))
         center = polygon.centroid
         key = (math.floor(center.x / chunk_m), math.floor(-center.y / chunk_m))
-        # The id (12 characters; a box of the raster keeps its whole id, "raster-ROW-COLUMN": the game tags
-        # each box by its id, and the start of the ids of the raster is the same).
-        box_id = str(b["id"]) if str(b["id"]).startswith("raster-") else str(b["id"])[:12]
-        record = [box_id, round(bases[index], 2), round(tops[index], 2), ROOF_KINDS.index(roof),
+        record = [box_id(b), round(bases[index], 2), round(tops[index], 2), ROOF_KINDS.index(roof),
                   front, roof_color, [round(v, 2) for x, y in coords for v in (x, -y)],
                   [round(h, 2) for h in hidden]]
         if roof == "tiles":

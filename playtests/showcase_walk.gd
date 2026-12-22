@@ -488,9 +488,7 @@ const JUNCTION_M := 30.0
 func _check_junction_sidewalks(d: PlaytestDriver, w: VungTau, at: Vector2) -> void:
 	var points := PackedVector2Array()
 	for road: Dictionary in w.showcase._roads.values():
-		var half := float(road.width) / 2.0
-		if str(road.get("sidewalk", "")) != "" and float(road.width) >= RoadBuilder.MIN_SIDEWALK_ROAD:
-			half -= RoadBuilder.SIDEWALK_WIDTH
+		var half := RoadBuilder.carriageway_half(road)
 		var line: PackedVector3Array = w.showcase._dense(w.showcase._line(road), 1.0)
 		for i in line.size() - 1:
 			var p := Vector2(line[i].x, line[i].z)

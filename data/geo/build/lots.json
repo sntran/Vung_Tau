@@ -1,5 +1,5 @@
 {
-	"note": "The lots of the streets of the old center, in pieces of about 150 m, one house of the house kit on each (tools/city/lots.py): the front, the width, the depth, and the height from the 2.5D raster of 2019, the wide footprints as one lot, the shops from the places (today's data), and the roof color from Sentinel-2 of 28 January 2019. The game reads it with --look=data (scenes/world/data_lots.gd).",
+	"note": "The lots of the streets of the old center, in pieces of about 150 m, one house of the house kit on each (tools/city/lots.py): the front, the width, the depth, and the height from the 2.5D raster of 2019, the wide footprints as one lot, the shops from the places (today's data), and the roof color from Sentinel-2 of 28 January 2019. The game reads it, but not with --look=old (scenes/world/data_lots.gd).",
 	"streets": [
 		{
 			"id": "le_loi_0_1",
@@ -177,8 +177,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 10.0
+					"front_m": 10.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -188,7 +197,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -921,13 +931,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 10.5
+					"front_m": 10.5,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 5.0,
-					"front_m": 8.5
+					"front_m": 8.5,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -937,7 +965,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -3077,13 +3106,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 12.0
+					"front_m": 12.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 5.0,
-					"front_m": 10.0
+					"front_m": 10.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -3093,7 +3140,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -5294,13 +5342,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 12.0
+					"front_m": 12.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 5.0,
-					"front_m": 11.5
+					"front_m": 11.5,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -5310,7 +5376,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -7582,8 +7649,17 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 5.0,
-					"front_m": 12.0
+					"front_m": 12.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							141.46,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -7593,7 +7669,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -8729,13 +8806,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							3.0
+						],
+						[
+							150.06,
+							3.01
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 14.5
+					"front_m": 14.5,
+					"curb": [
+						[
+							0.0,
+							9.0
+						],
+						[
+							150.06,
+							8.99
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -8745,7 +8840,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -10356,13 +10452,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							3.01
+						],
+						[
+							150.06,
+							3.01
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 13.0
+					"front_m": 13.0,
+					"curb": [
+						[
+							0.0,
+							8.99
+						],
+						[
+							150.06,
+							8.99
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -10372,7 +10486,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 4
+				"cut": 4,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -13314,13 +13429,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							3.01
+						],
+						[
+							150.07,
+							2.99
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 14.0
+					"front_m": 14.0,
+					"curb": [
+						[
+							0.0,
+							8.99
+						],
+						[
+							150.07,
+							9.01
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -13330,7 +13463,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -15615,13 +15749,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							2.99
+						],
+						[
+							150.06,
+							3.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 12.5
+					"front_m": 12.5,
+					"curb": [
+						[
+							0.0,
+							9.01
+						],
+						[
+							150.06,
+							9.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -15631,7 +15783,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 6
+				"cut": 6,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -18773,13 +18926,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							3.0
+						],
+						[
+							150.06,
+							3.01
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 11.88
+					"front_m": 11.88,
+					"curb": [
+						[
+							0.0,
+							9.0
+						],
+						[
+							150.06,
+							8.99
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -18789,7 +18960,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -20027,13 +20199,13 @@
 				{
 					"id": "ba_cu_0_4-right-207",
 					"side": "right",
-					"s": 21.46,
+					"s": 21.71,
 					"front": [
-						469.95,
-						-800.53
+						469.85,
+						-800.47
 					],
-					"yaw": 33.41,
-					"width": 4.54,
+					"yaw": 33.4,
+					"width": 4.29,
 					"depth": 20.0,
 					"height": 14.4,
 					"floors": 4,
@@ -20054,8 +20226,8 @@
 					"gone_by_2023": false,
 					"outline": [
 						[
-							471.84,
-							-801.78
+							471.63,
+							-801.64
 						],
 						[
 							468.09,
@@ -20066,8 +20238,8 @@
 							-816.04
 						],
 						[
-							460.82,
-							-818.47
+							460.61,
+							-818.33
 						]
 					],
 					"next": "ba_cu_0_4-right-260"
@@ -21322,13 +21494,119 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 10.0
+					"front_m": 10.0,
+					"curb": [
+						[
+							0.0,
+							3.01
+						],
+						[
+							35.78,
+							3.0
+						],
+						[
+							39.75,
+							3.01
+						],
+						[
+							43.73,
+							3.09
+						],
+						[
+							51.68,
+							3.47
+						],
+						[
+							59.63,
+							4.1
+						],
+						[
+							67.58,
+							4.87
+						],
+						[
+							91.43,
+							7.47
+						],
+						[
+							99.38,
+							8.19
+						],
+						[
+							107.33,
+							8.72
+						],
+						[
+							111.31,
+							8.89
+						],
+						[
+							115.28,
+							8.98
+						],
+						[
+							150.07,
+							9.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 10.0
+					"front_m": 10.0,
+					"curb": [
+						[
+							0.0,
+							8.99
+						],
+						[
+							35.78,
+							9.0
+						],
+						[
+							39.75,
+							8.99
+						],
+						[
+							43.73,
+							8.91
+						],
+						[
+							51.68,
+							8.53
+						],
+						[
+							59.63,
+							7.9
+						],
+						[
+							67.58,
+							7.13
+						],
+						[
+							91.43,
+							4.53
+						],
+						[
+							99.38,
+							3.81
+						],
+						[
+							107.33,
+							3.28
+						],
+						[
+							111.31,
+							3.11
+						],
+						[
+							115.28,
+							3.02
+						],
+						[
+							150.07,
+							3.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -21338,7 +21616,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -23299,13 +23578,95 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 11.0
+					"front_m": 11.0,
+					"curb": [
+						[
+							0.0,
+							9.0
+						],
+						[
+							84.47,
+							8.98
+						],
+						[
+							88.45,
+							8.81
+						],
+						[
+							92.43,
+							8.51
+						],
+						[
+							97.39,
+							8.0
+						],
+						[
+							109.32,
+							6.66
+						],
+						[
+							113.3,
+							6.31
+						],
+						[
+							116.28,
+							6.12
+						],
+						[
+							121.25,
+							6.0
+						],
+						[
+							150.07,
+							6.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							3.0
+						],
+						[
+							84.47,
+							3.02
+						],
+						[
+							88.45,
+							3.19
+						],
+						[
+							92.43,
+							3.49
+						],
+						[
+							97.39,
+							4.0
+						],
+						[
+							109.32,
+							5.34
+						],
+						[
+							113.3,
+							5.69
+						],
+						[
+							116.28,
+							5.88
+						],
+						[
+							121.25,
+							6.0
+						],
+						[
+							150.07,
+							6.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -23315,7 +23676,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -25288,13 +25650,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							6.0
+						],
+						[
+							150.06,
+							6.01
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 8.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							6.0
+						],
+						[
+							150.06,
+							5.99
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -25304,7 +25684,8 @@
 				"open": 0,
 				"corner": 1,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -27198,8 +27579,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 8.0
+					"front_m": 8.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							145.59,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -27209,7 +27599,8 @@
 				"open": 1,
 				"corner": 1,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -27739,8 +28130,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 8.5
+					"front_m": 8.5,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							145.59,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -27750,7 +28150,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -28400,8 +28801,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 8.0
+					"front_m": 8.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							145.58,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -28411,7 +28821,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -29010,8 +29421,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 10.0
+					"front_m": 10.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							145.6,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -29021,7 +29441,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -29891,1094 +30312,6 @@
 			]
 		},
 		{
-			"id": "thong_nhat_0_0",
-			"name": "Thống Nhất",
-			"about": "Thống Nhất, part 0, piece 0 (the old center).",
-			"ways": [
-				35923654,
-				199528372,
-				199528390,
-				220821628,
-				1237680774,
-				1237680778,
-				1337384657,
-				1337384658,
-				1337384662,
-				1450717895,
-				1450717897
-			],
-			"length_m": 159.4,
-			"line": [
-				[
-					1000.0,
-					-529.83
-				],
-				[
-					999.03,
-					-529.44
-				],
-				[
-					995.34,
-					-527.98
-				],
-				[
-					991.64,
-					-526.51
-				],
-				[
-					987.95,
-					-525.04
-				],
-				[
-					984.26,
-					-523.57
-				],
-				[
-					980.56,
-					-522.1
-				],
-				[
-					976.87,
-					-520.63
-				],
-				[
-					973.18,
-					-519.17
-				],
-				[
-					969.48,
-					-517.7
-				],
-				[
-					965.79,
-					-516.23
-				],
-				[
-					962.09,
-					-514.76
-				],
-				[
-					958.4,
-					-513.29
-				],
-				[
-					954.71,
-					-511.82
-				],
-				[
-					951.01,
-					-510.36
-				],
-				[
-					947.32,
-					-508.89
-				],
-				[
-					943.63,
-					-507.42
-				],
-				[
-					939.93,
-					-505.95
-				],
-				[
-					936.24,
-					-504.48
-				],
-				[
-					932.55,
-					-503.01
-				],
-				[
-					928.85,
-					-501.55
-				],
-				[
-					925.16,
-					-500.08
-				],
-				[
-					921.47,
-					-498.61
-				],
-				[
-					917.77,
-					-497.14
-				],
-				[
-					914.08,
-					-495.67
-				],
-				[
-					910.38,
-					-494.2
-				],
-				[
-					906.69,
-					-492.74
-				],
-				[
-					903.66,
-					-491.52
-				],
-				[
-					900.1,
-					-490.1
-				],
-				[
-					896.53,
-					-488.68
-				],
-				[
-					892.96,
-					-487.27
-				],
-				[
-					889.39,
-					-485.85
-				],
-				[
-					885.83,
-					-484.43
-				],
-				[
-					882.26,
-					-483.01
-				],
-				[
-					878.69,
-					-481.59
-				],
-				[
-					875.12,
-					-480.17
-				],
-				[
-					871.55,
-					-478.76
-				],
-				[
-					867.99,
-					-477.34
-				],
-				[
-					864.42,
-					-475.92
-				],
-				[
-					860.85,
-					-474.5
-				],
-				[
-					857.28,
-					-473.08
-				],
-				[
-					853.72,
-					-471.66
-				],
-				[
-					851.88,
-					-470.93
-				]
-			],
-			"sidewalks": [
-				{
-					"side": "left",
-					"edge_m": 5.5,
-					"front_m": 7.0
-				},
-				{
-					"side": "right",
-					"edge_m": 5.5,
-					"front_m": 7.0
-				}
-			],
-			"dropped": {
-				"empty": 0,
-				"road": 21,
-				"tall": 0,
-				"open": 0,
-				"corner": 0,
-				"kept": 0,
-				"cut": 2
-			},
-			"lots": [
-				{
-					"id": "thong_nhat_0_0-right-190",
-					"side": "right",
-					"s": 19.0,
-					"front": [
-						977.9,
-						-528.57
-					],
-					"yaw": 21.7,
-					"width": 4.01,
-					"depth": 8.0,
-					"height": 3.8,
-					"floors": 1,
-					"floor_height": 3.8,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						133,
-						139,
-						87
-					],
-					"style": "old",
-					"paint_age": 0.68,
-					"seed": 45174,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							979.76,
-							-529.31
-						],
-						[
-							976.03,
-							-527.83
-						],
-						[
-							973.07,
-							-535.26
-						],
-						[
-							976.81,
-							-536.75
-						]
-					],
-					"next": "thong_nhat_0_0-right-230"
-				},
-				{
-					"id": "thong_nhat_0_0-right-230",
-					"side": "right",
-					"s": 23.01,
-					"front": [
-						973.72,
-						-526.91
-					],
-					"yaw": 21.61,
-					"width": 4.99,
-					"depth": 8.0,
-					"height": 4.5,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						133,
-						139,
-						87
-					],
-					"style": "new",
-					"paint_age": 0.42,
-					"seed": 63310,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							976.03,
-							-527.83
-						],
-						[
-							971.4,
-							-526.0
-						],
-						[
-							968.46,
-							-533.43
-						],
-						[
-							973.07,
-							-535.26
-						]
-					],
-					"previous": "thong_nhat_0_0-right-190"
-				},
-				{
-					"id": "thong_nhat_0_0-right-366",
-					"side": "right",
-					"s": 36.63,
-					"front": [
-						961.67,
-						-522.12
-					],
-					"yaw": 21.67,
-					"width": 3.69,
-					"depth": 13.5,
-					"height": 11.5,
-					"floors": 3,
-					"floor_height": 3.82,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						183,
-						196,
-						144
-					],
-					"style": "new",
-					"paint_age": 0.37,
-					"seed": 44259,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							963.38,
-							-522.8
-						],
-						[
-							959.95,
-							-521.44
-						],
-						[
-							954.96,
-							-533.99
-						],
-						[
-							958.38,
-							-535.35
-						]
-					],
-					"next": "thong_nhat_0_0-right-403"
-				},
-				{
-					"id": "thong_nhat_0_0-right-403",
-					"side": "right",
-					"s": 40.31,
-					"front": [
-						958.23,
-						-520.76
-					],
-					"yaw": 21.72,
-					"width": 3.69,
-					"depth": 11.5,
-					"height": 11.8,
-					"floors": 3,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						183,
-						196,
-						144
-					],
-					"style": "old",
-					"paint_age": 0.65,
-					"seed": 89707,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							959.95,
-							-521.44
-						],
-						[
-							956.52,
-							-520.08
-						],
-						[
-							952.27,
-							-530.76
-						],
-						[
-							955.7,
-							-532.13
-						]
-					],
-					"previous": "thong_nhat_0_0-right-366",
-					"next": "thong_nhat_0_0-right-440"
-				},
-				{
-					"id": "thong_nhat_0_0-right-440",
-					"side": "right",
-					"s": 44.0,
-					"front": [
-						954.83,
-						-519.4
-					],
-					"yaw": 21.72,
-					"width": 3.65,
-					"depth": 10.0,
-					"height": 8.1,
-					"floors": 2,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						183,
-						196,
-						144
-					],
-					"style": "new",
-					"paint_age": 0.64,
-					"seed": 14466,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							956.52,
-							-520.08
-						],
-						[
-							953.13,
-							-518.73
-						],
-						[
-							949.43,
-							-528.02
-						],
-						[
-							952.82,
-							-529.37
-						]
-					],
-					"previous": "thong_nhat_0_0-right-403",
-					"next": "thong_nhat_0_0-right-476"
-				},
-				{
-					"id": "thong_nhat_0_0-right-476",
-					"side": "right",
-					"s": 47.65,
-					"front": [
-						951.01,
-						-517.89
-					],
-					"yaw": 21.53,
-					"width": 4.61,
-					"depth": 8.5,
-					"height": 7.4,
-					"floors": 2,
-					"floor_height": 3.7,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": true,
-					"roof": "metal",
-					"roof_rgb": [
-						214,
-						212,
-						227
-					],
-					"style": "new",
-					"paint_age": 0.68,
-					"seed": 69173,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							953.13,
-							-518.73
-						],
-						[
-							948.86,
-							-517.04
-						],
-						[
-							945.74,
-							-524.94
-						],
-						[
-							949.99,
-							-526.62
-						]
-					],
-					"previous": "thong_nhat_0_0-right-440",
-					"next": "thong_nhat_0_0-right-523"
-				},
-				{
-					"id": "thong_nhat_0_0-right-523",
-					"side": "right",
-					"s": 52.26,
-					"front": [
-						946.6,
-						-516.14
-					],
-					"yaw": 21.72,
-					"width": 4.84,
-					"depth": 10.0,
-					"height": 7.4,
-					"floors": 2,
-					"floor_height": 3.7,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						214,
-						212,
-						227
-					],
-					"style": "old",
-					"paint_age": 0.35,
-					"seed": 67857,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							948.86,
-							-517.04
-						],
-						[
-							944.35,
-							-515.24
-						],
-						[
-							940.65,
-							-524.53
-						],
-						[
-							945.19,
-							-526.34
-						]
-					],
-					"previous": "thong_nhat_0_0-right-476",
-					"next": "thong_nhat_0_0-right-571"
-				},
-				{
-					"id": "thong_nhat_0_0-right-571",
-					"side": "right",
-					"s": 57.09,
-					"front": [
-						941.98,
-						-514.3
-					],
-					"yaw": 21.72,
-					"width": 5.12,
-					"depth": 8.0,
-					"height": 6.4,
-					"floors": 2,
-					"floor_height": 3.2,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						175,
-						181,
-						135
-					],
-					"style": "old",
-					"paint_age": 0.5,
-					"seed": 17381,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							944.35,
-							-515.24
-						],
-						[
-							939.6,
-							-513.35
-						],
-						[
-							936.65,
-							-520.79
-						],
-						[
-							941.39,
-							-522.68
-						]
-					],
-					"previous": "thong_nhat_0_0-right-523",
-					"next": "thong_nhat_0_0-right-622"
-				},
-				{
-					"id": "thong_nhat_0_0-right-622",
-					"side": "right",
-					"s": 62.21,
-					"front": [
-						937.88,
-						-512.67
-					],
-					"yaw": 21.68,
-					"width": 3.7,
-					"depth": 8.0,
-					"height": 4.9,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						157,
-						204,
-						141
-					],
-					"style": "new",
-					"paint_age": 0.21,
-					"seed": 82462,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							939.6,
-							-513.35
-						],
-						[
-							936.16,
-							-511.98
-						],
-						[
-							933.2,
-							-519.41
-						],
-						[
-							936.65,
-							-520.79
-						]
-					],
-					"previous": "thong_nhat_0_0-right-571",
-					"next": "thong_nhat_0_0-right-659"
-				},
-				{
-					"id": "thong_nhat_0_0-right-659",
-					"side": "right",
-					"s": 65.92,
-					"front": [
-						933.92,
-						-511.09
-					],
-					"yaw": 21.72,
-					"width": 4.82,
-					"depth": 11.5,
-					"height": 5.0,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						157,
-						204,
-						141
-					],
-					"style": "old",
-					"paint_age": 0.32,
-					"seed": 42657,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							936.16,
-							-511.98
-						],
-						[
-							931.68,
-							-510.2
-						],
-						[
-							927.43,
-							-520.88
-						],
-						[
-							931.9,
-							-522.67
-						]
-					],
-					"previous": "thong_nhat_0_0-right-622"
-				},
-				{
-					"id": "thong_nhat_0_0-right-749",
-					"side": "right",
-					"s": 74.9,
-					"front": [
-						925.5,
-						-507.75
-					],
-					"yaw": 21.7,
-					"width": 4.96,
-					"depth": 9.0,
-					"height": 4.3,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						140,
-						158,
-						130
-					],
-					"style": "new",
-					"paint_age": 0.42,
-					"seed": 36260,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							927.83,
-							-508.67
-						],
-						[
-							923.2,
-							-506.83
-						],
-						[
-							919.87,
-							-515.2
-						],
-						[
-							924.52,
-							-517.04
-						]
-					]
-				},
-				{
-					"id": "thong_nhat_0_0-right-990",
-					"side": "right",
-					"s": 99.0,
-					"front": [
-						903.5,
-						-499.0
-					],
-					"yaw": 21.87,
-					"width": 4.08,
-					"depth": 15.5,
-					"height": 5.5,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						101,
-						93,
-						61
-					],
-					"style": "new",
-					"paint_age": 0.48,
-					"seed": 57893,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							905.43,
-							-499.77
-						],
-						[
-							901.61,
-							-498.24
-						],
-						[
-							895.83,
-							-512.62
-						],
-						[
-							899.72,
-							-514.18
-						]
-					]
-				},
-				{
-					"id": "thong_nhat_0_0-right-1232",
-					"side": "right",
-					"s": 123.17,
-					"front": [
-						881.02,
-						-490.05
-					],
-					"yaw": 21.69,
-					"width": 4.19,
-					"depth": 9.25,
-					"height": 3.6,
-					"floors": 1,
-					"floor_height": 3.65,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						189,
-						223,
-						167
-					],
-					"style": "old",
-					"paint_age": 0.41,
-					"seed": 11741,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							882.96,
-							-490.82
-						],
-						[
-							879.07,
-							-489.28
-						],
-						[
-							875.65,
-							-497.87
-						],
-						[
-							879.54,
-							-499.42
-						]
-					],
-					"next": "thong_nhat_0_0-right-1274"
-				},
-				{
-					"id": "thong_nhat_0_0-right-1274",
-					"side": "right",
-					"s": 127.35,
-					"front": [
-						877.34,
-						-488.59
-					],
-					"yaw": 21.69,
-					"width": 3.72,
-					"depth": 13.75,
-					"height": 4.0,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						189,
-						223,
-						167
-					],
-					"style": "new",
-					"paint_age": 0.57,
-					"seed": 73758,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							879.07,
-							-489.28
-						],
-						[
-							875.61,
-							-487.9
-						],
-						[
-							870.53,
-							-500.68
-						],
-						[
-							873.99,
-							-502.05
-						]
-					],
-					"previous": "thong_nhat_0_0-right-1232",
-					"next": "thong_nhat_0_0-right-1311"
-				},
-				{
-					"id": "thong_nhat_0_0-right-1311",
-					"side": "right",
-					"s": 131.08,
-					"front": [
-						873.65,
-						-487.12
-					],
-					"yaw": 21.69,
-					"width": 4.22,
-					"depth": 15.0,
-					"height": 4.3,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						189,
-						223,
-						167
-					],
-					"style": "old",
-					"paint_age": 0.26,
-					"seed": 63229,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							875.61,
-							-487.9
-						],
-						[
-							871.71,
-							-486.35
-						],
-						[
-							866.2,
-							-500.3
-						],
-						[
-							870.07,
-							-501.84
-						]
-					],
-					"previous": "thong_nhat_0_0-right-1274",
-					"next": "thong_nhat_0_0-right-1353"
-				},
-				{
-					"id": "thong_nhat_0_0-right-1353",
-					"side": "right",
-					"s": 135.29,
-					"front": [
-						869.45,
-						-485.46
-					],
-					"yaw": 21.6,
-					"width": 4.84,
-					"depth": 13.0,
-					"height": 4.2,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						185,
-						194,
-						171
-					],
-					"style": "new",
-					"paint_age": 0.23,
-					"seed": 38507,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							871.71,
-							-486.35
-						],
-						[
-							867.19,
-							-484.56
-						],
-						[
-							862.37,
-							-496.63
-						],
-						[
-							866.93,
-							-498.44
-						]
-					],
-					"previous": "thong_nhat_0_0-right-1311",
-					"next": "thong_nhat_0_0-right-1401"
-				},
-				{
-					"id": "thong_nhat_0_0-right-1401",
-					"side": "right",
-					"s": 140.14,
-					"front": [
-						865.59,
-						-483.92
-					],
-					"yaw": 21.72,
-					"width": 3.43,
-					"depth": 12.5,
-					"height": 4.5,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						197,
-						223,
-						199
-					],
-					"style": "new",
-					"paint_age": 0.32,
-					"seed": 36921,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							867.19,
-							-484.56
-						],
-						[
-							864.0,
-							-483.29
-						],
-						[
-							859.38,
-							-494.9
-						],
-						[
-							862.55,
-							-496.17
-						]
-					],
-					"previous": "thong_nhat_0_0-right-1353",
-					"next": "thong_nhat_0_0-right-1436"
-				},
-				{
-					"id": "thong_nhat_0_0-right-1436",
-					"side": "right",
-					"s": 143.57,
-					"front": [
-						862.41,
-						-482.65
-					],
-					"yaw": 21.69,
-					"width": 3.43,
-					"depth": 11.5,
-					"height": 4.2,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						197,
-						223,
-						199
-					],
-					"style": "new",
-					"paint_age": 0.36,
-					"seed": 18992,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							864.0,
-							-483.29
-						],
-						[
-							860.82,
-							-482.02
-						],
-						[
-							856.56,
-							-492.71
-						],
-						[
-							859.75,
-							-493.97
-						]
-					],
-					"previous": "thong_nhat_0_0-right-1401"
-				}
-			]
-		},
-		{
 			"id": "thong_nhat_0_1",
 			"name": "Thống Nhất",
 			"about": "Thống Nhất, part 0, piece 1 (the old center).",
@@ -30986,14 +30319,7 @@
 				35923654,
 				199528372,
 				199528390,
-				220821628,
-				1237680774,
-				1237680778,
-				1337384657,
-				1337384658,
-				1337384662,
-				1450717895,
-				1450717897
+				220821628
 			],
 			"length_m": 159.4,
 			"line": [
@@ -31173,8 +30499,17 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 3.0,
-					"front_m": 4.5
+					"front_m": 4.5,
+					"curb": [
+						[
+							81.69,
+							-3.32
+						],
+						[
+							159.39,
+							-6.66
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -31184,7 +30519,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -31863,14 +31199,7 @@
 				35923654,
 				199528372,
 				199528390,
-				220821628,
-				1237680774,
-				1237680778,
-				1337384657,
-				1337384658,
-				1337384662,
-				1450717895,
-				1450717897
+				220821628
 			],
 			"length_m": 159.4,
 			"line": [
@@ -32050,18 +31379,52 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 3.0,
-					"front_m": 4.5
+					"front_m": 4.5,
+					"curb": [
+						[
+							0.0,
+							-6.66
+						],
+						[
+							25.9,
+							-7.77
+						],
+						[
+							27.89,
+							-7.8
+						],
+						[
+							133.49,
+							-4.41
+						],
+						[
+							137.48,
+							-4.88
+						],
+						[
+							140.47,
+							-5.38
+						],
+						[
+							144.45,
+							-5.89
+						],
+						[
+							159.39,
+							-6.03
+						]
+					]
 				}
 			],
 			"dropped": {
 				"empty": 0,
-				"road": 0,
+				"road": 1,
 				"tall": 0,
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -32330,56 +31693,7 @@
 						"bg": "#F2C33C",
 						"fg": "#C4362C"
 					},
-					"previous": "thong_nhat_0_2-right-109",
-					"next": "thong_nhat_0_2-right-202"
-				},
-				{
-					"id": "thong_nhat_0_2-right-202",
-					"side": "right",
-					"s": 20.16,
-					"front": [
-						680.57,
-						-411.1
-					],
-					"yaw": 20.05,
-					"width": 3.84,
-					"depth": 8.0,
-					"height": 5.9,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						71,
-						74,
-						59
-					],
-					"style": "old",
-					"paint_age": 0.37,
-					"seed": 54520,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							682.37,
-							-411.76
-						],
-						[
-							678.77,
-							-410.45
-						],
-						[
-							676.05,
-							-417.97
-						],
-						[
-							679.63,
-							-419.28
-						]
-					],
-					"previous": "thong_nhat_0_2-right-151"
+					"previous": "thong_nhat_0_2-right-109"
 				},
 				{
 					"id": "thong_nhat_0_2-right-840",
@@ -33032,14 +32346,7 @@
 				35923654,
 				199528372,
 				199528390,
-				220821628,
-				1237680774,
-				1237680778,
-				1337384657,
-				1337384658,
-				1337384662,
-				1450717895,
-				1450717897
+				220821628
 			],
 			"length_m": 158.0,
 			"line": [
@@ -33219,8 +32526,45 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 3.0,
-					"front_m": 7.0
+					"front_m": 7.0,
+					"curb": [
+						[
+							0.0,
+							4.9
+						],
+						[
+							16.0,
+							4.94
+						],
+						[
+							17.0,
+							4.89
+						],
+						[
+							20.0,
+							4.48
+						],
+						[
+							24.0,
+							3.77
+						],
+						[
+							28.0,
+							3.28
+						],
+						[
+							133.0,
+							5.12
+						],
+						[
+							134.0,
+							5.12
+						],
+						[
+							157.99,
+							3.84
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -33230,19 +32574,20 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
 					"id": "thong_nhat_1_1-right-220",
 					"side": "right",
-					"s": 22.0,
+					"s": 22.75,
 					"front": [
-						581.81,
-						-347.8
+						582.16,
+						-347.93
 					],
-					"yaw": -159.19,
-					"width": 4.63,
+					"yaw": -159.2,
+					"width": 3.88,
 					"depth": 22.5,
 					"height": 11.8,
 					"floors": 3,
@@ -33263,8 +32608,8 @@
 					"gone_by_2023": false,
 					"outline": [
 						[
-							579.65,
-							-346.98
+							580.35,
+							-347.24
 						],
 						[
 							583.97,
@@ -33275,8 +32620,8 @@
 							-327.59
 						],
 						[
-							587.65,
-							-325.95
+							588.35,
+							-326.22
 						]
 					],
 					"next": "thong_nhat_1_1-right-266"
@@ -34583,14 +33928,7 @@
 				35923654,
 				199528372,
 				199528390,
-				220821628,
-				1237680774,
-				1237680778,
-				1337384657,
-				1337384658,
-				1337384662,
-				1450717895,
-				1450717897
+				220821628
 			],
 			"length_m": 158.0,
 			"line": [
@@ -34770,8 +34108,21 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 3.0,
-					"front_m": 5.5
+					"front_m": 5.5,
+					"curb": [
+						[
+							0.0,
+							3.84
+						],
+						[
+							73.99,
+							-0.1
+						],
+						[
+							80.99,
+							-0.29
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -34781,7 +34132,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 6
 			},
 			"lots": [
 				{
@@ -35222,1237 +34574,6 @@
 						]
 					],
 					"previous": "thong_nhat_1_2-right-313"
-				},
-				{
-					"id": "thong_nhat_1_2-right-990",
-					"side": "right",
-					"s": 99.0,
-					"front": [
-						801.65,
-						-430.46
-					],
-					"yaw": -159.07,
-					"width": 4.41,
-					"depth": 8.0,
-					"height": 5.0,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						46,
-						70,
-						30
-					],
-					"style": "new",
-					"paint_age": 0.58,
-					"seed": 24335,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							799.59,
-							-429.67
-						],
-						[
-							803.72,
-							-431.25
-						],
-						[
-							806.61,
-							-423.79
-						],
-						[
-							802.46,
-							-422.2
-						]
-					],
-					"next": "thong_nhat_1_2-right-1034"
-				},
-				{
-					"id": "thong_nhat_1_2-right-1034",
-					"side": "right",
-					"s": 103.41,
-					"front": [
-						805.61,
-						-431.98
-					],
-					"yaw": -158.88,
-					"width": 4.05,
-					"depth": 9.0,
-					"height": 4.9,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						46,
-						70,
-						30
-					],
-					"style": "new",
-					"paint_age": 0.43,
-					"seed": 55446,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							803.72,
-							-431.25
-						],
-						[
-							807.5,
-							-432.71
-						],
-						[
-							810.73,
-							-424.31
-						],
-						[
-							806.97,
-							-422.86
-						]
-					],
-					"previous": "thong_nhat_1_2-right-990",
-					"next": "thong_nhat_1_2-right-1075"
-				},
-				{
-					"id": "thong_nhat_1_2-right-1075",
-					"side": "right",
-					"s": 107.46,
-					"front": [
-						809.61,
-						-433.53
-					],
-					"yaw": -158.95,
-					"width": 4.54,
-					"depth": 10.25,
-					"height": 5.1,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						51,
-						68,
-						45
-					],
-					"style": "old",
-					"paint_age": 0.39,
-					"seed": 63036,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							807.5,
-							-432.71
-						],
-						[
-							811.72,
-							-434.34
-						],
-						[
-							815.4,
-							-424.77
-						],
-						[
-							811.18,
-							-423.15
-						]
-					],
-					"previous": "thong_nhat_1_2-right-1034"
-				},
-				{
-					"id": "thong_nhat_1_2-right-1460",
-					"side": "right",
-					"s": 146.0,
-					"front": [
-						845.91,
-						-447.5
-					],
-					"yaw": -158.88,
-					"width": 5.24,
-					"depth": 24.0,
-					"height": 5.6,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						100,
-						90,
-						74
-					],
-					"style": "new",
-					"paint_age": 0.48,
-					"seed": 75009,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							843.46,
-							-446.56
-						],
-						[
-							848.34,
-							-448.44
-						],
-						[
-							856.97,
-							-426.05
-						],
-						[
-							852.1,
-							-424.17
-						]
-					],
-					"next": "thong_nhat_1_2-right-1512"
-				},
-				{
-					"id": "thong_nhat_1_2-right-1512",
-					"side": "right",
-					"s": 151.24,
-					"front": [
-						849.92,
-						-449.05
-					],
-					"yaw": -158.92,
-					"width": 3.38,
-					"depth": 24.0,
-					"height": 6.0,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						100,
-						90,
-						74
-					],
-					"style": "new",
-					"paint_age": 0.62,
-					"seed": 12559,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							848.34,
-							-448.44
-						],
-						[
-							851.51,
-							-449.66
-						],
-						[
-							860.15,
-							-427.28
-						],
-						[
-							856.97,
-							-426.05
-						]
-					],
-					"previous": "thong_nhat_1_2-right-1460",
-					"next": "thong_nhat_1_2-right-1546"
-				},
-				{
-					"id": "thong_nhat_1_2-right-1546",
-					"side": "right",
-					"s": 154.62,
-					"front": [
-						853.08,
-						-450.27
-					],
-					"yaw": -158.89,
-					"width": 3.38,
-					"depth": 24.0,
-					"height": 6.0,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						100,
-						90,
-						74
-					],
-					"style": "old",
-					"paint_age": 0.35,
-					"seed": 38,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							851.51,
-							-449.66
-						],
-						[
-							854.62,
-							-450.86
-						],
-						[
-							863.16,
-							-428.43
-						],
-						[
-							860.15,
-							-427.28
-						]
-					],
-					"previous": "thong_nhat_1_2-right-1512"
-				}
-			]
-		},
-		{
-			"id": "thong_nhat_1_3",
-			"name": "Thống Nhất",
-			"about": "Thống Nhất, part 1, piece 3 (the old center).",
-			"ways": [
-				35923654,
-				199528372,
-				199528390,
-				220821628,
-				1237680774,
-				1237680778,
-				1337384657,
-				1337384658,
-				1337384662,
-				1450717895,
-				1450717897
-			],
-			"length_m": 158.0,
-			"line": [
-				[
-					852.66,
-					-456.0
-				],
-				[
-					855.65,
-					-457.15
-				],
-				[
-					859.31,
-					-458.56
-				],
-				[
-					862.96,
-					-459.97
-				],
-				[
-					866.62,
-					-461.37
-				],
-				[
-					870.27,
-					-462.78
-				],
-				[
-					873.92,
-					-464.19
-				],
-				[
-					877.58,
-					-465.6
-				],
-				[
-					881.23,
-					-467.0
-				],
-				[
-					884.88,
-					-468.41
-				],
-				[
-					888.54,
-					-469.82
-				],
-				[
-					892.19,
-					-471.23
-				],
-				[
-					895.85,
-					-472.63
-				],
-				[
-					899.5,
-					-474.04
-				],
-				[
-					903.15,
-					-475.45
-				],
-				[
-					906.81,
-					-476.86
-				],
-				[
-					910.46,
-					-478.26
-				],
-				[
-					914.11,
-					-479.67
-				],
-				[
-					917.77,
-					-481.08
-				],
-				[
-					921.42,
-					-482.49
-				],
-				[
-					925.08,
-					-483.89
-				],
-				[
-					928.73,
-					-485.3
-				],
-				[
-					932.38,
-					-486.71
-				],
-				[
-					936.04,
-					-488.11
-				],
-				[
-					939.65,
-					-489.51
-				],
-				[
-					943.27,
-					-490.9
-				],
-				[
-					946.89,
-					-492.3
-				],
-				[
-					950.51,
-					-493.69
-				],
-				[
-					954.13,
-					-495.08
-				],
-				[
-					957.74,
-					-496.48
-				],
-				[
-					961.36,
-					-497.87
-				],
-				[
-					964.98,
-					-499.26
-				],
-				[
-					968.6,
-					-500.66
-				],
-				[
-					972.21,
-					-502.05
-				],
-				[
-					975.83,
-					-503.44
-				],
-				[
-					979.45,
-					-504.84
-				],
-				[
-					983.07,
-					-506.23
-				],
-				[
-					986.68,
-					-507.63
-				],
-				[
-					990.3,
-					-509.02
-				],
-				[
-					993.92,
-					-510.41
-				],
-				[
-					997.54,
-					-511.81
-				],
-				[
-					1000.0,
-					-513.0
-				]
-			],
-			"sidewalks": [
-				{
-					"side": "left",
-					"edge_m": 3.0,
-					"front_m": 4.5
-				},
-				{
-					"side": "right",
-					"edge_m": 3.0,
-					"front_m": 4.5
-				}
-			],
-			"dropped": {
-				"empty": 0,
-				"road": 15,
-				"tall": 0,
-				"open": 0,
-				"corner": 0,
-				"kept": 0,
-				"cut": 0
-			},
-			"lots": [
-				{
-					"id": "thong_nhat_1_3-right-0",
-					"side": "right",
-					"s": 0.0,
-					"front": [
-						856.14,
-						-452.52
-					],
-					"yaw": -158.96,
-					"width": 4.0,
-					"depth": 21.25,
-					"height": 5.5,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "tiles",
-					"roof_rgb": [
-						124,
-						105,
-						86
-					],
-					"style": "old",
-					"paint_age": 0.36,
-					"seed": 44517,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							854.28,
-							-451.8
-						],
-						[
-							858.01,
-							-453.24
-						],
-						[
-							865.65,
-							-433.41
-						],
-						[
-							861.9,
-							-431.97
-						]
-					],
-					"next": "thong_nhat_1_3-right-40"
-				},
-				{
-					"id": "thong_nhat_1_3-right-40",
-					"side": "right",
-					"s": 4.0,
-					"front": [
-						859.88,
-						-453.96
-					],
-					"yaw": -158.93,
-					"width": 4.0,
-					"depth": 17.75,
-					"height": 4.7,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						56,
-						82,
-						39
-					],
-					"style": "new",
-					"paint_age": 0.37,
-					"seed": 1791,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							858.01,
-							-453.24
-						],
-						[
-							861.75,
-							-454.68
-						],
-						[
-							868.14,
-							-438.12
-						],
-						[
-							864.39,
-							-436.67
-						]
-					],
-					"previous": "thong_nhat_1_3-right-0"
-				},
-				{
-					"id": "thong_nhat_1_3-right-150",
-					"side": "right",
-					"s": 15.0,
-					"front": [
-						870.77,
-						-458.15
-					],
-					"yaw": -158.88,
-					"width": 5.33,
-					"depth": 8.0,
-					"height": 4.7,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						123,
-						135,
-						89
-					],
-					"style": "old",
-					"paint_age": 0.28,
-					"seed": 74118,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							868.27,
-							-457.19
-						],
-						[
-							873.26,
-							-459.11
-						],
-						[
-							876.14,
-							-451.65
-						],
-						[
-							871.15,
-							-449.72
-						]
-					],
-					"next": "thong_nhat_1_3-right-203"
-				},
-				{
-					"id": "thong_nhat_1_3-right-203",
-					"side": "right",
-					"s": 20.33,
-					"front": [
-						875.39,
-						-459.94
-					],
-					"yaw": -158.9,
-					"width": 4.59,
-					"depth": 8.25,
-					"height": 5.0,
-					"floors": 1,
-					"floor_height": 3.9,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						123,
-						135,
-						89
-					],
-					"style": "new",
-					"paint_age": 0.25,
-					"seed": 27324,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							873.26,
-							-459.11
-						],
-						[
-							877.53,
-							-460.76
-						],
-						[
-							880.5,
-							-453.06
-						],
-						[
-							876.23,
-							-451.41
-						]
-					],
-					"previous": "thong_nhat_1_3-right-150",
-					"next": "thong_nhat_1_3-right-249"
-				},
-				{
-					"id": "thong_nhat_1_3-right-249",
-					"side": "right",
-					"s": 24.92,
-					"front": [
-						879.85,
-						-461.65
-					],
-					"yaw": -159.0,
-					"width": 4.98,
-					"depth": 24.0,
-					"height": 5.7,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						255,
-						255,
-						255
-					],
-					"style": "old",
-					"paint_age": 0.48,
-					"seed": 3472,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							877.53,
-							-460.76
-						],
-						[
-							882.18,
-							-462.54
-						],
-						[
-							890.78,
-							-440.14
-						],
-						[
-							886.16,
-							-438.36
-						]
-					],
-					"previous": "thong_nhat_1_3-right-203",
-					"next": "thong_nhat_1_3-right-299"
-				},
-				{
-					"id": "thong_nhat_1_3-right-299",
-					"side": "right",
-					"s": 29.9,
-					"front": [
-						884.19,
-						-463.32
-					],
-					"yaw": -158.88,
-					"width": 4.29,
-					"depth": 24.0,
-					"height": 5.8,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						255,
-						255,
-						255
-					],
-					"style": "old",
-					"paint_age": 0.28,
-					"seed": 24776,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							882.18,
-							-462.54
-						],
-						[
-							886.18,
-							-464.09
-						],
-						[
-							894.83,
-							-441.7
-						],
-						[
-							890.78,
-							-440.14
-						]
-					],
-					"previous": "thong_nhat_1_3-right-249",
-					"next": "thong_nhat_1_3-right-342"
-				},
-				{
-					"id": "thong_nhat_1_3-right-342",
-					"side": "right",
-					"s": 34.19,
-					"front": [
-						888.22,
-						-464.87
-					],
-					"yaw": -158.93,
-					"width": 4.36,
-					"depth": 21.75,
-					"height": 5.9,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						255,
-						255,
-						255
-					],
-					"style": "new",
-					"paint_age": 0.46,
-					"seed": 7764,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							886.18,
-							-464.09
-						],
-						[
-							890.25,
-							-465.66
-						],
-						[
-							898.08,
-							-445.37
-						],
-						[
-							894.02,
-							-443.8
-						]
-					],
-					"previous": "thong_nhat_1_3-right-299",
-					"next": "thong_nhat_1_3-right-386"
-				},
-				{
-					"id": "thong_nhat_1_3-right-386",
-					"side": "right",
-					"s": 38.55,
-					"front": [
-						892.37,
-						-466.48
-					],
-					"yaw": -158.88,
-					"width": 4.54,
-					"depth": 17.0,
-					"height": 5.6,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						255,
-						255,
-						255
-					],
-					"style": "old",
-					"paint_age": 0.39,
-					"seed": 82926,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							890.25,
-							-465.66
-						],
-						[
-							894.48,
-							-467.29
-						],
-						[
-							900.56,
-							-451.41
-						],
-						[
-							896.37,
-							-449.8
-						]
-					],
-					"previous": "thong_nhat_1_3-right-342",
-					"next": "thong_nhat_1_3-right-431"
-				},
-				{
-					"id": "thong_nhat_1_3-right-431",
-					"side": "right",
-					"s": 43.09,
-					"front": [
-						896.7,
-						-468.14
-					],
-					"yaw": -159.05,
-					"width": 4.77,
-					"depth": 13.0,
-					"height": 5.5,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						255,
-						255,
-						254
-					],
-					"style": "new",
-					"paint_age": 0.56,
-					"seed": 10507,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							894.48,
-							-467.29
-						],
-						[
-							898.94,
-							-469.0
-						],
-						[
-							903.63,
-							-456.87
-						],
-						[
-							899.13,
-							-455.15
-						]
-					],
-					"previous": "thong_nhat_1_3-right-386",
-					"next": "thong_nhat_1_3-right-479"
-				},
-				{
-					"id": "thong_nhat_1_3-right-479",
-					"side": "right",
-					"s": 47.86,
-					"front": [
-						901.02,
-						-469.8
-					],
-					"yaw": -158.88,
-					"width": 4.44,
-					"depth": 10.0,
-					"height": 5.5,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						254,
-						254,
-						238
-					],
-					"style": "old",
-					"paint_age": 0.38,
-					"seed": 97869,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							898.94,
-							-469.0
-						],
-						[
-							903.09,
-							-470.6
-						],
-						[
-							906.69,
-							-461.27
-						],
-						[
-							902.55,
-							-459.67
-						]
-					],
-					"previous": "thong_nhat_1_3-right-431",
-					"next": "thong_nhat_1_3-right-523"
-				},
-				{
-					"id": "thong_nhat_1_3-right-523",
-					"side": "right",
-					"s": 52.3,
-					"front": [
-						905.24,
-						-471.43
-					],
-					"yaw": -158.92,
-					"width": 4.63,
-					"depth": 8.0,
-					"height": 5.5,
-					"floors": 2,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						254,
-						254,
-						238
-					],
-					"style": "old",
-					"paint_age": 0.46,
-					"seed": 49069,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							903.09,
-							-470.6
-						],
-						[
-							907.4,
-							-472.27
-						],
-						[
-							910.28,
-							-464.8
-						],
-						[
-							905.97,
-							-463.14
-						]
-					],
-					"previous": "thong_nhat_1_3-right-479",
-					"next": "thong_nhat_1_3-right-569"
-				},
-				{
-					"id": "thong_nhat_1_3-right-569",
-					"side": "right",
-					"s": 56.93,
-					"front": [
-						909.82,
-						-473.19
-					],
-					"yaw": -159.02,
-					"width": 5.19,
-					"depth": 17.5,
-					"height": 7.3,
-					"floors": 2,
-					"floor_height": 3.64,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						238,
-						223,
-						210
-					],
-					"style": "old",
-					"paint_age": 0.42,
-					"seed": 86918,
-					"source": "raster",
-					"gone_by_2023": true,
-					"outline": [
-						[
-							907.4,
-							-472.27
-						],
-						[
-							912.25,
-							-474.13
-						],
-						[
-							918.54,
-							-457.8
-						],
-						[
-							913.7,
-							-455.94
-						]
-					],
-					"previous": "thong_nhat_1_3-right-523",
-					"next": "thong_nhat_1_3-right-621"
-				},
-				{
-					"id": "thong_nhat_1_3-right-621",
-					"side": "right",
-					"s": 62.12,
-					"front": [
-						913.94,
-						-474.78
-					],
-					"yaw": -158.88,
-					"width": 3.62,
-					"depth": 24.0,
-					"height": 7.4,
-					"floors": 2,
-					"floor_height": 3.7,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "flat",
-					"roof_rgb": [
-						238,
-						223,
-						210
-					],
-					"style": "old",
-					"paint_age": 0.43,
-					"seed": 20310,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							912.25,
-							-474.13
-						],
-						[
-							915.63,
-							-475.43
-						],
-						[
-							924.26,
-							-453.04
-						],
-						[
-							920.87,
-							-451.73
-						]
-					],
-					"previous": "thong_nhat_1_3-right-569",
-					"next": "thong_nhat_1_3-right-657"
-				},
-				{
-					"id": "thong_nhat_1_3-right-657",
-					"side": "right",
-					"s": 65.74,
-					"front": [
-						918.54,
-						-476.56
-					],
-					"yaw": -158.93,
-					"width": 6.26,
-					"depth": 24.0,
-					"height": 7.0,
-					"floors": 2,
-					"floor_height": 3.49,
-					"kind": "tube",
-					"ground": "gate",
-					"balcony": true,
-					"roof": "flat",
-					"roof_rgb": [
-						200,
-						237,
-						198
-					],
-					"style": "old",
-					"paint_age": 0.62,
-					"seed": 35731,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							915.63,
-							-475.43
-						],
-						[
-							921.47,
-							-477.68
-						],
-						[
-							930.12,
-							-455.3
-						],
-						[
-							924.26,
-							-453.04
-						]
-					],
-					"previous": "thong_nhat_1_3-right-621"
-				},
-				{
-					"id": "thong_nhat_1_3-right-820",
-					"side": "right",
-					"s": 82.0,
-					"front": [
-						932.2,
-						-481.82
-					],
-					"yaw": -158.88,
-					"width": 3.0,
-					"depth": 8.0,
-					"height": 2.5,
-					"floors": 1,
-					"floor_height": 3.0,
-					"kind": "tube",
-					"ground": "shop",
-					"balcony": false,
-					"roof": "metal",
-					"roof_rgb": [
-						212,
-						249,
-						237
-					],
-					"style": "new",
-					"paint_age": 0.56,
-					"seed": 45160,
-					"source": "raster",
-					"gone_by_2023": false,
-					"outline": [
-						[
-							930.8,
-							-481.28
-						],
-						[
-							933.6,
-							-482.36
-						],
-						[
-							936.47,
-							-474.89
-						],
-						[
-							933.68,
-							-473.81
-						]
-					]
 				}
 			]
 		},
@@ -36462,7 +34583,8 @@
 			"about": "Lê Lai, part 0, piece 0 (the old center).",
 			"ways": [
 				270013264,
-				953253566
+				953253566,
+				-9532535662
 			],
 			"length_m": 143.6,
 			"line": [
@@ -36622,23 +34744,82 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 5.5
+					"front_m": 5.5,
+					"curb": [
+						[
+							0.0,
+							3.0
+						],
+						[
+							3.99,
+							2.92
+						],
+						[
+							6.98,
+							2.79
+						],
+						[
+							22.93,
+							1.72
+						],
+						[
+							24.92,
+							1.61
+						],
+						[
+							28.91,
+							1.51
+						],
+						[
+							143.56,
+							1.5
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 5.5
+					"front_m": 5.5,
+					"curb": [
+						[
+							1.0,
+							3.02
+						],
+						[
+							3.99,
+							3.08
+						],
+						[
+							6.98,
+							3.21
+						],
+						[
+							22.93,
+							4.28
+						],
+						[
+							24.92,
+							4.39
+						],
+						[
+							28.91,
+							4.49
+						],
+						[
+							143.56,
+							4.5
+						]
+					]
 				}
 			],
 			"dropped": {
 				"empty": 0,
-				"road": 5,
+				"road": 3,
 				"tall": 0,
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -38050,6 +36231,106 @@
 					"previous": "le_lai_0_0-left-1361"
 				},
 				{
+					"id": "le_lai_0_0-right-120",
+					"side": "right",
+					"s": 12.0,
+					"front": [
+						639.09,
+						-181.73
+					],
+					"yaw": -70.02,
+					"width": 4.91,
+					"depth": 9.75,
+					"height": 16.6,
+					"floors": 5,
+					"floor_height": 3.32,
+					"kind": "tube",
+					"ground": "shop",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						136,
+						152,
+						115
+					],
+					"style": "new",
+					"paint_age": 0.55,
+					"seed": 27084,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							639.95,
+							-179.33
+						],
+						[
+							638.25,
+							-184.03
+						],
+						[
+							647.42,
+							-187.35
+						],
+						[
+							649.16,
+							-182.5
+						]
+					],
+					"sign": {
+						"text": "QUÁN ĂN",
+						"bg": "#2E7D4F",
+						"fg": "#FFFFFF"
+					}
+				},
+				{
+					"id": "le_lai_0_0-right-220",
+					"side": "right",
+					"s": 22.0,
+					"front": [
+						635.62,
+						-191.3
+					],
+					"yaw": -70.08,
+					"width": 5.28,
+					"depth": 21.5,
+					"height": 11.4,
+					"floors": 3,
+					"floor_height": 3.82,
+					"kind": "tube",
+					"ground": "gate",
+					"balcony": true,
+					"roof": "flat",
+					"roof_rgb": [
+						194,
+						223,
+						184
+					],
+					"style": "old",
+					"paint_age": 0.6,
+					"seed": 73587,
+					"source": "raster",
+					"gone_by_2023": false,
+					"outline": [
+						[
+							636.52,
+							-188.82
+						],
+						[
+							634.73,
+							-193.77
+						],
+						[
+							654.95,
+							-201.07
+						],
+						[
+							656.73,
+							-196.17
+						]
+					],
+					"next": "le_lai_0_0-right-273"
+				},
+				{
 					"id": "le_lai_0_0-right-273",
 					"side": "right",
 					"s": 27.28,
@@ -38095,6 +36376,7 @@
 							-201.92
 						]
 					],
+					"previous": "le_lai_0_0-right-220",
 					"next": "le_lai_0_0-right-309"
 				},
 				{
@@ -39113,7 +37395,8 @@
 			"about": "Lê Lai, part 0, piece 1 (the old center).",
 			"ways": [
 				270013264,
-				953253566
+				953253566,
+				-9532535662
 			],
 			"length_m": 143.5,
 			"line": [
@@ -39285,18 +37568,56 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 5.5
+					"front_m": 5.5,
+					"curb": [
+						[
+							0.0,
+							4.5
+						],
+						[
+							27.91,
+							4.5
+						],
+						[
+							28.91,
+							4.53
+						],
+						[
+							32.9,
+							4.89
+						],
+						[
+							53.83,
+							7.18
+						],
+						[
+							54.83,
+							7.13
+						],
+						[
+							75.76,
+							4.71
+						],
+						[
+							79.75,
+							4.5
+						],
+						[
+							143.55,
+							4.5
+						]
+					]
 				}
 			],
 			"dropped": {
 				"empty": 0,
-				"road": 0,
+				"road": 3,
 				"tall": 0,
 				"open": 1,
-				"corner": 9,
+				"corner": 6,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -40115,7 +38436,8 @@
 			"about": "Lê Lai, part 0, piece 2 (the old center).",
 			"ways": [
 				270013264,
-				953253566
+				953253566,
+				-9532535662
 			],
 			"length_m": 143.6,
 			"line": [
@@ -40275,13 +38597,79 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 6.5
+					"front_m": 6.5,
+					"curb": [
+						[
+							0.0,
+							1.5
+						],
+						[
+							6.98,
+							1.49
+						],
+						[
+							10.97,
+							1.58
+						],
+						[
+							14.95,
+							1.78
+						],
+						[
+							20.94,
+							2.2
+						],
+						[
+							21.93,
+							3.26
+						],
+						[
+							45.86,
+							4.0
+						],
+						[
+							143.55,
+							3.99
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 6.5
+					"front_m": 6.5,
+					"curb": [
+						[
+							0.0,
+							4.5
+						],
+						[
+							6.98,
+							4.51
+						],
+						[
+							10.97,
+							4.42
+						],
+						[
+							14.95,
+							4.22
+						],
+						[
+							20.94,
+							3.8
+						],
+						[
+							21.93,
+							4.74
+						],
+						[
+							45.86,
+							4.0
+						],
+						[
+							143.55,
+							4.01
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -40291,7 +38679,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -42777,7 +41166,8 @@
 			"about": "Lê Lai, part 0, piece 3 (the old center).",
 			"ways": [
 				270013264,
-				953253566
+				953253566,
+				-9532535662
 			],
 			"length_m": 143.6,
 			"line": [
@@ -42941,13 +41331,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 7.75
+					"front_m": 7.75,
+					"curb": [
+						[
+							0.0,
+							3.99
+						],
+						[
+							143.56,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 7.5
+					"front_m": 7.5,
+					"curb": [
+						[
+							0.0,
+							4.01
+						],
+						[
+							143.56,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -42957,7 +41365,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -45492,7 +43901,8 @@
 			"about": "Lê Lai, part 0, piece 4 (the old center).",
 			"ways": [
 				270013264,
-				953253566
+				953253566,
+				-9532535662
 			],
 			"length_m": 143.6,
 			"line": [
@@ -45656,13 +44066,71 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 7.5
+					"front_m": 7.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							28.91,
+							4.0
+						],
+						[
+							50.84,
+							4.45
+						],
+						[
+							54.83,
+							4.55
+						],
+						[
+							57.82,
+							4.69
+						],
+						[
+							78.76,
+							4.01
+						],
+						[
+							143.56,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 7.5
+					"front_m": 7.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							28.91,
+							4.0
+						],
+						[
+							50.84,
+							3.55
+						],
+						[
+							54.83,
+							3.45
+						],
+						[
+							57.82,
+							3.31
+						],
+						[
+							78.76,
+							3.99
+						],
+						[
+							143.56,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -45672,7 +44140,8 @@
 				"open": 0,
 				"corner": 8,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -47366,7 +45835,8 @@
 			"about": "Lê Lai, part 0, piece 5 (the old center).",
 			"ways": [
 				270013264,
-				953253566
+				953253566,
+				-9532535662
 			],
 			"length_m": 143.6,
 			"line": [
@@ -47534,13 +46004,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 5.5
+					"front_m": 5.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							143.55,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 7.0
+					"front_m": 7.0,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							143.55,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -47550,7 +46038,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -49370,13 +47859,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 12.0
+					"front_m": 12.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							150.38,
+							5.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 5.0,
-					"front_m": 6.5
+					"front_m": 6.5,
+					"curb": [
+						[
+							1.0,
+							5.0
+						],
+						[
+							150.38,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -49386,7 +47893,8 @@
 				"open": 0,
 				"corner": 4,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -51958,8 +50466,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 10.0
+					"front_m": 10.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							150.39,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -51969,7 +50486,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -52490,8 +51008,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 5.0,
-					"front_m": 12.0
+					"front_m": 12.0,
+					"curb": [
+						[
+							0.0,
+							5.0
+						],
+						[
+							150.39,
+							5.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -52501,7 +51028,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": []
 		},
@@ -52676,13 +51204,39 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 11.0
+					"front_m": 11.0,
+					"curb": [
+						[
+							0.0,
+							2.4
+						],
+						[
+							1.0,
+							4.0
+						],
+						[
+							148.87,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 9.75
+					"front_m": 9.75,
+					"curb": [
+						[
+							0.0,
+							2.4
+						],
+						[
+							1.0,
+							4.0
+						],
+						[
+							148.87,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -52692,7 +51246,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -54609,13 +53164,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.88,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 8.5
+					"front_m": 8.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.88,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -54625,7 +53198,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -57363,13 +55937,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 10.5
+					"front_m": 10.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.87,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 9.0
+					"front_m": 9.0,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.87,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -57379,7 +55971,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -59494,13 +58087,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 10.5
+					"front_m": 10.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.86,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 9.0
+					"front_m": 9.0,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.86,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -59510,7 +58121,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 2
+				"cut": 2,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -61801,13 +60413,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 4.0,
-					"front_m": 8.5
+					"front_m": 8.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							148.88,
+							4.0
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 4.0,
-					"front_m": 8.5
+					"front_m": 8.5,
+					"curb": [
+						[
+							0.0,
+							4.0
+						],
+						[
+							147.88,
+							4.0
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -61817,7 +60447,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 3
+				"cut": 3,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -64094,13 +62725,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 6.5
+					"front_m": 6.5,
+					"curb": [
+						[
+							1.0,
+							2.5
+						],
+						[
+							152.3,
+							2.5
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 2.5,
-					"front_m": 9.0
+					"front_m": 9.0,
+					"curb": [
+						[
+							1.0,
+							2.5
+						],
+						[
+							152.3,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -64110,7 +62759,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -66275,8 +64925,33 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 7.0
+					"front_m": 7.0,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							85.6,
+							2.51
+						],
+						[
+							105.51,
+							2.92
+						],
+						[
+							111.48,
+							3.09
+						],
+						[
+							133.38,
+							2.51
+						],
+						[
+							152.3,
+							2.51
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -66286,7 +64961,8 @@
 				"open": 1,
 				"corner": 8,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -67132,13 +65808,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 7.5
+					"front_m": 7.5,
+					"curb": [
+						[
+							0.0,
+							2.51
+						],
+						[
+							152.29,
+							2.5
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 2.5,
-					"front_m": 7.5
+					"front_m": 7.5,
+					"curb": [
+						[
+							0.0,
+							2.49
+						],
+						[
+							152.29,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -67148,7 +65842,8 @@
 				"open": 0,
 				"corner": 0,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -69321,8 +68016,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							152.3,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -69332,7 +68036,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -69863,8 +68568,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 6.75
+					"front_m": 6.75,
+					"curb": [
+						[
+							1.0,
+							2.5
+						],
+						[
+							143.55,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -69874,7 +68588,8 @@
 				"open": 1,
 				"corner": 0,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -70737,8 +69452,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 4.0
+					"front_m": 4.0,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							143.54,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -70748,7 +69472,8 @@
 				"open": 1,
 				"corner": 4,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -72024,8 +70749,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 4.5
+					"front_m": 4.5,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							143.55,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -72035,7 +70769,8 @@
 				"open": 1,
 				"corner": 9,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -73087,13 +71822,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 4.0
+					"front_m": 4.0,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							143.54,
+							2.5
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 2.5,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							143.54,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -73103,7 +71856,8 @@
 				"open": 0,
 				"corner": 12,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -74545,13 +73299,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 4.0
+					"front_m": 4.0,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							142.55,
+							2.5
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 2.5,
-					"front_m": 8.5
+					"front_m": 8.5,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							142.55,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -74561,7 +73333,8 @@
 				"open": 0,
 				"corner": 2,
 				"kept": 0,
-				"cut": 1
+				"cut": 1,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -77234,13 +76007,31 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 5.5
+					"front_m": 5.5,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							171.62,
+							2.5
+						]
+					]
 				},
 				{
 					"side": "right",
-					"edge_m": 2.5,
-					"front_m": 9.5
+					"front_m": 9.5,
+					"curb": [
+						[
+							0.0,
+							2.5
+						],
+						[
+							171.62,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -77250,7 +76041,8 @@
 				"open": 0,
 				"corner": 16,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -79380,8 +78172,17 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 1.5,
-					"front_m": 3.0
+					"front_m": 3.0,
+					"curb": [
+						[
+							0.0,
+							1.5
+						],
+						[
+							150.88,
+							1.49
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -79391,7 +78192,8 @@
 				"open": 1,
 				"corner": 7,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -80596,8 +79398,17 @@
 			"sidewalks": [
 				{
 					"side": "right",
-					"edge_m": 1.5,
-					"front_m": 3.5
+					"front_m": 3.5,
+					"curb": [
+						[
+							0.0,
+							1.49
+						],
+						[
+							149.88,
+							1.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -80607,7 +79418,8 @@
 				"open": 1,
 				"corner": 24,
 				"kept": 0,
-				"cut": 4
+				"cut": 4,
+				"no street": 0
 			},
 			"lots": [
 				{
@@ -80900,8 +79712,17 @@
 			"sidewalks": [
 				{
 					"side": "left",
-					"edge_m": 2.5,
-					"front_m": 4.0
+					"front_m": 4.0,
+					"curb": [
+						[
+							1.0,
+							2.5
+						],
+						[
+							169.48,
+							2.5
+						]
+					]
 				}
 			],
 			"dropped": {
@@ -80911,7 +79732,8 @@
 				"open": 1,
 				"corner": 11,
 				"kept": 0,
-				"cut": 0
+				"cut": 0,
+				"no street": 0
 			},
 			"lots": [
 				{

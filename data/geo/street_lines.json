@@ -1,0 +1,65 @@
+{
+	"note": "The streets of 2019 that are not as in the map of today (plan 0032, Q9 to Q13, my decisions of 2026-12-22). tools/geo/build.py applies this file to the roads of OSM before all other steps (geodata/street_lines.py). No building moves. The widths are in road_widths.json. Each part has a reason. gone: the ways that did not exist in January 2019. tags: other tags of a way (a null value removes the tag). splits: a way becomes two ways at a node of OSM; the second part has the id new_id. moves: the moves of the middle lines. The other roads that meet the street follow in the last blend_m meters. ways: the ways of the street, each one from the end of the one before. right_m: [meters from the start of the first way, meters to the right of the way] (a negative number is to the left); between two rows the line goes over smoothly. line: the new line in game x, z, in place of right_m.",
+	"blend_m": 24.0,
+	"gone": [
+		{
+			"ways": [791795078, 791795079],
+			"reason": "Plan 0032, Q11: two side roads of Trương Công Định of today. The map of 2019-01-22 has one line there, and a building of 2019 stands on the line of 791795079."
+		},
+		{
+			"ways": [1237680774, 1237680778, 1337384657, 1337384658, 1450717895, 1450717897],
+			"reason": "Plan 0032, Q12: the part of Thống Nhất to the east of Trương Công Định opened after January 2019. Buildings of 2019 stand on its middle line."
+		},
+		{
+			"ways": [1337384662, 1337867402],
+			"reason": "Plan 0032, Q12: the second carriageway of the old part of Thống Nhất, and the short road between the two carriageways, are from after January 2019. The old part was one street."
+		}
+	],
+	"tags": [
+		{
+			"way": 35923654,
+			"tags": {"oneway": null, "lanes": null},
+			"reason": "Plan 0032, Q12: the old part of Thống Nhất was one street with two directions in January 2019."
+		}
+	],
+	"splits": [
+		{
+			"way": 953253566,
+			"node": 2096511765,
+			"new_id": -9532535662,
+			"reason": "Plan 0032, Q13: Lê Lai has 6 m of asphalt in its first half and 8 m on the rest. The node of Phạm Ngũ Lão is at the middle (309 m of 629 m)."
+		}
+	],
+	"moves": [
+		{
+			"name": "Ba Cu",
+			"ways": [35923590, 270015994],
+			"right_m": [[0, 0], [45, 3], [980, 3], [1060, -3], [1175, -3], [1213, 0]],
+			"reason": "Plan 0032, Q9: the line of the data is not in the middle between the fronts of 2019. The way 35923590 and the first half of 270015994 go 3 m to the right, and the second half goes 3 m to the left (the fronts change sides about 145 m after Lê Lai). The two ends stay at the junctions of Lê Hồng Phong and Trần Hưng Đạo."
+		},
+		{
+			"name": "Trần Phú",
+			"ways": [35923643],
+			"right_m": [[0, 0], [40, -3.5], [2960, -3.5], [3000, 0]],
+			"reason": "Plan 0032, Q10: in the first 3 000 m, the line of the data is 3 m to 4 m too near the right fronts of 2019."
+		},
+		{
+			"name": "Trương Công Định",
+			"ways": [1205726369, 953253570],
+			"right_m": [[0, 0], [55, -4], [301, -4], [341, 0]],
+			"reason": "Plan 0032, Q11: the line of 953253570 goes 4 m to the middle between the fronts of 2019. The short way 1205726369 goes over to it from the roundabout Xóm Vườn, and the end stays at the junction of Trần Hưng Đạo."
+		},
+		{
+			"name": "Thống Nhất",
+			"ways": [35923654],
+			"line": [[409.5, -288.2], [571.5, -351.5], [580.0, -356.5], [681.5, -393.0], [779.0, -433.3]],
+			"reason": "Plan 0032, Q12: the line of the map of 2019-01-22 (data/city/osm_2019.json, way/35923654). Its last point is on the line of Trương Công Định, 0.5 m from the map of 2019."
+		},
+		{
+			"name": "Lê Lai",
+			"ways": [953253566],
+			"right_m": [[0, 0], [30, 1.5], [294, 1.5], [324, 0]],
+			"reason": "Plan 0032, Q13: in the first half, to Phạm Ngũ Lão, the line of the data is 1.5 m too near the left fronts of 2019."
+		}
+	]
+}

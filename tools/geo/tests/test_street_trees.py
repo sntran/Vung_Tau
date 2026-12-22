@@ -109,20 +109,23 @@ def test_a_street_of_the_configuration_changes_only_the_trees_along_it():
                    "named_roads": {n: {"spacing_m": 10.0, "mix": {"tall_shade": 1.0, "bang": 1.0}}
                                    for n in ("Ba Cu", "Trần Hưng Đạo")}}
 
-    def make(street_width, asphalt=0.0, map_width=0.0):
+    def roads(street_width, asphalt=0.0):
         street = _road(1, "Ba Cu", "primary", -40.0)
-        street.width, street.asphalt, street.map_width, street.sidewalk = street_width, asphalt, map_width, "both"
+        street.width, street.asphalt, street.sidewalk = street_width, asphalt, "both"
         # A second road across the street: its trees at the junction change with the street.
         across = _road(3, "Đường B", "primary", 0.0)
         across.points = across.node_points = np.array([(200.0, -90.0), (200.0, 90.0)])
-        return trees.make(spec, [street, across, _road(2, "Trần Hưng Đạo", "primary", 50.0)], LAND, [], [], [], [],
-                          "Quang Trung", None, None, lambda x, y: np.zeros(len(x)), None)
+        return [street, across, _road(2, "Trần Hưng Đạo", "primary", 50.0)]
+
+    def make(road_list, map_roads=None):
+        return trees.make(spec, road_list, LAND, [], [], [], [], "Quang Trung", None, None,
+                          lambda x, y: np.zeros(len(x)), None, map_roads=map_roads)
 
     def places(record, far):
         return sorted((kind, *row) for kind, rows in record["types"].items() for row in rows
                       if (abs(-row[2] + 40.0) > 15.5) == far)
-    before, _counts, _groups = make(26.0)
-    after, counts, groups = make(16.0, 12.0, 26.0)
+    before, _counts, _groups = make(roads(26.0))
+    after, counts, groups = make(roads(16.0, 12.0), roads(26.0))
     assert places(after, True) == places(before, True) != []
     # The trees of the street are on its sidewalk of 2 m now, 0.8 m from the edge of its width.
     near = places(after, False)

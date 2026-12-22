@@ -36,6 +36,9 @@ JUNCTION_M = 15.0
 NEAR_CELL_M = 4.0
 # A margin of the edge of the other road in junction_bands().
 EDGE_M = 0.05
+# roads.json has its points to 1 cm: a point this near to the edge of a road can
+# be on it here and not in the game (m).
+ROUND_M = 0.02
 # The grids of the game: each sample, each second, and each fourth.
 STRIDES = (1, 2, 4)
 ROUNDS = 200
@@ -48,12 +51,12 @@ MOST_ROUND_M = 2.0
 DEPTHS_M = (0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 5.0)
 
 
-def carriageway_half(road) -> float:
-    """Half the width of the asphalt that the game draws (RoadBuilder._carriageways())."""
-    half = road.width / 2.0
-    if road.sidewalk and road.width >= MIN_SIDEWALK_ROAD_M:
-        half -= SIDEWALK_WIDTH_M
-    return half
+def carriageway(road) -> tuple[LineString, float]:
+    """The middle line (game x, z) and the half of the width of the asphalt that
+    the game draws (RoadBuilder._carriageways())."""
+    line = road_line(road)
+    left, right = asphalt_edges(road)
+    return LineString(line[:, [0, 2]] + _sides(line) * (left + right) / 2.0), (right - left) / 2.0
 
 
 def _has_sidewalk(road) -> bool:
@@ -97,7 +100,8 @@ def junction_bands(roads) -> list[tuple[np.ndarray, float, float]]:
     own = [k for k, road in enumerate(roads) if _has_sidewalk(road)]
     if not own:
         return []
-    areas = STRtree(buffer([LineString(road_line(r)[:, [0, 2]]) for r in roads], [carriageway_half(r) + EDGE_M for r in roads]))
+    parts = [carriageway(r) for r in roads]
+    areas = STRtree(buffer([line for line, _half in parts], [half + EDGE_M for _line, half in parts]))
     bands = []
     for k in own:
         road = roads[k]
@@ -197,9 +201,13 @@ def _longer(line: np.ndarray, length: float) -> np.ndarray:
     return np.vstack([ends[0], line, ends[1]])
 
 
-def street_points(roads, ways: set, step: float = POINT_M, shift: float = 0.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def street_points(roads, ways: set, step: float = POINT_M, shift: float = 0.0, edge: float = 0.0
+                  ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The points on the asphalt of the streets of "ways" and of the roads that
-    meet them (JUNCTION_M): x, z, and the height of the highest asphalt."""
+    meet them (JUNCTION_M): x, z, and the height of the highest asphalt. A point
+    nearer than "edge" to the edge of a road takes the height of the road under
+    it; with no road under it, it takes the height of that road, also when it is
+    past the edge."""
     drawn = _drawn(roads)
     streets = [(road_line(r), *asphalt_edges(r)) for r in drawn if r.id in ways]
     if not streets:
@@ -211,7 +219,12 @@ def street_points(roads, ways: set, step: float = POINT_M, shift: float = 0.0) -
     is_near = np.split(np.isin(_code(cells), near), np.cumsum([len(r.points) for r in drawn])[:-1])
     close = [r for r, on in zip(drawn, is_near) if on.any()]
     kept = [(road_line(r), *asphalt_edges(r)) for r in close] + junction_bands(close)
-    keys, values = asphalt_tops(kept, step, shift)
+    keys, values = asphalt_tops([(line, left - edge, right + edge) for line, left, right in kept], step, shift)
+    if edge > 0.0:
+        inner, lower_values = asphalt_tops([(line, left + edge, right - edge) for line, left, right in kept], step, shift)
+        code, inner_code = _code(keys), _code(inner)
+        at = np.searchsorted(code, inner_code)
+        values[at] = np.minimum(values[at], lower_values)
     on = np.isin(_code(np.round((keys * step + shift) / NEAR_CELL_M).astype(int)), near)
     return keys[on, 0] * step + shift, keys[on, 1] * step + shift, values[on]
 
@@ -290,7 +303,7 @@ def clear_streets(grid, roads, ways: set, per: int) -> tuple[dict, dict]:
     that the coarse grids of the game lower: {"2": {"cx_cz": [[column, row,
     centimeters], ...]}, "4": ...} for each chunk of "per" cells (a sample on an
     edge is in each chunk that has it)."""
-    points = _inside(grid, street_points(roads, ways))
+    points = _inside(grid, street_points(roads, ways, edge=ROUND_M))
     numbers = {"points": len(points[0]), "before": {}, "after": {}}
     if len(points[0]) == 0:
         return numbers, {}

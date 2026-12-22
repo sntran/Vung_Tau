@@ -64,9 +64,6 @@ const SIDEWALK_RANGE := 450.0
 ## The top of the sidewalk over the ground (m).
 const SIDEWALK_HEIGHT := 0.16
 const SIDEWALK_COLOR := Color("#958D80")
-## The width of the sidewalk of the road builder in the road (m). The sidewalk
-## of the lots starts there, thus it covers that strip.
-const ROAD_SIDEWALK := 2.0
 ## The range of the small parts of the houses, which the merge does not take (m).
 const SMALL_RANGE := 45.0
 ## Report 0032, D-0032-02: a house gets its own nodes nearer than the end of
@@ -139,7 +136,6 @@ func _exit_tree() -> void:
 	HouseMaterials.clear_cache()
 
 
-## True when the argument --look=data asks for the houses of the data.
 ## The ranges of a quality preset: (the start of the far boxes, the end of the
 ## merged houses, the end of the small parts), in meters.
 static func ranges_for(preset: String) -> Vector3:
@@ -153,6 +149,7 @@ static func parts_range(preset: String) -> float:
 	return LOW_PARTS_RANGE if preset == "low" else HouseParts.VISIBLE_RANGE
 
 
+## True when the argument --look=data asks for the houses of the data.
 static func wanted() -> bool:
 	return GameState.arg_value("look") == "data"
 
@@ -780,24 +777,35 @@ static func _on_step(p: Vector2, tops: Array[Vector3]) -> Vector3:
 ## the two points at the road and the two at the front, pieces: the convex parts
 ## out of the asphalt of the roads, curbs: [[from, to], ...]}]. All in game x, z,
 ## with a positive area. "roads" is null for the strip with no cut, and "own" has
-## the ids of the ways of the street.
+## the ids of the ways of the street. The curb of the sidewalk is [[s, m], ...]:
+## the distance from the line at s (m along the line), straight between two
+## entries (plan 0032, Q9 to Q13: the line of the lots stays when the street moves).
 static func sidewalk_steps(line: PackedVector2Array, sidewalk: Dictionary, roads: RoadCut, own: Dictionary) -> Array:
 	var result: Array = []
 	var sign := 1.0 if str(sidewalk.side) == "left" else -1.0
-	var edge := maxf(float(sidewalk.edge_m) - ROAD_SIDEWALK, 0.0)
+	var curb := PackedVector2Array()
+	for p: Array in sidewalk.curb:
+		curb.append(Vector2(p[0], p[1]))
 	var front := float(sidewalk.front_m)
-	if front - edge < 0.5:
-		return result
-	var points := _resample(line, SIDEWALK_STEP)
+	var points := _resample(_part_of(line, curb[0].x, curb[curb.size() - 1].x), SIDEWALK_STEP)
 	var rows: Array = []
+	var at := curb[0].x
+	var entry := 0
 	for i in points.size():
 		var a := points[maxi(i - 1, 0)]
 		var b := points[mini(i + 1, points.size() - 1)]
 		var d := (b - a).normalized()
 		# The normal to the left of the way (as in tools/city/lots.py).
 		var n := Vector2(d.y, -d.x) * sign
-		rows.append([points[i] + n * edge, points[i] + n * front])
+		at += points[i].distance_to(a)
+		while entry < curb.size() - 2 and curb[entry + 1].x < at:
+			entry += 1
+		var edge := remap(clampf(at, curb[entry].x, curb[entry + 1].x), curb[entry].x, curb[entry + 1].x,
+				curb[entry].y, curb[entry + 1].y)
+		rows.append([points[i] + n * edge, points[i] + n * maxf(front, edge)])
 	for i in rows.size() - 1:
+		if maxf((rows[i][0] as Vector2).distance_to(rows[i][1]), (rows[i + 1][0] as Vector2).distance_to(rows[i + 1][1])) < 0.5:
+			continue
 		# On the left side, the strip goes back along the line: the area stays positive.
 		var from: Array = rows[i] if sign < 0.0 else rows[i + 1]
 		var to: Array = rows[i + 1] if sign < 0.0 else rows[i]
@@ -838,6 +846,20 @@ func _commit_sidewalks(tiles: Dictionary) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.visibility_range_end = SIDEWALK_RANGE
 		add_child(node)
+
+
+## The part of a line from s0 to s1 (m along the line).
+static func _part_of(line: PackedVector2Array, s0: float, s1: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var s := 0.0
+	for i in line.size() - 1:
+		var length := line[i].distance_to(line[i + 1])
+		if s + length > s0 and s < s1:
+			if out.is_empty():
+				out.append(line[i].lerp(line[i + 1], clampf((s0 - s) / length, 0.0, 1.0)))
+			out.append(line[i].lerp(line[i + 1], clampf((s1 - s) / length, 0.0, 1.0)))
+		s += length
+	return out
 
 
 ## The points of the line every step (m).

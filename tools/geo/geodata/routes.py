@@ -13,8 +13,8 @@ end. Each part of a two-way road has two lanes, one in each direction, a
 quarter of the width to the right of the middle (traffic in Vietnam keeps to
 the right). A one-way road has one lane in the middle, in the direction of the
 road. "half" is the half width that the vehicles of a lane can use. A street
-with a known asphalt (roads.py, "streets" of road_widths.json) has its lanes
-between its curbs: the width is its asphalt (plan 0032, Q5).
+with a known asphalt (roads.py, curb_to_curb()) has its lanes between its
+curbs: the width is its asphalt (plan 0032, Q5 and Q14).
 
 At the end of a lane, "next" gives the lanes that a vehicle can take and the
 chance of each: the weight of the kind of the next road (a hẻm has the weight
@@ -31,17 +31,28 @@ import math
 
 import numpy as np
 
+from .roads import asphalt_side
+
 
 def make(config: dict, road_list) -> dict:
-    kinds = config["kinds"]
+    pieces, index = _pieces(config, road_list)
+    segments = _segments(pieces, index)
+    return _record(config, segments, config["kinds"])
+
+
+def street_ways(config: dict, road_list) -> set[int]:
+    """The ids of the roads of the graph: the streets of the traffic."""
+    return {road.id for road, _lo, _hi in _pieces(config, road_list)[0]}
+
+
+def _pieces(config: dict, road_list) -> tuple[list[tuple], dict]:
     usable = [r for r in road_list
-              if r.type in kinds and r.points is not None and len(r.points) >= 2 and len(r.refs) >= 2]
+              if r.type in config["kinds"] and r.points is not None and len(r.points) >= 2 and len(r.refs) >= 2]
     index = {r.id: _node_indices(r) for r in usable}
     pieces = _core_pieces(config, usable, index)
     core_refs = {road.refs[k] for road, lo, hi in pieces for k, i in enumerate(index[road.id]) if lo <= i <= hi}
     pieces += _side_pieces(config, usable, index, pieces, core_refs)
-    segments = _segments(pieces, index)
-    return _record(config, segments, kinds)
+    return pieces, index
 
 
 def _node_indices(road) -> list[int]:
@@ -232,8 +243,10 @@ def _record(config, segments, kinds) -> dict:
             directions = [True, False]
         made = []
         across = road.asphalt if road.asphalt > 0.0 else road.width
+        # The middle of the asphalt is not on the line of a road with one sidewalk.
+        middle = _offset(game, asphalt_side(road)) if road.asphalt > 0.0 else game
         for forward in directions:
-            line = game if forward else game[::-1]
+            line = middle if forward else middle[::-1]
             h = heights if forward else heights[::-1]
             lane = _offset(line, 0.0 if road.oneway else across / 4.0)
             length = float(np.sum(np.linalg.norm(np.diff(lane, axis=0), axis=1)))

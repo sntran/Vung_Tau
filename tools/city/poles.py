@@ -29,8 +29,8 @@ Where the poles stand:
 - No pole stands in the opening of another street, or within TREE_GAP_M of a
   street tree (data/geo/build/trees.json): it moves along the street.
 
-It writes data/geo/build/street_poles.json. The game reads it with
---look=data (scenes/world/street_poles.gd): the game takes the ground height
+It writes data/geo/build/street_poles.json. The game reads it
+(scenes/world/street_poles.gd, but not with --look=old): it takes the ground height
 of each pole, and makes the wires between the poles with a sag.
 """
 
@@ -47,6 +47,8 @@ import shapely.ops
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 
+import road_shapes
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "data" / "geo" / "build"
 RAW = ROOT / "data" / "geo" / "raw"
@@ -56,11 +58,10 @@ SPACING_M = 32.0
 # The steel lamps of the main streets: the streets, and the step (m).
 LAMP_STREETS = ["Lê Lợi", "Ba Cu", "Trần Hưng Đạo", "Thống Nhất"]
 LAMP_SPACING_M = 32.0
-# The width of the sidewalk of the road builder in the road (m): the edge of
-# the asphalt is this much in from the edge of the road (scenes/world/data_lots.gd).
-ROAD_SIDEWALK_M = 2.0
-# A pole stands this much out from the edge of the asphalt (m).
+# A pole stands this much out from the curb (m), and only where the sidewalk is
+# at least LEAST_WALK_M wide (plan 0032, Q14).
 CURB_IN_M = 0.5
+LEAST_WALK_M = 0.75
 # No pole within this distance of the middle line of another road (m), or of a street tree.
 CROSSING_M = 7.0
 TREE_GAP_M = 1.6
@@ -120,20 +121,13 @@ def parts_of_streets(streets: list[dict]) -> list[dict]:
     for (name, key), pieces in sorted(parts.items()):
         pieces.sort(key=lambda p: p[0])
         coords: list[tuple[float, float]] = []
-        half = {"left": [], "right": []}
-        fronts = {"left": [], "right": []}
         lots = {"left": [], "right": []}
         for _, piece in pieces:
             line = [tuple(p) for p in piece["line"]]
             coords += line if not coords else line[1:]
-            for sw in piece.get("sidewalks", []):
-                half[sw["side"]].append(float(sw["edge_m"]))
-                fronts[sw["side"]].append(float(sw["front_m"]))
             for lot in piece.get("lots", []):
                 lots[lot["side"]].append(lot)
-        edges = half["left"] + half["right"]
-        edge = sum(edges) / len(edges) if edges else 4.0
-        out.append({"id": key, "name": name, "line": LineString(coords), "edge": edge, "lots": lots})
+        out.append({"id": key, "name": name, "line": LineString(coords), "lots": lots})
     return out
 
 
@@ -143,7 +137,19 @@ def road_lines(roads: list[dict], name: str) -> list[LineString]:
             if r.get("name") != name and len(r.get("points", [])) >= 2 and not r.get("hem", False)]
 
 
-def free_s(line: LineString, side: int, s: float, offset: float, blockers: STRtree | None, gaps: list) -> float | None:
+def offset_at(line: LineString, name: str, side: int, s: float, streets: road_shapes.Roads) -> float | None:
+    """The distance of a pole from the line at s: CURB_IN_M past the curb. None:
+    the street is not there, or its sidewalk is too narrow for a pole (a road
+    with no sidewalk has its curb at its edge: there is room past it)."""
+    point, d = frame(line, s)
+    road = streets.across(point, normal(d, side), name)
+    if road is None or (road[2] and road[1] < LEAST_WALK_M):
+        return None
+    return road[0] + CURB_IN_M
+
+
+def free_s(line: LineString, name: str, side: int, s: float, blockers: STRtree | None, gaps: list,
+           streets: road_shapes.Roads) -> float | None:
     """The nearest place to s along the side where a pole is out of the way, or None."""
     for step in [0.0] + [k * sign for k in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0) for sign in (1, -1)]:
         if abs(step) > SHIFT_M:
@@ -153,6 +159,9 @@ def free_s(line: LineString, side: int, s: float, offset: float, blockers: STRtr
             continue
         (x, z), d = frame(line, t)
         nx, nz = normal(d, side)
+        offset = offset_at(line, name, side, t, streets)
+        if offset is None:
+            continue
         p = Point(x + nx * offset, z + nz * offset)
         if blockers is not None and any(gaps[i].distance(p) < (CROSSING_M if gaps[i].geom_type != "Point" else TREE_GAP_M)
                                         for i in blockers.query(p.buffer(CROSSING_M))):
@@ -192,11 +201,16 @@ def to_game(features: list[dict]) -> list[dict]:
     return out
 
 
-def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]], photos: list[dict]) -> dict:
+def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]], photos: list[dict],
+                  streets: road_shapes.Roads) -> dict:
     line: LineString = part["line"]
-    offset = part["edge"] - ROAD_SIDEWALK_M + CURB_IN_M
-    zone = line.buffer(part["edge"] + PHOTO_M)
-    gaps = [g for g in road_lines(roads, part["name"]) if g.distance(line) < part["edge"] + 2.0]
+    # The farthest curb from the line of the lots, and the sidewalk.
+    curbs = [road[0] for k in range(int(line.length / 10.0) + 1) for side in (1, -1)
+             for point, d in [frame(line, k * 10.0)]
+             for road in [streets.across(point, normal(d, side), part["name"])] if road is not None]
+    edge = max(curbs, default=4.0) + road_shapes.SIDEWALK_WIDTH_M
+    zone = line.buffer(edge + PHOTO_M)
+    gaps = [g for g in road_lines(roads, part["name"]) if g.distance(line) < edge + 2.0]
     gaps += [Point(t) for t in trees if zone.contains(Point(t))]
     blockers = STRtree(gaps) if gaps else None
     # The poles and the lamps of the photos on this part.
@@ -219,10 +233,14 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
     poles = []
 
     def add(kind: str, side: int, s: float, source: str) -> int | None:
-        t = s if source == "photo" else free_s(line, side, s, offset, blockers, gaps)
+        name = part["name"]
+        if source == "photo" and offset_at(line, name, side, s, streets) is not None:
+            t = s
+        else:
+            t = free_s(line, name, side, s, blockers, gaps, streets)
         if t is None:
             return None
-        x, z, yaw = place(line, side, t, offset)
+        x, z, yaw = place(line, side, t, offset_at(line, name, side, t, streets))
         poles.append({"kind": kind, "side": side, "s": t, "x": x, "z": z, "yaw": yaw, "source": source})
         return len(poles) - 1
 
@@ -291,7 +309,7 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
             fronts = sorted(part["lots"][other], key=lambda lot: (lot["front"][0] - p["x"]) ** 2 + (lot["front"][1] - p["z"]) ** 2)
             if fronts:
                 f = fronts[0]["front"]
-                if math.hypot(f[0] - p["x"], f[1] - p["z"]) < 3.0 * part["edge"] + 10.0:
+                if math.hypot(f[0] - p["x"], f[1] - p["z"]) < 3.0 * edge + 10.0:
                     cross.append([i, round(f[0], 2), round(f[1], 2)])
     # To the houses of the side of the poles.
     drops = []
@@ -317,7 +335,8 @@ def main() -> int:
     trees = [(p[0], p[2]) for points in trees_file.get("types", {}).values() for p in points]
     photos = [f for f in to_game(photo_features(RAW / "mapillary_features.json"))
               if f["value"].startswith(UTILITY + LIGHT)]
-    parts = [poles_of_part(part, roads, trees, photos) for part in parts_of_streets(lots)]
+    streets = road_shapes.Roads(roads)
+    parts = [poles_of_part(part, roads, trees, photos, streets) for part in parts_of_streets(lots)]
     out = {
         "note": "The electric poles, the wires, and the street lamps of the streets of the old center "
                 "(tools/city/poles.py). Each pole: [x, z, kind, yaw, side, source]: kind is power (a concrete "
@@ -326,7 +345,7 @@ def main() -> int:
                 "of the street; source is photo (Mapillary found it in its images) or estimated (every "
                 f"{SPACING_M:.0f} m, as in the photos of 2014). wires: [pole, pole, the number of wires]; across: "
                 "[pole, x, z of the front of a house on the other side]; drops: [pole, x, z of the front of a house]. "
-                "The game reads it with --look=data (scenes/world/street_poles.gd).",
+                "The game reads it, but not with --look=old (scenes/world/street_poles.gd).",
         "photo_features": len(photos),
         "streets": parts,
     }

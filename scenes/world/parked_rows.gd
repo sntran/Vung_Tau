@@ -8,6 +8,8 @@ extends Node3D
 const PATH := "res://data/world/parked_rows.json"
 ## The part of the street houses with motorbikes in front (add_houses()).
 const HOUSE_SHARE := 0.6
+## A parked scooter needs a sidewalk of this width (m): with less, it stands on the asphalt.
+const LEAST_WALK := 1.5
 ## Report 0009, D-0009-30: the ranges of a row on Low (the end of the near, the
 ## mid, and the far level, m). The motorbikes of the streets of the old center
 ## made about 100 000 triangles of a frame of the ride on Ba Cu with the ranges
@@ -79,12 +81,20 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 			var step := _along(angle) + float(entry.get("gap", 0.3))
 			var s := at + step / 2.0
 			at += step
+			# Plan 0032, Q14: where the fronts of 2019 leave less than 2 m, the fronts are
+			# at the narrower sidewalk, and with less than LEAST_WALK no scooter stands there.
+			var walk := RoadBuilder.walk_width(road.road, side, s)
+			var out := half_width + float(entry.get("sidewalk", 3.0))
+			if walk < RoadBuilder.SIDEWALK_WIDTH:
+				if walk < LEAST_WALK:
+					continue
+				out = RoadBuilder.curb(road.road, side) + walk
 			var frame := _frame(line, s)
 			var center: Vector3 = frame.point
 			var along: Vector3 = frame.along
 			var right := along.cross(Vector3.UP).normalized() * side
 			# The line of the shop fronts, and the direction to the road.
-			var wall := center + right * (half_width + float(entry.get("sidewalk", 3.0)))
+			var wall := center + right * out
 			wall.y = world.ground_height(wall.x, wall.z)
 			var forward := along if side > 0.0 else -along
 			var xform := Parked.transform(wall, forward, -right, angle)
@@ -132,8 +142,8 @@ static func _along(angle_deg: float) -> float:
 	return 1.86 * cos(a) + 0.68 * sin(a)
 
 
-## The road with this name nearest to a landmark: its points, its width, and
-## the distance along it of the nearest point.
+## The road with this name nearest to a landmark: its points, its width, the
+## distance along it of the nearest point, and its record.
 static func _road(world: VungTau, road_name: String, landmark: String) -> Dictionary:
 	var mark := world.data.landmark(landmark)
 	if mark.is_empty():
@@ -159,7 +169,7 @@ static func _road_near(world: VungTau, road_name: String, target: Vector2) -> Di
 			var d := q.distance_to(target)
 			if d < best_d:
 				best_d = d
-				best = {"line": line, "width": float(road.width), "at": s + a.distance_to(q)}
+				best = {"line": line, "width": float(road.width), "at": s + a.distance_to(q), "road": road}
 			s += a.distance_to(b)
 	return best
 
