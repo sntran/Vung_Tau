@@ -448,9 +448,31 @@ The questions Q9 to Q14 are from report 0035, D-0035-05 (2026-12-22). For each s
     | left, to the west | 485, 538 | 479, 557 | 364, 425 |
 
     The most triangles are 308 562 on `main` (over the limit of 300 000) and 276 109 now.
+  - **Q3 on this branch: `look=data` is the default** of the Vũng Tàu world. `--look=old` (on the web `look=old`) gives the old look. The budgets on Low (1280x720, 17:00, a quiet computer, two runs of each look with the same result to 2 %):
+
+    | Measure | `look=old` | `look=data` | Limit |
+    |---|---|---|---|
+    | The first frame after the start | 20.1 s, 20.4 s | 20.5 s, 19.3 s | |
+    | The memory of the scripts and the nodes at the start on Ba Cu | 525 MB | 670 MB (+28 %) | |
+    | The same after eight places of the town | 611 MB | 649 MB (+6 %) | |
+    | The video memory at the start on Ba Cu | 516 MB | 770 MB (+49 %) | |
+    | The same after eight places of the town | 651 MB | 689 MB (+6 %) | |
+    | Bãi Trước: draw calls, triangles | 289, 149 037 | 311, 155 753 | 600, 300 000 |
+    | Ba Cu | 320, 156 981 | 381, 197 595 | 600, 300 000 |
+    | Ba Cu at Lê Lai | 396, 212 462 | 452, 265 805 | 600, 300 000 |
+    | Trần Hưng Đạo | 289, 132 524 | 315, 142 086 | 600, 300 000 |
+    | Trương Công Định | 436, 162 994 | 471, 174 378 | 600, 300 000 |
+    | Lê Lợi | 277, 146 184 | 350, 193 840 | 600, 300 000 |
+    | Hoàng Hoa Thám | 263, 115 724 | 282, 121 174 | 600, 300 000 |
+    | The town from Núi Nhỏ | 437, 227 510 | 448, 223 204 | 600, 300 000 |
+
+    No budget fails. The first frame is not slower. The start on Ba Cu takes 145 MB more memory and 254 MB more video memory, because the houses of the data are there. The values of the web are in [load.md](../web/load.md).
+  - **The time of the traffic on the new lines (PT-94 run 1, limit 2 ms):** 1.31 ms, 1.46 ms, and 1.35 ms on a quiet computer (1.12 ms to 1.28 ms on `main`).
+  - **The sheets** before and after, with what I see that is wrong in each view: [street-lines.md](../playtests/0035/street-lines.md). In these views I found that the asphalt where the median of Quang Trung ends was black, with ground in it (also on `main`). Its faces looked down. Corrected (`Showcase.median_end_faces()`, `tests/unit/test_showcase.gd`).
   - **The ground** on the new lines (D-0009-29): 28 824 points of 0.25 m with ground over the asphalt before the step, and 0 after (4 m: 77 804 and 0; 8 m: 673 991 and 0).
 - **Defects that I found and did not correct here.**
   - `GeoData.road_at()` looks only at the parts of the roads in the chunk of the point. Near the edge of a chunk it misses a wide road whose middle line is in the next chunk. The trees, the names of the roads, and the ride use it; PT-90 looks in the chunks around the point.
   - The lots of the data that go into a road (above). At the stop of PT-91 on Ba Cu, the wall of a house covers the right part of the road. The houses of the data are report 0009; the correction of `lots.py` is for that work.
   - PT-37 run 4 failed one time in CI (Test 50969843917, job 157352288494): one chunk took 3 577 ms to load, the limit is 2 000 ms. On `main` the slowest is 381 ms, and the runs after it pass. No data of this report changed on that way, and that run has no traffic. PT-37 now writes the parts of the slowest load (`VungTau.loads`), so the next failure names its part.
+  - Two pieces of sidewalk of about 1 m by 2 m lie in the junction of Trương Công Định and Quang Trung, between the two carriageways (the way 1423071605). The configuration needs a rule that a short part of a street between two carriageways has no sidewalk.
   - The demand of 17:00 near Ba Cu is 110 vehicles within 250 m; Low and the web keep 60 (D4). The numbers of `data/traffic.json` have the status Check (Q1).
