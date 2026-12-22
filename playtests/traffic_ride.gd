@@ -48,7 +48,9 @@ func run(d: PlaytestDriver) -> void:
 	var w := d.world()
 	if not d.expect(w != null, "the Vũng Tàu world starts"):
 		return
-	await d.wait_ground()
+	# Report 0035, D-0035-10: on a slow computer, five houses of the data were not
+	# built after 30 s. The time of this wait says nothing about the game.
+	await d.wait_ground(120.0)
 	d.hold_clock()
 	if not d.expect(w.traffic != null, "the world has the traffic (--look=data, data/geo/build/routes.json)"):
 		return
