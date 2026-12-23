@@ -110,7 +110,7 @@ def test_no_ground_is_over_the_asphalt_of_the_built_streets():
         roads.append(types.SimpleNamespace(id=r["id"], type=r["type"], width=r["width"], sidewalk=r["sidewalk"],
                                            bridge=r.get("bridge", False), tunnel=r.get("tunnel", False),
                                            points=np.column_stack([p[:, 0], -p[:, 2]]), heights=p[:, 1].tolist()))
-    ways = {e["road"] for e in json.loads((BUILD / "routes.json").read_text(encoding="utf-8"))["edges"]}
+    ways = set(json.loads((BUILD / "routes.json").read_text(encoding="utf-8"))["streets"])
     points = road_ground.street_points(roads, ways, 0.5)
     assert len(points[0]) > 1_000_000
     coarse_path = BUILD / "ground_coarse.json"

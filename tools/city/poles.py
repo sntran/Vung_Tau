@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Puts the electric poles, the wires, and the street lamps on the streets of the old center.
+"""Puts the electric poles, the wires, and the street lamps on the named streets of the town.
 
 Usage:
   python tools/city/poles.py
 
-The streets of the old center (data/geo/build/lots.json, tools/city/lots.py)
-have concrete electric poles on one side, with bundles of black wires from
-pole to pole, wires across the street, and wires from the poles to the houses.
-The main streets have steel street lamps with one arm. The photos of Lê Lợi
-and Ba Cu of 6 April 2014 (Wikimedia Commons, trungydang, CC BY 3.0) show
-them.
+The streets have concrete electric poles on one side, with bundles of black
+wires from pole to pole, wires across the street, and wires from the poles to
+the houses. The main streets have steel street lamps with one arm. The photos of
+Lê Lợi and Ba Cu of 6 April 2014 (Wikimedia Commons, trungydang, CC BY 3.0) show
+them. The first parts are the streets of the old center
+(data/geo/build/lots.json, tools/city/lots.py). Plan 0036, step 4 (R13): all the
+other named streets for vehicles have them too (town_parts(): not the hẻm, the
+bridges, and the ways in the showcase), with the fronts of the town
+(data/geo/build/town/) as their houses.
 
 Where the poles stand:
 
@@ -23,25 +26,31 @@ Where the poles stand:
   no photos, the poles are every SPACING_M (the photos of 2014 show about
   this). Their source is "estimated". The other side has only the poles of
   the photos.
-- The steel lamps of LAMP_STREETS are on the other side, every LAMP_SPACING_M,
-  half a step after the poles. On the other streets, every second pole has a
-  lamp on an arm.
-- No pole stands in the opening of another street, or within TREE_GAP_M of a
-  street tree (data/geo/build/trees.json): it moves along the street.
+- The steel lamps of LAMP_STREETS and of the roads of LAMP_TYPES are on the other
+  side, every LAMP_SPACING_M, half a step after the poles. On the other streets,
+  every second pole has a lamp on an arm. The streets of LAMPS_ONLY, along the sea,
+  have no poles: their wires are in the ground.
+- No pole stands in the opening of another street, within TREE_GAP_M of a
+  street tree (data/geo/build/trees.json), or within HOUSE_GAP_M of a building: it
+  moves along the street. On a street with houses at its two edges there can be no
+  place for a pole.
 
-It writes data/geo/build/street_poles.json. The game reads it
-(scenes/world/street_poles.gd, but not with --look=old): it takes the ground height
-of each pole, and makes the wires between the poles with a sag.
+It writes data/geo/build/street_poles.json, in columns of numbers and by tiles
+(packed()). The game reads it (scenes/world/street_poles.gd, but not with
+--look=old): it takes the ground height of each pole, and makes the wires between
+the poles with a sag, for the tiles near the camera.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import shapely
 import shapely.ops
 from shapely.geometry import LineString, Point
@@ -58,6 +67,10 @@ SPACING_M = 32.0
 # The steel lamps of the main streets: the streets, and the step (m).
 LAMP_STREETS = ["Lê Lợi", "Ba Cu", "Trần Hưng Đạo", "Thống Nhất"]
 LAMP_SPACING_M = 32.0
+LAMP_TYPES = ("primary", "secondary")
+LAMPS_ONLY = ["Thùy Vân", "Hạ Long", "Quang Trung"]
+# The types of the roads for vehicles.
+TYPES = ("primary", "secondary", "tertiary", "unclassified", "residential", "living_street")
 # A pole stands this much out from the curb (m), and only where the sidewalk is
 # at least LEAST_WALK_M wide (plan 0032, Q14).
 CURB_IN_M = 0.5
@@ -65,6 +78,17 @@ LEAST_WALK_M = 0.75
 # No pole within this distance of the middle line of another road (m), or of a street tree.
 CROSSING_M = 7.0
 TREE_GAP_M = 1.6
+# No pole within this distance of a building (m), or of a pole that is there (m).
+HOUSE_GAP_M = 0.25
+POLE_GAP_M = 5.0
+# A part of a street shorter than this has no poles of its own (m).
+SHORT_M = 25.0
+# Two ways of one street are one line when they meet with a smaller turn than this (degrees).
+JOIN_DEG = 50.0
+# The fronts of the town at most this far past the curb are houses of the street (m).
+FRONT_M = 14.0
+# The side of a tile of the file (m), as TILE of scenes/world/street_poles.gd.
+TILE_M = 128.0
 # A pole moves at most this far along the street to keep out of the way (m).
 SHIFT_M = 8.0
 # A feature of Mapillary is on a street when it is this near to the edge of the road (m).
@@ -131,10 +155,89 @@ def parts_of_streets(streets: list[dict]) -> list[dict]:
     return out
 
 
-def road_lines(roads: list[dict], name: str) -> list[LineString]:
-    """The middle lines of the other roads (not of the street of this name)."""
-    return [LineString([(p[0], p[2]) for p in r["points"]]) for r in roads
-            if r.get("name") != name and len(r.get("points", [])) >= 2 and not r.get("hem", False)]
+class Around:
+    """What a pole keeps away from: the other roads, the trees, the buildings, and the poles that are there."""
+
+    def __init__(self, roads: list[dict], trees: list[tuple[float, float]], buildings: list) -> None:
+        self.roads = [r for r in roads if len(r.get("points", [])) >= 2 and not r.get("hem", False)]
+        self.lines = [LineString([(p[0], p[2]) for p in r["points"]]) for r in self.roads]
+        self.road_tree = STRtree(self.lines)
+        self.trees = STRtree([Point(t) for t in trees])
+        self.buildings = STRtree(buildings)
+        self.poles: dict[tuple[int, int], list[tuple[float, float]]] = {}
+
+    def crossings(self, line: LineString, name: str, reach: float) -> list[LineString]:
+        """The middle lines of the other roads near a street (not of the street of this name)."""
+        return [self.lines[i] for i in self.road_tree.query(line, predicate="dwithin", distance=reach)
+                if self.roads[i].get("name") != name]
+
+    def is_free(self, p: Point, crossings: list[LineString]) -> bool:
+        return not (any(line.distance(p) < CROSSING_M for line in crossings)
+                    or self.trees.query(p, predicate="dwithin", distance=TREE_GAP_M).size
+                    or self.is_at_house(p))
+
+    def is_at_house(self, p: Point) -> bool:
+        return self.buildings.query(p, predicate="dwithin", distance=HOUSE_GAP_M).size > 0
+
+    def add(self, x: float, z: float) -> bool:
+        """Puts a pole there. False: a pole is there already."""
+        cell = (math.floor(x / POLE_GAP_M), math.floor(z / POLE_GAP_M))
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                if any(math.hypot(x - a, z - b) < POLE_GAP_M for a, b in self.poles.get((cell[0] + dx, cell[1] + dz), [])):
+                    return False
+        self.poles.setdefault(cell, []).append((x, z))
+        return True
+
+
+def lines_of_street(ways: list[LineString]) -> list[LineString]:
+    """The ways of one street, joined where two of them meet end to end with a turn of at most JOIN_DEG."""
+    lines = [list(way.coords) for way in ways]
+
+    def turn(a, b) -> float:
+        d, e = (a[-1][0] - a[-2][0], a[-1][1] - a[-2][1]), (b[1][0] - b[0][0], b[1][1] - b[0][1])
+        return abs(math.degrees(math.atan2(d[0] * e[1] - d[1] * e[0], d[0] * e[0] + d[1] * e[1])))
+    k = 0
+    while k < len(lines):
+        ends = [i for i in range(len(lines)) if i != k and lines[i][0] == lines[k][-1] and turn(lines[k], lines[i]) <= JOIN_DEG]
+        if ends and lines[k][0] != lines[k][-1]:
+            i = min(ends, key=lambda i: turn(lines[k], lines[i]))
+            lines[k] = lines[k] + lines[i][1:]
+            lines.pop(i)
+            k = 0
+        else:
+            k += 1
+    return [LineString(line) for line in lines]
+
+
+def town_parts(roads: list[dict], first: list[dict], fronts: list[tuple[float, float]], away) -> list[dict]:
+    """The other named streets for vehicles, as parts_of_streets(): each part has its line and the fronts of the
+    town on its two sides. "first": the parts of the old center. "away": the area with no poles of this tool."""
+    done: dict[str, list] = {}
+    for part in first:
+        done.setdefault(part["name"], []).append(part["line"].buffer(12.0))
+    ways: dict[str, list[dict]] = {}
+    for r in roads:
+        if (r["type"] in TYPES and r.get("name") and not r.get("hem") and not r.get("bridge") and not r.get("tunnel")
+                and len(r["points"]) >= 2):
+            ways.setdefault(r["name"], []).append(r)
+    tree = STRtree([Point(f) for f in fronts])
+    out = []
+    for name, records in sorted(ways.items()):
+        width = max(float(r["width"]) for r in records)
+        main = any(r["type"] in LAMP_TYPES for r in records)
+        cut = shapely.union_all(done.get(name, []) + [away])
+        for k, line in enumerate(lines_of_street([LineString([(p[0], p[2]) for p in r["points"]]) for r in records])):
+            rest = line.difference(cut)
+            for n, piece in enumerate(getattr(rest, "geoms", [rest])):
+                if piece.is_empty or piece.length < SHORT_M:
+                    continue
+                lots = {"left": [], "right": []}
+                for i in tree.query(piece, predicate="dwithin", distance=width / 2.0 + FRONT_M):
+                    side = side_of(piece, fronts[i])[1]
+                    lots["left" if side > 0 else "right"].append({"front": fronts[i]})
+                out.append({"id": f"{name}_{k}_{n}", "name": name, "line": piece, "lots": lots, "main": main})
+    return out
 
 
 def offset_at(line: LineString, name: str, side: int, s: float, streets: road_shapes.Roads) -> float | None:
@@ -148,7 +251,7 @@ def offset_at(line: LineString, name: str, side: int, s: float, streets: road_sh
     return road[0] + CURB_IN_M
 
 
-def free_s(line: LineString, name: str, side: int, s: float, blockers: STRtree | None, gaps: list,
+def free_s(line: LineString, name: str, side: int, s: float, around: Around, crossings: list,
            streets: road_shapes.Roads) -> float | None:
     """The nearest place to s along the side where a pole is out of the way, or None."""
     for step in [0.0] + [k * sign for k in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0) for sign in (1, -1)]:
@@ -160,13 +263,8 @@ def free_s(line: LineString, name: str, side: int, s: float, blockers: STRtree |
         (x, z), d = frame(line, t)
         nx, nz = normal(d, side)
         offset = offset_at(line, name, side, t, streets)
-        if offset is None:
-            continue
-        p = Point(x + nx * offset, z + nz * offset)
-        if blockers is not None and any(gaps[i].distance(p) < (CROSSING_M if gaps[i].geom_type != "Point" else TREE_GAP_M)
-                                        for i in blockers.query(p.buffer(CROSSING_M))):
-            continue
-        return t
+        if offset is not None and around.is_free(Point(x + nx * offset, z + nz * offset), crossings):
+            return t
     return None
 
 
@@ -201,8 +299,7 @@ def to_game(features: list[dict]) -> list[dict]:
     return out
 
 
-def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]], photos: list[dict],
-                  streets: road_shapes.Roads) -> dict:
+def poles_of_part(part: dict, around: Around, photos: list[dict], photo_tree: STRtree, streets: road_shapes.Roads) -> dict:
     line: LineString = part["line"]
     # The farthest curb from the line of the lots, and the sidewalk.
     curbs = [road[0] for k in range(int(line.length / 10.0) + 1) for side in (1, -1)
@@ -210,15 +307,10 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
              for road in [streets.across(point, normal(d, side), part["name"])] if road is not None]
     edge = max(curbs, default=4.0) + road_shapes.SIDEWALK_WIDTH_M
     zone = line.buffer(edge + PHOTO_M)
-    gaps = [g for g in road_lines(roads, part["name"]) if g.distance(line) < edge + 2.0]
-    gaps += [Point(t) for t in trees if zone.contains(Point(t))]
-    blockers = STRtree(gaps) if gaps else None
+    crossings = around.crossings(line, part["name"], edge + 2.0)
     # The poles and the lamps of the photos on this part.
     found = {"pole": {1: [], -1: []}, "lamp": {1: [], -1: []}}
-    for f in photos:
-        p = Point(f["x"], f["z"])
-        if not zone.contains(p):
-            continue
+    for f in (photos[i] for i in sorted(photo_tree.query(zone, predicate="contains"))):
         s, side = side_of(line, (f["x"], f["z"]))
         kind = "pole" if f["value"].startswith(UTILITY) else "lamp"
         if all(abs(s - t) >= SAME_POLE_M for t in found[kind][side]):
@@ -229,18 +321,23 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
     else:
         # The side with more houses: their wires come from the poles.
         pole_side = 1 if len(part["lots"]["left"]) >= len(part["lots"]["right"]) else -1
-    lamps_apart = part["name"] in LAMP_STREETS
+    lamps_only = part["name"] in LAMPS_ONLY
+    lamps_apart = part["name"] in LAMP_STREETS or part.get("main", False) or lamps_only
     poles = []
 
     def add(kind: str, side: int, s: float, source: str) -> int | None:
         name = part["name"]
-        if source == "photo" and offset_at(line, name, side, s, streets) is not None:
-            t = s
-        else:
-            t = free_s(line, name, side, s, blockers, gaps, streets)
+        t = None
+        if source == "photo":
+            offset = offset_at(line, name, side, s, streets)
+            t = s if offset is not None and not around.is_at_house(Point(place(line, side, s, offset)[:2])) else None
+        if t is None:
+            t = free_s(line, name, side, s, around, crossings, streets)
         if t is None:
             return None
         x, z, yaw = place(line, side, t, offset_at(line, name, side, t, streets))
+        if not around.add(x, z):
+            return None
         poles.append({"kind": kind, "side": side, "s": t, "x": x, "z": z, "yaw": yaw, "source": source})
         return len(poles) - 1
 
@@ -249,7 +346,7 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
     # poles every SPACING_M, as the parts with no photos.
     for side in (1, -1):
         for t in sorted(found["pole"][side]):
-            add("power", side, t, "photo")
+            add("lamp" if lamps_only else "power", side, t, "photo")
     anchors = sorted(found["pole"][pole_side])
     fills: list[float] = []
     if not anchors:
@@ -267,7 +364,7 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
                 t = a + gap * k / n
                 if 2.0 <= t <= line.length - 2.0:
                     fills.append(t)
-    for t in fills:
+    for t in [] if lamps_only else fills:
         add("power", pole_side, t, "estimated")
     # The lamps.
     lamp_side = -pole_side
@@ -328,6 +425,75 @@ def poles_of_part(part: dict, roads: list[dict], trees: list[tuple[float, float]
     }
 
 
+KINDS = ["power", "power_lamp", "lamp"]
+# The flags of a pole: its kind, LEFT (its side), and PHOTO (its source).
+LEFT, PHOTO = 4, 8
+STEP_M = 1.0 / 32.0
+
+
+def packed(parts: list[dict]) -> dict:
+    """The poles in columns of numbers (base64, little-endian), sorted by tiles of TILE_M: "poles" has x, z, and yaw;
+    "flags" the kind, the side, and the source; "wires" [pole, pole, the number of wires]; "ends" [pole, x, z, 1 for a
+    wire across the street]. "tiles": x_z -> [the first pole, the poles, the first wire, the wires, the first end, the
+    ends]. A wire is in the tile of its first pole."""
+    poles, wires, ends = [], [], []
+    for part in parts:
+        first = len(poles)
+        poles += part["poles"]
+        wires += [[first + a, first + b, n] for a, b, n in part["wires"]]
+        ends += [[first + i, x, z, across] for across, some in ((1, part["across"]), (0, part["drops"])) for i, x, z in some]
+
+    def tile(p) -> tuple[int, int]:
+        return math.floor(p[0] / TILE_M), math.floor(p[1] / TILE_M)
+    order = sorted(range(len(poles)), key=lambda i: (tile(poles[i]), i))
+    new = {old: i for i, old in enumerate(order)}
+    poles = [poles[i] for i in order]
+    wires = sorted([new[a], new[b], n] for a, b, n in wires)
+    ends = sorted([new[i], x, z, across] for i, x, z, across in ends)
+    tiles: dict[str, list[int]] = {}
+    for column, rows in enumerate(([[i] for i in range(len(poles))], wires, ends)):
+        for k, row in enumerate(rows):
+            record = tiles.setdefault("%d_%d" % tile(poles[row[0]]), [0, 0, 0, 0, 0, 0])
+            if record[2 * column + 1] == 0:
+                record[2 * column] = k
+            record[2 * column + 1] += 1
+
+    def text(values, kind: str) -> str:
+        return base64.b64encode(np.asarray(values, dtype="<" + kind).tobytes()).decode("ascii")
+
+    def steps(values) -> np.ndarray:
+        return np.round(np.asarray(values, dtype=float) / STEP_M) * STEP_M
+    return {
+        "count": len(poles),
+        "poles": text(steps([[p[0], p[1], p[3]] for p in poles]), "f4"),
+        "flags": text([KINDS.index(p[2]) + (LEFT if p[4] > 0 else 0) + (PHOTO if p[5] == "photo" else 0) for p in poles], "u1"),
+        "wires": text(wires, "i4"),
+        "ends": text(steps(ends), "f4"),
+        "tile_m": TILE_M,
+        "tiles": tiles,
+    }
+
+
+def town_of(folder: Path) -> tuple[list, list[tuple[float, float]]]:
+    """The outlines of the buildings of the town, and the middle of the front of each lot (game x, z)."""
+    sys.path.insert(0, str(ROOT / "tools" / "geo"))
+    from geodata import town_lots  # noqa: E402
+    outlines, fronts = [], []
+    for path in sorted(folder.glob("*.json")):
+        if path.name == "index.json":
+            continue
+        for group in town_lots.groups_of(json.loads(path.read_text(encoding="utf-8"))):
+            for r in group["buildings"]:
+                ring = list(zip(r[6][0::2], r[6][1::2]))
+                outlines.append(shapely.Polygon(ring))
+                for wall, _lot, count, _left, _right in zip(*[iter(r[9])] * 5):
+                    a, b = ring[int(wall)], ring[(int(wall) + 1) % len(ring)]
+                    for k in range(int(count)):
+                        t = (k + 0.5) / count
+                        fronts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return outlines, fronts
+
+
 def main() -> int:
     lots = json.loads((BUILD / "lots.json").read_text(encoding="utf-8"))["streets"]
     roads = json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))["roads"]
@@ -335,19 +501,22 @@ def main() -> int:
     trees = [(p[0], p[2]) for points in trees_file.get("types", {}).values() for p in points]
     photos = [f for f in to_game(photo_features(RAW / "mapillary_features.json"))
               if f["value"].startswith(UTILITY + LIGHT)]
+    photo_tree = STRtree([Point(f["x"], f["z"]) for f in photos])
     streets = road_shapes.Roads(roads)
-    parts = [poles_of_part(part, roads, trees, photos, streets) for part in parts_of_streets(lots)]
+    outlines, fronts = town_of(BUILD / "town")
+    around = Around(roads, trees, outlines)
+    showcase = json.loads((ROOT / "data" / "showcase" / "bai_truoc.json").read_text(encoding="utf-8"))["outline"]
+    first = parts_of_streets(lots)
+    parts = [poles_of_part(part, around, photos, photo_tree, streets)
+             for part in first + town_parts(roads, first, fronts, shapely.Polygon(showcase))]
     out = {
-        "note": "The electric poles, the wires, and the street lamps of the streets of the old center "
-                "(tools/city/poles.py). Each pole: [x, z, kind, yaw, side, source]: kind is power (a concrete "
-                "pole), power_lamp (a concrete pole with a lamp on an arm), or lamp (a steel street lamp); yaw is "
-                "the direction of the street (degrees, as lots.json); side is +1 (left) or -1 (right) of the line "
-                "of the street; source is photo (Mapillary found it in its images) or estimated (every "
-                f"{SPACING_M:.0f} m, as in the photos of 2014). wires: [pole, pole, the number of wires]; across: "
-                "[pole, x, z of the front of a house on the other side]; drops: [pole, x, z of the front of a house]. "
-                "The game reads it, but not with --look=old (scenes/world/street_poles.gd).",
+        "note": "The electric poles, the wires, and the street lamps of the named streets (tools/city/poles.py, packed()). "
+                "The kinds: power (a concrete pole), power_lamp (a concrete pole with a lamp on an arm), and lamp (a steel "
+                "street lamp). The source of a pole is photo (Mapillary found it in its images) or estimated (every "
+                f"{SPACING_M:.0f} m, as in the photos of 2014). The game reads it, but not with --look=old "
+                "(scenes/world/street_poles.gd). Do not change by hand.",
         "photo_features": len(photos),
-        "streets": parts,
+        **packed(parts),
     }
     (BUILD / "street_poles.json").write_text(json.dumps(out, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     by_name: dict[str, dict[str, int]] = {}
@@ -357,9 +526,12 @@ def main() -> int:
             n[p[5]] += 1
             n["lamps"] += 1 if "lamp" in p[2] else 0
         n["spans"] += len(part["wires"])
-    for name, n in by_name.items():
+    total = {key: sum(n[key] for n in by_name.values()) for key in ("photo", "estimated", "lamps", "spans")}
+    most = sorted(by_name.items(), key=lambda item: -item[1]["photo"] - item[1]["estimated"])[:20]
+    for name, n in most + [(f"all {len(by_name)} streets", total)]:
         print(f"{name}: {n['photo']} poles from the photos, {n['estimated']} estimated, {n['lamps']} lamps, "
               f"{n['spans']} spans of wires")
+    print(f"without poles: {', '.join(name for name, n in by_name.items() if n['photo'] + n['estimated'] == 0)}")
     print(f"{len(parts)} parts, {len(photos)} poles and lamps of Mapillary in the play area")
     return 0
 

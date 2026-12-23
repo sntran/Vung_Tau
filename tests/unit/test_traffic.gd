@@ -1243,3 +1243,28 @@ func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictiona
 		if g < float(least[0]):
 			least[0] = g
 			least[1] = "vehicle %d at %s, velocity %s, me at %s" % [v.id, c, vel, me]
+
+
+## Plan 0036, step 4 (R11): an exit of the whole town is the end of a dead end. A
+## vehicle does not go away there while I see it: it stands at the end of its lane.
+func test_a_vehicle_does_not_go_away_at_a_dead_end_that_i_see() -> void:
+	var t := _traffic(600.0, "town", _road(), _busy_table())
+	var seen := [true]
+	t.sees = func(_from: Vector3, _to: Vector3) -> bool: return seen[0]
+	var eye := Vector3(200.0, 0.0, 0.0)
+	_run(t, eye, 1.0)
+	# The vehicles that I add go to the end at x 300: 60 m in front of my eye.
+	assert_true(t._add(0, 560.0, false))
+	var id := t._next_id - 1
+	for f in int(25.0 / DT):
+		t.update(eye, Vector3.RIGHT, DT)
+	var at := Vector3.INF
+	for v: Dictionary in t.vehicles():
+		if v.id == id:
+			at = v.pos
+	assert_almost_eq(at.x, 299.0, 2.0, "it stands at the end of its lane")
+	seen[0] = false
+	for f in int((Traffic.SIGHT_S + 2.0) / DT):
+		t.update(eye, Vector3.RIGHT, DT)
+	assert_true(t.vehicles().all(func(v: Dictionary) -> bool: return v.id != id), "it goes when I do not see it")
+	t.close()
