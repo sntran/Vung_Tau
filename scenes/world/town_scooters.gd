@@ -118,6 +118,7 @@ func _process(_delta: float) -> void:
 	if camera == null or _world == null or _world.starting:
 		return
 	var eye := camera.global_position
+	last_us = 0
 	if not _dirty and eye.distance_squared_to(_eye) < MOVE_M * MOVE_M and _near_preset == preset:
 		return
 	place(eye)
@@ -251,6 +252,21 @@ func _make_cell(cell: Vector2i) -> Dictionary:
 	return {"count": _fronts.chunks_of(cell), "open": _fronts.is_open(), "items": items}
 
 
+## The motorbikes of a cell as circles on the ground, three for each one: [[the middle, the radius], ...]
+## (a person who walks goes around them).
+func circles_of(cell: Vector2i) -> Array:
+	if not _is_made(cell):
+		_made[cell] = _make_cell(cell)
+	var out: Array = []
+	for data_of: PackedFloat32Array in (_made[cell].items as Dictionary).values():
+		for i in range(0, data_of.size(), STRIDE):
+			var middle := Vector2(data_of[i + 3], data_of[i + 11])
+			var ahead := Vector2(data_of[i + 2], data_of[i + 10]) * 0.6
+			for k: float in [-1.0, 0.0, 1.0]:
+				out.append([middle + ahead * k, 0.38])
+	return out
+
+
 ## The motorbikes of the lots of a cell: [{"model", "at", "paint", "lot"}].
 func items_of(cell: Vector2i) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -318,7 +334,7 @@ func _items_of_lot(lot: Dictionary, rng: RandomNumberGenerator, count: int, thin
 				break
 		if blocked:
 			continue
-		var ground := _world.ground_height(at.x, at.y) if _world != null else 0.0
+		var ground := (_world.ground_height(at.x, at.y) if _world != null else 0.0) + RoadBuilder.walk_lift(at, roads)
 		var model_id := Parked.pick_model(rng)
 		if not _models.has(model_id):
 			continue
@@ -327,7 +343,8 @@ func _items_of_lot(lot: Dictionary, rng: RandomNumberGenerator, count: int, thin
 	return out
 
 
-## The parts of the roads and of the hẻm near a cell: [one end, the other end, half its width and half a motorbike].
+## The parts of the roads and of the hẻm near a cell (RoadBuilder.carriageway_parts()), with
+## half a motorbike at each side.
 func _roads_near(middle: Vector2) -> Array:
 	var out: Array = []
 	if data == null:
@@ -337,15 +354,7 @@ func _roads_near(middle: Vector2) -> Array:
 	if not _segments.has(chunk):
 		if _segments.size() > 40:
 			_segments.clear()
-		var list: Array = []
-		for part: Array in data.road_parts.get(chunk, []):
-			var road: Dictionary = data.roads[part[0]]
-			if str(road.type) in RoadCut.FOOT_TYPES:
-				continue
-			var line := RoadBuilder.carriageway_line(road)
-			for i in range(part[1], part[2]):
-				list.append([line[i], line[i + 1], RoadBuilder.carriageway_half(road) + SIDE_M])
-		_segments[chunk] = list
+		_segments[chunk] = RoadBuilder.carriageway_parts(data, chunk, SIDE_M)
 	for road: Array in _segments[chunk]:
 		if Geometry2D.get_closest_point_to_segment(middle, road[0], road[1]).distance_to(middle) < radius + float(road[2]):
 			out.append(road)

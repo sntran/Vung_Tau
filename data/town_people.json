@@ -1,0 +1,9 @@
+{
+	"note": "The people on the streets of the town (plan 0036, step 4, R12; scenes/world/town_people.gd). They walk between the shops and the road near the player, and some stand in front of a shop. \"walkers\" and \"standers\" give the most of them on each preset. \"hours\" gives the part of them that is there at each hour: [hour, part]. \"models\" are people of World. \"speed_m_s\" is the range of their speeds. All the numbers have the status check until I confirm them.",
+	"status": "check",
+	"models": ["walker_1", "walker_2", "walker_4", "non_rong_vanh", "walker_3", "walker_6", "walker_5"],
+	"walkers": {"low": 8, "medium": 12, "high": 18, "ultra": 24},
+	"standers": {"low": 3, "medium": 5, "high": 8, "ultra": 10},
+	"speed_m_s": [0.75, 1.25],
+	"hours": [[0.0, 0.0], [4.5, 0.15], [6.0, 0.7], [8.0, 1.0], [11.0, 0.8], [13.0, 0.4], [15.0, 0.6], [17.0, 1.0], [20.0, 0.9], [22.0, 0.3], [24.0, 0.0]]
+}
