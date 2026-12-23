@@ -241,5 +241,7 @@ In CI the count went from 47 to 34, so CI passes. The builder gave the two value
 ### 9.4 The status
 
 - D-0035-07 to D-0035-10: corrected, in `main`.
-- D-0035-11 to D-0035-14: open. I want them corrected on `fix/0032-street-lines` before its merge.
+- D-0035-11 to D-0035-14: open. I want them corrected on `fix/0032-street-lines` before its merge. Later the same day: corrected on that branch (the notes of plan 0032, section 9, and the measures in `docs/web/load.md`). The sheets of the scooters on Low, before and after: [3 m](0035/scooters_low_3m.jpg), [5 m](0035/scooters_low_5m.jpg), [10 m](0035/scooters_low_10m.jpg), and [the parked motorbikes](0035/scooters_parked.jpg).
+- The three small things of the sheets: corrected on the same branch.
+- D-0035-15 to D-0035-17: open, low (the notes of plan 0032, section 9). The build found them: small rests of boxes at the curb of Ba Cu, a vehicle that passes on the left of a scooter that slows for a left turn, and the far ground over a sidewalk.
 - D-0035-02 (PT-80) and D-0034-04 (PT-37): open until a CI run gives a record.
