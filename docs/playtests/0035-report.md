@@ -225,7 +225,7 @@ In CI the count went from 47 to 34, so CI passes. The builder gave the two value
 
 **D-0035-13: with the houses of the data, the web start on Ba Cu is too late (medium, on the branch).** I can move after 48 s as a computer (20 s with the old look), and after 231 s as a phone with an empty cache (114 s with the old look). `start_waits_for()` waits for all the houses within 85 m on Low, and `DataLots` builds each side of a piece of a street as a whole. On a computer there is no difference. The times are from a slow software renderer, so a real phone is faster, but the houses cost the same share there.
 
-**D-0035-14: D11 fails (low, on the branch).** The traffic takes 9.1 % to 11.1 % of the time of a frame on the web in the last seven measures of this build (the limit is 10 %). The new rules added about 7 % to the time of the traffic.
+**D-0035-14: D11 fails (low, on the branch).** The traffic takes 9.1 % to 11.1 % of the time of a frame on the web in the six measures of the last two builds (the limit is 10 %). The new rules added about 7 % to the time of the traffic.
 
 **Small things in the sheets (low):**
 
