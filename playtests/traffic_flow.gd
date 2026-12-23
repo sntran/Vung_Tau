@@ -349,7 +349,7 @@ static func _hour_in_view(w: VungTau, sight: Dictionary) -> float:
 		var at := routes.point_at(e, s)
 		var v := {"pos": Vector3(at.x, routes.height_at(e, s), at.y), "vel": routes.tangent_at(e, s) * 9.0}
 		if _view_of(w, sight, v) == 0:
-			total += w.traffic._density[e] * TrafficRoutes.SAMPLE_M
+			total += w.traffic.density_of(e) * TrafficRoutes.SAMPLE_M
 	return total
 
 

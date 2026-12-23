@@ -33,7 +33,7 @@ def _load(name: str) -> dict:
 
 
 def _streets() -> list[dict]:
-    ways = {e["road"] for e in _load("routes.json")["edges"]}
+    ways = set(_load("routes.json")["streets"])
     return [r for r in _load("roads.json")["roads"] if r["id"] in ways and r["id"] not in DRAWN]
 
 
