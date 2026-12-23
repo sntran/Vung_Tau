@@ -83,6 +83,8 @@ var _material: ShaderMaterial
 ## houses near the camera with the same choices.
 var lots: ImageTexture
 var fronts: TownFronts
+## The paved ground near the camera (plan 0036, step 3).
+var ground: TownGround
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
 var _keep_out: Dictionary = {}
@@ -171,6 +173,7 @@ func setup(w: VungTau) -> bool:
 	fronts.name = "Fronts"
 	add_child(fronts)
 	fronts.setup(w, lots)
+	ground = TownGround.new()
 	_set_ground()
 	return true
 
@@ -210,6 +213,8 @@ func _set_ground() -> void:
 	if world and world._ground_material:
 		world._ground_material.set_shader_parameter("town_box_color", far_color)
 		world._ground_material.set_shader_parameter("town_box_range", range_end)
+		world._ground_material.set_shader_parameter("paved_mask", ground.texture)
+		world._ground_material.set_shader_parameter("paved_side", float(TownGround.SIDE * TownGround.CHUNKS))
 
 
 ## The chunks of the boxes in the range that are not made yet (is_settled()).
@@ -298,10 +303,18 @@ func _process(delta: float) -> void:
 		# The done chunks first: they make room for new tasks in the same frame.
 		_apply_done(at_once)
 		_start_tasks(at_once)
+	ground.update(_focus, paved_of)
 	_free_wait -= delta
 	if _free_wait <= 0.0:
 		_free_wait = FREE_EVERY_S
 		_free_far()
+
+
+## The paved ground of a chunk (TownGround.both_of()), or null when the chunk is not loaded.
+func paved_of(key: Vector2i) -> Variant:
+	if not counts.has(key):
+		return [PackedByteArray(), PackedByteArray()]
+	return _chunks[key].paved if _state(key) == 2 else null
 
 
 func _physics_process(_delta: float) -> void:
@@ -659,7 +672,7 @@ func _show(result: Dictionary) -> void:
 	var key: Vector2i = result.key
 	_chunks[key] = {"state": 2, "middles": result.middles, "boxes": result.boxes, "rings": result.rings, "nodes": [],
 			"tops": result.tops, "made": result.made, "left_out": result.left_out, "triangles": result.triangles,
-			"sides": result.sides}
+			"sides": result.sides, "paved": result.paved}
 	_tops.merge(result.tops, true)
 	made += int(result.made)
 	left_out += int(result.left_out)
@@ -960,7 +973,9 @@ func _clear(eye: Vector3, target: Vector3, tag: int, step := 1.0) -> bool:
 func _build(key: Vector2i, keep_out: Dictionary) -> Dictionary:
 	var path := world.data.root.path_join(FOLDER).path_join("%d_%d.json" % [key.x, key.y])
 	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
-	return _make(key, records_of(parsed, _with_lots) if parsed is Dictionary else [], keep_out)
+	var result := _make(key, records_of(parsed, _with_lots) if parsed is Dictionary else [], keep_out)
+	result.paved = TownGround.both_of(parsed) if parsed is Dictionary else [PackedByteArray(), PackedByteArray()]
+	return result
 
 
 ## Plan 0036, step 2 (R7): the records of a chunk that the game shows. With the lots

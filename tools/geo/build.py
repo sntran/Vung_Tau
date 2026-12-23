@@ -31,7 +31,7 @@ from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
 from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
-from geodata import narrow_walks, road_ground, street_lines, town_lots, trees as trees_module  # noqa: E402
+from geodata import narrow_walks, road_ground, road_steps, street_lines, town_lots, trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -282,6 +282,14 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         log(f"rock shelf {spec.get('name', '')}: {band.area:.0f} m2 at {float(spec['height_m']):+.2f} m")
     log(f"{len(rocks)} rocks, {rock_cells} sea rock cells")
     terrain.flatten_roads(grid, roads, ROAD_POINT_STEP_M)
+    # Plan 0036, step 3 (R10): no step of the ground on a road, where two ways meet at two heights.
+    in_showcase = showcase_weight(grid)
+    in_showcase = in_showcase > 0.0 if in_showcase is not None else None
+    level = [r for r in roads if r.type not in road_ground.NOT_ASPHALT and not r.bridge and not r.tunnel
+             and r.points is not None and len(r.points) >= 2]
+    step_numbers = road_steps.make(grid, level, in_showcase, log)
+    terrain.limit_road_sides(grid, level)
+    log(f"steps on the roads: {step_numbers}")
     for road in roads:
         road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
     # Report 0009, D-0009-16: the water of the land, flat at its level; a road keeps its ground.
@@ -434,6 +442,9 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     # Plan 0032, D6 and R4: the graph of the roads and the lanes of the traffic.
     route_record = routes_module.make(streets.routes_config, roads) if streets.routes_config else None
     # Report 0009, D-0009-29: no ground on the asphalt of these streets and of their junctions.
+    # Plan 0036, R10: all the other roads too.
+    town_ground = road_ground.clear_town(grid, roads, in_showcase)
+    log(f"ground over the asphalt of all the roads: {town_ground}")
     asphalt_numbers, coarse = road_ground.clear_streets(grid, roads, streets.ways,
                                                         round(area["chunk_size_m"] / area["grid_m"]))
     log(f"ground over the asphalt of the streets (points of {road_ground.POINT_M} m, and the most in m): "
