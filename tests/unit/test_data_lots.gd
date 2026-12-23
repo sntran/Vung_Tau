@@ -181,3 +181,27 @@ func test_no_block_changes_in_the_middle_of_the_view_near_the_player() -> void:
 	camera.look_at_from_position(Vector3(155.0, 1.6, 10.0), Vector3(180.0, 1.6, 0.0))
 	town._new_place = true
 	assert_true(town._may_show(ahead, camera), "a new place shows its houses at once")
+
+
+## PT-85 reads this record: the nearest place in the view with only its boxes.
+func test_the_record_has_the_nearest_boxes_in_the_view() -> void:
+	var town := _town(60)
+	town._new_place = false
+	town._look(Vector2(150.0, 8.0))
+	for block: Dictionary in town.blocks:
+		if float(block.distance) < 80.0:
+			block.shown = true
+	var next: float = town.blocks.filter(func(b: Dictionary) -> bool: return not b.shown).map(
+			func(b: Dictionary) -> float: return b.distance).min()
+	town._record_boxes(_camera(Vector3(150.0, 1.6, 8.0), Vector3(150.0, 1.6, 40.0)))
+	assert_eq(town.nearest_boxes.distance, DataLots.BUILD_RANGE, "the player looks away from the houses")
+	town._record_boxes(_camera(Vector3(150.0, 1.6, 8.0), Vector3(250.0, 1.6, 8.0)))
+	assert_almost_eq(float(town.nearest_boxes.distance), next, 0.1)
+
+
+func test_the_build_takes_a_part_of_a_long_frame() -> void:
+	var town := _town(4)
+	town._frame_s = 0.016
+	assert_almost_eq(town._frame_ms(), DataLots.STEP_MS, 0.001)
+	town._frame_s = 0.4
+	assert_almost_eq(town._frame_ms(), 400.0 * DataLots.STEP_SHARE, 0.001, "a slow computer keeps the houses in front of a rider")

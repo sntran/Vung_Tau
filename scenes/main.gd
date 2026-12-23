@@ -1689,6 +1689,9 @@ func _update_web_state(delta: float) -> void:
 		JavaScriptBridge.eval("window.vungTau.draws = %s" % JSON.stringify(_web_draws), true)
 	# Plan 0031, R18 and R19: the median and the longest frame after "can move".
 	JavaScriptBridge.eval("window.vungTau.frames = %s" % JSON.stringify(frames_after_move.to_dict()), true)
+	# Report 0035, D-0035-13: the houses of the data in the ride (PT-85).
+	if vung_tau != null and vung_tau.data_lots != null and _web_can_move_ms >= 0:
+		JavaScriptBridge.eval("window.vungTau.houses = %s" % JSON.stringify(vung_tau.data_lots.nearest_boxes), true)
 	# Plan 0032, D11: the time of the traffic after "can move" (PT-85).
 	if vung_tau != null and vung_tau.traffic != null:
 		JavaScriptBridge.eval("window.vungTau.traffic = %s" % JSON.stringify(traffic_frames), true)

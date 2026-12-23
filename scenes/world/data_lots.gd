@@ -69,6 +69,9 @@ const CHECK_TIME := 0.25
 ## The time of the build of the houses in a frame (ms): the game does the next
 ## step of a block only before this time.
 const STEP_MS := 4.0
+## The part of a long frame that the build can take: a frame gets at most this
+## much longer (_frame_ms()).
+const STEP_SHARE := 0.05
 ## Report 0009, D-0009-30: on Low the boxes come nearer, and the merged houses
 ## and their small parts end nearer (ranges_for()). With the ranges of the
 ## other presets the houses drew up to 116 000 triangles of a frame of the ride
@@ -132,6 +135,8 @@ var houses: Dictionary = {}
 var blocks_built := 0
 var slowest_block_ms := 0.0
 var slowest_frame_ms := 0.0
+## The nearest block in the view with only its boxes since the start (_record_boxes()).
+var nearest_boxes := {"distance": BUILD_RANGE, "block": "", "at": []}
 ## The asphalt of the roads near the sidewalks that are built.
 var _roads := RoadCut.new()
 ## The block that the game builds now, in steps: {block, parts, merge, next,
@@ -154,6 +159,7 @@ var _lookup: Dictionary = {}
 var _boxes: Array[Rect2] = []
 var _world: VungTau
 var _wait := 0.0
+var _frame_s := 0.0
 var _first := true
 ## False until the first frame is on the screen.
 var _drawn := false
@@ -348,6 +354,7 @@ func _process(delta: float) -> void:
 		_new_place = true
 		_wait = 0.0
 	_last_eye = eye
+	_frame_s = delta
 	if _drawn and _has_work():
 		var started := Time.get_ticks_usec()
 		var budget := _frame_ms() * 1000.0
@@ -363,6 +370,31 @@ func _process(delta: float) -> void:
 	_wait = CHECK_TIME
 	_first = false
 	_look(eye)
+	_record_boxes(camera)
+
+
+## Keeps the nearest block in the view that shows only its boxes, after the start
+## (nearest_boxes): the street in front of me has its houses to that distance.
+func _record_boxes(camera: Camera3D) -> void:
+	if _new_place or (_world != null and _world.builds_start()):
+		return
+	for block: Dictionary in blocks:
+		if block.shown or float(block.get("distance", INF)) >= float(nearest_boxes.distance):
+			continue
+		if _in_view(camera, block.lots):
+			nearest_boxes = {"distance": snappedf(block.distance, 0.1), "block": str(block.name),
+					"at": [roundi(_eye.x), roundi(_eye.y)]}
+
+
+## True when a front of a lot is in the width of the view of a camera.
+static func _in_view(camera: Camera3D, some_lots: Array) -> bool:
+	var to_view := camera.global_transform.affine_inverse()
+	var half := half_width(camera)
+	for lot: Dictionary in some_lots:
+		var q := to_view * Vector3(lot.front[0], camera.global_position.y, lot.front[1])
+		if q.z < -0.1 and absf(q.x / q.z) < half:
+			return true
+	return false
 
 
 ## Looks at the distances from a point: frees the far blocks, and lists the
@@ -430,11 +462,13 @@ func _nearest_walk() -> Array:
 
 
 ## The time of the build in a frame (ms): STEP_MS, or the time of the start that
-## is left in the frame while the world builds its start (plan 0031, D12).
+## is left in the frame while the world builds its start (plan 0031, D12). On a
+## slow computer a frame is long, and a rider goes far in it: there the build
+## takes STEP_SHARE of the frame before.
 func _frame_ms() -> float:
 	if _world != null and _world.builds_start():
 		return _world.lots_time_ms()
-	return STEP_MS
+	return maxf(STEP_MS, _frame_s * 1000.0 * STEP_SHARE)
 
 
 ## The distance from a point to the front of the nearest lot of a block (m).
