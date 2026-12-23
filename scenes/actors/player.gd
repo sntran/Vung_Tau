@@ -15,6 +15,11 @@ signal stepped(meters: float)
 ## The scooter hit a wall, a house, a person, or a stop (plan 0018, D5).
 signal bumped
 
+## A body of this group has only walls with no top (the houses of the town,
+## TownField): no part of it is a step. PT-100 (plan 0036): the scooter went up
+## such a wall in small steps, onto the roof.
+const WALLS_GROUP := &"walls_only"
+
 const WALK_SPEED := 1.4
 const EYE_HEIGHT := 1.6
 const RADIUS := 0.25
@@ -665,7 +670,7 @@ func _wall_is_step() -> bool:
 			continue
 		var owner_id := collision.get_collider_shape_index()
 		var body := collision.get_collider() as CollisionObject3D
-		if body == null:
+		if body == null or body.is_in_group(WALLS_GROUP):
 			continue
 		var shape := body.shape_owner_get_shape(body.shape_find_owner(owner_id), 0)
 		if not shape is HeightMapShape3D:

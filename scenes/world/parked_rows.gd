@@ -19,8 +19,9 @@ const OTHERS_M := 150.0
 ## mid, and the far level, m). The motorbikes of the streets of the old center
 ## made about 100 000 triangles of a frame of the ride on Ba Cu with the ranges
 ## of World (15, 40, 150): a motorbike has about 24 000 triangles at the near
-## level and 7 500 at the mid level.
-const LOW_RANGES := Vector3(6.0, 25.0, 150.0)
+## level and 7 500 at the mid level. Plan 0036: the mid level ends at 18 m, not
+## 25 m: PT-99 had 302 238 triangles at Quang Trung with the rows and the traffic.
+const LOW_RANGES := Vector3(6.0, 18.0, 150.0)
 ## Report 0035, D-0035-05: with the 12 m of Ba Cu, the rows are 7.5 m from the
 ## middle of the street (17 m before), and their mid level made 105 000 of
 ## 348 000 triangles of a frame. On Low, the mid level has about a half of its

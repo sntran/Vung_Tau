@@ -1,0 +1,17 @@
+{
+  "note": "Plan 0036, step 6 of the prompt: the same streets in the pictures before and after each step (playtests/town_pictures.gd). \"road\": the name in data/geo/build/roads.json. \"at\": a point near the place (game x, z). \"way\": 1 looks along the points of the road, -1 the other way. \"side\": 1 looks to the right side of the street, -1 to the left side.",
+  "views": [
+    {"id": "nguyen_an_ninh", "road": "Nguyễn An Ninh", "at": [1737, -2421], "way": 1, "side": 1},
+    {"id": "le_hong_phong", "road": "Lê Hồng Phong", "at": [1324, -1145], "way": 1, "side": 1},
+    {"id": "binh_gia", "road": "Bình Giã", "at": [2092, -1304], "way": 1, "side": 1},
+    {"id": "truong_cong_dinh", "road": "Trương Công Định", "at": [1057, -999], "way": 1, "side": 1},
+    {"id": "nguyen_huu_canh", "road": "Nguyễn Hữu Cảnh", "at": [3723, -4665], "way": 1, "side": -1},
+    {"id": "hoang_hoa_tham", "road": "Hoàng Hoa Thám", "at": [920, 409], "way": 1, "side": 1},
+    {"id": "phan_chu_trinh", "road": "Phan Chu Trinh", "at": [960, 1390], "way": 1, "side": 1},
+    {"id": "nam_ky_khoi_nghia", "road": "Nam Kỳ Khởi Nghĩa", "at": [1428, -944], "way": -1, "side": 1},
+    {"id": "thuy_van", "road": "Thùy Vân", "at": [1848, 769], "way": 1, "side": -1},
+    {"id": "hem_huyen_tran", "road": "Hẻm 139 Huyền Trân Công Chúa", "at": [1500, -1420], "way": 1, "side": 1},
+    {"id": "ba_cu", "road": "Ba Cu", "at": [426, -761], "way": 1, "side": 1},
+    {"id": "le_loi", "road": "Lê Lợi", "at": [60, -1245], "way": 1, "side": -1}
+  ]
+}

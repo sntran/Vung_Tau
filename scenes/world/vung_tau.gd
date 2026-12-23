@@ -776,6 +776,8 @@ func update_time(minutes: int, day: int) -> void:
 	_ground_material.set_shader_parameter("last_high", last_high)
 	if day != _season_day:
 		_apply_season(day)
+	if town:
+		town.update_time(minutes)
 	if roadworks:
 		roadworks.update_time(minutes)
 	if traffic:
