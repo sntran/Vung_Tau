@@ -59,6 +59,11 @@ MIN_AREA_M2 = 8.0
 # the edge. In an alley a vehicle goes along the wall: with 0.2 m into the
 # street, its body was in the box. The limit of the tests is 0.3 m.
 STREET_INTO_M = -0.1
+# Plan 0036, R9: a box is this far behind the edge of each road and each hẻm: the
+# front of the house stands 0.2 m in front of the wall of the box (TownParts.FRONT).
+ROAD_INTO_M = -0.25
+# A building that is more than half on a road is out.
+ROAD_LEAST_SHARE = 0.5
 BASE_SINK_M = 0.3
 NEIGHBOR_GAP_M = 0.6
 # A hip roof of tiles: the slope, and only on buildings this small and low.
@@ -179,9 +184,11 @@ class StreetCut:
     the half of the width of a road on each side of its middle line, as for the
     lots (tools/city/lots.py). Map coordinates (x, -z)."""
 
-    def __init__(self, lines: list, halves: list) -> None:
+    def __init__(self, lines: list, halves: list, into_m: float = STREET_INTO_M, least_share: float = 0.0) -> None:
         self.lines = lines
         self.halves = halves
+        self.into_m = into_m
+        self.least_share = least_share
         # 1 m more: a box near the edge of a street is in the look-up too.
         self.tree = STRtree([line.buffer(half + 1.0) for line, half in zip(lines, halves)])
 
@@ -191,22 +198,23 @@ class StreetCut:
 
     def cut(self, polygon: Polygon) -> Polygon | None:
         """The largest part of the polygon out of the streets (at most
-        STREET_INTO_M in, less than 0: behind the edge), or None when less than MIN_AREA_M2 stays. A polygon
-        out of the streets stays as it is. No part of the building moves."""
-        if self.into(polygon) <= STREET_INTO_M:
+        into_m in, less than 0: behind the edge), or None when less than MIN_AREA_M2
+        or less than least_share of its area stays. A polygon out of the streets
+        stays as it is. No part of the building moves."""
+        if self.into(polygon) <= self.into_m:
             return polygon
         near = self.tree.query(polygon)
         for tolerance in (0.05, 0.2, SIMPLIFY_M, 1.0, 1.5, 2.0):
             # The simplification can move the cut edge back by its tolerance.
-            more = tolerance - STREET_INTO_M
+            more = tolerance - self.into_m
             streets = shapely.union_all([self.lines[i].buffer(self.halves[i] + more) for i in near])
             rest = _largest_polygon(polygon.difference(streets))
-            if rest is None:
+            if rest is None or rest.area < polygon.area * self.least_share:
                 return None
             simple = valid_polygon(rest.simplify(tolerance, preserve_topology=True).exterior.coords)
             if simple is None or simple.area < MIN_AREA_M2:
                 return None
-            if len(simple.exterior.coords) - 1 <= CUT_MAX_POINTS and self.into(simple) <= STREET_INTO_M + 0.05:
+            if len(simple.exterior.coords) - 1 <= CUT_MAX_POINTS and self.into(simple) <= self.into_m + 0.05:
                 return orient(simple, sign=1.0)
         return None
 
@@ -254,13 +262,14 @@ def box_id(building: dict) -> str:
 
 
 def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
-         streets: StreetCut | None = None) -> tuple[dict, dict, dict]:
+         streets: StreetCut | None = None, all_roads: StreetCut | None = None) -> tuple[dict, dict, dict]:
     """The records of each chunk {(cx, cz): [record]}, the records of the tall
     buildings by chunk, and the numbers for the report. sample(x, z) gives the
     height of the ground at game points (arrays). road_cut(polygon) takes the
     surfaces of the roads away from a box of the raster (map coordinates x, -z;
     D-0009-27), after the simplification of its outline. "streets" takes the
-    streets of the traffic away from each box (D-0035-05)."""
+    streets of the traffic away from each box (D-0035-05), and "all_roads" each
+    road and each hẻm (plan 0036, R9)."""
     shares = roof_shares(palette)
     walls = palette["walls"]
     # The measured colors: the colors of the palette are 10 % lighter for the
@@ -277,6 +286,7 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
     tiles = palette["roof_tiles"]["colors"]
     items = []
     on_streets = {"cut": 0, "gone": 0}
+    on_roads: dict = {"cut": 0, "gone": []}
     for b in buildings:
         raster = str(b["id"]).startswith("raster-")
         polygon = outline_of(b["outline"], road_cut if raster else None)
@@ -287,6 +297,14 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
             on_streets["gone" if rest is None else "cut"] += int(rest is not polygon)
             if rest is None:
                 continue
+            polygon = rest
+        if all_roads is not None:
+            rest = all_roads.cut(polygon)
+            if rest is None:
+                middle = polygon.representative_point()
+                on_roads["gone"].append([box_id(b), round(middle.x, 1), round(-middle.y, 1), round(polygon.area, 1)])
+                continue
+            on_roads["cut"] += int(rest is not polygon)
             polygon = rest
         items.append((b, polygon))
     tree = STRtree([p for _b, p in items])
@@ -389,6 +407,8 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
     numbers["foot_shade"] = foot_shade
     if streets is not None:
         numbers["on_streets"] = on_streets
+    if all_roads is not None:
+        numbers["on_roads"] = on_roads
     return chunks, tall, numbers
 
 

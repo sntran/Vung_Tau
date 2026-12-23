@@ -552,6 +552,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     if house_numbers is not None:
         log(f"houses: {house_numbers['houses']} on {house_numbers['streets']} streets "
             f"({house_numbers['check']} of Q12, status Check), {house_numbers['replaced']} boxes of the town replaced")
+    if town_numbers is not None:
+        write_fronts(grid, out)
     write_json(out / "blocks.json", {"blocks": [
         dict(id=i, buildings=b["buildings"], has_buildings=b["buildings"] > 0, landuse=b["landuse"],
              area_m2=round(b["polygon"].area, 1), **blocks_module.polygon_to_game(b["polygon"]))
@@ -1014,6 +1016,18 @@ def street_cut_of(roads: list, street_ways: set, table: dict):
     return town.StreetCut([line for line, _half in parts], [half for _line, half in parts])
 
 
+# The ways that are no road surface: a path of earth, stairs, and a square.
+NO_SURFACE = {"path", "track", "steps", "pedestrian", "cycleway"}
+
+
+def all_roads_cut_of(roads: list):
+    """Plan 0036, R9: the cut of each road and each hẻm (town.StreetCut)."""
+    from geodata import town
+    parts = [asphalt_line(r) for r in roads if r.type not in NO_SURFACE and r.points is not None and len(r.points) >= 2]
+    return town.StreetCut([line for line, _half in parts], [half for _line, half in parts], town.ROAD_INTO_M, town.ROAD_LEAST_SHARE) \
+        if parts else None
+
+
 def street_outlines(buildings: list, roads: list, street_ways: set, street_cut, replaced: set) -> list:
     """The outlines of the buildings near the streets of the traffic, as the
     boxes of the town have them (map coordinates), without the boxes that a
@@ -1082,10 +1096,13 @@ def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, 
     from geodata import town
     palette = load_json(ROOT / "data" / "world" / "palette.json")
     chunks, tall, numbers = town.make(buildings, lambda x, z: grid.sample(x, z), palette, float(area["chunk_size_m"]),
-                                      road_cut_of(roads) if roads else None, street_cut)
+                                      road_cut_of(roads) if roads else None, street_cut, all_roads_cut_of(roads) if roads else None)
     if street_cut is not None:
         log(f"town: {numbers['on_streets']['cut']} boxes cut at the streets of the traffic, and "
             f"{numbers['on_streets']['gone']} with too little area left are out")
+    if "on_roads" in numbers:
+        log(f"town: {numbers['on_roads']['cut']} more boxes cut at the other roads and the hẻm, and "
+            f"{len(numbers['on_roads']['gone'])} that are more than half on a road are out")
     numbers["raster"] = raster_count
     numbers["written"] = town.write(out / "town", chunks, float(area["chunk_size_m"]), tall, numbers["far_color"],
                                     numbers["foot_shade"])
@@ -1094,6 +1111,18 @@ def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, 
     log(f"town: {numbers['written']} boxes in {numbers['chunks']} chunks ({numbers['tall']} tall), far color {numbers['far_color']}, roofs {numbers['roofs']}, "
         f"{numbers['hidden_walls']} of {numbers['walls']} walls hidden by a neighbor")
     return numbers
+
+
+def write_fronts(grid, out: Path) -> None:
+    """Plan 0036, step 1 (R1, R4): the fronts of the town (geodata/fronts.py).
+    tools/geo/fronts.py does the same with no new build of the ground."""
+    from geodata import fronts
+    numbers = fronts.write(out / "town", lambda x, z: grid.sample(x, z), load_json(out / "roads.json")["roads"],
+                           load_json(ROOT / "data/city/places.json")["places"], load_json(ROOT / "data/world/palette.json"),
+                           load_json(ROOT / "data/world/town_signs.json"))
+    write_keep_import(out / "town" / "lots.png")
+    log(f"town: {numbers['with_front']} of {numbers['buildings']} buildings have a front ({100 * numbers['share']:.1f} %), "
+        f"{numbers['lots']} lots, {numbers['signs']} signs")
 
 
 def level_places(grid, landmarks_config, found_by_id) -> None:
