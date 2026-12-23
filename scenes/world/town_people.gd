@@ -1,0 +1,620 @@
+class_name TownPeople
+extends Node3D
+## The people on the streets of the town (plan 0036, step 4, R12): data/town_people.json.
+##
+## Near the camera, on the streets with open shops, people walk between the shops
+## and the road, and some stand in front of a shop. A walker has a way: a line
+## beside the road that goes around the trees, the poles, the parked motorbikes, and
+## the goods of the shops (make_way()). It comes where I do not see it, or far away,
+## and it goes when it is far from me. At the end of its way it turns back. It stops
+## when I stand in front of it, and its body stops me. The simulation of the people of
+## the showcase (ShowcasePeople) is not in use here: a line with no crossing needs no
+## rules.
+
+const FILE := "res://data/town_people.json"
+## A person comes at this distance from the camera (m), or nearer (COME_HIDDEN) where I
+## do not see it. It goes at GO_M.
+const COME := Vector2(26.0, 60.0)
+const COME_HIDDEN := 14.0
+const COME_SEEN := 48.0
+const GO_M := 78.0
+## The time between two new people (s).
+const EVERY_S := 0.6
+const FIRST_S := 0.15
+## A way is at most this long to each side of the point where it starts (m), and at least LEAST_M.
+const HALF_M := 40.0
+const LEAST_M := 16.0
+## The steps of a way along the road, and the columns beside it (m).
+const STEP := 1.0
+const COLUMN := 0.25
+const FIRST := 0.45
+const MOST := 3.6
+## Half a person and some room (m).
+const ROOM := 0.32
+## With no lot at its side, the ground beside a road is open to here (m).
+const OPEN_M := 1.0
+## A way goes over the mouth of a hẻm or of a small street of at most this width (m).
+const CROSS_M := 9.0
+## A walker keeps this distance from the walker in front of it, and from me (m).
+const BEHIND_M := 1.1
+const MEET_M := 2.4
+const ASIDE_M := 0.32
+## The time to make a way in a frame (µs): it is made in steps. In a long frame it is this part of the frame.
+const BUDGET_US := Vector2i(1200, 8000)
+const BUDGET_PART := 0.04
+const RANGES := {"low": Vector3(5.0, 6.0, 150.0)}
+
+static var preset := "low"
+
+## Each person: {"model", "way" (PackedVector2Array) or [], "lifts", "at" (m), "sign", "speed",
+## "gait", "aside", "y", "stand"}.
+var people: Array[Dictionary] = []
+var data: GeoData
+var fronts: TownFronts
+var scooters: TownScooters
+var last_us := 0
+var slowest_us := 0
+var ways_made := 0
+
+var _world: VungTau
+var _config: Dictionary = {}
+var _models: Array = []
+var _hours: Array = []
+var _share := 0.0
+var _wait := 0.0
+var _next := 0
+var _rng := RandomNumberGenerator.new()
+var _busy := false
+var _slice := 0
+var _budget := BUDGET_US.x
+var _spare: Dictionary = {}  # model id -> WorldModels that nobody uses
+
+
+func setup(world: VungTau, town_fronts: TownFronts, town_scooters: TownScooters) -> bool:
+	_world = world
+	fronts = town_fronts
+	scooters = town_scooters
+	if world != null:
+		data = world.data
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	if not parsed is Dictionary:
+		push_error("TownPeople: cannot read %s." % FILE)
+		return false
+	_config = parsed
+	_hours = _config.get("hours", [])
+	_rng.seed = 36
+	return true
+
+
+func update_time(minutes: int) -> void:
+	_share = ShowcasePeople._share(_hours, minutes)
+
+
+## The most walkers, or people who stand, now.
+func most(kind: String) -> int:
+	return roundi(float(_config.get(kind, {}).get(preset, 0)) * _share)
+
+
+func _process(delta: float) -> void:
+	if _world == null or _world.starting or WebPacks.waiting("people"):
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var start := Time.get_ticks_usec()
+	_budget = clampi(int(delta * 1e6 * BUDGET_PART), BUDGET_US.x, BUDGET_US.y)
+	_wait -= delta
+	if _wait <= 0.0:
+		_wait = EVERY_S if people.size() * 2 > most("walkers") else FIRST_S
+		_come_and_go(camera)
+	step(delta, camera.global_position)
+	last_us = Time.get_ticks_usec() - start
+	slowest_us = maxi(slowest_us, last_us)
+
+
+## One person far from the camera goes, or a new one comes.
+func _come_and_go(camera: Camera3D) -> void:
+	var eye := camera.global_position
+	var at := Vector2(eye.x, eye.z)
+	var walkers := 0
+	var standers := 0
+	for i in range(people.size() - 1, -1, -1):
+		var p := people[i]
+		var place: Vector3 = (p.model as Node3D).position
+		var far := at.distance_to(Vector2(place.x, place.z))
+		var count := standers if bool(p.stand) else walkers
+		var too_many := count >= most("standers" if bool(p.stand) else "walkers") and not _is_seen(camera, place)
+		if far > GO_M or too_many:
+			_free_person(i)
+			continue
+		if bool(p.stand):
+			standers += 1
+		else:
+			walkers += 1
+	if walkers < most("walkers"):
+		if not _busy:
+			_busy = true
+			await _add_walker(camera)
+			_busy = false
+	elif standers < most("standers"):
+		_add_stander(camera)
+
+
+func _free_person(i: int) -> void:
+	var p := people[i]
+	people.remove_at(i)
+	var model: WorldModel = p.model
+	model.visible = false
+	model.set_animation_active(false)
+	(p.body as AnimatableBody3D).collision_layer = 0
+	if not _spare.has(p.id):
+		_spare[p.id] = []
+	(_spare[p.id] as Array).append(p)
+
+
+## A person of the next model of the list, or {} when no model has its files.
+func _person() -> Dictionary:
+	if _models.is_empty():
+		_models = ShowcasePeople._with_files(_config.get("models", []))
+		if _models.is_empty():
+			return {}
+	var id := str(_models[_next % _models.size()])
+	_next += 1
+	var list: Array = _spare.get(id, [])
+	if not list.is_empty():
+		var again: Dictionary = list.pop_back()
+		(again.model as Node3D).visible = true
+		(again.body as AnimatableBody3D).collision_layer = Layers.MOVING
+		return again
+	if WorldModel.request(id) > 0 or not WorldModel.is_loaded(id):
+		return {}
+	var model := WorldModel.make(id)
+	if model == null:
+		return {}
+	add_child(model)
+	model.custom_ranges = RANGES
+	model.apply_ranges()
+	ShowcasePeople._far_no_shadow(model)
+	return {"id": id, "model": model, "body": _body(model), "gait": WalkerGait.speeds_of(model.clips())}
+
+
+static func _body(model: WorldModel) -> AnimatableBody3D:
+	var body := AnimatableBody3D.new()
+	body.name = "Body"
+	body.sync_to_physics = false
+	body.collision_layer = Layers.MOVING
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = ShowcasePeople.BODY_RADIUS
+	capsule.height = ShowcasePeople.BODY_HEIGHT
+	shape.shape = capsule
+	shape.position = Vector3(0, ShowcasePeople.BODY_HEIGHT / 2.0, 0)
+	body.add_child(shape)
+	model.add_child(body)
+	return body
+
+
+## True when the camera sees a person at this point.
+func _is_seen(camera: Camera3D, place: Vector3) -> bool:
+	var head := place + Vector3.UP * 1.5
+	if not (camera.is_position_in_frustum(head) or camera.is_position_in_frustum(place)):
+		return false
+	return _world == null or _world._line_is_open(camera.global_position, head)
+
+
+## True when a person can come to this point now.
+func _can_come(camera: Camera3D, p: Vector2) -> bool:
+	var eye := camera.global_position
+	var far := p.distance_to(Vector2(eye.x, eye.z))
+	if far > COME.y or far < COME_HIDDEN:
+		return false
+	return far > COME_SEEN or not _is_seen(camera, Vector3(p.x, _ground(p), p.y))
+
+
+func _ground(p: Vector2) -> float:
+	return _world.ground_height(p.x, p.y) if _world != null else 0.0
+
+
+## An open shop near the camera, or {}.
+func _shop(eye: Vector2) -> Dictionary:
+	var cells := fronts.cells_near(eye, COME.y)
+	for i in mini(8, cells.size()):
+		var cell := cells[_rng.randi() % cells.size()]
+		if ((Vector2(cell) + Vector2(0.5, 0.5)) * TownWalls.CELL).distance_to(eye) < COME_HIDDEN:
+			continue
+		if _world != null and _world.showcase != null \
+				and _world.showcase.contains((cell.x + 0.5) * TownWalls.CELL, (cell.y + 0.5) * TownWalls.CELL):
+			continue
+		var some := fronts.lots_of(cell).filter(func(lot: Dictionary) -> bool:
+			var rule: Array = TownScooters.AT.get(TownParts.GROUNDS[lot.ground], [])
+			return not rule.is_empty() and float(rule[2]) >= 0.5 and float(lot.free) >= 1.0)
+		if not some.is_empty():
+			return some[_rng.randi() % some.size()]
+	return {}
+
+
+func _add_walker(camera: Camera3D) -> void:
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	var shop := _shop(eye)
+	if shop.is_empty():
+		return
+	_slice = Time.get_ticks_usec()
+	var way: Dictionary = await make_way(shop, _rng.randf_range(0.8, 1.7), true)
+	ways_made += 1
+	if way.is_empty() or not is_instance_valid(camera) or not is_inside_tree():
+		return
+	var line: PackedVector2Array = way.line
+	# It starts at the first point of its way where it can come.
+	var first := _rng.randi() % line.size()
+	for k in range(0, line.size(), 4):
+		var i := (first + k) % line.size()
+		if not _can_come(camera, line[i]) or _near_a_person(line[i], 1.6):
+			continue
+		var p := _person()
+		if p.is_empty():
+			return
+		var speeds: Array = _config.get("speed_m_s", [0.8, 1.2])
+		var band := WalkerGait.band(p.gait)
+		p.merge({"line": line, "lifts": way.lifts, "at": float(i), "sign": 1.0 if _rng.randf() < 0.5 else -1.0,
+				"speed": clampf(_rng.randf_range(float(speeds[0]), float(speeds[1])), band.x, band.y), "now": 0.0, "aside": 0.0,
+				"stand": false, "face": Vector2.ZERO}, true)
+		p.y = _ground(line[i]) + float(way.lifts[i])
+		people.append(p)
+		_place(p, 0.0)
+		(p.model as WorldModel).set_animation_active(true)
+		return
+
+
+func _add_stander(camera: Camera3D) -> void:
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	var shop := _shop(eye)
+	if shop.is_empty():
+		return
+	var side := 1.0 if _rng.randf() < 0.5 else -1.0
+	var out := 1.75 if int(shop.flags) & TownScooters.FLAG_GOODS else 0.7
+	if float(shop.free) < out + 0.4:
+		return
+	var p := (shop.middle as Vector2) + (shop.normal as Vector2) * out + (shop.along as Vector2) * side * _rng.randf_range(0.2, 0.6)
+	if not _can_come(camera, p) or _near_a_person(p, 1.2):
+		return
+	for outline: PackedVector2Array in _outlines(p, 0.5):
+		if Geometry2D.is_point_in_polygon(p, outline):
+			return
+	for circle: Array in _things(p, 3.0):
+		if (circle[0] as Vector2).distance_to(p) < float(circle[1]) + ROOM:
+			return
+	var person := _person()
+	if person.is_empty():
+		return
+	person.merge({"line": PackedVector2Array([p]), "lifts": PackedFloat32Array([_lift(p)]), "at": 0.0, "sign": 1.0, "speed": 0.0,
+			"now": 0.0, "aside": 0.0, "stand": true, "face": (shop.normal as Vector2).rotated(_rng.randf_range(-0.7, 0.7))}, true)
+	person.y = _ground(p) + float(person.lifts[0])
+	people.append(person)
+	_place(person, 0.0)
+
+
+func _near_a_person(p: Vector2, radius: float) -> bool:
+	for other in people:
+		var place: Vector3 = (other.model as Node3D).position
+		if Vector2(place.x, place.z).distance_to(p) < radius:
+			return true
+	return false
+
+
+# --- The ways ----------------------------------------------------------------
+
+func _lift(p: Vector2) -> float:
+	return RoadBuilder.walk_lift(p, scooters._roads_near(p)) if data != null else 0.0
+
+
+## The outlines of the buildings near a point: another building can stand in front of a shop.
+func _outlines(p: Vector2, radius: float) -> Array:
+	if _world == null or _world.town == null:
+		return []
+	return _world.town.boxes_near(p, radius).map(func(box: Array) -> PackedVector2Array: return box[0])
+
+
+## The trees and the poles near a point: [the middle, the radius].
+func _posts(p: Vector2, radius: float) -> Array:
+	var out: Array = []
+	if _world != null:
+		for entry: Array in _world.trees.all_trees_near(Vector3(p.x, 0.0, p.y), radius):
+			out.append([Vector2(entry[0].x, entry[0].z), 0.3])
+		if _world.street_poles != null:
+			for pole in _world.street_poles.poles_near(p, radius):
+				out.append([pole, 0.2])
+	return out
+
+
+## The trees, the poles, and the parked motorbikes near a point: [the middle, the radius].
+func _things(p: Vector2, radius: float) -> Array:
+	var out := _posts(p, radius)
+	for cell in fronts.cells_near(p, radius + TownWalls.CELL):
+		out.append_array(scooters.circles_of(cell))
+	return out
+
+
+## A way beside the road in front of a lot, about "wish" m from the asphalt:
+## {"line": its points (each about STEP m), "lifts": the height of the sidewalk at each one}, or {}.
+## With "steps", it waits for the next frame each BUDGET_US.
+func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
+	var normal: Vector2 = shop.normal
+	var gate := (shop.middle as Vector2) + normal * (float(shop.free) + 0.8)
+	var road := data.road_at(gate.x, gate.y)
+	if road.is_empty() or str(road.type) in RoadCut.FOOT_TYPES:
+		return {}
+	var middle := RoadBuilder.carriageway_line(road)
+	var half := RoadBuilder.carriageway_half(road)
+	# The place of the shop on the line of the road, and its side.
+	var dist := PackedFloat32Array([0.0])
+	var best := INF
+	var from := 0.0
+	var side := 1.0
+	for i in middle.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(gate, middle[i], middle[i + 1])
+		var way := middle[i + 1] - middle[i]
+		if q.distance_to(gate) < best:
+			best = q.distance_to(gate)
+			from = dist[i] + middle[i].distance_to(q)
+			side = 1.0 if ((shop.middle as Vector2) - q).dot(Vector2(-way.y, way.x)) > 0.0 else -1.0
+		dist.append(dist[i] + way.length())
+	var first := maxf(from - HALF_M, 0.5)
+	var last := minf(from + HALF_M, dist[-1] - 0.5)
+	var count := int((last - first) / STEP) + 1
+	if count < int(LEAST_M / STEP):
+		return {}
+	# For each step: the curb, the direction out of the road, and the room to the wall.
+	var curbs := PackedVector2Array()
+	var outs := PackedVector2Array()
+	var rooms := PackedFloat32Array()
+	var part := 0
+	for k in count:
+		var s := first + k * STEP
+		while part < middle.size() - 2 and dist[part + 1] < s:
+			part += 1
+		var way := (middle[part + 1] - middle[part]).normalized()
+		var out := Vector2(-way.y, way.x) * side
+		curbs.append(middle[part] + way * (s - dist[part]) + out * half)
+		outs.append(out)
+		rooms.append(-1.0)
+	var walk := RoadBuilder.SIDEWALK_WIDTH if RoadBuilder.curb(road, side) < float(road.width) / 2.0 else OPEN_M
+	var center := curbs[clampi(int((from - first) / STEP), 0, count - 1)]
+	for cell in fronts.cells_near(center, HALF_M + TownWalls.CELL):
+		await _pause(steps)
+		for lot in fronts.lots_of(cell):
+			if (lot.normal as Vector2).dot(normal) < 0.7:
+				continue
+			var goods := TownScooters.GOODS_M if int(lot.flags) & TownScooters.FLAG_GOODS else 0.0
+			var reach := float(lot.width) / 2.0 + 0.3
+			var foot: Vector2 = (lot.middle as Vector2) + (lot.normal as Vector2) * float(lot.free)
+			for k in range(maxi(_index(curbs, foot, reach), 0), count):
+				var to := foot - curbs[k]
+				var ahead := absf(to.dot(outs[k].orthogonal()))
+				if ahead > reach:
+					break
+				if absf(to.dot(outs[k])) < 2.5:
+					var room := float(lot.free) + to.dot(outs[k]) - goods - ROOM
+					rooms[k] = room if rooms[k] < 0.0 else minf(rooms[k], room)
+	# The columns that are free, and the line with the fewest turns through them.
+	var columns := int((MOST - FIRST) / COLUMN) + 1
+	await _pause(steps)
+	var things := _posts(center, HALF_M + 4.0)
+	for cell in fronts.cells_near(center, HALF_M + 4.0 + TownWalls.CELL):
+		await _pause(steps)
+		things.append_array(scooters.circles_of(cell))
+	await _pause(steps)
+	var others := _roads_along(curbs)
+	await _pause(steps)
+	var cost := PackedFloat32Array()
+	cost.resize(count * columns)
+	for k in count:
+		var room := clampf(rooms[k] if rooms[k] >= 0.0 else walk - ROOM, FIRST, MOST)
+		for c in columns:
+			var off := FIRST + c * COLUMN
+			cost[k * columns + c] = absf(off - wish) * 0.5 + (0.0 if off <= room + 0.01 else 40.0)
+	for outline: PackedVector2Array in _outlines(center, HALF_M + MOST):
+		await _pause(steps)
+		var box := Rect2(outline[0], Vector2.ZERO)
+		for q in outline:
+			box = box.expand(q)
+		for k in count:
+			if not box.grow(MOST).has_point(curbs[k]):
+				continue
+			for c in columns:
+				var q := curbs[k] + outs[k] * (FIRST + c * COLUMN)
+				if box.has_point(q) and Geometry2D.is_point_in_polygon(q, outline):
+					cost[k * columns + c] += 40.0
+	for thing: Array in things:
+		await _pause(steps)
+		var radius := float(thing[1]) + ROOM
+		for k in range(maxi(_index(curbs, thing[0], radius + 0.5), 0), count):
+			var to: Vector2 = (thing[0] as Vector2) - curbs[k]
+			var ahead := absf(to.dot(outs[k].orthogonal()))
+			if ahead > radius + 0.5:
+				break
+			var off := to.dot(outs[k])
+			var reach := sqrt(maxf(radius * radius - maxf(ahead - 0.5, 0.0) ** 2, 0.0))
+			for c in columns:
+				if absf(FIRST + c * COLUMN - off) < reach:
+					cost[k * columns + c] += 40.0
+	var crossing := PackedByteArray()
+	crossing.resize(count)
+	for k in count:
+		await _pause(steps)
+		var p := curbs[k] + outs[k] * 1.0
+		for other: Array in others:
+			if Geometry2D.get_closest_point_to_segment(p, other[0], other[1]).distance_to(p) < float(other[3]):
+				crossing[k] = 1
+				for c in columns:
+					cost[k * columns + c] = absf(FIRST + c * COLUMN - wish) * 0.5
+				break
+	return await _line_of(cost, columns, curbs, outs, crossing, clampi(int((from - first) / STEP), 0, count - 1), steps)
+
+
+## The end of a step of make_way(): the next frame, when the step took its time.
+func _pause(steps: bool) -> void:
+	if not steps or Time.get_ticks_usec() - _slice < _budget or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	_slice = Time.get_ticks_usec()
+
+
+## The first step of a line of points that is nearer than "reach" m (and one step) to the foot of a point.
+static func _index(curbs: PackedVector2Array, p: Vector2, reach: float) -> int:
+	var way := (curbs[-1] - curbs[0]).normalized()
+	var k := int(((p - curbs[0]).dot(way) - reach) / STEP) - 2
+	return k
+
+
+## The parts of the roads near the steps of a way, but not the road of the way.
+func _roads_along(curbs: PackedVector2Array) -> Array:
+	var out: Array = []
+	var seen := {}
+	var box := Rect2(curbs[0], Vector2.ZERO).expand(curbs[-1]).grow(12.0)
+	for k in range(0, curbs.size(), 20):
+		var chunk := data.chunk_of(curbs[k].x, curbs[k].y)
+		if seen.has(chunk):
+			continue
+		seen[chunk] = true
+		for part: Array in RoadBuilder.carriageway_parts(data, chunk):
+			if box.intersects(Rect2(part[0], Vector2.ZERO).expand(part[1]).grow(float(part[3]))):
+				out.append(part)
+	return out
+
+
+## The line with the least cost through the columns, from the step "start" to each side,
+## until a place with no room or a wide road.
+func _line_of(cost: PackedFloat32Array, columns: int, curbs: PackedVector2Array, outs: PackedVector2Array,
+		crossing: PackedByteArray, start: int, steps: bool) -> Dictionary:
+	var count := curbs.size()
+	var sums := cost.duplicate()
+	var came := PackedInt32Array()
+	came.resize(cost.size())
+	for k in range(1, count):
+		await _pause(steps)
+		for c in columns:
+			var best := INF
+			for from in range(maxi(c - 2, 0), mini(c + 3, columns)):
+				var value := sums[(k - 1) * columns + from] + absf(from - c) * 0.6
+				if value < best:
+					best = value
+					came[k * columns + c] = from
+			sums[k * columns + c] += best
+	var at := 0
+	for c in columns:
+		if sums[(count - 1) * columns + c] < sums[(count - 1) * columns + at]:
+			at = c
+	var offs := PackedInt32Array()
+	offs.resize(count)
+	for k in range(count - 1, -1, -1):
+		offs[k] = at
+		at = came[k * columns + at]
+	var bad := func(k: int) -> bool:
+		if cost[k * columns + offs[k]] >= 40.0:
+			return true
+		if crossing[k] == 0:
+			return false
+		var wide := 1
+		while k + wide < count and crossing[k + wide] == 1:
+			wide += 1
+		var back := 1
+		while k - back >= 0 and crossing[k - back] == 1:
+			back += 1
+		return (wide + back - 1) * STEP > CROSS_M
+	if bad.call(start):
+		return {}
+	var low := start
+	while low > 0 and not bad.call(low - 1):
+		low -= 1
+	var high := start
+	while high < count - 1 and not bad.call(high + 1):
+		high += 1
+	if (high - low) * STEP < LEAST_M:
+		return {}
+	var line := PackedVector2Array()
+	var lifts := PackedFloat32Array()
+	for k in range(low, high + 1):
+		await _pause(steps)
+		var off := 0.0
+		var n := 0.0
+		for near in range(maxi(k - 1, low), mini(k + 1, high) + 1):
+			off += FIRST + offs[near] * COLUMN
+			n += 1.0
+		line.append(curbs[k] + outs[k] * (off / n))
+		lifts.append(_lift(line[-1]))
+	return {"line": line, "lifts": lifts}
+
+
+# --- The walk ----------------------------------------------------------------
+
+## The people walk for "delta" s. "eye" is my place.
+func step(delta: float, eye: Vector3) -> void:
+	delta = minf(delta, 0.5)
+	for p in people:
+		if bool(p.stand):
+			continue
+		var line: PackedVector2Array = p.line
+		var place: Vector3 = (p.model as Node3D).position
+		var here := Vector2(place.x, place.z)
+		var ahead: Vector2 = p.face
+		var speed: float = p.speed
+		var aside := 0.0
+		var me := Vector2(eye.x, eye.z) - here
+		if absf(eye.y - place.y) < 3.0 and me.length() < BEHIND_M + 0.6 and me.dot(ahead) > 0.3:
+			speed = 0.0
+		for other in people:
+			if other == p:
+				continue
+			var there: Vector3 = (other.model as Node3D).position
+			var to := Vector2(there.x, there.z) - here
+			var far := to.length()
+			if far > MEET_M or to.dot(ahead) <= 0.0 or absf(to.dot(ahead.orthogonal())) > 0.9:
+				continue
+			if bool(other.stand) or (other.face as Vector2).dot(ahead) < 0.0:
+				aside = ASIDE_M
+			elif far < BEHIND_M:
+				speed = minf(speed, float(other.now) * 0.9)
+		p.aside = move_toward(float(p.aside), aside, 0.5 * delta)
+		p.now = speed
+		var at := float(p.at) + float(p.sign) * speed * delta / STEP
+		if at <= 0.0 or at >= line.size() - 1:
+			at = clampf(at, 0.0, line.size() - 1)
+			p.sign = -float(p.sign)
+		p.at = at
+		_place(p, delta)
+
+
+## Puts the model of a person at its place, with its clip.
+func _place(p: Dictionary, delta: float) -> void:
+	var line: PackedVector2Array = p.line
+	var model: WorldModel = p.model
+	var i := mini(int(p.at), maxi(line.size() - 2, 0))
+	var at := line[i]
+	var lift: float = p.lifts[i]
+	if line.size() > 1:
+		var t := float(p.at) - i
+		at = line[i].lerp(line[i + 1], t)
+		lift = lerpf(lift, p.lifts[i + 1], t)
+		var way := (line[i + 1] - line[i]).normalized() * float(p.sign)
+		var face: Vector2 = p.face
+		p.face = way if face == Vector2.ZERO or delta == 0.0 \
+				else face.rotated(clampf(face.angle_to(way), -4.0 * delta, 4.0 * delta))
+		at += Vector2(-way.y, way.x) * float(p.aside)
+	var goal := _ground(at) + lift + 0.02
+	p.y = goal if delta == 0.0 else move_toward(float(p.y), goal, delta * 1.2)
+	var front := Vector3(p.face.x, 0.0, p.face.y)
+	model.transform = Transform3D(Basis.looking_at(-front, Vector3.UP), Vector3(at.x, p.y, at.y))
+	var gait: Dictionary = p.gait
+	if gait.is_empty():
+		return
+	var choice := WalkerGait.choose(float(p.now), gait) if not bool(p.stand) and (float(p.now) > 0.05 or delta == 0.0) \
+			else {"clip": WalkerGait.IDLE, "scale": 1.0}
+	if delta == 0.0 and not bool(p.stand):
+		choice = WalkerGait.choose(float(p.speed), gait)
+	var still := str(choice.clip) == WalkerGait.IDLE and not model.has_clip(WalkerGait.IDLE)
+	if bool(p.get("still", false)) != still:
+		p.still = still
+		model.set_animation_active(not still)
+	if not still:
+		model.play_clip(str(choice.clip), float(choice.scale), WalkerGait.BLEND_S, _rng.randf())
