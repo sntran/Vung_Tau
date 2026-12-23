@@ -99,6 +99,7 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 	VungTau.set_ground_detail(valid(preset))
 	TownField.set_preset(valid(preset))
 	TownFronts.set_preset(valid(preset))
+	TownScooters.preset = valid(preset)
 
 
 ## True when the sun casts shadows. Plan 0001 (note N18) turned them off,
