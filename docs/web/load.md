@@ -851,3 +851,63 @@ I deployed the branch to its preview address, `https://fix-0035-report-3-vung-ta
 - **R19** fails: the longest frame after "can move" is 879 ms and 791 ms, as on the builds of `main` (759 ms to 896 ms).
 - **D11** passes: the traffic takes 7.0 % of the time of the frames, and the frames each second are 3.8 with the traffic and 3.9 without it (97 %).
 - **The console.** No script error and no engine error on the two pages.
+
+## Report 0035, audit 4: the build of `fix/0032-street-lines` with `look=data` as the default (the new lines of the streets). No old Godot process (2026-12-22)
+
+I deployed the branch to its preview address, `https://fix-0032-street-lines-vung-tau.fifo.workers.dev`, two times: `c86791ec62f4`, and `5b1bfefc92b8` with one correction of the start (below). The commits after `5b1bfefc` change documents only.
+
+**The two looks as a computer** (`check.js URL/?start=ba_cu&look=old` and `look=data`, 1280 × 720, no limit on the network, two runs each; Bãi Trước one run each):
+
+| Start, look | Build | First frame | Can move | The heap of the engine | JavaScript heap at the end | Draw calls, triangles (the most) |
+|---|---|---|---|---|---|---|
+| Ba Cu, `old` | `c86791ec` | 18.9 s, 18.1 s | 20.6 s, 20.3 s | 412 MB | 364 MB, 364 MB | 257, 129 685 (259, 167 489) |
+| Ba Cu, `data` | `c86791ec` | 19.6 s, 19.8 s | **72.2 s, 73.6 s** | 495 MB | 238 MB, 238 MB | 383, 224 015 (395, 263 907) |
+| Ba Cu, `data` | `5b1bfefc` | 23.9 s, 24.6 s | **47.8 s, 48.7 s** | 495 MB | 358 MB, 238 MB | 387, 225 936 (395, 263 907) |
+| Bãi Trước, `old` | `c86791ec` | 19.3 s | 25.8 s | 495 MB | 436 MB | 237, 173 856 (245, 183 362) |
+| Bãi Trước, `data` | `c86791ec` | 22.0 s | 28.8 s | 495 MB | 425 MB | 244, 177 501 (258, 188 886) |
+
+**The two looks as a phone on Ba Cu** (`--measure --sizes=720x1280 --mbps=25`, the processor four times slower, one run each; the targets are D10 of plan 0031):
+
+| Look, cache | Build | First frame (at most 20 s) | Can move (at most 40 s, 15 s with the cache) | The page when the player can move |
+|---|---|---|---|---|
+| `old`, empty | `c86791ec` | 86.5 s | 113.9 s | 1 299 MB |
+| `old`, with the cache | `c86791ec` | 43.0 s | 68.5 s | 1 267 MB |
+| `data`, empty | `c86791ec` | 94.4 s | **283.4 s** | 1 936 MB |
+| `data`, with the cache | `c86791ec` | 50.9 s | **237.3 s** | 1 917 MB |
+| `data`, empty | `5b1bfefc` | 106.4 s | **231.0 s** | 1 536 MB |
+| `data`, with the cache | `5b1bfefc` | 62.3 s | **196.0 s** | 1 661 MB |
+
+- **The draw calls and the triangles** stay under the budgets (600 and 300 000).
+- **The targets of D10 fail** with the two looks, as in the measures before in this workspace, which has no graphics card. With `look=data` the time until the player can move on Ba Cu is much longer than with `look=old`. On Bãi Trước it is almost the same.
+- **The cause.** The start waits for the houses of the data near the player. On the phone measure one house takes about 0.2 s. Also, the houses had only 100 ms of each frame of the start, but the other parts of the start have the time of the last frame (plan 0031, D12). A frame of 600 ms gave the houses 100 ms. In `5b1bfefc` the houses take the time that the other parts leave in the frame (`VungTau.lots_budget_ms()`, `tests/unit/test_start_budget.gd`). The build of part A (`4ff74fe7`) has the same cause: 93.7 s until the player can move on Ba Cu with `look=data`.
+- **The workspace was slower in the measures of `5b1bfefc`.** All the parts of the start took about 20 % more time, also the parts before the correction. Thus the first frame is later there.
+
+**PT-85** (`node tools/web/check.js URL OUT --pt85 --only=ba_cu_traffic,ba_cu_no_traffic`), two times on each build:
+
+| Build, page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | The traffic in the time of the frames (D11: at most 10 %) | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end of the ride (page) | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `c86791ec`, `ba_cu_traffic`, run 1 | 39.5 s | 92.0 s | 304 m | 290 ms / 1 040 ms | 172, 45.5 s, 4 137 ms, 60 | 9.1 % | **1 056 ms** / 532 ms (540 ms) | 801 MB (2 252 MB) | FAIL (R18) |
+| `c86791ec`, `ba_cu_no_traffic`, run 1 | 37.4 s | 76.9 s | 303 m | 250 ms / 722 ms | 191, 47.2 s, 8 ms, 0 | 0 % | 390 ms / **590 ms** (500 ms) | 764 MB (2 076 MB) | FAIL (R18) |
+| `c86791ec`, `ba_cu_traffic`, run 2 | 35.3 s | 59.0 s | 305 m | 263 ms / 846 ms | 183, 45.7 s, 3 425 ms, 60 | 7.5 % | **840 ms** / **531 ms** (513 ms) | 766 MB (2 160 MB) | FAIL (R18) |
+| `c86791ec`, `ba_cu_no_traffic`, run 2 | 37.6 s | 62.6 s | 300 m | 257 ms / 707 ms | 201, 50.2 s, 9 ms, 0 | 0 % | 364 ms / **550 ms** (507 ms) | 746 MB (2 061 MB) | FAIL (R18) |
+| `5b1bfefc`, `ba_cu_traffic`, run 1 | 40.1 s | 69.6 s | 308 m | 373 ms / 1 114 ms | 195, 52.0 s, 5 576 ms, 60 | **10.7 %** | **1 245 ms** / **930 ms** (623 ms) | 750 MB (2 194 MB) | FAIL (R18, D11) |
+| `5b1bfefc`, `ba_cu_no_traffic`, run 1 | 43.1 s | 74.1 s | 304 m | 344 ms / 890 ms | 174, 46.3 s, 10 ms, 0 | 0 % | **898 ms** / **724 ms** (594 ms) | 935 MB (2 230 MB) | FAIL (R18) |
+| `5b1bfefc`, `ba_cu_traffic`, run 2 | 45.4 s | 76.4 s | 303 m | 360 ms / 1 323 ms | 171, 45.6 s, 5 017 ms, 60 | **11.0 %** | **1 275 ms** / **717 ms** (610 ms) | 749 MB (2 161 MB) | FAIL (R18, D11) |
+| `5b1bfefc`, `ba_cu_no_traffic`, run 2 | 38.2 s | 64.9 s | 304 m | 337 ms / 862 ms | 184, 49.0 s, 10 ms, 0 | 0 % | **851 ms** / **626 ms** (587 ms) | 922 MB (2 256 MB) | FAIL (R18) |
+
+**D11 fails on `5b1bfefc`, but the traffic is the same as in part A.** The code of the traffic did not change between the two builds. The speed of the workspace changed: the same fixed loop took 1.3 s to 2.3 s with nothing else in the workspace. Thus I ran the page `ba_cu_traffic` on the build of part A (`4ff74fe7`) and on `5b1bfefc` in turns, three times each:
+
+| Pair | Part A: ms of the traffic in a frame, share, can move | `5b1bfefc`: ms of the traffic in a frame, share, can move |
+|---|---|---|
+| 1 | 25.3 ms, 9.5 %, 89.7 s | 24.1 ms, 9.1 %, 67.3 s |
+| 2 | 24.4 ms, 9.2 %, 86.6 s | 27.7 ms, **10.4 %**, 70.1 s |
+| 3 | 25.5 ms, 9.6 %, 94.6 s | 28.4 ms, **10.7 %**, 69.0 s |
+
+In the pairs 2 and 3 the fixed loop was slower before the page of `5b1bfefc` (2.15 s) than before the page of part A (1.61 s and 1.72 s). In the audit before, part A had 18.0 ms and 7.0 % in this workspace. The traffic is thus at the limit of D11 when the workspace is slow. The limit does not change.
+
+- **R16** passes on all pages: 746 MB to 935 MB (limit 1 000 MB).
+- **R18** and **R19** fail on all pages, as on the builds of `main`. The longest frame after "can move" is 707 ms to 1 323 ms (879 ms and 791 ms in the audit before).
+- **The frames each second with the traffic** against no traffic: 3.4 against 4.0 (85 %, FAIL: the limit is 90 %) and 3.8 against 3.9 (PASS) on `c86791ec`; 2.7 against 2.9 and 2.8 against 3.0 (PASS) on `5b1bfefc`.
+- **The packs.** All pages got `models` and `people`. PT-85 did not wait at the end (0 s).
+- **The console.** No script error and no engine error on the pages.
+- **A hole in the pictures of the phone.** At the start on Ba Cu, 1 m in front of the eye, a strip of ground of about 0.1 m shows through the asphalt, with the two looks. Its edges are vertical on the screen. It is not in the game on a computer (the same place, size, and hour). The builds before have a hole of the same form at the same place in the white line across the road. I think that the software renderer of the browser in the workspace makes it in a triangle that goes behind the eye. I did not prove it. It needs a look on a real phone.
