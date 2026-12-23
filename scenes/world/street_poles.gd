@@ -1,23 +1,43 @@
 class_name StreetPoles
 extends Node3D
-## The electric poles, the wires, and the street lamps of the streets of the
-## old center (data/geo/build/street_poles.json, tools/city/poles.py), with
-## the houses of the data (DataLots, not with --look=old).
+## The electric poles, the wires, and the street lamps of the named streets
+## (data/geo/build/street_poles.json, tools/city/poles.py), with the houses of the
+## data (DataLots, not with --look=old).
 ##
 ## A power pole is a round concrete pole with a cross arm. Its wires go to
 ## the next pole of the street: a few thin power wires at the cross arm, and a
 ## bundle of thick black cables (the phone and the TV lines) lower down, with
 ## more sag. Some wires go across the street to the front of a house, and
 ## each pole has wires to the houses near it. A steel lamp has one arm over
-## the road. The game takes the ground height of each pole. All the parts of a
-## tile (TILE m) are two meshes: the poles and the lamps (vertex colors), and
-## the wires. The wires show to WIRE_RANGE, the poles to POLE_RANGE. The
-## poles have no collision: they stand at the edge of the road, out of the way.
+## the road. All the parts of a tile (TILE m) are two meshes: the poles and the
+## lamps (vertex colors), and the wires. The wires show to WIRE_RANGE, the poles to
+## POLE_RANGE. The poles have no collision: they stand at the edge of the road, out
+## of the way.
+##
+## Plan 0036, step 4 (R13): the file has about 13 000 poles. A tile gets its meshes
+## when the camera is less than POLE_RANGE + NEAR_M from it, in steps of STEP_MS in
+## a frame, the nearest tile first. It loses them KEEP_M farther.
 
 const FILE := "street_poles.json"
 const TILE := 128.0
 const WIRE_RANGE := 160.0
 const POLE_RANGE := 320.0
+## The time for the poles and the wires in a frame (ms), after the start.
+const STEP_MS := 1.5
+const NEAR_M := 20.0
+const KEEP_M := 120.0
+## The start waits for the tiles this near to the camera (m).
+const START_M := 160.0
+## The kinds and the flags of a pole, and the numbers of a row of each column
+## (tools/city/poles.py, packed()).
+const KINDS := ["power", "power_lamp", "lamp"]
+const LEFT := 4
+const PHOTO := 8
+const POLE_ROW := 4
+const WIRE_ROW := 3
+const END_ROW := 5
+## The poles go this far into the ground (m): the ground at a curb can be lower on one side.
+const FOOT := 0.4
 ## Report 0035, D-0035-05: the end of the wires on Low (m), for the budget of Low (PT-69).
 const LOW_WIRE_RANGE := 110.0
 ## The concrete pole: its height, its radius at the base and at the top (m).
@@ -49,20 +69,33 @@ const LAMP_COLOR := Color("#E4E6E2")
 const BOX_COLOR := Color("#8E9599")
 const WIRE_COLOR := Color("#161616")
 
-## The number of the poles by source ("photo", "estimated") and by kind.
-var counts: Dictionary = {}
+## The count of the poles of the file.
+var count := 0
 var _world: VungTau
-## tile -> {"solid": Parts, "wire": Parts}
+var _poles := PackedFloat32Array()
+var _flags := PackedByteArray()
+var _wires := PackedInt32Array()
+var _ends := PackedFloat32Array()
+## tile -> [the first pole, the poles, the first wire, the wires, the first end, the ends]
 var _tiles: Dictionary = {}
-## The streets of the file until their poles and wires are built (after the first frame).
-var _streets: Array = []
+## tile -> its meshes (Array of MeshInstance3D), for the tiles near the camera.
+var _built: Dictionary = {}
+## The tile that builds now: {"key", "at" (the next step), "solid": Parts, "wire": Parts}, or empty.
+var _job: Dictionary = {}
+## The tiles that must build, the nearest last.
+var _todo: Array[Vector2i] = []
+var _eye := Vector2.INF
+## The longest time for the poles in a frame after the start (µs).
+var slowest_us := 0
 ## The forms of the poles and the lamps at the origin (_form()), by their name.
 var _forms: Dictionary = {}
 ## The points of a wire (_make_wire_form()): t, 4 t (1 - t), 0; and the parts of
 ## the offset of each point.
 var _wire_points := PackedVector3Array()
 var _wire_offsets := PackedVector3Array()
-## True when the meshes of the tiles are in the tree.
+var _solid_material: StandardMaterial3D
+var _wire_material: ShaderMaterial
+## True when the tiles near the start are in the tree.
 var _shown := false
 
 
@@ -87,10 +120,30 @@ func setup(w: VungTau) -> bool:
 	if not parsed is Dictionary:
 		push_error("StreetPoles: %s cannot be read." % path)
 		return false
-	_streets = parsed.get("streets", [])
+	load_columns(parsed)
+	_solid_material = StandardMaterial3D.new()
+	_solid_material.vertex_color_use_as_albedo = true
+	_solid_material.vertex_color_is_srgb = true
+	_solid_material.roughness = 0.85
+	_wire_material = ShaderMaterial.new()
+	_wire_material.shader = load("res://shaders/street_wire.gdshader")
+	_wire_material.set_shader_parameter("color", WIRE_COLOR)
 	set_process(false)
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
+
+
+## The columns of the file (tools/city/poles.py, packed()).
+func load_columns(file: Dictionary) -> void:
+	count = int(file.count)
+	_poles = Marshalls.base64_to_raw(file.poles).to_float32_array()
+	_flags = Marshalls.base64_to_raw(file.flags)
+	_wires = Marshalls.base64_to_raw(file.wires).to_int32_array()
+	_ends = Marshalls.base64_to_raw(file.ends).to_float32_array()
+	_tiles = {}
+	for key: String in file.tiles:
+		var parts := key.split("_")
+		_tiles[Vector2i(int(parts[0]), int(parts[1]))] = PackedInt32Array(file.tiles[key])
 
 
 ## Report 0032, D-0032-02 (CI run of 2eec53dc): the poles and the wires show
@@ -101,19 +154,59 @@ func _after_first_draw() -> void:
 	set_process.call_deferred(true)
 
 
-## Report 0035, D-0035-13: the poles build after the first frame, one street in
-## each step, in the time that the sidewalks of DataLots have too (the poles took
-## 0.5 s before the first frame, about 2 s on the web).
+## Report 0035, D-0035-13: the poles build after the first frame, in the time that
+## the sidewalks of DataLots have too while the world builds its start, and then in
+## STEP_MS in a frame.
 func _process(_delta: float) -> void:
-	var end := Time.get_ticks_msec() + (_world.lots_time_ms() if _world.builds_start() else DataLots.STEP_MS)
-	while not _streets.is_empty() and Time.get_ticks_msec() < end:
-		_add_street(_streets.pop_back())
-	if not _streets.is_empty():
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
 		return
-	_commit()
-	_forms = {}
-	_shown = true
-	set_process(false)
+	var since := Time.get_ticks_usec()
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	if _eye == Vector2.INF or eye.distance_to(_eye) > 8.0:
+		_eye = eye
+		_look_for_tiles()
+	if _job.is_empty() and _todo.is_empty():
+		_shown = true
+		return
+	var starts := _world.builds_start()
+	var end := since + int(1000.0 * (_world.lots_time_ms() if starts else STEP_MS))
+	while Time.get_ticks_usec() < end:
+		if _job.is_empty():
+			if _todo.is_empty():
+				break
+			_job = {"key": _todo.pop_back(), "at": 0, "solid": Parts.new(), "wire": Parts.new()}
+		if _step():
+			_built[_job.key] = _commit(_job.key, _job.solid, _job.wire)
+			_job = {}
+	if not starts:
+		slowest_us = maxi(slowest_us, Time.get_ticks_usec() - since)
+	_shown = _shown or (_job.is_empty() and _todo.all(func(key: Vector2i) -> bool: return _distance(key) > START_M))
+
+
+## The distance from the camera to a tile (m).
+func _distance(key: Vector2i) -> float:
+	var low := Vector2(key) * TILE
+	return _eye.distance_to(_eye.clamp(low, low + Vector2(TILE, TILE)))
+
+
+## The tiles that must build, and the end of the tiles far from the camera.
+func _look_for_tiles() -> void:
+	for key: Vector2i in _built.keys():
+		if _distance(key) > POLE_RANGE + KEEP_M:
+			for node: Node in _built[key]:
+				node.queue_free()
+			_built.erase(key)
+	_todo.clear()
+	var reach := POLE_RANGE + NEAR_M
+	var from := Vector2i(floori((_eye.x - reach) / TILE), floori((_eye.y - reach) / TILE))
+	var to := Vector2i(floori((_eye.x + reach) / TILE), floori((_eye.y + reach) / TILE))
+	for tx in range(from.x, to.x + 1):
+		for tz in range(from.y, to.y + 1):
+			var key := Vector2i(tx, tz)
+			if _tiles.has(key) and not _built.has(key) and _job.get("key") != key and _distance(key) <= reach:
+				_todo.append(key)
+	_todo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _distance(a) > _distance(b))
 
 
 ## The end of the wires on a quality preset (m).
@@ -128,40 +221,55 @@ func apply_ranges() -> void:
 		(node as MeshInstance3D).visibility_range_end = wire_range(WorldModel.preset)
 
 
-## 1 until the poles and the wires show (after the first frame), else 0.
+## 1 until the poles and the wires near the start show (after the first frame), or
+## when a tile near the camera has no meshes yet, else 0.
 func pending() -> int:
-	return 0 if _shown else 1
+	if not _shown:
+		return 1
+	return 1 if not _job.is_empty() or not _todo.is_empty() else 0
 
 
-func _add_street(street: Dictionary) -> void:
-	var poles: Array = []
-	for p: Array in street.get("poles", []):
-		var base := Vector3(float(p[0]), 0.0, float(p[1]))
-		base.y = _world.ground_height(base.x, base.z)
-		var yaw := deg_to_rad(float(p[3]))
-		var along := Vector3(sin(yaw), 0.0, cos(yaw))
-		# The normal to the side of the pole (as tools/city/poles.py): out of the road.
-		var out := Vector3(along.z, 0.0, -along.x) * float(p[4])
-		var kind := str(p[2])
-		var pole := {"base": base, "along": along, "out": out, "kind": kind}
-		poles.append(pole)
-		counts[str(p[5])] = int(counts.get(str(p[5]), 0)) + 1
-		counts[kind] = int(counts.get(kind, 0)) + 1
-		var seed := hash("%s/%d" % [street.id, poles.size()])
-		if kind == "lamp":
-			_add_lamp(base, along, float(p[4]))
+## True when the tiles within START_M of the camera of the start have their meshes.
+func is_shown() -> bool:
+	return _shown
+
+
+## The pole i: "base", "along" (the street), "out" (out of the road), "side", and "kind".
+func pole(i: int) -> Dictionary:
+	var yaw := deg_to_rad(_poles[i * POLE_ROW + 3])
+	var along := Vector3(sin(yaw), 0.0, cos(yaw))
+	var side := 1.0 if _flags[i] & LEFT else -1.0
+	return {"base": Vector3(_poles[i * POLE_ROW], _poles[i * POLE_ROW + 1], _poles[i * POLE_ROW + 2]), "along": along,
+			# The normal to the side of the pole (as tools/city/poles.py): out of the road.
+			"out": Vector3(along.z, 0.0, -along.x) * side, "side": side, "kind": KINDS[_flags[i] & 3],
+			"source": "photo" if _flags[i] & PHOTO else "estimated"}
+
+
+## One pole, one span, or one wire to a house of the tile that builds. True: the tile has all its parts.
+func _step() -> bool:
+	var part: PackedInt32Array = _tiles[_job.key]
+	var at: int = _job.at
+	_job.at = at + 1
+	if at < part[1]:
+		var i := part[0] + at
+		var p := pole(i)
+		if p.kind == "lamp":
+			_add_lamp(p.base, p.along, p.side)
 		else:
-			_add_power_pole(base, along, float(p[4]), kind == "power_lamp", seed)
-	for wire: Array in street.get("wires", []):
-		var a: Dictionary = poles[int(wire[0])]
-		var b: Dictionary = poles[int(wire[1])]
-		_add_span(a, b, int(wire[2]), hash("%s/w%d" % [street.id, int(wire[0])]))
-	for across: Array in street.get("across", []):
-		var a: Dictionary = poles[int(across[0])]
-		_add_drop(a, Vector2(float(across[1]), float(across[2])), 2, 1.1)
-	for drop: Array in street.get("drops", []):
-		var a: Dictionary = poles[int(drop[0])]
-		_add_drop(a, Vector2(float(drop[1]), float(drop[2])), 1, 0.5)
+			_add_power_pole(p.base, p.along, p.side, p.kind == "power_lamp", hash(i))
+		return false
+	at -= part[1]
+	if at < part[3]:
+		var w := (part[2] + at) * WIRE_ROW
+		_add_span(pole(_wires[w]), pole(_wires[w + 1]), _wires[w + 2], hash(w))
+		return false
+	at -= part[3]
+	if at < part[5]:
+		var e := (part[4] + at) * END_ROW
+		var across := _ends[e + 4] > 0.5
+		_add_drop(pole(int(_ends[e])), end_of(e / END_ROW), 2 if across else 1, 1.1 if across else 0.5)
+		return false
+	return true
 
 
 # --- The poles and the lamps ----------------------------------------------------
@@ -173,9 +281,9 @@ func _add_form(form_name: String, base: Vector3, along: Vector3, make: Callable)
 		_forms[form_name] = Parts.new()
 		make.call(_forms[form_name])
 	var form: Parts = _forms[form_name]
-	var arrays: Parts = _tiles[_tile(base)].solid
+	var arrays: Parts = _job.solid
 	var turn := Basis(Vector3.UP, atan2(along.x, along.z))
-	arrays.vertices.append_array(Transform3D(turn, base) * form.vertices)
+	arrays.vertices.append_array(Transform3D(turn, base - _origin(_job.key)) * form.vertices)
 	arrays.normals.append_array(Transform3D(turn, Vector3.ZERO) * form.normals)
 	arrays.colors.append_array(form.colors)
 
@@ -184,7 +292,7 @@ func _add_power_pole(base: Vector3, along: Vector3, side: float, lamp: bool, see
 	var box := seed % 3 == 0
 	_add_form("pole %s %s %s" % [side, lamp, box], base, along, func(form: Parts) -> void:
 		var out := Vector3(side, 0.0, 0.0)
-		_cylinder(form, Vector3.ZERO, Vector3.UP * POLE_HEIGHT, POLE_BASE, POLE_TOP, 8, CONCRETE)
+		_cylinder(form, Vector3.DOWN * FOOT, Vector3.UP * POLE_HEIGHT, POLE_BASE, POLE_TOP, 8, CONCRETE)
 		# The cross arm, at a right angle to the street.
 		_box(form, Vector3.UP * ARM_HEIGHT, out * ARM_LENGTH * 0.5, Vector3.UP * 0.05, Vector3.BACK * 0.05, ARM_COLOR)
 		# The rack of the bundle of cables, and on some poles a box of the phone lines.
@@ -197,7 +305,7 @@ func _add_power_pole(base: Vector3, along: Vector3, side: float, lamp: bool, see
 
 func _add_lamp(base: Vector3, along: Vector3, side: float) -> void:
 	_add_form("lamp %s" % side, base, along, func(form: Parts) -> void:
-		_cylinder(form, Vector3.ZERO, Vector3.UP * LAMP_HEIGHT, 0.1, 0.055, 8, STEEL)
+		_cylinder(form, Vector3.DOWN * FOOT, Vector3.UP * LAMP_HEIGHT, 0.1, 0.055, 8, STEEL)
 		_cylinder(form, Vector3.ZERO, Vector3.UP * 0.5, 0.16, 0.14, 8, STEEL)
 		_lamp_arm(form, Vector3.UP * (LAMP_HEIGHT - 0.3), Vector3(-side, 0.0, 0.0), LAMP_ARM))
 
@@ -236,19 +344,15 @@ func _add_span(a: Dictionary, b: Dictionary, count: int, seed: int) -> void:
 		_wire(pa + Vector3.UP * h + out_a * lateral, pb + Vector3.UP * h + out_b * lateral, sag, CABLE_WIDTH)
 
 
-## The end of the wires at the front of a house (game x, z): HOUSE_WIRE_HEIGHT
-## over the ground there.
-func drop_end(front: Vector2) -> Vector3:
-	var to := Vector3(front.x, 0.0, front.y)
-	to.y = _world.ground_height(to.x, to.z) + HOUSE_WIRE_HEIGHT
-	return to
+## The end i of the wires at the front of a house: HOUSE_WIRE_HEIGHT over the ground there.
+func end_of(i: int) -> Vector3:
+	return Vector3(_ends[i * END_ROW + 1], _ends[i * END_ROW + 2] + HOUSE_WIRE_HEIGHT, _ends[i * END_ROW + 3])
 
 
-## Wires from a pole to the front of a house (game x, z) at HOUSE_WIRE_HEIGHT.
-func _add_drop(a: Dictionary, front: Vector2, count: int, sag: float) -> void:
+## Wires from a pole to an end at the front of a house.
+func _add_drop(a: Dictionary, to: Vector3, wires: int, sag: float) -> void:
 	var pa: Vector3 = a.base
-	var to := drop_end(front)
-	for k in count:
+	for k in wires:
 		var from := pa + Vector3.UP * (BUNDLE_HEIGHT - 0.1 - 0.15 * float(k))
 		_wire(from, to + Vector3.UP * (0.25 * float(k)), sag + 0.2 * float(k), WIRE_WIDTH)
 
@@ -260,12 +364,12 @@ func _add_drop(a: Dictionary, front: Vector2, count: int, sag: float) -> void:
 func _wire(a: Vector3, b: Vector3, sag: float, width: float) -> void:
 	if _wire_points.is_empty():
 		_make_wire_form()
-	var arrays: Parts = _tiles[_tile(a.lerp(b, 0.5))].wire
+	var arrays: Parts = _job.wire
 	var flat := b - a
 	flat.y = 0.0
 	var length := maxf(flat.length(), 0.01)
 	var along := flat / length if flat.length() > 0.01 else Vector3.FORWARD
-	arrays.vertices.append_array(Transform3D(Basis(b - a, Vector3.DOWN * sag, Vector3.ZERO), a) * _wire_points)
+	arrays.vertices.append_array(Transform3D(Basis(b - a, Vector3.DOWN * sag, Vector3.ZERO), a - _origin(_job.key)) * _wire_points)
 	# The second quad is at a right angle to the wire: it goes along with the slope.
 	var slope := (b.y - a.y) / length
 	var half := width * 0.5 / sqrt(1.0 + slope * slope)
@@ -291,14 +395,9 @@ func _make_wire_form() -> void:
 
 # --- The meshes -----------------------------------------------------------------
 
-func _tile(p: Vector3) -> Vector2i:
-	var key := Vector2i(floori(p.x / TILE), floori(p.z / TILE))
-	if not _tiles.has(key):
-		_tiles[key] = {
-			"solid": Parts.new(),
-			"wire": Parts.new(),
-		}
-	return key
+## The middle of a tile: the place of its meshes.
+static func _origin(key: Vector2i) -> Vector3:
+	return Vector3((key.x + 0.5) * TILE, 0.0, (key.y + 0.5) * TILE)
 
 
 ## A tapered tube from a to b with the radii, of the sides.
@@ -351,41 +450,34 @@ func _triangle(arrays: Parts, a: Vector3, b: Vector3, c: Vector3, n: Vector3, co
 		arrays.colors.append(color)
 
 
-func _commit() -> void:
-	var solid := StandardMaterial3D.new()
-	solid.vertex_color_use_as_albedo = true
-	solid.vertex_color_is_srgb = true
-	solid.roughness = 0.85
-	var wire := ShaderMaterial.new()
-	wire.shader = load("res://shaders/street_wire.gdshader")
-	wire.set_shader_parameter("color", WIRE_COLOR)
-	for key: Vector2i in _tiles:
-		var origin := Vector3((key.x + 0.5) * TILE, 0.0, (key.y + 0.5) * TILE)
-		for form: String in ["solid", "wire"]:
-			var arrays: Parts = _tiles[key][form]
-			var vertices := arrays.vertices
-			if vertices.is_empty():
-				continue
-			var mesh_arrays := []
-			mesh_arrays.resize(Mesh.ARRAY_MAX)
-			mesh_arrays[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, -origin) * vertices
-			var flags := 0
-			if form == "solid":
-				mesh_arrays[Mesh.ARRAY_NORMAL] = arrays.normals
-				mesh_arrays[Mesh.ARRAY_COLOR] = arrays.colors
-			else:
-				mesh_arrays[Mesh.ARRAY_CUSTOM0] = arrays.offsets
-				flags = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays, [], {}, flags)
-			var node := MeshInstance3D.new()
-			node.name = "%s_%d_%d" % ["Poles" if form == "solid" else "Wires", key.x, key.y]
-			node.mesh = mesh
-			node.material_override = solid if form == "solid" else wire
-			node.position = origin
-			node.visibility_range_end = POLE_RANGE if form == "solid" else wire_range(WorldModel.preset)
-			node.visibility_range_end_margin = 10.0
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if form == "solid" \
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(node)
-	_tiles = {}
+## The two meshes of a tile, in the tree.
+func _commit(key: Vector2i, solid: Parts, wire: Parts) -> Array:
+	var nodes := []
+	for arrays: Parts in [solid, wire]:
+		if arrays.vertices.is_empty():
+			continue
+		var is_solid := arrays == solid
+		var mesh_arrays := []
+		mesh_arrays.resize(Mesh.ARRAY_MAX)
+		mesh_arrays[Mesh.ARRAY_VERTEX] = arrays.vertices
+		var flags := 0
+		if is_solid:
+			mesh_arrays[Mesh.ARRAY_NORMAL] = arrays.normals
+			mesh_arrays[Mesh.ARRAY_COLOR] = arrays.colors
+		else:
+			mesh_arrays[Mesh.ARRAY_CUSTOM0] = arrays.offsets
+			flags = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays, [], {}, flags)
+		var node := MeshInstance3D.new()
+		node.name = "%s_%d_%d" % ["Poles" if is_solid else "Wires", key.x, key.y]
+		node.mesh = mesh
+		node.material_override = _solid_material if is_solid else _wire_material
+		node.position = _origin(key)
+		node.visibility_range_end = POLE_RANGE if is_solid else wire_range(WorldModel.preset)
+		node.visibility_range_end_margin = 10.0
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_solid \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		nodes.append(node)
+	return nodes
