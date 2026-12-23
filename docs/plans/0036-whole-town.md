@@ -102,20 +102,20 @@ They hold after each step. If one does not hold, make the ranges or the parts sm
 
 | What | Limit |
 |---|---|
-| Low, each view of PT-69 and of PT-98 | 600 draw calls, 300 000 triangles |
+| Low, each view of PT-69 and of PT-99 | 600 draw calls, 300 000 triangles |
 | Time to place the houses in a frame | 4 ms |
 | Web, Ba Cu, first moment that I can move | At most 10 % later than `look=old` in the same workspace, on the same day |
-| Web, heaps (R16 of plan 0009) | 1 000 MB, also at the end of the ride of PT-98 |
+| Web, heaps (R16 of plan 0009) | 1 000 MB, also at the end of the ride of PT-99 |
 | Web, the traffic (D11 of plan 0032) | 10 % of the time of the frames |
 
 ## 7. Play tests
 
-- **PT-98 `town_ride`.** A ride through the town, in parts that each fit in one phase: Bãi Trước, Ba Cu, Lê Hồng Phong, Nguyễn An Ninh, Bình Giã, Nguyễn Hữu Cảnh, Thùy Vân, Hạ Long, and Bãi Trước again, with the streets between them. One part goes through three hẻm. The scooter does not bump into a building on its lane. At each 100 m, the test counts the draw calls, the triangles, the memory, and the plain walls that face me within 60 m (at most 1 in 50). It saves a picture at each 500 m.
-- **PT-99 `solid_town`.** I walk and I ride into the fronts of 20 buildings in different parts of the town. I do not go through one.
+- **PT-99 `town_ride`.** A ride through the town, in parts that each fit in one phase: Bãi Trước, Ba Cu, Lê Hồng Phong, Nguyễn An Ninh, Bình Giã, Nguyễn Hữu Cảnh, Thùy Vân, Hạ Long, and Bãi Trước again, with the streets between them. One part goes through three hẻm. The scooter does not bump into a building on its lane. At each 100 m, the test counts the draw calls, the triangles, the memory, and the plain walls that face me within 60 m (at most 1 in 50). It saves a picture at each 500 m.
+- **PT-100 `solid_town`.** I walk and I ride into the fronts of 20 buildings in different parts of the town. I do not go through one.
 
 ## 8. Acceptance
 
-1. PT-98 and PT-99 pass, and the budgets hold.
+1. PT-99 and PT-100 pass, and the budgets hold.
 2. I ride from Bãi Trước to Bãi Sau on my phone, through streets that I choose, and I see a town.
 
 ## 9. Open questions
