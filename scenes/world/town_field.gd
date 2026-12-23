@@ -86,6 +86,8 @@ var ground: TownGround
 var scooters: TownScooters
 ## Plan 0036, R12: the people who walk on the streets. Null with --look=old, as the motorbikes.
 var people: TownPeople
+## The stand-ins of the known places with no model (plan 0036, step 5).
+var stand_ins: StandIns
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
 var _keep_out: Dictionary = {}
@@ -179,9 +181,14 @@ func setup(w: VungTau) -> bool:
 		scooters.name = "ParkedMotorbikes"
 		add_child(scooters)
 		scooters.setup(w, fronts)
+		stand_ins = StandIns.new()
+		stand_ins.name = "StandIns"
+		add_child(stand_ins)
+		stand_ins.setup(w.data, w.ground_height)
 		people = TownPeople.new()
 		people.name = "People"
 		add_child(people)
+		people.places = stand_ins
 		people.setup(w, fronts, scooters)
 	_set_ground()
 	return true
@@ -250,6 +257,8 @@ func prepare_at(point: Vector3, radius: float) -> void:
 			_chunks[key] = {"state": 1}
 			_show(_build(key, _keep_out))
 	_make_tall()
+	if stand_ins:
+		stand_ins.prepare_at(point, radius)
 
 
 ## Makes the boxes of the tall buildings that can be made (on the main
@@ -305,6 +314,8 @@ func _process(delta: float) -> void:
 		_start_box = null
 	if _tall_made.size() < _tall.size():
 		_make_tall()
+	if stand_ins:
+		stand_ins.update(_focus)
 	_start_tasks()
 	_apply_done()
 	ground.update(_focus, paved_of)

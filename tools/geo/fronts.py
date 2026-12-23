@@ -51,7 +51,8 @@ def write(build: Path = BUILD, sample=None) -> dict:
     lots = build / "lots.json"
     return fronts.write(build / "town", sample, read(build / "roads.json")["roads"], read(ROOT / "data/city/places.json")["places"],
                         read(ROOT / "data/world/palette.json"), read(ROOT / "data/world/town_signs.json"),
-                        read(lots)["streets"] if lots.exists() else None, read(ROOT / "data/city/lot_paints.json")["paints"])
+                        read(lots)["streets"] if lots.exists() else None, read(ROOT / "data/city/lot_paints.json")["paints"],
+                        (read(ROOT / "data/city/stand_ins.json"), {r["id"]: r for r in read(build / "landmarks.json")["landmarks"]}))
 
 
 if __name__ == "__main__":
