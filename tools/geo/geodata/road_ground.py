@@ -17,6 +17,7 @@ of the build stay, and the game gets the list of the samples to lower
 
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -42,6 +43,10 @@ ROUND_M = 0.02
 # The grids of the game: each sample, each second, and each fourth.
 STRIDES = (1, 2, 4)
 ROUNDS = 200
+# The whole town is too large for one step of the work: the size of a tile of
+# it, and how far past a tile the roads count (m).
+TILE_M = 512.0
+TILE_REACH_M = 30.0
 # The number of the triangles of roads in one step of the work.
 SEGMENTS = 2000
 MOST_ROUND_M = 2.0
@@ -330,6 +335,69 @@ def clear_streets(grid, roads, ways: set, per: int) -> tuple[dict, dict]:
             coarse[str(stride)] = _by_chunk(grid, grid.heights - heights, per)
         numbers["after"][stride] = _count(heights, grid, points, stride)
     return numbers, coarse
+
+
+def clear_town(grid, roads, keep: np.ndarray | None = None) -> dict:
+    """Plan 0036, R10: no ground on the asphalt of all the roads of the town. The
+    same work as clear_streets() for the grid with all its samples, in tiles (the
+    far grids of the game keep their samples: only the first streets have them).
+    "keep": the cells of the showcase, which has its own ground at its walks."""
+    drawn = _drawn(roads)
+    rows, cols = grid.shape
+    per = int(round(TILE_M / grid.step))
+    boxes = [(r.points[:, 0].min(), (-r.points[:, 1]).min(), r.points[:, 0].max(), (-r.points[:, 1]).max()) for r in drawn]
+    first = grid.heights.copy()
+    numbers = {"points": 0, "before": 0, "after": 0, "most_after_m": 0.0}
+    for row in range(0, rows - 1, per):
+        for col in range(0, cols - 1, per):
+            x0, z0 = grid.x0 + col * grid.step, grid.z0 + row * grid.step
+            x1, z1 = x0 + per * grid.step, z0 + per * grid.step
+            near = []
+            for road, box in zip(drawn, boxes):
+                if box[2] > x0 - TILE_REACH_M and box[0] < x1 + TILE_REACH_M and box[3] > z0 - TILE_REACH_M \
+                        and box[1] < z1 + TILE_REACH_M:
+                    near += _parts_in(road, (x0 - TILE_REACH_M, z0 - TILE_REACH_M, x1 + TILE_REACH_M, z1 + TILE_REACH_M))
+            points = street_points(near, {r.id for r in near}, edge=ROUND_M)
+            on = (points[0] >= x0) & (points[0] <= x1) & (points[1] >= z0) & (points[1] <= z1)
+            if keep is not None:
+                at_row = np.clip(np.round((points[1] - grid.z0) / grid.step).astype(int), 0, rows - 1)
+                at_col = np.clip(np.round((points[0] - grid.x0) / grid.step).astype(int), 0, cols - 1)
+                on &= ~keep[at_row, at_col]
+            window = copy.copy(grid)
+            window.x0, window.z0 = x0, z0
+            window.heights = grid.heights[row:row + per + 2, col:col + per + 2]
+            points = _inside(window, tuple(values[on] for values in points))
+            if len(points[0]) == 0 or min(window.shape) < 2:
+                continue
+            numbers["points"] += len(points[0])
+            numbers["before"] += _count(window.heights, window, points, 1)[0]
+            floor = floors(window, points)
+            for depth in DEPTHS_M:
+                lower(window.heights, window, points, 1, floor - depth)
+            wrong, most = _count(window.heights, window, points, 1)
+            numbers["after"] += wrong
+            numbers["most_after_m"] = max(numbers["most_after_m"], most)
+    numbers["samples"] = int((first - grid.heights > 0.005).sum())
+    numbers["most_m"] = round(float((first - grid.heights).max()), 2)
+    return numbers
+
+
+def _parts_in(road, box: tuple[float, float, float, float]) -> list:
+    """The parts of a road in a box (game x, z), each one with one more point at each end."""
+    x, z = road.points[:, 0], -road.points[:, 1]
+    low_x, high_x = np.minimum(x[:-1], x[1:]), np.maximum(x[:-1], x[1:])
+    low_z, high_z = np.minimum(z[:-1], z[1:]), np.maximum(z[:-1], z[1:])
+    on = (high_x > box[0]) & (low_x < box[2]) & (high_z > box[1]) & (low_z < box[3])
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], on, [False]]).astype(int)))
+    out = []
+    for a, b in zip(edges[::2], edges[1::2]):
+        first, last = max(a - 1, 0), min(b + 1, len(x) - 1)
+        if first == 0 and last == len(x) - 1:
+            return [road]
+        part = copy.copy(road)
+        part.points, part.heights = road.points[first:last + 1], list(road.heights[first:last + 1])
+        out.append(part)
+    return out
 
 
 def _inside(grid, points: tuple) -> tuple:

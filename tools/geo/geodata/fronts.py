@@ -35,7 +35,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.strtree import STRtree
 
-from . import town, town_lots
+from . import paving, town, town_lots
 
 COLUMNS = ["fronts", "kind", "floors"]
 KINDS = ("tube", "low", "villa", "hotel", "office", "school", "warehouse")
@@ -599,18 +599,21 @@ LOW_ROOF_RISE_M = (0.8, 1.5)
 
 
 def make(records: list, sample, roads: list, places: list, palette: dict, signs: dict, given: dict | None = None,
-         chooser: Chooser | None = None, only: set | None = None) -> tuple[Chooser, dict]:
+         chooser: Chooser | None = None, only: set | None = None, paved: list | None = None) -> tuple[Chooser, dict]:
     """Adds the COLUMNS to each record (in place) and gives the choices of the
     lots and the numbers for the report. sample(x, z) gives the height of the
     ground at game points (arrays). given: the id of the object of a record ->
     its lot of lots.json (town_lots.make()). With "only", only the records with
-    these ids of their objects get the COLUMNS; the others are only there."""
+    these ids of their objects get the COLUMNS; the others are only there. The list
+    paved takes the ground in front of each front (paving.strips())."""
     given = given or {}
     for r in records:
         if only is None or id(r) in only:
             del r[8 if r[3] != town.ROOF_KINDS.index("tiles") else 9:]
     walls = Walls(records)
     fronts = fronts_of(walls, Roads(roads))
+    if paved is not None:
+        paved.extend(paving.strips(walls, fronts))
     in_places = places_of(walls, fronts, places, signs)
     ground_a = np.asarray(sample(walls.a[:, 0] + walls.normal[:, 0] * 0.3, walls.a[:, 1] + walls.normal[:, 1] * 0.3))
     ground_b = np.asarray(sample(walls.b[:, 0] + walls.normal[:, 0] * 0.3, walls.b[:, 1] + walls.normal[:, 1] * 0.3))
@@ -721,7 +724,9 @@ def write(folder: Path, sample, roads: list, places: list, palette: dict, signs:
     of_lots: dict = {}
     if streets:
         given, of_lots = town_lots.make(files, streets, sample, palette, [p["color"] for p in paints(palette)], lot_paints or {})
-    chooser, numbers = make(town_lots.shown(files), sample, roads, places, palette, signs, given)
+    paved: list = []
+    chooser, numbers = make(town_lots.shown(files), sample, roads, places, palette, signs, given, paved=paved)
+    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads), paving.surfaces(roads))
     if streets:
         # The boxes under the lots show with --look=old.
         gone = {id(group["buildings"][i]) for data in files.values() for group in town_lots.groups_of(data) for i in group.get("replaced", [])}

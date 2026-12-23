@@ -84,6 +84,10 @@ const TEXTURE_ROOT := "res://assets/textures/ground/"
 ## The tint of the asphalt texture: the roads of the photos of Bãi Trước (S3, S4,
 ## 2014) are dark grey, about #3c3d3f in the sun (report 0026, D-0026-18).
 const ASPHALT_TINT := Color(0.68, 0.68, 0.71)
+## The gain of the asphalt texture for the concrete of the hẻm and the footways (plan 0036,
+## R10): from its mean #5A5A55 to the light grey #85837E, a little lighter than the paved
+## ground. The concrete texture has the grain and the brown of sand.
+const CONCRETE_GAIN := Color(1.48, 1.46, 1.48)
 ## _line_is_open(): the distance between two looks (m).
 const SIGHT_STEP := 4.0
 ## The tiles of the footways (report 0026, D-0026-17): the side of the texture
@@ -1983,7 +1987,13 @@ func _make_materials() -> void:
 				material.albedo_color = ASPHALT_TINT
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			"concrete":
-				material.albedo_texture = _texture_or_color("concrete", "concrete")
+				# Plan 0036, step 3 (R10): the concrete of the hẻm is light grey with
+				# cracks, as the paved ground in front of the houses (paved_color
+				# of terrain.gdshader).
+				material.albedo_texture = _texture_or_color("asphalt", "concrete")
+				if material.albedo_texture is CompressedTexture2D:
+					material.albedo_color = CONCRETE_GAIN
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			"dirt":
 				material.albedo_color = Color("#9C8462")
 			"paving":

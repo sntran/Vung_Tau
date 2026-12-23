@@ -3179,7 +3179,7 @@
 			"metal": 25942,
 			"tiles": 2073
 		},
-		"hidden_walls": 7459,
+		"hidden_walls": 7460,
 		"walls": 229533,
 		"chunks": 633,
 		"tall": 176,
@@ -3906,8 +3906,8 @@
 		"raised": 3,
 		"lots": 188483,
 		"kinds": {
-			"tube": 30826,
-			"low": 9192,
+			"tube": 30828,
+			"low": 9190,
 			"villa": 5119,
 			"hotel": 838,
 			"office": 685,
@@ -3918,6 +3918,12 @@
 		"width_ok": 0.9391,
 		"signs": 34733,
 		"places": 12179,
+		"paved": {
+			"chunks": 632,
+			"hectares": 1158.3,
+			"green_hectares": 18.4,
+			"kilobytes": 3277
+		},
 		"streets": {
 			"lots": 1383,
 			"replaced": 831,
