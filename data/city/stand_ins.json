@@ -1,0 +1,85 @@
+{
+	"note": "Plan 0036, R14: simple stand-ins for the known places that have the status Check in data/geo/landmarks.json and no model of World. The place, the outline, and the height of a building come from its box of 2019 (\"boxes\") or from OpenStreetMap. The other sizes and all the colors are estimates: \"To correct later\". No photo was copied. A sign shows the kind of the place, not its name. tools/geo/geodata/stand_ins.py makes data/geo/build/stand_ins.json, and scenes/world/stand_ins.gd builds the shapes.",
+	"status": "Check",
+	"places": [
+		{
+			"id": "cho_vung_tau",
+			"kind": "market",
+			"boxes": ["5ea62bc3-d18", "7198f79a-c71", "ce867b9c-f8f"],
+			"front_road": "Xô Viết Nghệ Tĩnh",
+			"sign": "CHỢ",
+			"eaves_m": 5.2,
+			"colors": {"wall": "#E9DDB9", "band": "#2F7F86", "roof": "#A8503C", "column": "#D9D2C2"}
+		},
+		{
+			"id": "cho_phuong_1",
+			"kind": "market",
+			"boxes": ["b35236eb-1e3"],
+			"front_road": "Trần Hưng Đạo",
+			"sign": "CHỢ",
+			"eaves_m": 4.2,
+			"colors": {"wall": "#E3E0D6", "band": "#C6952F", "roof": "#6F8A93", "column": "#CFCBC0"}
+		},
+		{
+			"id": "cho_xom_luoi",
+			"kind": "stalls",
+			"road": "Nguyễn Công Trứ",
+			"sign": "HẢI SẢN",
+			"reach_m": 75.0,
+			"most": 26,
+			"stall_m": [2.4, 1.5],
+			"colors": {"tarp": ["#2F6FA8", "#3E8E57", "#D77A2B", "#C9C3B4", "#B8433A"]}
+		},
+		{
+			"id": "nha_tho_vung_tau",
+			"kind": "church",
+			"boxes": ["0b6c4174-1f4"],
+			"front_at": [339.5, -261.5],
+			"eaves_m": 7.6,
+			"tower_m": [5.4, 19.0, 7.0],
+			"colors": {"wall": "#F0E6CC", "trim": "#FBF8EF", "roof": "#A2492F", "window": "#3C4E5C"}
+		},
+		{
+			"id": "tuong_tran_hung_dao",
+			"kind": "statue",
+			"pedestal_m": [4.7, 4.6],
+			"figure_m": 6.0,
+			"front_at": [340.0, 120.0],
+			"colors": {"stone": "#A9A39A", "step": "#C4BEB2", "bronze": "#4A4438", "urn": "#5B5247"}
+		},
+		{
+			"id": "nga_nam",
+			"kind": "island",
+			"ring_within_m": 45.0,
+			"center_piece": "lamp",
+			"height_m": 14.0,
+			"colors": {"curb": "#D8D4CA", "grass": "#6F8F4A", "flowers": ["#D8453E", "#E8B63A", "#E58FB0"], "stone": "#D9D4C8"}
+		},
+		{
+			"id": "vong_xoay_lon",
+			"kind": "island",
+			"ring_name": "Vòng Xoay Đài Tưởng Niệm Liệt Sĩ",
+			"center_piece": "monument",
+			"height_m": 24.0,
+			"platform_m": 16.0,
+			"colors": {"curb": "#D8D4CA", "grass": "#6F8F4A", "flowers": ["#D8453E", "#E8B63A"], "stone": "#E4E0D6"}
+		},
+		{
+			"id": "ben_xe",
+			"kind": "station",
+			"boxes": ["1a955a06-494", "d2a7f507-9de"],
+			"front_at": [1418.6, -757.8],
+			"sign": "BẾN XE",
+			"coaches": 8,
+			"colors": {"wall": "#EDE9DF", "band": "#1F5FA8", "roof": "#8E9BA3", "glass": "#5C7482", "coach": ["#E9E6DE", "#C8452F", "#2E6BA6", "#E0A92F"]}
+		},
+		{
+			"id": "chua_tam_bao",
+			"kind": "pagoda",
+			"boxes": ["d1a0897d-8ba"],
+			"front_at": [-759.0, -1266.0],
+			"eaves_m": 4.2,
+			"colors": {"wall": "#E6C36A", "column": "#8E2F24", "roof": "#9A4630", "trim": "#F2E6C4", "base": "#B9B2A4"}
+		}
+	]
+}

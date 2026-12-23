@@ -67,6 +67,8 @@ var people: Array[Dictionary] = []
 var data: GeoData
 var fronts: TownFronts
 var scooters: TownScooters
+## The stand-ins of the known places (plan 0036, step 5), or null.
+var places: StandIns
 var last_us := 0
 var slowest_us := 0
 var ways_made := 0
@@ -380,6 +382,8 @@ func _things(p: Vector2, radius: float) -> Array:
 	var out := _posts(p, radius)
 	for cell in fronts.cells_near(p, radius + TownWalls.CELL):
 		out.append_array(scooters.circles_of(cell))
+	if places:
+		out.append_array(places.things_near(p, radius))
 	return out
 
 
