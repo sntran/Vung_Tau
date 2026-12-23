@@ -70,7 +70,7 @@ func _spot(d: PlaytestDriver, w: VungTau, spot: Array, data_look: bool) -> void:
 	var along := ahead - at
 	await d.start_at(at, rad_to_deg(atan2(-along.x, -along.z)))
 	if data_look:
-		w.data_lots.build_near(at.x, at.z)
+		w.data_lots.build_all()
 	await d.wait_seconds(3.0)
 	await d.look_at_point(ahead + Vector3(0, 2.0, 0), 3.0, 20.0)
 	await d.wait_seconds(1.0)
@@ -94,12 +94,9 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 	var next := PlaytestDriver.route_point(route, from + 10.0)
 	await d.start_at(at, rad_to_deg(atan2(-(next - at).x, -(next - at).z)))
 	if data_look:
-		w.data_lots.build_near(at.x, at.z)
+		w.data_lots.build_all()
 	await d.wait_seconds(5.0)
-	var built_before: int = w.data_lots.blocks_built if data_look else 0
-	if data_look:
-		w.data_lots.slowest_frame_ms = 0.0
-		w.data_lots.slowest_block_ms = 0.0
+	w.town.fronts.slowest_us = 0
 	var frames: Array[Dictionary] = []
 	var last := [Time.get_ticks_usec()]
 	var in_lot := [0]
@@ -159,8 +156,8 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 				most.draw_calls, LIMITS.draw_calls, most.triangles, LIMITS.triangles])
 	if data_look:
 		d.expect(in_lot[0] == 0, "the player is never in a lot: %d frames" % in_lot[0])
-		d.step("the blocks of houses built in the ride: %d, the slowest %.0f ms (at most %.0f ms in a frame)" % [
-				w.data_lots.blocks_built - built_before, w.data_lots.slowest_block_ms, w.data_lots.slowest_frame_ms])
+		d.step("the parts of the houses take at most %.1f ms in a frame of the ride; the nearest place with only its painted fronts: %s" % [
+				w.town.fronts.slowest_us / 1000.0, w.town.fronts.nearest_painted])
 		var worst := 0.0
 		for f in frames:
 			worst = maxf(worst, float(f.frame_ms))

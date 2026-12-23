@@ -74,7 +74,7 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 		radius: float, low: bool) -> void:
 	w.traffic.level = "town"
 	await d.start_at(foot, rad_to_deg(atan2(-(look.x - foot.x), -(look.z - foot.z))))
-	w.data_lots.build_near(foot.x, foot.z)
+	w.data_lots.build_all()
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
 		return
 	await d.wait_seconds(4.0)

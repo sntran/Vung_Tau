@@ -52,16 +52,16 @@ static func _distance(a: Vector2, b: Vector2, ring: PackedVector2Array) -> float
 
 
 ## The boxes that go more than INTO_MOST_M into a road of routes.json, with the
-## lots of the files "lots": {name of the street: {id of the box: m}}.
-func _boxes_on_streets(lot_rings: Array) -> Dictionary:
-	var kept: Array = lot_rings.map(func(ring: PackedVector2Array) -> Array: return _kept(ring))
+## houses of the lots or with --look=old: {name of the street: {id of the box: m}}.
+func _boxes_on_streets(with_lots: bool) -> Dictionary:
+	var kept: Array = _houses().map(func(ring: PackedVector2Array) -> Array: return _kept(ring))
 	var grid := TownField.keep_out_grid(kept)
 	var ways := {}
 	for e: Dictionary in _read("routes.json").edges:
 		ways[int(e.road)] = true
 	var tall := {}
-	for chunk: Array in _read("town/tall.json").chunks:
-		tall[Vector2i(int(chunk[0]), int(chunk[1]))] = chunk[2]
+	for chunk: Dictionary in _read("town/tall.json").chunks:
+		tall[Vector2i(int(chunk.x), int(chunk.z))] = TownField.records_of(chunk, with_lots)
 	var chunks := {}
 	var over := {}
 	for road: Dictionary in _read("roads.json").roads:
@@ -79,7 +79,7 @@ func _boxes_on_streets(lot_rings: Array) -> Dictionary:
 				for cz in range(floori(reach.position.y / CHUNK_M) - 1, floori(reach.end.y / CHUNK_M) + 2):
 					var key := Vector2i(cx, cz)
 					if not chunks.has(key):
-						chunks[key] = _chunk(key, tall.get(key, []))
+						chunks[key] = _chunk(key, tall.get(key, []), with_lots)
 					for box: Array in chunks[key]:
 						if not (box[1] as Rect2).intersects(reach, true):
 							continue
@@ -95,10 +95,10 @@ func _boxes_on_streets(lot_rings: Array) -> Dictionary:
 
 
 ## The boxes of a chunk: [id, its box, its outline, its middle] each.
-func _chunk(key: Vector2i, records: Array) -> Array:
+func _chunk(key: Vector2i, records: Array, with_lots: bool) -> Array:
 	var file := "town/%d_%d.json" % [key.x, key.y]
 	if GeoData.has_file(ROOT.path_join(file)):
-		records = records + (_read(file).buildings as Array)
+		records = records + TownField.records_of(_read(file), with_lots)
 	var out: Array = []
 	for r: Array in records:
 		var kept := _kept(_ring_of(r[6]))
@@ -125,17 +125,12 @@ func _houses() -> Array:
 
 
 func test_no_box_of_the_town_stands_on_a_street_of_the_traffic() -> void:
-	var rings := _houses()
-	for street: Dictionary in _read("lots.json").streets:
-		for lot: Dictionary in street.lots:
-			rings.append(_outline_of(lot.outline))
-	assert_gt(rings.size(), 1000, "the lots of the data and the houses of World")
-	var over := _boxes_on_streets(rings)
+	var over := _boxes_on_streets(true)
 	assert_eq(_count(over), 0, "with the houses of the data, boxes of the town more than %.1f m into the asphalt of a street of routes.json: %s" % [
 			INTO_MOST_M, _text(over)])
 
 
 func test_no_box_stands_on_a_street_with_the_houses_of_today() -> void:
-	var over := _boxes_on_streets(_houses())
+	var over := _boxes_on_streets(false)
 	assert_eq(_count(over), 0, "with the houses of today, boxes of the town more than %.1f m into the asphalt of a street of routes.json: %s" % [
 			INTO_MOST_M, _text(over)])

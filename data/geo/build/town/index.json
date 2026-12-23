@@ -3899,24 +3899,29 @@
 		"written": 46507
 	},
 	"fronts": {
-		"buildings": 46507,
-		"with_front": 46361,
-		"fronts": 87918,
-		"corners": 24206,
-		"raised": 0,
-		"lots": 188823,
+		"buildings": 47399,
+		"with_front": 47254,
+		"fronts": 88669,
+		"corners": 24269,
+		"raised": 3,
+		"lots": 188483,
 		"kinds": {
-			"tube": 29906,
-			"low": 9216,
-			"villa": 5129,
-			"hotel": 794,
-			"office": 709,
-			"school": 395,
-			"warehouse": 358
+			"tube": 30826,
+			"low": 9192,
+			"villa": 5119,
+			"hotel": 838,
+			"office": 685,
+			"school": 385,
+			"warehouse": 354
 		},
 		"share": 0.9969,
-		"width_ok": 0.9403,
-		"signs": 35124,
-		"places": 12179
+		"width_ok": 0.9391,
+		"signs": 34733,
+		"places": 12179,
+		"streets": {
+			"lots": 1383,
+			"replaced": 831,
+			"rests": 340
+		}
 	}
 }

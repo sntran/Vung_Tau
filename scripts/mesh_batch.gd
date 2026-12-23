@@ -34,10 +34,6 @@ const QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
 static var _unit_box: Array[PackedVector3Array] = []
 static var _unit_cylinders := {}
 
-## With skip, the batch takes no shape: the main meshes of a house that the
-## game builds again near the camera are in the merged meshes of its side
-## (DataLots, report 0032, D-0032-02).
-var skip := false
 ## With no uv, the meshes have none (the materials of the houses use none).
 var with_uv := true
 ## material key -> Shapes
@@ -60,17 +56,8 @@ func keys() -> Array:
 	return _shapes.keys()
 
 
-## Gives the arrays of the materials (key -> Shapes), and keeps no shape.
-func take() -> Dictionary:
-	var out := _shapes
-	_shapes = {}
-	return out
-
-
 ## A box with the center and the size, turned by the basis.
 func box(key: String, size: Vector3, center: Vector3, color: Color, basis := Basis.IDENTITY) -> void:
-	if skip:
-		return
 	if _unit_box.is_empty():
 		_make_unit_box()
 	_of(key).add(Transform3D(basis.scaled_local(size), center) * _unit_box[0],
@@ -79,16 +66,12 @@ func box(key: String, size: Vector3, center: Vector3, color: Color, basis := Bas
 
 ## A quad with four corners in counterclockwise order, seen from the front.
 func quad(key: String, points: Array[Vector3], color: Color) -> void:
-	if skip:
-		return
 	_quad(key, points, (points[1] - points[0]).cross(points[2] - points[0]).normalized(), color)
 
 
 ## An upright cylinder (or a cylinder along the basis Y axis).
 func cylinder(key: String, radius: float, height: float, center: Vector3, color: Color, segments := 10,
 		basis := Basis.IDENTITY, caps := true) -> void:
-	if skip:
-		return
 	var id := segments * 2 + int(caps)
 	if not _unit_cylinders.has(id):
 		_unit_cylinders[id] = _make_unit_cylinder(segments, caps)
@@ -99,8 +82,6 @@ func cylinder(key: String, radius: float, height: float, center: Vector3, color:
 
 ## A tube along a line of points (for example a sagging cable).
 func tube(key: String, line: PackedVector3Array, radius: float, color: Color, segments := 4) -> void:
-	if skip:
-		return
 	for i in line.size() - 1:
 		var a := line[i]
 		var b := line[i + 1]
@@ -172,7 +153,8 @@ static func _make_unit_cylinder(segments: int, caps: bool) -> Array[PackedVector
 ## the data at Ba Cu.
 func commit(parent: Node3D, materials: Dictionary, prefix := "Batch") -> Dictionary:
 	var result := {}
-	var all := take()
+	var all := _shapes
+	_shapes = {}
 	for key: String in all:
 		var shapes: Shapes = all[key]
 		var arrays := []

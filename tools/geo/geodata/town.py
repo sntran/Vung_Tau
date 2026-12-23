@@ -261,6 +261,26 @@ def box_id(building: dict) -> str:
     return whole if whole.startswith("raster-") else whole[:12]
 
 
+def hidden_heights(coords: np.ndarray, neighbors: list) -> list[float]:
+    """The height to which a touching neighbor (polygon, top) hides each wall of a
+    counterclockwise outline (map coordinates), or 0."""
+    n = len(coords)
+    hidden = [0.0] * n
+    for e in range(n):
+        a, c = coords[e], coords[(e + 1) % n]
+        edge = np.array(c) - np.array(a)
+        length = float(np.hypot(*edge))
+        if length < 0.3:
+            continue
+        outward = np.array([edge[1], -edge[0]]) / length  # the outline is counterclockwise
+        middle = (np.array(a) + np.array(c)) / 2.0 + outward * (NEIGHBOR_GAP_M / 2.0)
+        point = shapely.Point(middle)
+        for polygon, top in neighbors:
+            if polygon.buffer(0.05).contains(point):
+                hidden[e] = max(hidden[e], top)
+    return hidden
+
+
 def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
          streets: StreetCut | None = None, all_roads: StreetCut | None = None) -> tuple[dict, dict, dict]:
     """The records of each chunk {(cx, cz): [record]}, the records of the tall
@@ -329,21 +349,9 @@ def make(buildings: list, sample, palette: dict, chunk_m: float, road_cut=None,
         coords = np.array(polygon.exterior.coords)[:-1]
         n = len(coords)
         # The height to which a touching neighbor hides each wall.
-        hidden = [0.0] * n
         near = tree.query(polygon.buffer(NEIGHBOR_GAP_M))
         neighbors = [j for j in near if j != index]
-        for e in range(n):
-            a, c = coords[e], coords[(e + 1) % n]
-            edge = np.array(c) - np.array(a)
-            length = float(np.hypot(*edge))
-            if length < 0.3:
-                continue
-            outward = np.array([edge[1], -edge[0]]) / length  # the outline is counterclockwise
-            middle = (np.array(a) + np.array(c)) / 2.0 + outward * (NEIGHBOR_GAP_M / 2.0)
-            point = shapely.Point(middle)
-            for j in neighbors:
-                if items[j][1].buffer(0.05).contains(point):
-                    hidden[e] = max(hidden[e], tops[j])
+        hidden = hidden_heights(coords, [(items[j][1], tops[j]) for j in neighbors])
         numbers["walls"] += n
         numbers["hidden_walls"] += sum(1 for e in range(n) if hidden[e] >= tops[index] - 0.05)
         area = polygon.area
@@ -422,7 +430,7 @@ def write(folder: Path, chunks: dict, chunk_m: float, tall: dict | None = None, 
     folder.mkdir(parents=True, exist_ok=True)
     tall = tall or {}
     data = {"chunk_m": chunk_m, "columns": COLUMNS, "roofs": list(ROOF_KINDS), "tall_m": TALL_M,
-            "chunks": sorted([[cx, cz, records] for (cx, cz), records in tall.items()], key=lambda c: (c[0], c[1]))}
+            "chunks": [{"x": cx, "z": cz, "buildings": records} for (cx, cz), records in sorted(tall.items())]}
     (folder / "tall.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     for (cx, cz), records in chunks.items():
         data = {"chunk_m": chunk_m, "columns": COLUMNS, "roofs": list(ROOF_KINDS), "buildings": records}

@@ -31,7 +31,7 @@ from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
 from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
-from geodata import narrow_walks, road_ground, street_lines, trees as trees_module  # noqa: E402
+from geodata import narrow_walks, road_ground, street_lines, town_lots, trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -49,7 +49,7 @@ CLIFF_ROCK_M = 6.0
 TIDE_FILES = ("tide.json", "tide_report.md", "buildings_report.md", "buildings_r5d.json", "buildings_all.png",
               "buildings_2019.png", "buildings_out.png", "buildings_no_outline.png", "buildings_unseen.png",
               "lidar_report.md", "lidar_seafloor.png", "lidar_tracks.json", "footprints.json", "photos_report.md",
-              "photos_map.png")
+              "photos_map.png", "lots.json", "street_poles.json")
 BUILT_LANDUSE = {"residential", "commercial", "retail", "industrial", "construction", "military", "religious"}
 # A place where the roads cover more than this part of the ground (in a
 # Gaussian of TOWN_ROAD_SIGMA_M) is town.
@@ -859,24 +859,20 @@ def showcase_weight(grid) -> np.ndarray | None:
 
 
 def houses_of_the_last_build(out: Path) -> tuple[list, list, set]:
-    """The outlines of the lots of lots.json and of the houses of World of
+    """The streets of lots.json, the outlines of the houses of World of
     houses.json (map coordinates), and the boxes of the town that the houses of
     World replace. tools/city/lots.py makes the lots after this build, and they
     do not move with the streets (data/city/lot_lines.json): the lots of the
     last build are right. The houses of World go with the line and the width of
     their street: after a change of a street of streets.json, do this build two
     times (tools/city/tests/test_walks.py finds it)."""
-    outlines = []
+    files = {}
     for name, tool in (("lots.json", "tools/city/lots.py"), ("houses.json", "this build")):
         if not (out / name).exists():
             log(f"no {name}: the sidewalks do not measure to its houses (run {tool}, then this build again)")
-            outlines.append([])
-            continue
-        record = load_json(out / name)
-        houses = [lot for street in record["streets"] for lot in street["lots"]] if name == "lots.json" else record["houses"]
-        outlines.append([shapely.Polygon([(x, -z) for x, z in house["outline"]]) for house in houses])
-    replaced = set(load_json(out / "houses.json")["replaced"]) if (out / "houses.json").exists() else set()
-    return outlines[0], outlines[1], replaced
+        files[name] = load_json(out / name) if (out / name).exists() else {}
+    houses = [shapely.Polygon([(x, -z) for x, z in house["outline"]]) for house in files["houses.json"].get("houses", [])]
+    return files["lots.json"].get("streets", []), houses, set(files["houses.json"].get("replaced", []))
 
 
 def roads_of_2019(map_ways: list, projection, config, geo: Path, raw: Path, out: Path, on_water) -> SimpleNamespace:
@@ -905,9 +901,10 @@ def roads_of_2019(map_ways: list, projection, config, geo: Path, raw: Path, out:
     if cut is not None:
         # No measure: the showcase has its own sidewalks.
         measured = [r for r in roads if r.id in ways - set(config.road_widths.get("drawn_asphalt", []))]
-        lots, houses, replaced = houses_of_the_last_build(out)
+        streets, houses, replaced = houses_of_the_last_build(out)
         boxes = street_outlines(buildings, roads, ways, cut, replaced)
-        narrow = narrow_walks.make(measured, narrow_walks.shown(boxes, lots) + houses)
+        lots = [town_lots.outline(lot) for street in streets for lot in street["lots"]]
+        narrow = narrow_walks.make(measured, town_lots.cut_boxes(boxes, streets) + lots + houses)
         log(f"{len(narrow)} parts of a sidewalk with less than {roads_module.SIDEWALK_WIDTH_M} m, "
             f"{sum(p['to_m'] - p['from_m'] for p in narrow):.0f} m")
     return SimpleNamespace(roads=roads, map_roads=map_roads, routes_config=routes_config, ways=ways, cut=cut,
@@ -957,7 +954,7 @@ def write_houses(out: Path, raw: Path, geo: Path, projection, grid, on_water=Non
         if path.name == "index.json":
             continue
         data = load_json(path)
-        records = data["buildings"] if "buildings" in data else [r for chunk in data.get("chunks", []) for r in chunk[2]]
+        records = [r for group in town_lots.groups_of(data) for r in group["buildings"]]
         for r in records:
             boxes.append({"id": r[0], "ring": list(zip(r[6][0::2], r[6][1::2])), "height": r[2] - r[1], "base": r[1]})
     # The models of World of the showcase stand on their places: no lot there.
@@ -1164,12 +1161,10 @@ def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, 
 
 
 def write_fronts(grid, out: Path) -> None:
-    """Plan 0036, step 1 (R1, R4): the fronts of the town (geodata/fronts.py).
-    tools/geo/fronts.py does the same with no new build of the ground."""
-    from geodata import fronts
-    numbers = fronts.write(out / "town", lambda x, z: grid.sample(x, z), load_json(out / "roads.json")["roads"],
-                           load_json(ROOT / "data/city/places.json")["places"], load_json(ROOT / "data/world/palette.json"),
-                           load_json(ROOT / "data/world/town_signs.json"))
+    """Plan 0036 (R1, R4, R7): the fronts of the town, with the houses on the lots
+    of the last lots.json. After tools/city/lots.py, run tools/geo/fronts.py again."""
+    import fronts as fronts_tool
+    numbers = fronts_tool.write(out, lambda x, z: grid.sample(x, z))
     write_keep_import(out / "town" / "lots.png")
     log(f"town: {numbers['with_front']} of {numbers['buildings']} buildings have a front ({100 * numbers['share']:.1f} %), "
         f"{numbers['lots']} lots, {numbers['signs']} signs")

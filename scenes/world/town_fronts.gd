@@ -41,6 +41,10 @@ var world: VungTau
 ## The time (µs) of the last frame that made cells or placed parts, and the cells that it made (PT-99).
 var last_us := 0
 var last_cells: Array[Vector2i] = []
+## Report 0035, D-0035-13: the nearest place in the view with only its painted
+## fronts after the start (PT-85), and the most time of place() in a frame (µs).
+var nearest_painted := {"distance": INF, "block": "", "at": []}
+var slowest_us := 0
 ## The instances and the triangles that the MultiMeshes have now.
 var instances := 0
 var triangles := 0
@@ -253,9 +257,11 @@ func place(camera: Camera3D, all := false) -> void:
 		_made[cell] = _make_cell(cell)
 		new_cells.append(cell)
 	last_cells = new_cells
+	_record_painted(list)
 	if not new_cells.is_empty() and not all:
 		_dirty = true
 		last_us = Time.get_ticks_usec() - start
+		slowest_us = maxi(slowest_us, last_us)
 		return
 	var buffers: Array[Rows] = []
 	for part in _names.size():
@@ -286,6 +292,19 @@ func place(camera: Camera3D, all := false) -> void:
 	if _made.size() > 1500:
 		_made.clear()
 	last_us = Time.get_ticks_usec() - start
+	slowest_us = maxi(slowest_us, last_us)
+
+
+## Keeps the nearest cell of the view that has no parts yet.
+func _record_painted(list: Array[Vector3i]) -> void:
+	if world == null or world.builds_start():
+		return
+	for entry in list:
+		if not _made.has(Vector2i(entry.x, entry.y)):
+			if float(entry.z) < float(nearest_painted.distance):
+				nearest_painted = {"distance": float(entry.z), "block": "the cell (%d, %d)" % [entry.x, entry.y],
+						"at": [roundi(_eye.x), roundi(_eye.z)]}
+			return
 
 
 ## Does the work of the last frame again, and gives its time (µs). A test compares the two

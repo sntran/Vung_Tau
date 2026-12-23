@@ -185,8 +185,8 @@ def test_no_box_of_the_raster_stands_on_a_road():
         if path.endswith("index.json"):
             continue
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        # A chunk file has "buildings"; tall.json has "chunks": [cx, cz, [records]].
-        records = data["buildings"] if "buildings" in data else [r for chunk in data.get("chunks", []) for r in chunk[2]]
+        # A chunk file has "buildings"; tall.json has "chunks", each with "buildings".
+        records = data["buildings"] if "buildings" in data else [r for chunk in data.get("chunks", []) for r in chunk["buildings"]]
         for record in records:
             if not str(record[0]).startswith("raster-"):
                 continue

@@ -102,7 +102,7 @@ func _after_first_draw() -> void:
 
 
 ## Report 0035, D-0035-13: the poles build after the first frame, one street in
-## each step, in the time that the houses of the data have too (the poles took
+## each step, in the time that the sidewalks of DataLots have too (the poles took
 ## 0.5 s before the first frame, about 2 s on the web).
 func _process(_delta: float) -> void:
 	var end := Time.get_ticks_msec() + (_world.lots_time_ms() if _world.builds_start() else DataLots.STEP_MS)

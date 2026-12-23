@@ -124,6 +124,32 @@ What I corrected on the web in this step:
 
 PT-85 passes but for two checks. R18 (the longest frame while the pack `models` loads) fails as in all measures since plan 0032. The frames each second with the traffic are 89 % and 92 % of the frames without it in two rides (the check asks for 90 %).
 
+## 2. Step 2: one system (R7, R8)
+
+**What is worse than before.** The ride of PT-99 from Bãi Trước to Ba Cu has more triangles: 286 234 (269 510 after step 1, the limit is 300 000). The hanging plants and the water tanks of the houses on these 12 streets are different now: the shared parts choose them.
+
+**What changed.** The 12 streets of `lots.json` are lots of the town now, as each other street. Their 1 383 lots keep their place, height, color, and sign. They replace 831 boxes of the map, and 340 rests of boxes stay behind them. `DataLots` does not build houses at run time any more: it lost 810 lines, and the tool that joined the houses into one mesh is gone.
+
+| What | Before | After |
+|---|---|---|
+| Ride of PT-69 on Low, most triangles (300 000) | 287 420 | 240 645 |
+| PT-99, Bãi Trước to Ba Cu, most triangles (300 000) | 269 510 | 286 234 |
+| PT-99, Bãi Trước to Ba Cu, most draw calls (600) | 440 | 410 |
+| PT-99, Bãi Trước to Ba Cu, heap | 588 MB | 565 MB |
+| PT-99, Bãi Trước to Ba Cu, houses in a frame (4 ms) | 3.46 ms | 2.81 ms |
+| Buildings with a front | 99.7 % | 99.7 % (47 254 of 47 399) |
+
+**The same places before and after.**
+
+![Lê Lợi at Ba Cu, Ba Cu, Lê Lai, Nguyễn Văn Trỗi](0036/step2_streets.jpg)
+![Lê Lợi: the street, the houses at 8 m, from above, and a walk](0036/step2_le_loi.jpg)
+
+I looked at each picture. The plain gray, brown, and green walls on Lê Lợi and Ba Cu are gone. The shops are open and have shelves, the towers have windows, and the houses far away have floors and doors. What I still see: bare soil at the houses on the corners of Lê Lợi and Nguyễn Văn Trỗi (step 3).
+
+**Tests.** 397 unit tests of the game and 370 tests of the tools pass. PT-69, PT-90, PT-91, PT-92, PT-94, and PT-99 pass in the parts that ride through the old center.
+
+**The web (R8).** I measure it after the deploy of this step.
+
 ## To correct later
 
 The places where I chose alive in place of exact:

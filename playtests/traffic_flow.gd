@@ -122,7 +122,7 @@ func run(d: PlaytestDriver) -> void:
 		at = PlaytestDriver.route_point(route, from)
 		foot = at + right * (width / 2.0 + CURB_M)
 	await d.start_at(foot, rad_to_deg(atan2(-along.x, -along.z)))
-	w.data_lots.build_near(foot.x, foot.z)
+	w.data_lots.build_all()
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
 		return
 	await d.wait_seconds(3.0)
@@ -557,7 +557,7 @@ func _junction(d: PlaytestDriver, w: VungTau) -> void:
 	var width := GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 20.0)), 20.0)
 	var foot := middle + along * 14.0 + right * (width / 2.0 + 1.5)
 	await d.start_at(foot, rad_to_deg(atan2(along.x, along.z)))
-	w.data_lots.build_near(foot.x, foot.z)
+	w.data_lots.build_all()
 	await d.wait_seconds(4.0)
 	await d.look_at_point(middle + Vector3(0, 1.0, 0), 3.0, 20.0)
 	await d.screenshot("junction")

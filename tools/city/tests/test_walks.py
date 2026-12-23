@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "tools" / "city"))
 import road_shapes  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tools" / "geo"))
-from geodata import narrow_walks  # noqa: E402
+from geodata import fronts, narrow_walks, town_lots  # noqa: E402
 
 INTO_MOST_M = 0.3
 # The four ways of the showcase keep the asphalt of the photos, and their walks have no measure of the fronts.
@@ -39,11 +39,8 @@ def _streets() -> list[dict]:
 
 def _buildings() -> list[tuple[str, Polygon]]:
     """The buildings that the game shows: the houses on the lots, the houses of World, and the boxes of the town beside them."""
-    houses = [(lot["id"], Polygon(lot["outline"])) for street in _load("lots.json")["streets"] for lot in street["lots"]]
-    houses += [(house["id"], Polygon(house["outline"])) for house in _load("houses.json")["houses"]]
-    records = [r for _x, _z, chunk in _load("town/tall.json")["chunks"] for r in chunk]
-    for path in sorted((BUILD / "town").glob("*_*.json")):
-        records += json.loads(path.read_text(encoding="utf-8")).get("buildings", [])
+    houses = [(house["id"], Polygon(house["outline"])) for house in _load("houses.json")["houses"]]
+    records = town_lots.shown(fronts.read_town(BUILD / "town")[0])
     boxes = [(str(r[0]), Polygon(list(zip(r[6][::2], r[6][1::2]))).buffer(0)) for r in records]
     names = {id(poly): name for name, poly in houses + boxes}
     return [(names[id(poly)], poly) for poly in narrow_walks.shown([p for _n, p in boxes], [p for _n, p in houses])]

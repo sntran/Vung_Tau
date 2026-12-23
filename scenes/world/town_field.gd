@@ -104,6 +104,8 @@ var _keep_out_read := false
 ## houses near the start came (-1: not yet), and the small box that draws the walls one time.
 var _start_drawn := -1
 var _start_box: MeshInstance3D
+## True when the houses of the lots stand in the place of the boxes under them.
+var _with_lots := false
 var _showcase_area := PackedVector2Array()
 var _showcase_box := Rect2()
 var _focus := Vector3.ZERO
@@ -132,6 +134,7 @@ static func _set_range_for_height(y: float) -> void:
 
 func setup(w: VungTau) -> bool:
 	world = w
+	_with_lots = w.data_lots != null
 	if w.showcase:
 		_showcase_area = w.showcase.outline
 		if not _showcase_area.is_empty():
@@ -152,12 +155,12 @@ func setup(w: VungTau) -> bool:
 	var tall: Variant = JSON.parse_string(GeoData.read_text(tall_path)) if GeoData.has_file(tall_path) else null
 	if tall is Dictionary:
 		# One mesh for each square of TALL_TILE x TALL_TILE chunks (fewer draw calls).
-		for entry: Array in tall.get("chunks", []):
-			var chunk := Vector2i(int(entry[0]), int(entry[1]))
+		for entry: Dictionary in tall.get("chunks", []):
+			var chunk := Vector2i(int(entry.x), int(entry.z))
 			var tile := Vector2i(floori(float(chunk.x) / TALL_TILE), floori(float(chunk.y) / TALL_TILE))
 			if not _tall.has(tile):
 				_tall[tile] = {"records": [], "chunks": []}
-			(_tall[tile].records as Array).append_array(entry[2])
+			(_tall[tile].records as Array).append_array(records_of(entry, _with_lots))
 			(_tall[tile].chunks as Array).append(chunk)
 	_material = _make_material(index)
 	fronts = TownFronts.new()
@@ -693,9 +696,6 @@ func _read_keep_out() -> void:
 	if world.houses:
 		for ring in world.houses.footprints:
 			rings.append(ring)
-	if world.data_lots:
-		for ring in world.data_lots.footprints:
-			rings.append(ring)
 	if world.showcase and world.showcase.is_built():
 		for entry: Dictionary in world.showcase.models:
 			rings.append(entry.footprint)
@@ -940,7 +940,24 @@ func _clear(eye: Vector3, target: Vector3, tag: int, step := 1.0) -> bool:
 func _build(key: Vector2i, keep_out: Dictionary) -> Dictionary:
 	var path := world.data.root.path_join(FOLDER).path_join("%d_%d.json" % [key.x, key.y])
 	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
-	return _make(key, parsed.get("buildings", []) if parsed is Dictionary else [], keep_out)
+	return _make(key, records_of(parsed, _with_lots) if parsed is Dictionary else [], keep_out)
+
+
+## Plan 0036, step 2 (R7): the records of a chunk that the game shows. With the lots
+## of the streets of the old center (DataLots), the boxes under them ("replaced") are
+## out, and the houses on the lots ("lots", tools/geo/geodata/town_lots.py) are in.
+static func records_of(chunk: Dictionary, with_lots: bool) -> Array:
+	var all: Array = chunk.get("buildings", [])
+	if not with_lots or not chunk.has("lots"):
+		return all
+	var gone := {}
+	for i: float in chunk.replaced:
+		gone[int(i)] = true
+	var out: Array = []
+	for i in all.size():
+		if not gone.has(i):
+			out.append(all[i])
+	return out + (chunk.lots as Array)
 
 
 ## The mesh arrays of the boxes of these records of a chunk. cell_m: a larger cell (the tall boxes).

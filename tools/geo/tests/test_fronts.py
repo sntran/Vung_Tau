@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools" / "geo"))
 sys.path.insert(0, str(ROOT / "tools" / "city"))
 
 import road_shapes  # noqa: E402
-from geodata import fronts, town  # noqa: E402
+from geodata import fronts, town, town_lots  # noqa: E402
 
 BUILD = ROOT / "data" / "geo" / "build"
 PALETTE = json.loads((ROOT / "data/world/palette.json").read_text(encoding="utf-8"))
@@ -98,16 +98,21 @@ def test_a_building_stays_behind_the_edge_of_each_road_and_goes_when_it_is_on_it
 # --- The data of the game ---
 
 
-def _town() -> list:
-    records = [r for _x, _z, chunk in json.loads((BUILD / "town/tall.json").read_text(encoding="utf-8"))["chunks"] for r in chunk]
-    for path in sorted((BUILD / "town").glob("*_*.json")):
-        records += json.loads(path.read_text(encoding="utf-8"))["buildings"]
-    return records
+@pytest.fixture(scope="module")
+def files() -> dict:
+    return fronts.read_town(BUILD / "town")[0]
 
 
 @pytest.fixture(scope="module")
-def records() -> list:
-    return _town()
+def records(files) -> list:
+    """The buildings that the game shows."""
+    return town_lots.shown(files)
+
+
+@pytest.fixture(scope="module")
+def replaced(files) -> list:
+    """The boxes under the lots of the old center: they show with --look=old."""
+    return [group["buildings"][i] for data in files.values() for group in town_lots.groups_of(data) for i in group.get("replaced", [])]
 
 
 @pytest.fixture(scope="module")
@@ -121,8 +126,8 @@ def test_almost_each_building_of_the_town_has_a_front(records):
     assert share >= WITH_FRONT, share
 
 
-def test_the_numbers_of_the_lots_follow_each_other(records, lots):
-    numbers = sorted((r[9][i + 1], r[9][i + 2]) for r in records for i in range(0, len(r[9]), 5))
+def test_the_numbers_of_the_lots_follow_each_other(records, replaced, lots):
+    numbers = sorted((r[9][i + 1], r[9][i + 2]) for r in records + replaced for i in range(0, len(r[9]), 5))
     at = 0
     for first, count in numbers:
         assert first == at
@@ -179,17 +184,19 @@ def test_no_two_houses_of_the_town_side_by_side_are_the_same(records, lots):
     assert len(same(inside)) <= 0.1 * len(inside), (len(same(inside)), len(inside))
 
 
-def test_a_tower_has_a_paint_of_the_towers_of_the_photos(records, lots):
+def test_a_tower_has_a_paint_of_the_towers_of_the_photos(files, records, lots):
     # Report 0009, D-0009-24: a building of 25 m or more is white, cream, grey, or glass, not orange or cyan.
+    # The lots of the 12 streets of lots.json keep their colors (R7 of the plan).
+    streets = {r[0] for data in files.values() for group in town_lots.groups_of(data) for r in group.get("lots", [])}
     groups = [p["group"] for p in fronts.paints(PALETTE)]
-    towers = [r for r in records if r[2] - r[1] >= town.TALL_M and len(r) > 9 and r[9]]
+    towers = [r for r in records if r[2] - r[1] >= town.TALL_M and len(r) > 9 and r[9] and r[0] not in streets]
     assert len(towers) > 100
     wrong = [r[0] for r in towers for first, count in zip(r[9][1::5], r[9][2::5])
              for k in range(first, first + count) if groups[int(lots[fronts.pixel_of(k)[::-1]][0])] != "tower"]
     assert wrong == []
 
 
-def test_no_building_stands_on_the_asphalt(records):
+def test_no_building_stands_on_the_asphalt(records, replaced):
     """R9: no building has more than 1 m² on the asphalt of a road or a hẻm."""
     roads = json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))["roads"]
     shapes = []
@@ -200,12 +207,82 @@ def test_no_building_stands_on_the_asphalt(records):
         shapes.append(line.buffer(half, cap_style="flat"))
     tree = STRtree(shapes)
     found = []
-    for r in records:
+    for r in records + replaced:
         polygon = Polygon(list(zip(r[6][0::2], r[6][1::2]))).buffer(0)
         most = max((shapes[i].intersection(polygon).area for i in tree.query(polygon, predicate="intersects")), default=0.0)
         if most > 1.0:
             found.append((r[0], round(most, 1)))
     assert not found, f"{len(found)} buildings, for example {found[:5]}"
+
+
+# --- Step 2: the houses on the lots of the old center ---
+
+
+def _streets() -> list:
+    return json.loads((BUILD / "lots.json").read_text(encoding="utf-8"))["streets"]
+
+
+def test_a_lot_is_a_house_of_the_town_with_its_own_data():
+    """R7: a lot in the middle of a wide box. The box goes on behind the lot."""
+    street = {"line": [[-50, 30], [50, 30]], "sidewalks": [{"side": "left", "front_m": 6.0, "curb": [[0, 4], [100, 4]]}],
+              "lots": [{"id": "a-1", "side": "left", "s": 48.0, "front": [0, 24], "yaw": 0, "width": 4, "depth": 10, "height": 9.0,
+                        "floors": 3, "floor_height": 3.0, "kind": "tube", "ground": "shop", "balcony": True, "roof": "flat",
+                        "style": "old", "paint_age": 0.5, "outline": [[-2, 24], [2, 24], [2, 14], [-2, 14]],
+                        "sign": {"text": "CÀ PHÊ", "bg": "#1F5FA8", "fg": "#FFFFFF"}}]}
+    box = _record("box", -2, 0, 2, 26)
+    away = _record("away", 60, 0, 70, 20)
+    files = {"0_0.json": {"chunk_m": 256, "buildings": [away]}, "-1_0.json": {"chunk_m": 256, "buildings": [box]},
+             "tall.json": {"chunk_m": 256, "chunks": []}}
+    colors = [p["color"] for p in fronts.paints(PALETTE)]
+    given, numbers = town_lots.make(files, [street], lambda x, z: np.zeros(np.shape(x)), PALETTE, colors, {"a-1": 5})
+    assert numbers == {"lots": 1, "replaced": 1, "rests": 1}
+    shown = town_lots.shown(files)
+    assert [r[0] for r in shown] == ["box", "away", "a-1"] or sorted(r[0] for r in shown) == ["a-1", "away", "box"]
+    assert town_lots.shown(files, False) == [box, away]
+    lot = next(r for r in shown if r[0] == "a-1")
+    rest = next(r for r in shown if r[0] == "box")
+    # The lot has its height, and the rest of the box ends at its back: a wall between them is hidden.
+    assert lot[2] == 9.0
+    assert max(rest[6][1::2]) == pytest.approx(13.98, abs=0.05)
+    assert max(rest[7]) == pytest.approx(9.0) and max(lot[7]) == pytest.approx(10.0)
+    chooser, _numbers = fronts.make(shown, lambda x, z: np.zeros(np.shape(x)), [_road("Lê Lợi", [(-50, 30), (50, 30)])], [], PALETTE, SIGNS, given)
+    wall, first, count, left, _right = lot[9][:5]
+    assert (wall, count) == (0, 1) and (lot[6][0], lot[6][1]) == (-2, 24)
+    assert left == town_lots.SIDEWALK_M
+    row = chooser.rows[first]
+    assert row["paint"] == 5 and SIGNS["signs"][row["sign"] - 1]["text"] == "CÀ PHÊ" and row["accent"] >> 4 == 2
+    assert fronts.UPPERS[row["upper"]] in ("bars", "loggia", "villa") and lot[11] == 3
+
+
+def test_each_lot_keeps_its_height_its_paint_and_its_sign(records, lots):
+    paints = json.loads((ROOT / "data/city/lot_paints.json").read_text(encoding="utf-8"))["paints"]
+    by_id = {r[0]: r for r in records}
+    pixels = lots.reshape(-1, 2, 4)
+    signs = 0
+    for lot in [lot for street in _streets() for lot in street["lots"]]:
+        r = by_id[lot["id"]]
+        assert r[11] == lot["floors"] and r[9][0] == 0, lot["id"]
+        middle = pixels[r[9][1] + r[9][2] // 2]
+        if lot["id"] in paints:
+            assert middle[0, 0] == paints[lot["id"]], lot["id"]
+        if lot.get("sign") and lot["kind"] == "tube":
+            signs += 1
+            assert SIGNS["signs"][254 - int(middle[0, 3])]["text"] == lot["sign"]["text"], lot["id"]
+    assert signs > 500
+
+
+def test_no_rest_of_a_box_stands_at_the_curb_of_the_streets_of_the_lots(files):
+    """D-0035-15: small rests of the boxes stood between the front line of the lots and the street."""
+    strips = [strip for street in _streets() for strip in town_lots.strips(street)]
+    tree = STRtree(strips)
+    found = []
+    ids = {lot["id"] for street in _streets() for lot in street["lots"]}
+    for r in town_lots.shown(files):
+        polygon = town_lots.polygon_of(r)
+        for i in tree.query(polygon, predicate="intersects"):
+            if r[0] not in ids and strips[i].intersection(polygon).area > town_lots.TOUCH_M2 + 0.3:
+                found.append((r[0], round(strips[i].intersection(polygon).area, 1)))
+    assert not found, f"{len(found)} boxes, for example {found[:5]}"
 
 
 def test_the_picture_of_the_signs_is_new():

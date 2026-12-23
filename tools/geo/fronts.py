@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Plan 0036, R1: writes the fronts of the town (geodata/fronts.py) into
 data/geo/build/town/ again, from the files of the build: with no new build of
-the ground. tools/geo/build.py does the same at its end.
+the ground. tools/geo/build.py does the same at its end. The houses of the
+streets of the old center come from data/geo/build/lots.json: run this tool after
+tools/city/lots.py.
 
 Usage: python3 tools/geo/fronts.py
 """
@@ -43,9 +45,13 @@ def read(path: Path):
 
 
 def write(build: Path = BUILD, sample=None) -> dict:
+    """The fronts of all the town, with the lots of the last lots.json (they do
+    not move with the ground or with the streets)."""
     sample = sample or ground(build).sample
+    lots = build / "lots.json"
     return fronts.write(build / "town", sample, read(build / "roads.json")["roads"], read(ROOT / "data/city/places.json")["places"],
-                        read(ROOT / "data/world/palette.json"), read(ROOT / "data/world/town_signs.json"))
+                        read(ROOT / "data/world/palette.json"), read(ROOT / "data/world/town_signs.json"),
+                        read(lots)["streets"] if lots.exists() else None, read(ROOT / "data/city/lot_paints.json")["paints"])
 
 
 if __name__ == "__main__":

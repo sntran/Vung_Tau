@@ -55,7 +55,7 @@ func run(d: PlaytestDriver) -> void:
 	var foot2 := corner(ways, widths)
 	var foot := Vector3(foot2.x, 0.0, foot2.y)
 	await d.start_at(foot, rad_to_deg(atan2(-(JUNCTION.x - foot.x), -(JUNCTION.y - foot.z))))
-	w.data_lots.build_near(foot.x, foot.z)
+	w.data_lots.build_all()
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
 		return
 	await d.wait_seconds(5.0)
