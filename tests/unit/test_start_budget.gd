@@ -32,6 +32,15 @@ func test_a_computer_keeps_the_time_of_before() -> void:
 	assert_almost_eq(VungTau.start_budget_ms(900.0, 3, false), 0.8 * 1000.0 / 3.0, 0.01)
 
 
+## Report 0035, audit 4: with look=data as the default, the start of the web
+## build on Ba Cu waited for the houses of the data, which had 100 ms of each
+## frame of 600 ms. They take the time of the start that the passes leave.
+func test_the_houses_of_the_data_take_the_time_that_the_passes_leave() -> void:
+	assert_almost_eq(VungTau.lots_budget_ms(520.0, true), 520.0, 0.001)
+	assert_almost_eq(VungTau.lots_budget_ms(-3.0, true), VungTau.START_FRAME_MS, 0.001)
+	assert_almost_eq(VungTau.lots_budget_ms(520.0, false), VungTau.START_FRAME_MS, 0.001)
+
+
 ## Plan 0031, D19: only the web build makes the far stairs in steps after "can
 ## move". A computer makes a whole stairs in a frame, as before (in CI the
 ## steps of 8 ms held is_settled() for hundreds of slow frames of lavapipe).

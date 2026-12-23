@@ -1,0 +1,18 @@
+{
+	"note": "The numbers of tools/world/low_level.py: the level \"low\" of the two-wheelers and of the riders, that the game shows on Low near me (report 0035, D-0035-12). triangles: the triangles of the whole model. source: the file of World that the level comes from (\"\" is the near level). views: the pictures that find the hidden triangles. least_part_m: a smaller part goes (m). least_triangles: a part keeps this number. more_weight: the change of a node or of a material counts this many times (the fork and the helmet go last). ring: the parts of a wheel that are rings, with their steps and the points of their outline. strips: the parts of a wheel that are flat strips (the spokes). wheels: the nodes that turn, and the axis of the axle. pose: a rider, in the pose of the vehicle with no skeleton. from: parts of another file.",
+	"groups": [
+		{
+			"models": ["scooter_tay_ga_1", "cub_50", "dream_100"],
+			"rules": {
+				"source": "", "triangles": 1900, "views": 48, "least_part_m": 0.05, "least_triangles": 6, "more_weight": {"fork": 4.0, "glass": 6.0},
+				"wheels": {"front_wheel": 1, "rear_wheel": 1},
+				"ring": {"tire": {"steps": 18, "profile": 3}, "chrome": {"steps": 18, "profile": 2}, "rim": {"steps": 18, "profile": 2}},
+				"strips": ["steel"]
+			}
+		},
+		{
+			"models": ["rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6"],
+			"rules": {"source": ".far", "triangles": 1000, "views": 64, "least_part_m": 0.04, "least_triangles": 8, "more_weight": {"helmet": 6.0}, "pose": true, "leave_out": ["atlas", "atlas_2", "atlas_3", "hole"]}
+		}
+	]
+}

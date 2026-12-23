@@ -178,6 +178,8 @@ async function openOnce(context, cdp, label, shots) {
     result.peopleMakeMs = await page.evaluate(() => window.vungTau.peopleMakeMs).catch(() => undefined);
     // R18, R19: the frames after "can move" (the game counts them): the median and the longest.
     result.frames = await page.evaluate(() => window.vungTau.frames).catch(() => undefined);
+    // Plan 0032, Q3: the draw calls and the triangles of a frame, now and the most after "can move".
+    result.draws = await page.evaluate(() => window.vungTau.draws).catch(() => undefined);
     result.peopleLoadMax = await page.evaluate(() => window.vungTau.peopleLoadMax).catch(() => undefined);
     for (const id in result.packs) {
       result.packs[id].times = times[id] || {};
@@ -400,6 +402,7 @@ function writeMarkdown(file, step, rows) {
 async function check() {
   const browser = await chromium.launch({ args: ARGS });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.addInitScript(WASM_HOOK);
   const errors = [], log = [];
   page.on('console', (m) => { log.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -430,6 +433,10 @@ async function check() {
     } catch (e) { result.settled = 'not in 15 minutes'; }
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${out}/settled.png` });
+    result.canMoveMs = await page.evaluate(() => window.vungTau.canMoveMs).catch(() => null);
+    result.engineHeapMB = await page.evaluate(() => window.__wasmHeapMB ? window.__wasmHeapMB() : null).catch(() => null);
+    // Plan 0032, Q3: the draw calls and the triangles of a frame, now and the most after "can move".
+    result.draws = await page.evaluate(() => window.vungTau.draws).catch(() => undefined);
     result.memorySettled = { rssMB: rssByType(), jsHeapMB: await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null) };
   } catch (e) {
     result.failure = String(e).slice(0, 400);

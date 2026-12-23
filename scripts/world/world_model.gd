@@ -18,7 +18,7 @@ extends Node3D
 const ROOT := "res://assets/world/"
 const ORDERS := "res://data/world/orders.json"
 const LEVELS: Array[String] = ["near", "mid", "far"]
-const SUFFIX := {"near": ".glb", "mid": ".mid.glb", "far": ".far.glb"}
+const SUFFIX := {"near": ".glb", "mid": ".mid.glb", "far": ".far.glb", "low": ".low.glb"}
 ## The levels of each id with a file (levels_of()).
 static var _levels_cache := {}
 ## The end of the near level, the mid level, and the far level, for each
@@ -195,7 +195,8 @@ static func is_loaded(model_id: String, model_ranges := {}) -> bool:
 
 
 ## A model of World, or null with an error.
-static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, set_name := "", model_ranges := {}) -> WorldModel:
+static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, set_name := "", model_ranges := {},
+		only: Array[String] = []) -> WorldModel:
 	if order(model_id).is_empty():
 		push_error("WorldModel: \"%s\" is not in %s." % [model_id, ORDERS])
 		return null
@@ -205,7 +206,7 @@ static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, 
 	model.paint = model_paint
 	model.material_set = set_name
 	model.custom_ranges = model_ranges
-	if not model._build():
+	if not model._build(only if not only.is_empty() else levels_shown(model_id, model_ranges)):
 		model.free()
 		return null
 	return model
@@ -224,8 +225,8 @@ static func set_ranges(preset_name: String, tree: SceneTree = null) -> void:
 			node.call("apply_ranges")
 
 
-func _build() -> bool:
-	for level: String in levels_shown(id, custom_ranges):
+func _build(some_levels: Array[String]) -> bool:
+	for level: String in some_levels:
 		if not _add_level(level):
 			return false
 	add_to_group(GROUP)
@@ -456,6 +457,7 @@ func _apply_materials(root: Node, level: String) -> bool:
 		var mesh := mesh_node.mesh
 		if mesh == null:
 			continue
+		var shows := false
 		for i in mesh.get_surface_count():
 			var source := mesh.surface_get_material(i)
 			var role := source.resource_name if source != null else ""
@@ -464,6 +466,7 @@ func _apply_materials(root: Node, level: String) -> bool:
 				push_error("WorldModel: the role \"%s\" of the model \"%s\" (%s level) has no material in %s." % [
 						role, id, level, WorldMaterials.PATH])
 				return false
+			shows = shows or not library.is_hidden(role, material_set)
 			# A sculpture of this game (data/world/drawings/) and a level of World
 			# with no maps have the colors at their points: a material that keeps
 			# the look of the GLB, with no image map, shows them. (Plan 0033, R1:
@@ -473,6 +476,9 @@ func _apply_materials(root: Node, level: String) -> bool:
 			if library.keeps_look(role, material_set) and (mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0:
 				material = library.with_vertex_colors(material)
 			mesh_node.set_surface_override_material(i, material)
+		# A collision box of a house of World (NAME-colonly) shows nothing: a
+		# mesh that is drawn with no color is still a draw call.
+		mesh_node.visible = shows
 	for node in root.find_children("*", "MultiMeshInstance3D", true, false):
 		var multi := node as MultiMeshInstance3D
 		var mesh := multi.multimesh.mesh if multi.multimesh else null
@@ -578,7 +584,19 @@ func upgrade() -> bool:
 	return true
 
 
-## The node of a level ("near", "mid", "far").
+## Report 0035, D-0035-12: gives the model its level "low"
+## (tools/world/low_level.py), that is not a level of World and does not show by
+## the ranges: the traffic and the parked rows take its meshes on Low. False when
+## the model has no such file.
+func add_low() -> bool:
+	if _levels.has("low"):
+		return true
+	if not ResourceLoader.exists(ROOT + id + SUFFIX.low):
+		return false
+	return _add_level("low")
+
+
+## The node of a level ("near", "mid", "far", or "low" after add_low()).
 func level(level_name: String) -> Node3D:
 	return _levels.get(level_name)
 

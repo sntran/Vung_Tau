@@ -24,12 +24,17 @@ extends RefCounted
 # after the first measure), also in out/frames.json.
 # Phase 5 starts with a new save file: it is the first ride, with the hint of
 # D12 (the hint shows on the first three rides only).
+# The runs have no traffic (--traffic=off): this test looks at the ride. Since
+# plan 0032, Q3, the traffic is on by default, and in 3 of 7 runs of phase 5 the
+# rider had a bump: a vehicle came out of Nguyễn Trãi while the rider turned left
+# into it at 40 km/h with no brake. PT-91 (traffic_ride) tests the ride with the
+# traffic.
 # sizes: 1280x720
-# phase: --world=vung_tau --start=bai_truoc --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start=bai_truoc --start-time=17:05 --quality=low --ride
-# phase: --world=vung_tau --start=bai_truoc --start-time=17:10 --quality=low --ride
-# phase: --world=vung_tau --start=bai_truoc --start-time=17:15 --quality=low --ride
-# phase: --world=vung_tau --start=bai_truoc --start-time=17:20 --quality=low --ride --fresh-save
+# phase: --world=vung_tau --start=bai_truoc --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start=bai_truoc --start-time=17:05 --quality=low --ride --traffic=off
+# phase: --world=vung_tau --start=bai_truoc --start-time=17:10 --quality=low --ride --traffic=off
+# phase: --world=vung_tau --start=bai_truoc --start-time=17:15 --quality=low --ride --traffic=off
+# phase: --world=vung_tau --start=bai_truoc --start-time=17:20 --quality=low --ride --fresh-save --traffic=off
 
 ## The roads of the ride (OSM ways): Quang Trung to the south, Hạ Long to the
 ## west and its last part to the junction at Cầu Đá, and Hạ Long from the
@@ -741,7 +746,7 @@ func _run_5(d: PlaytestDriver) -> void:
 	d.expect(ok, "the scooter rides into Nguyễn Trãi with the stick only")
 	d.expect(float(trace.max_kmh) >= TOP_KMH - 2.0, "the scooter goes at the top speed on Quang Trung: %.1f km/h" % float(trace.max_kmh))
 	d.expect(not trace.braked, "the turn has no brake (D11)")
-	d.expect(s.bumps == bumps_before, "the turn into Nguyễn Trãi has no bump (D11): %d" % (s.bumps - bumps_before))
+	d.expect(s.bumps == bumps_before, "the turn into Nguyễn Trãi has no bump (D11): %d%s" % [s.bumps - bumps_before, "" if s.bumps == bumps_before else " (" + player.hit_note + ")"])
 	d.expect(trace.off.is_empty(), "the scooter stays on the roads: %s" % [trace.off])
 	d.expect(trace.names.has("Quang Trung") and trace.names.has(NGUYEN_TRAI), "the names of the roads show: %s (D13)" % [trace.names])
 	# D10: the rider lets go on a straight road; the engine slows the scooter at 1.5 m/s².

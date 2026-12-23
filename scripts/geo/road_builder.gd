@@ -53,41 +53,47 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 		var half := width / 2.0
 		var sidewalk := str(road.get("sidewalk", ""))
 		if sidewalk != "" and width >= MIN_SIDEWALK_ROAD:
-			var inner := half - SIDEWALK_WIDTH
 			var sides: Array[float] = []
 			if sidewalk in ["both", "left"]:
 				sides.append(-1.0)
 			if sidewalk in ["both", "right"]:
 				sides.append(1.0)
-			var left_edge := -inner if sides.has(-1.0) else -half
-			var right_edge := inner if sides.has(1.0) else half
+			var left_edge := -curb(road, -1.0)
+			var right_edge := curb(road, 1.0)
 			parts[surface].ribbon(line, left_edge, right_edge, LIFT, LIFT)
 			if others.is_empty():
 				others = _carriageways(data, key)
 			var dense := _dense(line, 0.5)
 			for side: float in sides:
-				var a := inner * side
-				var b := half * side
+				var a := curb(road, side) * side
 				# Report 0026, D-0026-30 (audit 6): a sidewalk stops where it is
 				# on the carriageway of another road (a junction); there the road
 				# has its surface to its edge. A sidewalk that started at the node
 				# of a junction went across the other roads.
-				var runs := _sidewalk_runs(dense, [a + 0.1 * side, (a + b) / 2.0, b - 0.1 * side], origin, others, part[0])
+				var widths := _walk_widths(road, side, part[1], line)
+				var runs := _sidewalk_runs(dense, a, side, widths, origin, others, part[0])
 				for r in runs.size():
 					var run: Array = runs[r]
+					var walk: float = run[0]
 					var run_line: PackedVector3Array = run[1]
-					if run[0]:
+					var b := a + absf(walk) * side
+					if walk > 0.0:
 						# The sidewalk top and the curb face toward the road.
 						parts.sidewalk.ribbon(run_line, minf(a, b), maxf(a, b), LIFT + CURB, LIFT + CURB)
 						parts.sidewalk.wall(run_line, a, LIFT, LIFT + CURB, side > 0.0)
 						collision.append_array(parts.sidewalk.last_triangles())
 						# Report 0009, D-0009-29: a curb at each end, not a gap over the ground.
-						# A sidewalk that goes on in the next chunk has none there.
+						# A sidewalk that goes on in the next chunk has none there. Next to a
+						# narrower sidewalk, only the part past it has a curb.
 						if r > 0 or part[1] == 0:
-							parts.sidewalk.end_wall(run_line, minf(a, b), maxf(a, b), LIFT, LIFT + CURB, true)
+							var from := a + clampf(float(runs[r - 1][0]) if r > 0 else 0.0, 0.0, walk) * side
+							if from != b:
+								parts.sidewalk.end_wall(run_line, minf(from, b), maxf(from, b), LIFT, LIFT + CURB, true)
 						if r < runs.size() - 1 or part[2] == points.size() - 1:
-							parts.sidewalk.end_wall(run_line, minf(a, b), maxf(a, b), LIFT, LIFT + CURB, false)
-					else:
+							var from := a + clampf(float(runs[r + 1][0]) if r < runs.size() - 1 else 0.0, 0.0, walk) * side
+							if from != b:
+								parts.sidewalk.end_wall(run_line, minf(from, b), maxf(from, b), LIFT, LIFT + CURB, false)
+					elif walk < 0.0:
 						parts[surface].ribbon(run_line, minf(a, b), maxf(a, b), LIFT, LIFT)
 			if kind in LINE_TYPES:
 				_lines(parts.lines, line, minf(-left_edge, right_edge), road.get("oneway", false))
@@ -161,17 +167,68 @@ static func _cells_of(box: Rect2) -> Array[Vector2i]:
 	return result
 
 
-## Half the width of a road without its sidewalks (m).
-static func carriageway_half(road: Dictionary) -> float:
+## The distance from the line of a road to its curb on a side (-1 left, 1 right),
+## or to the edge of the road on a side with no sidewalk (m).
+static func curb(road: Dictionary, side: float) -> float:
 	var half := float(road.width) / 2.0
-	if str(road.get("sidewalk", "")) != "" and float(road.width) >= MIN_SIDEWALK_ROAD:
-		half -= SIDEWALK_WIDTH
+	if float(road.width) >= MIN_SIDEWALK_ROAD and str(road.get("sidewalk", "")) in ["both", "left" if side < 0.0 else "right"]:
+		return half - SIDEWALK_WIDTH
 	return half
 
 
-## The carriageways (the road without its sidewalks) of the roads of the chunk
-## and of the chunks round it: [road index, points (x, z), half width, box].
-static func _carriageways(data: GeoData, key: Vector2i) -> Array:
+## The width of the sidewalk of a side at "s" meters along a road (m): plan
+## 0032, Q14: where the fronts of 2019 leave less than SIDEWALK_WIDTH, the
+## sidewalk is narrower ("narrow_walks" of the road, tools/geo/geodata/narrow_walks.py).
+static func walk_width(road: Dictionary, side: float, s: float) -> float:
+	for place: Array in road.get("narrow_walks", []):
+		if str(place[0]) == ("left" if side < 0.0 else "right") and s >= float(place[1]) and s <= float(place[2]):
+			return float(place[3])
+	return SIDEWALK_WIDTH
+
+
+## The width of the sidewalk at each point of _dense(line, 0.5). "line" starts
+## at the point "first" of the road. Empty: SIDEWALK_WIDTH everywhere.
+static func _walk_widths(road: Dictionary, side: float, first: int, line: PackedVector3Array) -> PackedFloat32Array:
+	var widths := PackedFloat32Array()
+	if road.get("narrow_walks", []).is_empty():
+		return widths
+	var s := 0.0
+	for i in range(1, first + 1):
+		s += Vector2(road.points[i][0] - road.points[i - 1][0], road.points[i][2] - road.points[i - 1][2]).length()
+	var dense := _dense(line, 0.5)
+	for i in dense.size():
+		if i > 0:
+			s += Vector2(dense[i].x - dense[i - 1].x, dense[i].z - dense[i - 1].z).length()
+		widths.append(walk_width(road, side, s))
+	return widths
+
+
+## The middle line of the carriageway of a road (the road without its
+## sidewalks), game x, z. A road with one sidewalk has its carriageway on the
+## other side of its line.
+static func carriageway_line(road: Dictionary) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for p: Array in road.points:
+		line.append(Vector2(float(p[0]), float(p[2])))
+	var side := (curb(road, 1.0) - curb(road, -1.0)) / 2.0
+	if side == 0.0:
+		return line
+	var moved := PackedVector2Array()
+	for i in line.size():
+		var d := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		moved.append(line[i] + Vector2(-d.y, d.x) * side)
+	return moved
+
+
+## Half the width of the carriageway of a road, from its middle line (m).
+static func carriageway_half(road: Dictionary) -> float:
+	return (curb(road, 1.0) + curb(road, -1.0)) / 2.0
+
+
+## The carriageways of the roads of the chunk and of the chunks round it:
+## [road index, middle line (x, z), half width, box]. With "foot" also the ways for
+## people: they do not stop the sidewalk of a street, but no motorbike parks on them.
+static func _carriageways(data: GeoData, key: Vector2i, foot := false) -> Array:
 	var result: Array = []
 	var seen := {}
 	for dx in range(-1, 2):
@@ -181,64 +238,75 @@ static func _carriageways(data: GeoData, key: Vector2i) -> Array:
 					continue
 				seen[part[0]] = true
 				var road: Dictionary = data.roads[part[0]]
+				if not foot and road.type in RoadCut.FOOT_TYPES:
+					continue
 				var half := carriageway_half(road)
-				var points := PackedVector2Array()
-				var box := Rect2()
-				for p: Array in road.points:
-					var q := Vector2(float(p[0]), float(p[2]))
-					box = Rect2(q, Vector2.ZERO) if points.is_empty() else box.expand(q)
-					points.append(q)
+				var points := carriageway_line(road)
+				var box := Rect2(points[0], Vector2.ZERO)
+				for q in points:
+					box = box.expand(q)
 				result.append([part[0], points, half, box.grow(half)])
 	return result
 
 
-## The runs of a line where a sidewalk (its points at the offsets across it)
-## is free of the carriageways of the other roads: [[free, line], ...]. Two
-## runs that meet share their point.
-static func _sidewalk_runs(line: PackedVector3Array, offsets: Array, origin: Vector3, others: Array, road: int) -> Array:
+## The runs of a line with one width of the sidewalk: [[width, line], ...]. The
+## width is 0 where there is no room for a sidewalk, and it is less than 0 where
+## the sidewalk is on the carriageway of another road: there the road has its
+## surface. "curb_at" is the offset of the curb from the line, on the side "side",
+## and "widths" is from _walk_widths(). A segment has the less of the widths at
+## its two ends. Two runs that meet share their point.
+static func _sidewalk_runs(line: PackedVector3Array, curb_at: float, side: float, widths: PackedFloat32Array,
+		origin: Vector3, others: Array, road: int) -> Array:
 	var sides := _Strip._sides(line)
 	var runs: Array = []
-	var current := PackedVector3Array()
-	var current_free := true
+	var before := 0.0
 	for i in line.size():
-		var free := true
-		for offset: float in offsets:
-			var p := line[i] + sides[i] * offset + origin
-			var q := Vector2(p.x, p.z)
-			for other: Array in others:
-				if other[0] == road or not (other[3] as Rect2).has_point(q):
-					continue
-				var points: PackedVector2Array = other[1]
-				for j in points.size() - 1:
-					if q.distance_to(Geometry2D.get_closest_point_to_segment(q, points[j], points[j + 1])) < float(other[2]):
-						free = false
-						break
-				if not free:
-					break
-			if not free:
+		var width := widths[i] if not widths.is_empty() else SIDEWALK_WIDTH
+		# The surface of the road goes to its full width at a junction.
+		for offset: float in [0.1, SIDEWALK_WIDTH / 2.0, SIDEWALK_WIDTH - 0.1]:
+			var p := line[i] + sides[i] * (curb_at + offset * side) + origin
+			if _on_another(Vector2(p.x, p.z), others, road):
+				width = -SIDEWALK_WIDTH
 				break
-		if i > 0 and free != current_free:
-			# The segment where the state changes is not a sidewalk: it goes to
-			# the run of the surface of the road.
-			if current_free:
-				if current.size() >= 2:
-					runs.append([true, current])
-				current = PackedVector3Array()
-				current.append(line[i - 1])
-			else:
-				current.append(line[i])
-				if current.size() >= 2:
-					runs.append([false, current])
-				current = PackedVector3Array()
-		current_free = free
-		current.append(line[i])
-	if current.size() >= 2:
-		runs.append([current_free, current])
+		if i > 0:
+			var segment := minf(before, width)
+			if runs.is_empty() or float(runs[runs.size() - 1][0]) != segment:
+				runs.append([segment, PackedVector3Array([line[i - 1]])])
+			var last: PackedVector3Array = runs[runs.size() - 1][1]
+			last.append(line[i])
+			runs[runs.size() - 1][1] = last
+		before = width
 	# The points of the dense line on a straight part go: each run keeps its
 	# ends and its turns (more points made S5 27 000 triangles more, PT-73).
 	for run: Array in runs:
 		run[1] = _corners(run[1])
 	return runs
+
+
+## True when the point (x, z) is on the carriageway of a road that is not "road".
+static func _on_another(q: Vector2, others: Array, road: int) -> bool:
+	for other: Array in others:
+		if other[0] == road or not (other[3] as Rect2).has_point(q):
+			continue
+		var points: PackedVector2Array = other[1]
+		for j in points.size() - 1:
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, points[j], points[j + 1])) < float(other[2]):
+				return true
+	return false
+
+
+## The carriageways within "reach" m of a place (x, z of the game) of the roads
+## that are not "road": for on_another_road().
+static func carriageways_near(data: GeoData, place: Vector2, reach: float, road: Dictionary) -> Array:
+	var area := Rect2(place, Vector2.ZERO).grow(reach)
+	var own := data.roads.find(road)
+	return _carriageways(data, data.chunk_of(place.x, place.y), true).filter(func(other: Array) -> bool:
+		return other[0] != own and area.intersects(other[3]))
+
+
+## True when the point (x, z of the game) is on one of the carriageways of carriageways_near().
+static func on_another_road(q: Vector2, others: Array) -> bool:
+	return _on_another(q, others, -1)
 
 
 static func _corners(line: PackedVector3Array) -> PackedVector3Array:

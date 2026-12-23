@@ -60,9 +60,8 @@ func test_the_traffic_keeps_the_budget_of_low() -> void:
 
 
 func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level_low() -> void:
-	# D11, PT-69: the streets of the data leave about 13 000 triangles of the
-	# budget of Low (286 872 in CI with no traffic). On Low the vehicles with
-	# meshes have the level "low" (the far level with fewer triangles).
+	# D11, PT-69: on Low the vehicles with meshes have the level "low" of
+	# tools/world/low_level.py (report 0035, D-0035-12).
 	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES, TrafficView.LOW_MESH_TRIANGLES,
 			"a vehicle with its rider on Low")
 	assert_gt(view.mesh_triangles("medium"), view.mesh_triangles("low"), "the other presets keep their levels")
@@ -86,6 +85,38 @@ func test_with_a_budget_of_triangles_only_the_nearest_vehicles_that_fit_have_mes
 		assert_eq(int(counts.meshes) + int(counts.cards), 30, "each vehicle shows")
 		if budget >= 30 * TrafficView.CARD_TRIANGLES:
 			assert_lte(int(view.cost().triangles), budget, "a budget of %d triangles: %s" % [budget, view.cost()])
+
+
+func test_the_view_makes_only_the_levels_of_the_preset() -> void:
+	# Report 0035, D-0035-14: the web build made the mid and the far level in the
+	# first seconds after "can move", and Low shows none of them.
+	view = TrafficView.new()
+	add_child_autofree(view)
+	view.begin(TrafficView.VEHICLES, _riders(), 40, "low")
+	while not view.built:
+		view.build_step()
+	for parts: Dictionary in view._kinds.map(func(k: Dictionary) -> Dictionary: return k.parts):
+		assert_eq(parts.keys(), ["low"], "the levels of a vehicle on Low")
+	for parts: Dictionary in view._riders.map(func(r: Dictionary) -> Dictionary: return r.parts):
+		assert_eq(parts.size(), 1, "one level of a rider on Low")
+	assert_true(view.has_levels_of("low"))
+	view.show_vehicles(_line(30), Vector3.ZERO, "low")
+	assert_eq(int(view.counts().meshes), TrafficView.MESH_COUNT.low)
+	# The player changes the preset: the vehicles show the level that is there
+	# until the others are made.
+	assert_false(view.has_levels_of("high"))
+	assert_true(view.built)
+	view.show_vehicles(_line(30), Vector3.ZERO, "high")
+	assert_eq(int(view.counts().meshes), TrafficView.MESH_COUNT.high)
+	var steps := 0
+	while not view.has_levels_of("high") and steps < 100:
+		view.build_step()
+		steps += 1
+	assert_eq(steps, view.vehicle_ids.size() + view.rider_ids.size(), "one step for each model")
+	view.show_vehicles(_line(30), Vector3.ZERO, "high")
+	assert_gt(int(view.counts().mid), 0, "the mid level shows")
+	for kind in view.vehicle_ids.size():
+		assert_lt(absf(view.seat_lift(kind)), 0.1)
 
 
 func test_a_vehicle_past_the_end_of_the_cards_is_not_drawn() -> void:

@@ -694,9 +694,16 @@ func test_as_many_vehicles_pass_me_where_i_see_the_street_to_its_end() -> void:
 ## The vehicles that pass the place of PT-90 in 60 s, from 8 s after the first
 ## fill, with frames as long as the game has them on a slow computer.
 func _passed_in_a_minute(seed: int, sight: bool) -> int:
-	var at := Vector2(317.0, -694.0)
-	var along := Vector2(0.862, -0.507).normalized()
+	# The middle of Ba Cu at the place of PT-90, from its lane to the north-east.
+	var spot := Vector2(317.0, -694.0)
+	var lane := -1
+	for e in routes.edges.size():
+		if routes.name_of(e) == "Ba Cu" and routes.tangent_at(e, 0.0).x > 0.0 and (lane < 0
+				or routes.point_at(e, routes.along(e, spot)).distance_to(spot) < routes.point_at(lane, routes.along(lane, spot)).distance_to(spot)):
+			lane = e
+	var along := routes.tangent_at(lane, routes.along(lane, spot))
 	var right := Vector2(-along.y, along.x)
+	var at := routes.point_at(lane, routes.along(lane, spot)) - right * routes.half_of(lane)
 	var me := at + right * 6.8
 	var t := Traffic.new()
 	add_child(t)
@@ -1135,18 +1142,15 @@ func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter
 ## Cu from Lý Thường Kiệt still turns when it comes to me. Before the change,
 ## 10 of these 24 stops had a touch, to 0.47 m.
 func test_i_stop_my_scooter_after_the_junction_of_ly_thuong_kiet_and_no_vehicle_touches_it() -> void:
-	# Report 0035, D-0035-05: with the 12 m of Ba Cu, its lanes are 3 m from
-	# the middle line (6.5 m before), and the stop is on the new lane.
-	var stop_at := Vector2(286.16, -671.74)
+	# The lane to the north-east from the junction (plan 0032, Q9: the line of
+	# Ba Cu moved, so the lane comes from the routes and not from a fixed point).
 	var lane := -1
 	for e in routes.edges.size():
-		if routes.name_of(e) != "Ba Cu" or not routes.starts_at_junction(e):
-			continue
-		var s_e := routes.along(e, stop_at)
-		if routes.point_at(e, s_e).distance_to(stop_at) < 1.0 and (lane < 0 or s_e < routes.along(lane, stop_at)):
+		if routes.name_of(e) == "Ba Cu" and routes.starts_at_junction(e) and routes.tangent_at(e, 0.0).x > 0.0 \
+				and routes.point_at(e, 0.0).distance_to(Vector2(282.0, -668.0)) < 6.0:
 			lane = e
 	assert_gte(lane, 0, "the lane of Ba Cu of the stop of PT-91")
-	var stop_s := routes.along(lane, stop_at)
+	var stop_s := 5.2
 	var before := -1
 	for o in routes.edges.size():
 		if routes.name_of(o) == "Ba Cu" and routes.point_at(o, routes.length(o)).distance_to(routes.point_at(lane, 0.0)) < 1.0 \

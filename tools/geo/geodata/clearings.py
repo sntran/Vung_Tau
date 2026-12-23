@@ -89,12 +89,14 @@ def known_place_shapes(landmarks: list, found_by_id: dict, roads, margin: float 
 
 
 def road_shapes(roads, config: dict) -> list[Polygon]:
-    """The roads and the paths with a margin: no tree trunk stands on them."""
+    """The roads and the paths with a margin: no tree trunk stands on them. A
+    street of the traffic has its sidewalks past its asphalt (plan 0032, Q14):
+    the trees of the street stand there."""
     margin = float(config.get("road_margin_m", 1.5))
     result = []
     for road in roads:
         if road.points is None or len(road.points) < 2:
             continue
-        result.append(LineString(road.points).buffer(road.width / 2.0 + margin))
+        result.append(LineString(road.points).buffer((road.asphalt or road.width) / 2.0 + margin))
     return result
 

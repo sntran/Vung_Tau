@@ -109,8 +109,9 @@ var _web_can_move_ms := -1
 var frames_after_move := FrameStats.new()
 ## Plan 0032, D11: after "can move", the frames, their seconds, and the ms of
 ## the traffic on the main thread in them (the line of the times, and
-## window.vungTau.traffic for PT-85), with the most vehicles at one time.
-var traffic_frames := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0, "mostVehicles": 0}
+## window.vungTau.traffic for PT-85), with the most vehicles at one time and the
+## ms of each part of the traffic (Traffic.cost_usec: "begin" has the steps on the web).
+var traffic_frames := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0, "mostVehicles": 0, "parts": {}}
 ## The same for the last second (the line of the times).
 var _traffic_second := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0}
 var _traffic_line := {}
@@ -123,6 +124,7 @@ var _times_shown := false
 var _times_left := 0.0
 var _times_update := 0.0
 var _web_state_left := 0.0
+var _web_draws := {}
 ## The kind of the last input: "touch", "keys", or "gamepad" (D12).
 var last_input := "keys"
 @onready var ting_player: AudioStreamPlayer = $Sounds/Ting
@@ -369,6 +371,9 @@ func _process(delta: float) -> void:
 				stats.seconds += delta
 				stats.trafficMs += ms
 			traffic_frames.mostVehicles = maxi(int(traffic_frames.mostVehicles), vung_tau.traffic.vehicle_count())
+			var cost: Dictionary = vung_tau.traffic.cost_usec
+			for part: String in cost:
+				traffic_frames.parts[part] = float(traffic_frames.parts.get(part, 0.0)) + int(cost[part]) / 1000.0
 	else:
 		_move_frame_usec = -1
 	_end_profile()
@@ -650,10 +655,16 @@ func _update_traffic() -> void:
 	# caption of my engine shows: Riding).
 	_traffic_caption_left -= get_process_delta_time()
 	var sounds := vung_tau.traffic.sounds
-	if not riding and sounds != null and _traffic_caption_left <= 0.0 \
-			and sounds.nearest_m <= float(Content.sound("traffic").get("range_m", 8.0)):
-		subtitles.show_caption(Content.sound("traffic").get("caption", ""))
-		_traffic_caption_left = TRAFFIC_CAPTION_S
+	if not riding and sounds != null and sounds.nearest_m <= float(Content.sound("traffic").get("range_m", 8.0)):
+		_show_engines_caption()
+
+
+## The caption of the engines waits while the caption of another sound shows.
+func _show_engines_caption() -> void:
+	if _traffic_caption_left > 0.0 or subtitles.is_showing_caption():
+		return
+	subtitles.show_caption(Content.sound("traffic").get("caption", ""))
+	_traffic_caption_left = TRAFFIC_CAPTION_S
 
 
 ## Plan 0032, R8: the walkers of the showcase see my body, on foot or on the
@@ -673,7 +684,16 @@ func _on_honked(at: Vector3) -> void:
 		return
 	var sound := Content.sound("horn")
 	if player.eye_position().distance_to(at) <= float(sound.get("range_m", 30.0)):
-		subtitles.show_caption(sound.get("caption", ""))
+		_show_horn_caption()
+
+
+## The horn takes the place of the caption of the engines. When that caption
+## showed for less than half of its time, it shows again after the horn (PT-91
+## run 2: a horn in the same frame, and no caption of the engines for 8 s).
+func _show_horn_caption() -> void:
+	if TRAFFIC_CAPTION_S - _traffic_caption_left < Subtitles.CAPTION_SECONDS / 2.0:
+		_traffic_caption_left = 0.0
+	subtitles.show_caption(Content.sound("horn").get("caption", ""))
 
 
 # --- Focus and the action button --------------------------------------------
@@ -1533,7 +1553,7 @@ func _update_road_name(delta: float) -> void:
 	var moving := Vector2(player.velocity.x, player.velocity.z).length() > ROAD_NAME_MOVING
 	var road := vung_tau.road_at(at) if moving else {}
 	if not road.is_empty():
-		var road_name := str(road.get("name", ""))
+		var road_name := vung_tau.data.road_name_at(at.x, at.z, _road_name_last)
 		if road_name != _road_name_last:
 			_road_name_last = road_name
 			if road_name != "":
@@ -1658,8 +1678,20 @@ func _update_web_state(delta: float) -> void:
 	var heading := player.ride.heading if player.is_riding() else player.yaw
 	JavaScriptBridge.eval("window.vungTau.state = {x: %.2f, z: %.2f, heading: %.1f, speedKmh: %.1f, riding: %s, frames: %d}" % [
 			at.x, at.z, heading, player.ride_speed_kmh(), "true" if player.is_riding() else "false", Engine.get_frames_drawn()], true)
+	# Plan 0032, Q3: the draw calls and the triangles of a frame, now and the most
+	# after "can move" (a look of the world costs these on the processor of the page).
+	if _web_can_move_ms >= 0:
+		var calls := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		var triangles := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		_web_draws = {"calls": calls, "triangles": triangles,
+				"mostCalls": maxi(calls, int(_web_draws.get("mostCalls", 0))),
+				"mostTriangles": maxi(triangles, int(_web_draws.get("mostTriangles", 0)))}
+		JavaScriptBridge.eval("window.vungTau.draws = %s" % JSON.stringify(_web_draws), true)
 	# Plan 0031, R18 and R19: the median and the longest frame after "can move".
 	JavaScriptBridge.eval("window.vungTau.frames = %s" % JSON.stringify(frames_after_move.to_dict()), true)
+	# Report 0035, D-0035-13: the houses of the data in the ride (PT-85).
+	if vung_tau != null and vung_tau.data_lots != null and _web_can_move_ms >= 0:
+		JavaScriptBridge.eval("window.vungTau.houses = %s" % JSON.stringify(vung_tau.data_lots.nearest_boxes), true)
 	# Plan 0032, D11: the time of the traffic after "can move" (PT-85).
 	if vung_tau != null and vung_tau.traffic != null:
 		JavaScriptBridge.eval("window.vungTau.traffic = %s" % JSON.stringify(traffic_frames), true)

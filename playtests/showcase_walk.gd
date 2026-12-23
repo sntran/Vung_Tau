@@ -18,14 +18,17 @@ extends RefCounted
 # the grade between two pieces, and casts rays down between the curb and the
 # walk (each hits the walk).
 # sizes: 1280x720
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
-# phase: --world=vung_tau --start-time=17:00 --quality=low
+# The runs have no traffic (--traffic=off): the walk goes at TIME_SCALE times the
+# speed, so a frame is 1 s to 2 s of the game, and a vehicle sees the walker too
+# late. PT-91 and PT-92 test the traffic near a person.
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
 
 const RUNS := 8
 const TIME_SCALE := 6.0
@@ -488,10 +491,12 @@ const JUNCTION_M := 30.0
 func _check_junction_sidewalks(d: PlaytestDriver, w: VungTau, at: Vector2) -> void:
 	var points := PackedVector2Array()
 	for road: Dictionary in w.showcase._roads.values():
-		var half := float(road.width) / 2.0
-		if str(road.get("sidewalk", "")) != "" and float(road.width) >= RoadBuilder.MIN_SIDEWALK_ROAD:
-			half -= RoadBuilder.SIDEWALK_WIDTH
-		var line: PackedVector3Array = w.showcase._dense(w.showcase._line(road), 1.0)
+		var half := RoadBuilder.carriageway_half(road)
+		# The middle of the asphalt: a road with a sidewalk on one side has it beside its line.
+		var middle := PackedVector3Array()
+		for q in RoadBuilder.carriageway_line(road):
+			middle.append(Vector3(q.x, 0.0, q.y))
+		var line: PackedVector3Array = w.showcase._dense(middle, 1.0)
 		for i in line.size() - 1:
 			var p := Vector2(line[i].x, line[i].z)
 			if p.distance_to(at) > JUNCTION_M:
@@ -572,8 +577,11 @@ static func _top_faces(w: VungTau, points: PackedVector2Array) -> Dictionary:
 
 static func _covered(cells: Dictionary, point: Vector2) -> bool:
 	for f: Array in cells.get(Vector2i(floori(point.x / 4.0), floori(point.y / 4.0)), []):
-		if Geometry2D.point_is_inside_triangle(point, f[0], f[1], f[2]):
-			return true
+		# A point on the common side of two faces can be out of both by the
+		# rounding: the point 1 mm beside it counts too.
+		for beside: Vector2 in [Vector2.ZERO, Vector2(0.001, 0.001), Vector2(-0.001, -0.001)]:
+			if Geometry2D.point_is_inside_triangle(point + beside, f[0], f[1], f[2]):
+				return true
 	return false
 
 

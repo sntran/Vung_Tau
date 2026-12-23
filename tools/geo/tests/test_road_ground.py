@@ -62,6 +62,22 @@ def test_a_ground_that_is_right_does_not_change():
     assert coarse == {"2": {}, "4": {}}
 
 
+def test_a_point_at_the_edge_of_a_road_takes_the_road_under_it():
+    """roads.json has its points to 1 cm: the edge of the side road can be on
+    the one or on the other side of a point."""
+    street = _road(1, [[-60.0, 0.0], [60.0, 0.0]], [0.0, 0.0])
+    side = _road(2, [[1.0, 0.0], [1.0, 40.0]], [0.5, 0.5])
+    for edge, height in ((0.0, 0.5), (road_ground.ROUND_M, 0.0)):
+        x, z, top = road_ground.street_points([street, side], {1}, edge=edge)
+        at = (x == 4.0) & (z == -2.0)
+        assert top[at] == pytest.approx([height + road_ground.ROAD_LIFT_M])
+        assert top[(x == 3.75) & (z == -2.0)] == pytest.approx([0.5 + road_ground.ROAD_LIFT_M])
+    # Past the edge of the only road there: 5.99 m is the edge of the street.
+    street.width = 11.98
+    assert not (road_ground.street_points([street], {1})[1] == 6.0).any()
+    assert (road_ground.street_points([street], {1}, edge=road_ground.ROUND_M)[1] == 6.0).any()
+
+
 def test_a_short_part_of_a_road_at_a_turn_has_its_asphalt():
     """The roundabout Lam Sơn, as it was built: a part of 0.4 m at a turn, with
     the asphalt 2.6 m to 4.6 m from the line. The game draws two triangles there."""
@@ -111,3 +127,11 @@ def test_no_ground_is_over_the_asphalt_of_the_built_streets():
         assert int((value > 0.0).sum()) == 0, (
             f"grid of {stride * grid.step:.0f} m: the ground is over the asphalt at {(value > 0.0).sum()} points, at most "
             f"{value[worst]:.2f} m at ({points[0][worst]:.0f}, {points[1][worst]:.0f})")
+
+
+def test_a_way_for_people_that_crosses_a_street_does_not_stop_its_sidewalk():
+    """Report 0035, audit 5: the sidewalks of Lê Lợi had a gap at a footway of the map."""
+    street = _road(1, [[-30.0, 0.0], [30.0, 0.0]], [0.0, 0.0], width=14.0, sidewalk="both")
+    points, heights = [[0.0, -20.0], [0.0, 20.0]], [0.0, 0.0]
+    assert road_ground.junction_bands([street, _road(2, points, heights, width=3.0, kind="footway")]) == []
+    assert len(road_ground.junction_bands([street, _road(2, points, heights, width=3.0)])) == 2

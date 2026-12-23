@@ -433,9 +433,9 @@ def check(models: list[dict], lock: dict, assets: Path = ASSETS, sets: list[dict
     expected.update(_check_sets(models, lock, assets, sets, problems))
     if assets.exists():
         for path in sorted(assets.iterdir()):
-            # The impostors are files of the game (impostors.py), not of World.
-            if path.suffix == ".import" or path.name.endswith(("_impostor.png", "_impostor_normal.png")) \
-                    or path.name == "impostors.json":
+            # The impostors and the levels "low" are files of the game (impostors.py, low_level.py), not of World.
+            if path.suffix == ".import" or path.name.endswith(("_impostor.png", "_impostor_normal.png", ".low.glb")) \
+                    or path.name in ("impostors.json", "low_level.json"):
                 continue
             if path.name not in expected and not path.name.startswith("."):
                 problems.append(f"{path.name}: in assets/world/, but not a file of orders.json")

@@ -42,6 +42,18 @@ const RIDES := [[0.27, 9], [0.27, 15], [0.27, 17], [0.175, 12], [0.175, 7], [0.2
 		[0.2, 84], [0.25, 85], [0.247, 91], [0.3, 72], [0.333, 81],
 		[0.2, 8], [0.27, 16], [0.2, 53], [0.27, 97], [0.27, 99]]
 
+## Plan 0032, Q9 (the line of Ba Cu moved 3 m to the middle of its asphalt): the
+## rides of my probe of 180 rides with a touch, with the line of sight as in the
+## game. A vehicle in front of me, slower than the most of its lane, came into
+## my band, and I rode into its back (0.18 s: seed 13). A vehicle that turned
+## into Lý Thường Kiệt was on its next lane, but still at the side of my line,
+## and other vehicles pushed it across my line (0.2 s: seed 8). Then the rides
+## with a touch in my probe of 360 rides after the first change: two vehicles
+## stopped side by side on my line in front of me (0.24 s: seed 26); a vehicle
+## that waited at the side of my way came nearer with its box at an angle
+## (0.24 s: seed 39).
+const RIDES_SEEN := [[0.18, 13], [0.2, 8], [0.24, 26], [0.24, 39]]
+
 ## The rides [frame, seed] of my probes of 300 rides against the stream (seeds
 ## 1 to 100, frames of 0.25 s, 0.27 s, and 0.3 s) that had a touch: with the
 ## traffic of 298a56b4 (CI run 50698328995 had a touch of -0.57 m) and with
@@ -99,12 +111,17 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 		for seed_value in range(1, 7):
 			rides.append([frame, seed_value])
 	rides.append_array(RIDES)
-	for ride: Array in rides:
+	var first_seen := rides.size()
+	rides.append_array(RIDES_SEEN)
+	for n in rides.size():
+		var ride: Array = rides[n]
 		var frame: float = ride[0]
 		for seed_value: int in [ride[1]]:
 			var t := Traffic.new()
 			add_child_autofree(t)
 			assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
+			if n >= first_seen:
+				t.sees = _sees_ba_cu
 			t.minute = 17.0 * 60.0
 			t.level = "town"
 			t.preset = "low"

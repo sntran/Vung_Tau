@@ -13,9 +13,9 @@ extends RefCounted
 # (the build of a piece of the street). The ride is in its own runs because of
 # the limit of 180 s of game time for one run.
 # sizes: 1280x720
-# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low
+# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=old
 # phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=data
-# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --ride --part=ride
+# phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --ride --part=ride --look=old
 # phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=data --ride --part=ride
 
 const FrameWalk := preload("res://playtests/frame_walk.gd")
@@ -43,7 +43,7 @@ func run(d: PlaytestDriver) -> void:
 		return
 	await d.wait_ground()
 	d.hold_clock()
-	var data_look := GameState.arg_value("look") == "data"
+	var data_look := DataLots.wanted()
 	if data_look:
 		if not d.expect(w.data_lots != null, "the world has the houses of the data (data/geo/build/lots.json)"):
 			return
@@ -96,10 +96,10 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 	if data_look:
 		w.data_lots.build_near(at.x, at.z)
 	await d.wait_seconds(5.0)
-	var built_before: int = w.data_lots.sides_built if data_look else 0
+	var built_before: int = w.data_lots.blocks_built if data_look else 0
 	if data_look:
 		w.data_lots.slowest_frame_ms = 0.0
-		w.data_lots.slowest_side_ms = 0.0
+		w.data_lots.slowest_block_ms = 0.0
 	var frames: Array[Dictionary] = []
 	var last := [Time.get_ticks_usec()]
 	var in_lot := [0]
@@ -159,8 +159,8 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 				most.draw_calls, LIMITS.draw_calls, most.triangles, LIMITS.triangles])
 	if data_look:
 		d.expect(in_lot[0] == 0, "the player is never in a lot: %d frames" % in_lot[0])
-		d.step("the sides of pieces built in the ride: %d, the slowest %.0f ms (at most %.0f ms in a frame)" % [
-				w.data_lots.sides_built - built_before, w.data_lots.slowest_side_ms, w.data_lots.slowest_frame_ms])
+		d.step("the blocks of houses built in the ride: %d, the slowest %.0f ms (at most %.0f ms in a frame)" % [
+				w.data_lots.blocks_built - built_before, w.data_lots.slowest_block_ms, w.data_lots.slowest_frame_ms])
 		var worst := 0.0
 		for f in frames:
 			worst = maxf(worst, float(f.frame_ms))

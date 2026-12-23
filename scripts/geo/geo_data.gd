@@ -219,12 +219,14 @@ func _add_part(key: Vector2i, road: int, first: int, last: int) -> void:
 
 
 ## The road at a game point: the nearest road whose surface has the point, or {}.
-func road_at(x: float, z: float) -> Dictionary:
+func road_at(x: float, z: float, only := "") -> Dictionary:
 	var point := Vector2(x, z)
 	var best: Dictionary = {}
 	var best_distance := INF
 	for part: Array in road_parts.get(chunk_of(x, z), []):
 		var road: Dictionary = roads[part[0]]
+		if only != "" and str(road.get("name", "")) != only:
+			continue
 		var points: Array = road.points
 		for i in range(part[1], part[2]):
 			var a := Vector2(points[i][0], points[i][2])
@@ -234,6 +236,16 @@ func road_at(x: float, z: float) -> Dictionary:
 				best_distance = d
 				best = road
 	return best
+
+
+## The name of the road at a point ("" for a road with no name, or for no road).
+## "last" is the name of before: it stays while the point is still on that road.
+## Without it, the names change more than one time where the end of a wide road
+## goes over another road (plan 0018, D13).
+func road_name_at(x: float, z: float, last := "") -> String:
+	if last != "" and not road_at(x, z, last).is_empty():
+		return last
+	return str(road_at(x, z).get("name", ""))
 
 
 ## The width of the asphalt of a road, from curb to curb (plan 0032, Q5):

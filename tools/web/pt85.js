@@ -49,6 +49,9 @@ const BA_CU_WAYS = [270015994, 975192899];
 const TRAFFIC_QUERY = '?start=ba_cu&ride&look=data&time=17:00';
 // D11: the traffic takes at most one frame in ten.
 const TRAFFIC_MOST_SHARE = 0.1;
+// Report 0035, D-0035-13: on the ride, each street in front of the player has
+// its houses, not only its boxes, to at least this distance (m).
+const HOUSES_M = 40;
 const RIDE_LIMIT_S = 600;
 // Plan 0031, D18 and R18 (changed 2026-11-27): the longest frame while a pack
 // loads is at most the median frame of the run plus 250 ms (frame_limit.js).
@@ -236,6 +239,11 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
       r.waitingModels = waiting === undefined ? 'no signal (before step 2)' : waiting;
       if (waiting !== undefined) expect(waiting === 0, `no model of the showcase waits for its files at the end: ${waiting}`);
     }
+    r.houses = await page.evaluate(() => window.vungTau.houses).catch(() => undefined);
+    if (pageOptions.traffic && r.houses) {
+      expect(r.houses.distance >= HOUSES_M, `the houses in front of me are there to at least ${HOUSES_M} m in the ride: ` +
+        (r.houses.block ? `${r.houses.block} had only its boxes at ${r.houses.distance} m, from (${r.houses.at})` : 'each place had its houses'));
+    }
     // Plan 0032, D11: the time of the traffic on the main thread after "can move".
     r.traffic = await page.evaluate(() => window.vungTau.traffic).catch(() => undefined);
     if (pageOptions.traffic === 'some') {
@@ -248,6 +256,8 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     } else if (pageOptions.traffic === 'off') {
       expect(!r.traffic || r.traffic.mostVehicles === 0, `no vehicle with the traffic off: ${r.traffic ? r.traffic.mostVehicles : 0}`);
     }
+    // Plan 0032, Q3: the draw calls and the triangles of a frame, at the end of the ride and the most.
+    r.draws = await page.evaluate(() => window.vungTau.draws).catch(() => undefined);
     r.frames = await page.evaluate(() => window.vungTau.frames).catch(() => undefined);
     // D-0035-06: the packs that this page must get, with a wait of PACK_WAIT_S
     // at most until the game has their times (upgradesMs: the measure of the

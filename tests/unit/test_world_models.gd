@@ -166,6 +166,35 @@ func test_a_house_merges_its_roles_into_six_materials() -> void:
 	assert_eq(library.material_name("aluminum"), "aluminum", "outside a house, a role keeps its own material")
 
 
+func test_the_collision_boxes_of_a_house_are_not_drawn() -> void:
+	# The boxes NAME-colonly of a house of World have the material "hidden": they
+	# were drawn with no color, 12 to 15 draw calls for each house model in each
+	# cell of a street (PT-79 went over the 600 draw calls of Low).
+	for id: String in ["nha_ong_4x16", "nha_ong_5x20", "nha_ong_cu_4x18"]:
+		var house: WorldModel = add_child_autofree(WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "house"))
+		var boxes := 0
+		var drawn := 0
+		for node in house.find_children("*-colonly", "MeshInstance3D", true, false):
+			boxes += 1
+			drawn += 1 if (node as MeshInstance3D).visible else 0
+		assert_gt(boxes, 0, "%s has collision boxes" % id)
+		assert_eq(drawn, 0, "%s: the collision boxes that are drawn (of %d)" % [id, boxes])
+		var row := WorldRow.new()
+		row.material_set = "house"
+		add_child_autofree(row)
+		row.add(id, Transform3D.IDENTITY)
+		row.build()
+		var in_row := 0
+		var others := 0
+		for node in row.find_children("*", "MultiMeshInstance3D", true, false):
+			if str(node.name).contains("colonly"):
+				in_row += 1
+			else:
+				others += 1
+		assert_eq(in_row, 0, "%s: the collision boxes in a row of houses" % id)
+		assert_gt(others, 0, "%s: the row has the house" % id)
+
+
 func test_each_role_of_the_palette_of_world_has_a_material() -> void:
 	var library := WorldMaterials.shared()
 	for role in ["paint", "glass", "tire", "skin", "hair", "cloth", "clothes_shirt", "color_hair", "eyes", "collision", "atlas", "atlas_2", "atlas_3"]:
@@ -445,11 +474,66 @@ func test_a_parked_row_has_a_simpler_mid_level_on_low() -> void:
 		assert_eq(low.materials, full.materials, "%s: the materials stay" % id)
 		assert_lt(low.box.position.distance_to(full.box.position), 0.05, "%s: the box stays" % id)
 		assert_lt(low.box.end.distance_to(full.box.end), 0.05, "%s: the box stays" % id)
+		# Report 0035, D-0035-12: no thin part goes (the level of the traffic lost its fork).
+		var away := _places_away(cell, id, {"stand": Parked.stand_angle(id), "fork": 20.0})
+		assert_lt(away[0], away[1] / 100, "%s: %d of %d places of the tires, the fork, the handlebar, and the mirrors have no surface" % (
+				[id] + away))
 		WorldModel.set_ranges("high")
 		row.apply_ranges()
 		assert_eq(_mid_facts(cell).triangles, full.triangles, "%s: High has all the triangles again" % id)
 		WorldModel.set_ranges("low")
 		row.free()
+
+
+## [the places of the turned fork and of the tires of the mid level with no surface
+## of the row within 3 cm, all of them].
+static func _places_away(cell: Dictionary, id: String, pose: Dictionary) -> Array[int]:
+	var near := {}
+	var cell_m := 0.03
+	for node: MultiMeshInstance3D in cell.mid:
+		for p in _places_of(node.multimesh.mesh.get_faces(), 0.012):
+			near[Vector3i((p / cell_m).floor())] = true
+	var source := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {"low": Vector3(0.0, 25.0, 150.0)})
+	source.set_pose({"stand": float(pose.stand), "fork": snappedf(float(pose.fork), WorldRow.MID_POSE_STEP)})
+	var missing := 0
+	var all := 0
+	for node in source.level("mid").find_children("*", "MeshInstance3D", true, false):
+		var on := str(source.level("mid").get_path_to(node))
+		if not ("fork" in on or "wheel" in on):
+			continue
+		var faces := PackedVector3Array()
+		var mesh := (node as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			# The thin parts in the middle of a wheel are flat strips on Low.
+			if "wheel" in on and mesh.surface_get_material(i).resource_name != "tire":
+				continue
+			var arrays := mesh.surface_get_arrays(i)
+			for k: int in arrays[Mesh.ARRAY_INDEX]:
+				faces.append(source._global_of(node as MeshInstance3D) * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[k])
+		for p in _places_of(faces, 0.03):
+			all += 1
+			var found := false
+			for x in range(-1, 2):
+				for y in range(-1, 2):
+					for z in range(-1, 2):
+						found = found or near.has(Vector3i((p / cell_m).floor()) + Vector3i(x, y, z))
+			missing += int(not found)
+	source.free()
+	return [missing, all]
+
+
+## Places on the triangles, about "step" m from each other.
+static func _places_of(faces: PackedVector3Array, step: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for f in range(0, faces.size(), 3):
+		var a := faces[f]
+		var u := faces[f + 1] - a
+		var v := faces[f + 2] - a
+		var n := clampi(ceili(maxf(maxf(u.length(), v.length()), (u - v).length()) / step), 1, 60)
+		for i in n:
+			for j in n - i:
+				out.append(a + u * ((i + 1.0 / 3.0) / n) + v * ((j + 1.0 / 3.0) / n))
+	return out
 
 
 static func _mid_facts(cell: Dictionary) -> Dictionary:

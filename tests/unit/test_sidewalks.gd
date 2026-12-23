@@ -62,11 +62,10 @@ func _roads_near(p: Vector2, bands: Dictionary) -> Array:
 					if seen.has(part[0]) or road.type in RoadCut.FOOT_TYPES or road.get("tunnel", false):
 						continue
 					seen[part[0]] = true
-					var line := PackedVector2Array()
-					var box := Rect2(Vector2(road.points[0][0], road.points[0][2]), Vector2.ZERO)
-					for q: Array in road.points:
-						line.append(Vector2(q[0], q[2]))
-						box = box.expand(line[line.size() - 1])
+					var line := RoadBuilder.carriageway_line(road)
+					var box := Rect2(line[0], Vector2.ZERO)
+					for q in line:
+						box = box.expand(q)
 					var half := RoadBuilder.carriageway_half(road)
 					bands[key].append([int(road.id), Geometry2D.offset_polyline(line, half - INTO_MOST_M,
 							Geometry2D.JOIN_MITER, Geometry2D.END_BUTT), box.grow(half + 12.0)])
@@ -93,7 +92,7 @@ func test_each_cut_of_a_sidewalk_has_a_curb() -> void:
 	cut.add_chunks(data, [Vector2i(0, 0)])
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(40, 0)])
 	for side: String in ["left", "right"]:
-		var steps := DataLots.sidewalk_steps(line, {"side": side, "edge_m": 5.0, "front_m": 7.0}, cut, {})
+		var steps := DataLots.sidewalk_steps(line, {"side": side, "curb": [[0.0, 3.0], [40.0, 3.0]], "front_m": 7.0}, cut, {})
 		var area := 0.0
 		var along := 0.0
 		var across := 0.0
@@ -110,4 +109,84 @@ func test_each_cut_of_a_sidewalk_has_a_curb() -> void:
 		assert_almost_eq(area, 36.0 * 4.0, 0.01, "%s: the strip from 3 m to 7 m, with no part on the road" % side)
 		assert_almost_eq(along, 36.0, 0.01, "%s: the curb along the road" % side)
 		assert_almost_eq(across, 16.0, 0.01, "%s: the curb at the two ends and at the two sides of the cut" % side)
-	assert_eq(DataLots.sidewalk_steps(line, {"side": "left", "edge_m": 5.0, "front_m": 7.0}, cut, {7: true})[10].pieces.size(), 1)
+	assert_eq(DataLots.sidewalk_steps(line, {"side": "left", "curb": [[0.0, 3.0], [40.0, 3.0]], "front_m": 7.0}, cut, {7: true})[10].pieces.size(), 1)
+
+
+## Plan 0032, Q9 to Q13: the line of the lots stays when the street moves, and
+## the strip goes from the new curb to the front of the houses.
+## Report 0035, audit 5: the strip had the height of the ground only at the curb
+## and at the front of the houses. On a wide sidewalk the ground between them was
+## higher, and came through (Ba Cu at Trần Hưng Đạo): 136 of 5 496 steps.
+func test_no_ground_comes_through_a_sidewalk() -> void:
+	var height := func(x: float, z: float) -> float: return _data.height_at(x, z, true)
+	var count := 0
+	var through: Array = []
+	var quads_made := 0
+	for street: Dictionary in _streets:
+		var cut := RoadCut.new()
+		cut.add_chunks(_data, DataLots.chunks_of([street], _data))
+		for sidewalk: Dictionary in street.get("sidewalks", []):
+			var steps := DataLots.sidewalk_steps(_line_of(street), sidewalk, cut, DataLots.own_ways(street))
+			var tops := DataLots.sidewalk_tops(steps, height)
+			for i in steps.size():
+				count += 1
+				quads_made += tops[i].size()
+				var most := -INF
+				var at := Vector2.ZERO
+				for piece: PackedVector2Array in steps[i].pieces:
+					for p in _grid_in(piece, 0.5):
+						var over: float = height.call(p.x, p.y) - DataLots._on_quads(p, tops[i]).y
+						if over > most:
+							most = over
+							at = p
+				if most > -0.01:
+					through.append("%s %s %.2f m at %s" % [street.name, sidewalk.side, most, at])
+	gut.p("%d steps in %d quads; with the ground nearer than 1 cm to the top: %d" % [count, quads_made, through.size()])
+	assert_gt(count, 5000)
+	assert_eq(through, [], "the ground is under each sidewalk")
+
+
+## The points of a grid that are in a convex shape.
+static func _grid_in(shape: PackedVector2Array, step: float) -> PackedVector2Array:
+	var box := Rect2(shape[0], Vector2.ZERO)
+	for p in shape:
+		box = box.expand(p)
+	var out := PackedVector2Array()
+	var x := box.position.x + step / 4.0
+	while x < box.end.x:
+		var z := box.position.y + step / 4.0
+		while z < box.end.y:
+			if RoadCut.has_point(shape, Vector2(x, z)):
+				out.append(Vector2(x, z))
+			z += step
+		x += step
+	return out
+
+
+func test_a_sidewalk_goes_from_the_curb_of_the_moved_street() -> void:
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(60, 0)])
+	var steps := DataLots.sidewalk_steps(line, {"side": "right", "front_m": 7.0,
+			"curb": [[10.0, 3.0], [20.0, 3.0], [30.0, 5.0], [40.0, 6.8], [50.0, 6.8]]}, null, {})
+	var area := 0.0
+	for step: Dictionary in steps:
+		for piece: PackedVector2Array in step.pieces:
+			area += RoadCut.area(piece)
+		for p: PackedVector2Array in [step.corners]:
+			assert_between(p[0].x, 9.99, 50.01, "the strip starts and ends with the curb")
+	# From 40 m on, the strip is only 0.2 m wide: none.
+	assert_almost_eq(area, 4.0 * 10.0 + 3.0 * 10.0 + 1.1 * 10.0, 0.2, "the area of the strip")
+
+
+## Report 0035, audit 5: a footway of the map that crosses a street (Lê Lợi) made
+## a gap in its sidewalks. A side road makes one, and a way for people does not.
+func test_a_way_for_people_does_not_stop_the_sidewalk_of_a_street() -> void:
+	var street := {"id": 1, "type": "tertiary", "width": 14.0, "sidewalk": "both", "points": [[-30.0, 0.0, 0.0], [30.0, 0.0, 0.0]]}
+	var line := RoadBuilder._dense(PackedVector3Array([Vector3(-30, 0, 0), Vector3(30, 0, 0)]), 0.5)
+	var gaps := {}
+	for type: String in ["footway", "path", "steps", "residential"]:
+		var data := GeoData.new()
+		data.roads = [street, {"id": 2, "type": type, "width": 3.0, "points": [[0.0, 0.0, -20.0], [0.0, 0.0, 20.0]]}]
+		data.road_parts = {Vector2i(0, 0): [[0, 0, 1], [1, 0, 1]]}
+		gaps[type] = RoadBuilder._sidewalk_runs(line, 5.0, 1.0, PackedFloat32Array(), Vector3.ZERO,
+				RoadBuilder._carriageways(data, Vector2i(0, 0)), 0).size() - 1
+	assert_eq(gaps, {"footway": 0, "path": 0, "steps": 0, "residential": 2}, "the changes along the sidewalk")

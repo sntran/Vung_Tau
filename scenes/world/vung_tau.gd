@@ -128,7 +128,7 @@ var _road_materials: Dictionary = {}
 ## The band of rocks around the Hòn Bà path (R8h): polygons in game X, Z.
 var band_polygons: Array[PackedVector2Array] = []
 var street_trees: StreetTrees
-## The poles, the wires, and the lamps of the old center (--look=data), or null.
+## The poles, the wires, and the lamps of the old center, or null (--look=old).
 var street_poles: StreetPoles
 ## All trees in their three forms (plan 0020).
 var trees: TreeField
@@ -169,9 +169,9 @@ var town: TownField
 var inland_water: InlandWater
 ## Plan 0009, phase 3: the houses of World on the streets.
 var houses: StreetHouses
-## The houses of the test streets from the data of 2019 (--look=data).
+## The houses of the streets of the old center from the data of 2019, or null (--look=old).
 var data_lots: DataLots
-## Plan 0032, R7: the traffic of the streets of the data (--look=data).
+## Plan 0032, R7: the traffic of the streets, or null (--look=old).
 var traffic: Traffic
 ## Report 0009, Q14: the land around the play area on the horizon.
 var mainland: MainlandFar
@@ -202,6 +202,8 @@ const START_FRAME_MS := 100.0
 const START_FRAME_MAX_MS := 1000.0
 ## The end of the work of the start in the last frame (Time.get_ticks_usec()), or -1.
 var _start_frame_usec := -1
+## The end of the time of the start in this frame (Time.get_ticks_msec()).
+var _start_end_msec := 0.0
 ## Plan 0031, D19: true when the world was settled one time after the start
 ## (a computer builds the rest of the world with the passes of the start until then).
 var _settled_once := false
@@ -293,7 +295,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	trees.setup(TreeLibrary.shared())
 	_read_hill_settings()
 	StartProfile.mark("setup(): the tree field")
-	# The lots of the data (--look=data) come before the street trees: no tree
+	# The lots of the data (not with --look=old) come before the street trees: no tree
 	# stands in a house.
 	if DataLots.wanted():
 		data_lots = DataLots.new()
@@ -339,8 +341,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	add_child(parked)
 	parked.setup(self)
 	StartProfile.mark("setup(): the parked rows")
-	# Plan 0032, R7: the traffic on the streets of the data (Q3: with
-	# --look=data only, until I have the answer).
+	# Plan 0032, R7: the traffic on the streets of the data (Q3: not with --look=old).
 	if data_lots:
 		_make_traffic()
 		StartProfile.mark("setup(): the traffic")
@@ -1040,6 +1041,19 @@ static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> 
 	return budget
 
 
+## The time of the houses of the data in a frame of the start (ms): the part of
+## start_budget_ms() that the passes left ("left_ms"), START_FRAME_MS at least.
+## With 100 ms in each frame of 600 ms, the start of the web build on Ba Cu was
+## mostly frames (report 0035, audit 4). A computer: START_FRAME_MS, as before.
+static func lots_budget_ms(left_ms: float, web: bool) -> float:
+	return maxf(left_ms, START_FRAME_MS) if web else START_FRAME_MS
+
+
+## The time that the houses of the data have in this frame (ms).
+func lots_time_ms() -> float:
+	return lots_budget_ms(_start_end_msec - Time.get_ticks_msec(), GameState.web_start())
+
+
 ## Plan 0031, D19: the time of each frame for the far stairs after "can move"
 ## (ms): STAIRS_FRAME_MS in the start of the web build ("web"), INF on a
 ## computer (a whole stairs in a frame, as before).
@@ -1049,7 +1063,7 @@ static func stairs_budget_ms(web: bool) -> float:
 
 ## True while the world builds with the passes of the start: before "can move"
 ## ("starting"), and on a computer until the world is settled one time. The
-## houses of the data take START_FRAME_MS of a frame then (report 0032, D-0032-02).
+## houses of the data take lots_time_ms() of a frame then (report 0032, D-0032-02).
 func builds_start() -> bool:
 	return starting or rest_in_start_passes(GameState.web_start(), _settled_once)
 
@@ -1069,6 +1083,7 @@ func _build_start_passes() -> void:
 	var web := GameState.web_start()
 	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, web)
 	var end := Time.get_ticks_msec() + budget
+	_start_end_msec = end
 	while true:
 		var before := _work
 		var steps := showcase.steps_left() if showcase != null else 0
@@ -1170,9 +1185,8 @@ func start_waits_for(point: Vector3) -> String:
 		parts.append("the stairs of the known places")
 	if showcase_pending(point):
 		parts.append("the showcase")
-	# Report 0032, D-0032-02: the houses of the data that show from the start
-	# (the merged houses and the small parts of the near houses).
-	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.ranges_for(WorldModel.preset).y) > 0:
+	# Report 0035, D-0035-13: only the houses that the player sees near the start.
+	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.SEEN_RANGE) > 0:
 		parts.append("the houses of the data")
 	if street_poles and street_poles.pending() > 0:
 		parts.append("the poles and the wires of the streets")

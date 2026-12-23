@@ -1,5 +1,5 @@
 {
-	"note": "The road width in meters for each OSM highway type, when the road has no width tag (plan 0005, R5). These are first values. I correct them when the screenshots show a wrong width. A road whose name starts with one of hem_name_prefixes is a hẻm. Without a width tag, its width is hem_name_width. A one-way road without a width tag is one carriageway of a divided road: its width is oneway_factor times the table width, and its sidewalk is only at the right side. A link road (for example primary_link) without a width tag is link_width wide. A road with a lanes tag and no width tag is lane_width for each lane, plus the sidewalks. Each road of a name in streets has this asphalt, in meters from curb to curb, before its tags: its width is the asphalt plus the 2 m sidewalk of the game on each side that has one. The sidewalk of the lots goes on from there to the fronts of the houses (tools/city/lots.py). Ba Cu: 12 m, my decision of 2026-12-21 (plan 0032, Q5; its tag in OSM is 26 m).",
+	"note": "The road width in meters for each OSM highway type, when the road has no width tag (plan 0005, R5). These are first values. I correct them when the screenshots show a wrong width. A road whose name starts with one of hem_name_prefixes is a hẻm. Without a width tag, its width is hem_name_width. A one-way road without a width tag is one carriageway of a divided road: its width is oneway_factor times the table width, and its sidewalk is only at the right side. A link road (for example primary_link) without a width tag is link_width wide. A road with a lanes tag and no width tag is lane_width for each lane, plus the sidewalks. The asphalt of a street of the traffic (data/geo/routes.json) is from curb to curb, and the sidewalk comes in addition (plan 0032, Q14, my decision of 2026-12-22): the width of the rules above is its asphalt, and the road gets 2 m more on each side with a sidewalk. Three lists come first, in meters from curb to curb: ways (by the id of the way), then streets (by the name), then drawn_asphalt (the ways that keep the asphalt that the game drew before: their width with the sidewalk in it). Ba Cu: 12 m, my decision of 2026-12-21 (Q5; its tag in OSM is 26 m). Trần Phú: 12 m (Q10). Trương Công Định: 12 m (Q11), but its part 270018695 at the junction of Trần Hưng Đạo keeps the 15 m that the game drew before. Lê Lai: 6 m in its first half (953253566) and 8 m on the rest (Q13). drawn_asphalt: the four parts of Hạ Long in the showcase of plan 0026, whose measures are from photos. Where the fronts of 2019 leave less than 2 m, the sidewalk is narrower, not the asphalt (geodata/narrow_walks.py). The sidewalk of the lots goes on from there to the fronts of the houses (tools/city/lots.py).",
 	"default": 4.0,
 	"types": {
 		"motorway": 14.0,
@@ -42,6 +42,14 @@
 	"link_width": 5.0,
 	"lane_width": 3.0,
 	"streets": {
-		"Ba Cu": 12.0
-	}
+		"Ba Cu": 12.0,
+		"Trần Phú": 12.0,
+		"Trương Công Định": 12.0,
+		"Lê Lai": 8.0
+	},
+	"ways": {
+		"270018695": 15.0,
+		"953253566": 6.0
+	},
+	"drawn_asphalt": [200554629, 235149400, 1423071603, 200554632]
 }

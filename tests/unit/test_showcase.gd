@@ -24,6 +24,53 @@ func test_things_along_a_line_keep_off_its_ends() -> void:
 	assert_eq(Showcase._every(line, 0.0, 2.0).size(), 0, "no spacing, no points")
 
 
+## Plan 0032, section 9: the asphalt where a median ends was black on Quang
+## Trung (its faces looked down, because the second road is on the left of the
+## first), and the ground came through it.
+func test_the_asphalt_at_the_end_of_a_median_looks_up_and_covers_the_ground() -> void:
+	var ground := func(x: float, _z: float) -> float: return 0.05 if absf(x - 3.0) < 1.6 else -0.5
+	for side: float in [1.0, -1.0]:
+		# Three sections: the space between the roads gets smaller, and the edges cross at the end.
+		var ends: Array = [[Vector3(0, 0, 0), Vector3(6.0 * side, 0, 0), true, true], [Vector3(0, 0, 2), Vector3(3.0 * side, 0, 2), true, true],
+				[Vector3(0, 0, 4), Vector3(-0.5 * side, 0, 4), true, true], null]
+		var faces := Showcase.median_end_faces(ends, func(x: float, z: float) -> float: return ground.call(x * side, z))
+		assert_gt(faces.size(), 0)
+		var down := 0
+		var under := 0
+		for i in range(0, faces.size(), 3):
+			# The front of a face in Godot is clockwise: seen from above, the cross product is down.
+			if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).y > 0.0:
+				down += 1
+			for k in 3:
+				var v := faces[i + k]
+				if absf(v.x) > 0.1 and absf(v.x) < 5.9 and v.z < 0.1 and v.y < float(ground.call(v.x * side, v.z)) + 0.02:
+					under += 1
+		assert_eq(down, 0, "side %+.0f: the faces that look down" % side)
+		assert_eq(under, 0, "side %+.0f: the points under the ground" % side)
+	# Under the lawn of the median the asphalt stays flat: it does not come through the lawn.
+	var lawn: Array = [[Vector3(0, 0, 0), Vector3(6, 0, 0), true, false], [Vector3(0, 0, 2), Vector3(6, 0, 2), true, false]]
+	for v in Showcase.median_end_faces(lawn, ground):
+		assert_eq(v.y, 0.0, "the asphalt under the lawn at %s" % v)
+	# A strip under the lawn and a strip with no median have the same points on
+	# their common section: each side of a face there is a side of two faces.
+	var mixed: Array = [[Vector3(0, 0, 0), Vector3(6, 0, 0.7), true, false], [Vector3(0, 0, 2), Vector3(6, 0, 2.7), true, false],
+			[Vector3(0, 0, 4), Vector3(5, 0, 4.7), true, true]]
+	var sides := {}
+	var faces := Showcase.median_end_faces(mixed, ground)
+	for i in range(0, faces.size(), 3):
+		for k in 3:
+			var side: Array = [faces[i + k], faces[i + (k + 1) % 3]]
+			side.sort()
+			sides[side] = int(sides.get(side, 0)) + 1
+	var open := 0
+	for side: Array in sides:
+		var on_section := true
+		for v: Vector3 in side:
+			on_section = on_section and absf(v.z - 2.0 - v.x * 0.7 / 6.0) < 0.001
+		open += 1 if on_section and sides[side] != 2 else 0
+	assert_eq(open, 0, "the sides on the common section that only one face has")
+
+
 ## Report 0026, D-0026-23 (audit 5): the autocorrelation length of PT-72 grows
 ## with the size of the patches (crowns of 4 px against caps of 16 px), and a
 ## fine noise of 2 px on large patches does not make it small.

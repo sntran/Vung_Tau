@@ -1,7 +1,9 @@
 """Report 0009, D-0009-16: the water of the land (geodata/inland_water.py)."""
 
+import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import shapely
@@ -9,7 +11,8 @@ from shapely.geometry import box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from geodata import inland_water, terrain  # noqa: E402
+import build  # noqa: E402
+from geodata import inland_water, street_houses, terrain  # noqa: E402
 
 
 def _grid(height: float = 5.0):
@@ -54,3 +57,42 @@ def test_the_triangles_cover_the_polygon_with_its_hole():
     assert abs(area - lake.area) < 1e-6
     inside = inland_water.contains([{"polygon": lake}])
     assert inside(5, 5) and not inside(15, 10)
+
+
+def _square(x, z, half=5.0):
+    """An outline in game coordinates (x, z)."""
+    return [(x - half, z - half), (x + half, z - half), (x + half, z + half), (x - half, z + half)]
+
+
+def _lake():
+    """A lake to the north of the origin: y is 200 to 300 on the map, thus z is
+    -300 to -200 in the game."""
+    return inland_water.contains([{"polygon": shapely.box(100.0, 200.0, 200.0, 300.0)}])
+
+
+def test_a_building_on_the_water_goes_and_a_building_at_the_mirror_place_stays():
+    """Report 0035, D-0035-11: the outlines of the buildings are in game
+    coordinates (x, z), and the test of the water is in map coordinates (x, -z)."""
+    on_the_lake = {"id": "lake", "outline": _square(150.0, -250.0)}
+    on_land = {"id": "land", "outline": _square(150.0, 250.0)}
+    assert [b["id"] for b in build.buildings_on_land([on_the_lake, on_land], _lake())] == ["land"]
+
+
+def test_a_house_of_world_on_the_water_goes_and_a_house_at_the_mirror_place_stays(tmp_path, monkeypatch):
+    """D-0035-11: the same for the houses of the streets of data/geo/streets.json."""
+    geo, out = tmp_path / "geo", tmp_path / "out"
+    geo.mkdir()
+    (out / "town").mkdir(parents=True)
+    (geo / "streets.json").write_text(json.dumps({"streets": [{"id": "a", "name": "A", "ways": [1]}]}), encoding="utf-8")
+    (out / "roads.json").write_text(json.dumps({"roads": []}), encoding="utf-8")
+    (out / "town" / "index.json").write_text("{}", encoding="utf-8")
+
+    def house(name, z):
+        return {"id": name, "x": 150.0, "z": z, "front": [150.0, z], "model": "m", "status": "Check"}
+
+    monkeypatch.setattr(street_houses, "houses_of_street", lambda *_: {
+        "houses": [house("lake", -250.0), house("land", 250.0)], "replaced": [], "length_m": 10.0, "width_m": 8.0})
+    grid = SimpleNamespace(sample=lambda x, z: np.zeros(len(x)))
+    build.write_houses(out, tmp_path, geo, None, grid, _lake())
+    written = json.loads((out / "houses.json").read_text(encoding="utf-8"))["houses"]
+    assert [h["id"] for h in written] == ["land"]

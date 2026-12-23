@@ -187,12 +187,14 @@ static func _rule(r: Array) -> Dictionary:
 	# options of the choice of the neighbors.
 	match out.base:
 		&"follow":
-			if opts.get("path") is Array and not (opts.path as Array).is_empty():
-				out["segments"] = BoidsSteer.segments_of(opts.path, opts.get("loop", false))
+			if not opts.get("path", []).is_empty():
+				out["parts"] = BoidsPath.make(opts.path, opts.get("loop", false))
 		&"separation":
 			var wide := opts.duplicate()
 			wide["radius"] = INF
 			out["wide"] = wide
+			# No neighbor, no force: force() leaves the rule out.
+			out["needs_neighbors"] = true
 		&"dodge":
 			var no_radius := opts.duplicate()
 			no_radius.erase("radius")
@@ -239,6 +241,9 @@ static func _opt_ok(base: StringName, key: String, value: Variant) -> bool:
 			return value is Array and value.size() == 2 and value[0] is Vector2 and value[1] is Vector2 \
 					and value[0].x < value[1].x and value[0].y < value[1].y
 		"path":
+			# The port also takes the packed array of the game.
+			if value is PackedVector2Array:
+				return not value.is_empty()
 			if not value is Array or (value as Array).is_empty():
 				return false
 			for p: Variant in value:
@@ -335,15 +340,33 @@ func forces(neighbors: Array, seen: Dictionary) -> Array:
 ## the order of the rules until max_force (combine priority).
 func force(neighbors: Array, seen: Dictionary) -> Vector2:
 	if combine == &"sum":
-		# As forces(), with no list.
+		# As forces(), with no list. D-0035-14: the two rules of each vehicle
+		# at each step (follow and cruise) come first, and a rule for the
+		# neighbors costs nothing when there are none.
+		var alone := neighbors.is_empty()
 		var sum := Vector2.ZERO
 		for r: Dictionary in rules:
-			var f: Variant = _apply_rule(r, neighbors, seen)
+			var f: Variant
+			var base: Variant = r.base
+			if base is Callable:
+				f = (base as Callable).call(self, neighbors, seen)
+			elif base == &"follow":
+				var opts: Dictionary = r.opts
+				f = BoidsSteer.follow_on(self, r.parts, opts.get("ahead", perception), opts.get("predict", 0.5), opts.get("loop", false))
+			elif base == &"cruise":
+				# BoidsSteer.cruise(), with no calls.
+				var n := sqrt(float(vel.x) * vel.x + float(vel.y) * vel.y)
+				f = vel * (1.0 / n) * (float(r.opts.get("speed", max_speed)) - n) if n != 0.0 else Vector2.ZERO
+			elif alone and r.has("needs_neighbors"):
+				continue
+			else:
+				f = _apply_rule(r, neighbors, seen)
 			if f is Array:
 				memory[r.name] = f[1]
 				f = f[0]
 			sum = (f as Vector2) * float(r.weight) + sum
-		return BoidsVec.limit(sum, max_force)
+		var size2 := float(sum.x) * sum.x + float(sum.y) * sum.y
+		return sum * (max_force / sqrt(size2)) if size2 > max_force * max_force else sum
 	var all := forces(neighbors, seen)
 	var left := max_force
 	var acc := Vector2.ZERO
@@ -362,10 +385,18 @@ func integrate(f: Vector2, seen: Dictionary, dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var circles: Array = seen.get("blockers", [])
-	var vel1 := _speed(vel + f * (dt / mass), min_speed, max_speed)
+	var vel1 := vel + f * (dt / mass)
+	# _speed(), with no call.
+	var s := sqrt(float(vel1.x) * vel1.x + float(vel1.y) * vel1.y)
+	if s > max_speed:
+		vel1 *= max_speed / s
+	elif s < min_speed and s > 0.0:
+		vel1 *= min_speed / s
 	if circles.is_empty():
 		vel = vel1
-		pos = _place(seen, pos + vel1 * dt)
+		pos += vel1 * dt
+		if seen.has("wrap"):
+			pos = _place(seen, pos)
 		return
 	var moved := _slide(circles, pos, vel1 * dt, vel1, CONTACTS)
 	pos = _place(seen, moved[0])
@@ -392,15 +423,6 @@ static func _slide(circles: Array, from: Vector2, move: Vector2, v: Vector2, con
 ## A vector with no part into an edge (normal has the length 1).
 static func _without(v: Vector2, normal: Vector2) -> Vector2:
 	return v - normal * maxf(0.0, BoidsVec.dot(v, normal))
-
-
-static func _speed(v: Vector2, lo: float, hi: float) -> Vector2:
-	var s := BoidsVec.norm(v)
-	if s > hi:
-		return v * (hi / s)
-	if s < lo and s > 0.0:
-		return v * (lo / s)
-	return v
 
 
 static func _place(seen: Dictionary, p: Vector2) -> Vector2:
@@ -489,7 +511,7 @@ func _apply_rule(r: Dictionary, ns: Array, seen: Dictionary) -> Variant:
 				return Vector2.ZERO
 			return BoidsSteer.contain(self, bounds, opts.get("margin", perception))
 		&"follow":
-			return BoidsSteer.follow_on(self, r.segments, opts.path, opts.get("ahead", perception), opts.get("predict", 0.5), opts.get("loop", false))
+			return BoidsSteer.follow_on(self, r.parts, opts.get("ahead", perception), opts.get("predict", 0.5), opts.get("loop", false))
 		&"cruise":
 			return BoidsSteer.cruise(self, opts.get("speed", max_speed))
 		&"leader":

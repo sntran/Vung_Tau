@@ -282,9 +282,12 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 	var touch := {"least": INF, "where": [], "count": 0}
 	var near := {}
 	# R9: the frames with a vehicle within TrafficSounds.RANGE of my ear, and
-	# of them the frames with no engine that plays; the captions.
+	# of them the frames with no engine that plays; the captions, each with the
+	# times when it starts (s; CI run 51218754127).
 	var sound := {"frames": 0, "silent": 0, "engines": 0}
 	var captions := {}
+	var box := {"text": ""}
+	var started := Time.get_ticks_msec()
 	var hook := func() -> void:
 		_touch(w, player, touch)
 		var me := player.global_position
@@ -302,11 +305,12 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 			sound.silent += 1 if playing == 0 else 0
 			sound.engines = maxi(int(sound.engines), playing)
 		var caption := d.subtitle()
-		if not caption.is_empty():
-			captions[" ".join(caption.lines)] = true
+		var text := "" if caption.is_empty() else " ".join(caption.lines)
+		if text != "" and text != box.text:
+			captions[text] = captions.get(text, []) + [snappedf((Time.get_ticks_msec() - started) / 1000.0, 0.1)]
+		box.text = text
 	var tree := d.main().get_tree()
 	tree.process_frame.connect(hook)
-	var started := Time.get_ticks_msec()
 	var ok := await d.stick_straight(Vector3(other.x, foot.y, other.z))
 	tree.process_frame.disconnect(hook)
 	var seconds := (Time.get_ticks_msec() - started) / 1000.0
@@ -317,9 +321,9 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 	d.expect(near.size() >= 1, "I cross in the traffic: vehicles come within %.0f m of me: %d" % [NEAR_M, near.size()])
 	d.expect(touch.count == 0, "no vehicle touches me when I cross on foot: the least gap %.2f m %s" % [touch.least, touch.where])
 	d.step("R9: %d frames with a vehicle within %.0f m of my ear, %d of them with no engine that plays; at most %d engines at one time; the captions %s" % [
-			sound.frames, TrafficSounds.RANGE, sound.silent, sound.engines, captions.keys()])
+			sound.frames, TrafficSounds.RANGE, sound.silent, sound.engines, captions])
 	d.expect(int(sound.frames) > 0 and int(sound.silent) == 0, "R9: the engines of the vehicles near me sound: %d of %d frames with no engine" % [sound.silent, sound.frames])
-	d.expect(captions.has(str(Content.sound("traffic").get("caption", ""))), "R9: the caption of the engines shows on foot: %s" % [captions.keys()])
+	d.expect(captions.has(str(Content.sound("traffic").get("caption", ""))), "R9: the caption of the engines shows on foot: %s" % [captions])
 
 
 ## The route moved by "by" to its right (m).

@@ -224,72 +224,22 @@ static func _contain1(p: float, v: float, lo: float, hi: float, margin0: float, 
 ## after the point of the path nearest to the place of the boid "predict"
 ## seconds later. At the end of a path that is not a loop, arrive there.
 static func follow(b: BoidsBoid, path: Array, ahead: float, predict: float, loop: bool) -> Vector2:
-	return follow_on(b, segments_of(path, loop), path, ahead, predict, loop)
+	return follow_on(b, BoidsPath.make(path, loop), ahead, predict, loop)
 
 
-## follow() with the parts of the path from segments_of(): a boid makes them
-## one time for its rule.
-static func follow_on(b: BoidsBoid, segments: Array, path: Array, ahead: float, predict: float, loop: bool) -> Vector2:
-	var total: float = segments[segments.size() - 1][3] if not segments.is_empty() else 0.0
-	var future := b.pos + b.vel * predict
-	var along := _nearest(future, segments) + ahead
+## follow() with the path from BoidsPath.make(): a boid makes it one time for
+## its rule.
+static func follow_on(b: BoidsBoid, path: BoidsPath, ahead: float, predict: float, loop: bool) -> Vector2:
+	var total := path.total
+	var along := path.nearest(b.pos + b.vel * predict) + ahead
 	if loop and total > 0.0:
-		return seek(b, _point_at(segments, along - total * floorf(along / total)))
-	if along < total:
-		return seek(b, _point_at(segments, along))
-	return arrive(b, path[path.size() - 1], maxf(ahead, 1.0e-9))
-
-
-## [a, b, length, the length of the path to the end of the part] for each
-## part of the path.
-static func segments_of(path: Array, loop: bool) -> Array:
-	var out: Array = []
-	var count := path.size() if loop else path.size() - 1
-	var total := 0.0
-	for i in count:
-		var a: Vector2 = path[i]
-		var c: Vector2 = path[(i + 1) % path.size()]
-		var length := BoidsVec.dist(a, c)
-		total += length
-		out.append([a, c, length, total])
-	return out
-
-
-## The distance along the path of its point nearest to "point".
-static func _nearest(point: Vector2, segments: Array) -> float:
-	var best := INF
-	var best_along := 0.0
-	var start := 0.0
-	for s: Array in segments:
-		var a: Vector2 = s[0]
-		var c: Vector2 = s[1]
-		var length: float = s[2]
-		# The projection on the part, BoidsVec.lerp() and BoidsVec.dist2(),
-		# with no calls.
-		var ac := c - a
-		var t := 0.0
-		if length != 0.0:
-			var ap := point - a
-			t = maxf(0.0, minf(1.0, (float(ap.x) * ac.x + float(ap.y) * ac.y) / (length * length)))
-		var v := point - (a + ac * t)
-		var d2 := float(v.x) * v.x + float(v.y) * v.y
-		if best == INF or d2 < best:
-			best = d2
-			best_along = start + t * length
-		start += length
-	return best_along
-
-
-static func _point_at(segments: Array, along: float) -> Vector2:
-	for i in segments.size():
-		var s: Array = segments[i]
-		var length: float = s[2]
-		if along <= length or i == segments.size() - 1:
-			if length > 0.0:
-				return BoidsVec.lerp(s[0], s[1], minf(along / length, 1.0))
-			return s[0]
-		along -= length
-	return Vector2.ZERO
+		return seek(b, path.point_at(along - total * floorf(along / total)))
+	if along >= total:
+		return arrive(b, path.last, maxf(ahead, 1.0e-9))
+	# seek(), with no calls.
+	var to := path.point_at(along) - b.pos
+	var n := sqrt(float(to.x) * to.x + float(to.y) * to.y)
+	return (to * (b.max_speed / n) if n != 0.0 else Vector2.ZERO) - b.vel
 
 
 ## Keep the speed "speed" in the direction of the movement.

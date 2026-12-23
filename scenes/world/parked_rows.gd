@@ -8,6 +8,13 @@ extends Node3D
 const PATH := "res://data/world/parked_rows.json"
 ## The part of the street houses with motorbikes in front (add_houses()).
 const HOUSE_SHARE := 0.6
+## A parked scooter needs a sidewalk of this width (m): with less, it stands on the asphalt.
+const LEAST_WALK := 1.5
+## The step along a road in the search for a place with room (m).
+const SEARCH_M := 0.5
+## The other roads count this far from the middle of a row (m): a row has at most
+## 20 scooters on a side, about 40 m, and it goes on past the places with no room.
+const OTHERS_M := 150.0
 ## Report 0009, D-0009-30: the ranges of a row on Low (the end of the near, the
 ## mid, and the far level, m). The motorbikes of the streets of the old center
 ## made about 100 000 triangles of a frame of the ride on Ba Cu with the ranges
@@ -60,9 +67,10 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 	add_child(row)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(entry.get("seed", 1))
+	var middle: Vector3 = _frame(line, float(road.at)).point
+	var others := RoadBuilder.carriageways_near(world.data, Vector2(middle.x, middle.z), OTHERS_M, road.road)
 	var sides: Array = entry.get("sides", [1])
 	var per_side := ceili(float(entry.count) / sides.size())
-	var half_width := float(road.width) / 2.0
 	var points: Array[Vector3] = []
 	var placed := 0
 	for side_value: Variant in sides:
@@ -74,17 +82,31 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 			var angle := Parked.pick_angle(rng)
 			angles.append(angle)
 			length += _along(angle) + float(entry.get("gap", 0.3))
-		var at := float(road.at) - length / 2.0
+		var start := maxf(float(road.at) - length / 2.0, 0.0)
+		var at := start
+		var way := 1.0
 		for angle: float in angles:
 			var step := _along(angle) + float(entry.get("gap", 0.3))
-			var s := at + step / 2.0
-			at += step
+			# Report 0035, audit 4: a row goes on past a place with no room (a junction,
+			# a hẻm, a narrow sidewalk), and at the end of the road it goes on at its start.
+			while not _has_room(road, others, side, at + way * step / 2.0, step / 2.0):
+				at += way * SEARCH_M
+				if at >= float(road.length):
+					at = start
+					way = -1.0
+				elif at < 0.0:
+					break
+			if at < 0.0:
+				push_error("ParkedRows: the row \"%s\" has no room for %d scooters." % [entry.id, int(entry.count)])
+				break
+			var s := at + way * step / 2.0
+			at += way * step
 			var frame := _frame(line, s)
 			var center: Vector3 = frame.point
 			var along: Vector3 = frame.along
 			var right := along.cross(Vector3.UP).normalized() * side
 			# The line of the shop fronts, and the direction to the road.
-			var wall := center + right * (half_width + float(entry.get("sidewalk", 3.0)))
+			var wall := center + right * _wall_out(road.road, side, s, float(entry.get("sidewalk", 3.0)))
 			wall.y = world.ground_height(wall.x, wall.z)
 			var forward := along if side > 0.0 else -along
 			var xform := Parked.transform(wall, forward, -right, angle)
@@ -95,6 +117,31 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 			placed += 1
 	row.build()
 	rows[entry.id] = {"node": row, "from": float(entry.get("from", 0)), "to": float(entry.get("to", 24)), "points": points}
+
+
+## The distance of the shop fronts from the line of a road at "s" meters (m).
+## Plan 0032, Q14: where the fronts of 2019 leave less than 2 m, the fronts are at
+## the narrower sidewalk.
+static func _wall_out(road: Dictionary, side: float, s: float, sidewalk: float) -> float:
+	var walk := RoadBuilder.walk_width(road, side, s)
+	return RoadBuilder.curb(road, side) + walk if walk < RoadBuilder.SIDEWALK_WIDTH else float(road.width) / 2.0 + sidewalk
+
+
+## True when a parked scooter has room on the sidewalk of a side of a road, from
+## "half" m before "s" to "half" m after it: a sidewalk of LEAST_WALK or more,
+## that is not on the carriageway of another road.
+static func _has_room(road: Dictionary, others: Array, side: float, s: float, half: float) -> bool:
+	if s - half < 0.0 or s + half > float(road.length):
+		return false
+	for at: float in [s - half, s, s + half]:
+		if RoadBuilder.walk_width(road.road, side, at) < LEAST_WALK:
+			return false
+		var frame := _frame(road.line, at)
+		var right := (frame.along as Vector3).cross(Vector3.UP).normalized() * side
+		var p := (frame.point as Vector3) + right * (RoadBuilder.curb(road.road, side) + RoadBuilder.SIDEWALK_WIDTH / 2.0)
+		if RoadBuilder.on_another_road(Vector2(p.x, p.z), others):
+			return false
+	return true
 
 
 ## Plan 0009, R13: the motorbikes in front of the street houses (StreetHouses):
@@ -132,8 +179,8 @@ static func _along(angle_deg: float) -> float:
 	return 1.86 * cos(a) + 0.68 * sin(a)
 
 
-## The road with this name nearest to a landmark: its points, its width, and
-## the distance along it of the nearest point.
+## The road with this name nearest to a landmark: its points, its length, the
+## distance along it of the nearest point, and its record.
 static func _road(world: VungTau, road_name: String, landmark: String) -> Dictionary:
 	var mark := world.data.landmark(landmark)
 	if mark.is_empty():
@@ -152,6 +199,7 @@ static func _road_near(world: VungTau, road_name: String, target: Vector2) -> Di
 		for p: Array in road.points:
 			line.append(Vector3(p[0], p[1], p[2]))
 		var s := 0.0
+		var nearest := false
 		for i in line.size() - 1:
 			var a := Vector2(line[i].x, line[i].z)
 			var b := Vector2(line[i + 1].x, line[i + 1].z)
@@ -159,8 +207,11 @@ static func _road_near(world: VungTau, road_name: String, target: Vector2) -> Di
 			var d := q.distance_to(target)
 			if d < best_d:
 				best_d = d
-				best = {"line": line, "width": float(road.width), "at": s + a.distance_to(q)}
+				best = {"line": line, "at": s + a.distance_to(q), "road": road}
+				nearest = true
 			s += a.distance_to(b)
+		if nearest:
+			best.length = s
 	return best
 
 

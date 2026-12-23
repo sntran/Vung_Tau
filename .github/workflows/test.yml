@@ -82,6 +82,10 @@ jobs:
       - name: Check the models of World
         run: python tools/world/fetch.py --check
 
+      # Report 0035, D-0035-12: the near vehicles of the traffic on Low are of the files of World of now.
+      - name: Check the level "low" of the vehicles and of the riders
+        run: python tools/world/low_level.py --check
+
       # R4: the factory and a clone of World at the same commit give the same bytes.
       - name: Run the Python tests
         run: python -m pytest -q tools/world/tests tools/web/tests

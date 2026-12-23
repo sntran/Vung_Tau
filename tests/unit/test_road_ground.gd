@@ -68,9 +68,10 @@ func _streets_near(place: Vector2) -> Array:
 	for road: Dictionary in _data.roads:
 		if not ways.has(int(road.id)):
 			continue
-		for i in range(1, road.points.size()):
-			var a := Vector2(road.points[i - 1][0], road.points[i - 1][2])
-			var b := Vector2(road.points[i][0], road.points[i][2])
+		var line := RoadBuilder.carriageway_line(road)
+		for i in range(1, line.size()):
+			var a := line[i - 1]
+			var b := line[i]
 			if place.distance_to(Geometry2D.get_closest_point_to_segment(place, a, b)) < RADIUS * 2.0:
 				result.append([a, b, RoadBuilder.carriageway_half(road)])
 	return result

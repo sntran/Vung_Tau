@@ -17,15 +17,18 @@ const FOOT_TYPES := ["footway", "path", "steps", "pedestrian", "cycleway", "trac
 ## [id of the road, the corners (game x, z) in the order of a positive area, box].
 var _quads: Array = []
 var _cells: Dictionary = {}
+var _chunks: Dictionary = {}
 
 
-## Adds the roads of a chunk and of the chunks round it.
+## Adds the roads of the chunks and of the chunks round them, each one time.
 func add_chunks(data: GeoData, keys: Array) -> void:
 	var seen := {}
 	for key: Vector2i in keys:
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
-				seen[key + Vector2i(dx, dz)] = true
+				if not _chunks.has(key + Vector2i(dx, dz)):
+					seen[key + Vector2i(dx, dz)] = true
+	_chunks.merge(seen)
 	for key: Vector2i in seen:
 		for part: Array in data.road_parts.get(key, []):
 			var road: Dictionary = data.roads[part[0]]
@@ -35,19 +38,21 @@ func add_chunks(data: GeoData, keys: Array) -> void:
 
 ## The segments of a road from the point "first" to the point "last".
 func _add_part(road: Dictionary, first: int, last: int) -> void:
-	var half := RoadBuilder.carriageway_half(road)
+	var left := RoadBuilder.curb(road, -1.0)
+	var right := RoadBuilder.curb(road, 1.0)
 	var points: Array = road.points
-	var before := Vector2.ZERO
+	var side_before := Vector2.ZERO
 	for i in range(first, last + 1):
 		var p := Vector2(points[i][0], points[i][2])
 		var a: Array = points[maxi(i - 1, 0)]
 		var b: Array = points[mini(i + 1, points.size() - 1)]
 		var forward := Vector2(float(b[0]) - float(a[0]), float(b[2]) - float(a[2])).normalized()
-		var side := Vector2(-forward.y, forward.x) * half
+		var side := Vector2(-forward.y, forward.x)
 		if i > first:
 			var q := Vector2(points[i - 1][0], points[i - 1][2])
-			_add_quad(int(road.id), PackedVector2Array([q + before, q - before, p + side, p - side]))
-		before = side
+			_add_quad(int(road.id), PackedVector2Array([q + side_before * right, q - side_before * left,
+					p + side * right, p - side * left]))
+		side_before = side
 
 
 func _add_quad(id: int, corners: PackedVector2Array) -> void:
@@ -131,6 +136,12 @@ static func _half(shape: PackedVector2Array, a: Vector2, b: Vector2, sign: float
 		if (dp > 0.0 and dq < 0.0) or (dp < 0.0 and dq > 0.0):
 			result.append(p.lerp(q, dp / (dp - dq)))
 	return result
+
+
+## The part of a convex shape on the inner side of an edge from a to b of a shape
+## with a positive area.
+static func half_of(shape: PackedVector2Array, a: Vector2, b: Vector2) -> PackedVector2Array:
+	return _half(shape, a, b, 1.0)
 
 
 ## The parts of the edges of a piece (with a positive area) where one of the

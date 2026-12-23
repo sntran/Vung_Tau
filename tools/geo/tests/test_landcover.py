@@ -170,9 +170,13 @@ def test_clearings_keep_trees_off_places_and_roads():
     assert len(shapes) == 3
     assert shapes[0].area == pytest.approx(14 * 14, rel=0.05)
     assert shapes[2].centroid.x == pytest.approx(100.0) and shapes[2].centroid.y == pytest.approx(200.0, abs=0.01)
-    road = SimpleNamespace(points=np.array([[0.0, 0.0], [100.0, 0.0]]), width=6.0)
+    road = SimpleNamespace(points=np.array([[0.0, 0.0], [100.0, 0.0]]), width=6.0, asphalt=0.0)
     (strip,) = clearings.road_shapes([road], config)
     assert strip.contains(Point(50.0, 4.4)) and not strip.contains(Point(50.0, 4.6))
+    # Plan 0032, Q14: the trees of a street of the traffic stand on its sidewalk.
+    street = SimpleNamespace(points=np.array([[0.0, 0.0], [100.0, 0.0]]), width=16.0, asphalt=12.0)
+    (strip,) = clearings.road_shapes([street], config)
+    assert strip.contains(Point(50.0, 7.4)) and not strip.contains(Point(50.0, 7.6))
 
 
 def test_osm_pedestrian_area_is_read(tmp_path):
