@@ -245,6 +245,19 @@ func pole(i: int) -> Dictionary:
 			"source": "photo" if _flags[i] & PHOTO else "estimated"}
 
 
+## The poles and the lamps within "radius" of a point (game x, z).
+func poles_near(at: Vector2, radius: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for tx in range(floori((at.x - radius) / TILE), floori((at.x + radius) / TILE) + 1):
+		for tz in range(floori((at.y - radius) / TILE), floori((at.y + radius) / TILE) + 1):
+			var part: PackedInt32Array = _tiles.get(Vector2i(tx, tz), PackedInt32Array())
+			for i in range(part[0], part[0] + part[1]) if not part.is_empty() else []:
+				var p := Vector2(_poles[i * POLE_ROW], _poles[i * POLE_ROW + 2])
+				if p.distance_to(at) <= radius:
+					out.append(p)
+	return out
+
+
 ## One pole, one span, or one wire to a house of the tile that builds. True: the tile has all its parts.
 func _step() -> bool:
 	var part: PackedInt32Array = _tiles[_job.key]

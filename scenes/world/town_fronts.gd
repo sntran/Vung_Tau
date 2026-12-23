@@ -440,6 +440,53 @@ func _put(out: Dictionary, part: int, row: PackedFloat32Array) -> void:
 	(out[part] as Rows).add(row)
 
 
+## The number of the chunks with lots in a cell of TownWalls.CELL m.
+func chunks_of(cell: Vector2i) -> int:
+	return (_cells.get(cell, []) as Array).size()
+
+
+## True when the shops are open now.
+func is_open() -> bool:
+	return _open
+
+
+## The cells with lots within "radius" of a point (game x, z), the nearest first.
+func cells_near(at: Vector2, radius: float) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var reach := ceili((radius + TownWalls.CELL) / TownWalls.CELL)
+	var middle := Vector2i(floori(at.x / TownWalls.CELL), floori(at.y / TownWalls.CELL))
+	for z in range(middle.y - reach, middle.y + reach + 1):
+		for x in range(middle.x - reach, middle.x + reach + 1):
+			var cell := Vector2i(x, z)
+			if _cells.has(cell) and ((Vector2(cell) + Vector2(0.5, 0.5)) * TownWalls.CELL).distance_to(at) <= radius:
+				out.append(cell)
+	var far := func(cell: Vector2i) -> float: return ((Vector2(cell) + Vector2(0.5, 0.5)) * TownWalls.CELL).distance_squared_to(at)
+	out.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return far.call(p) < far.call(q))
+	return out
+
+
+## The lots of a cell (plan 0036, R12): [{"lot": its number, "ground" (TownParts.GROUNDS), "free": the free ground
+## in front of it (m), "flags", "middle" and "normal" of its front (game x, z), "along" (to its right end), "width",
+## "ground_y"}].
+func lots_of(cell: Vector2i) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: String in _cells.get(cell, []):
+		var fronts: PackedFloat32Array = _chunks[chunk].fronts
+		var list: PackedInt32Array = _chunks[chunk].cells[cell]
+		for i in range(0, list.size(), 2):
+			var f := list[i]
+			var lot := int(fronts[f + 8]) + list[i + 1]
+			var t := (list[i + 1] + 0.5) / fronts[f + 9]
+			var a := Vector2(fronts[f], fronts[f + 1])
+			var b := Vector2(fronts[f + 2], fronts[f + 3])
+			var along := (b - a).normalized()
+			var second := _choices.get_pixel(lot % 512 * 2 + 1, lot / 512)
+			out.append({"lot": lot, "ground": _choices.get_pixel(lot % 512 * 2, lot / 512).g8, "free": second.b8 * 0.05,
+					"flags": second.a8, "middle": a.lerp(b, t), "along": along, "normal": Vector2(-along.y, along.x),
+					"width": a.distance_to(b) / fronts[f + 9], "ground_y": lerpf(fronts[f + 4], fronts[f + 5], t)})
+	return out
+
+
 ## The nearest lot to a point (game x, z) with this ground floor and at least "free" m of
 ## free ground in front of it: {"middle", "normal", "lot", "width", "top", "chunk"}, or {}.
 ## With "eye_m", no building is at the point eye_m in front of the lot.

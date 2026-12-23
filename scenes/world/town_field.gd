@@ -85,6 +85,8 @@ var lots: ImageTexture
 var fronts: TownFronts
 ## The paved ground near the camera (plan 0036, step 3).
 var ground: TownGround
+## Plan 0036, R12: the parked motorbikes at the shops.
+var scooters: TownScooters
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
 var _keep_out: Dictionary = {}
@@ -174,6 +176,10 @@ func setup(w: VungTau) -> bool:
 	add_child(fronts)
 	fronts.setup(w, lots)
 	ground = TownGround.new()
+	scooters = TownScooters.new()
+	scooters.name = "ParkedMotorbikes"
+	add_child(scooters)
+	scooters.setup(w, fronts)
 	_set_ground()
 	return true
 
@@ -206,6 +212,7 @@ func update_time(minutes: int) -> void:
 	_material.set_shader_parameter("night", on)
 	_material.set_shader_parameter("open_now", 1.0 if open else 0.0)
 	fronts.update_time(on, open)
+	scooters.refresh()
 
 
 ## The far town of the ground shader: the mean color of the boxes past their range.
