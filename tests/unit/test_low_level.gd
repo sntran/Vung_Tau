@@ -208,7 +208,7 @@ static func _box(places: PackedVector3Array) -> AABB:
 func test_a_near_vehicle_on_low_has_its_fork_its_handlebar_and_its_mirrors() -> void:
 	for kind in TrafficView.VEHICLES.size():
 		var id := TrafficView.VEHICLES[kind]
-		var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", TrafficView._no_near())
+		var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, ["mid", "far"])
 		# All that turns with the fork, but not its wheel: the handlebar is in it.
 		var root_name := String(model.level("mid").get_child(0).name)
 		var fork := _that_show(_places(_mid(model, "fork", ["front_wheel"]), 0.03), _mid(model, root_name))
@@ -235,7 +235,7 @@ func test_a_near_vehicle_on_low_has_its_fork_its_handlebar_and_its_mirrors() -> 
 func test_a_near_vehicle_on_low_has_two_round_tires() -> void:
 	for kind in TrafficView.VEHICLES.size():
 		var id := TrafficView.VEHICLES[kind]
-		var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", TrafficView._no_near())
+		var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, ["mid", "far"])
 		for wheel in TrafficView.WHEELS:
 			var tire := _mid(model, wheel, [], ["tire"])
 			var box := _box(tire)

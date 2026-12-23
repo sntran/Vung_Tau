@@ -4,7 +4,8 @@ extends Node3D
 ## the game, each with a rider of World, in a few MultiMeshes.
 ##
 ## setup() makes the parts one time. For each kind of vehicle and each level
-## (mid, far): the body in two meshes ("paint", white times the paint color
+## of the preset (mid and far, or "low" on Low; levels_for()): the body in two
+## meshes ("paint", white times the paint color
 ## of each vehicle, and "rest", the colors of the materials in the points) and
 ## each wheel in a mesh of its own, in the frame of its joint, so that it
 ## turns about its axle. For each rider and each level: one mesh in the
@@ -17,7 +18,8 @@ extends Node3D
 ##
 ## show_vehicles() puts the vehicles of a frame in the MultiMeshes. The
 ## nearest MESH_COUNT vehicles of the preset have meshes (the mid level to
-## LEVEL_ENDS.x, then the far level), and the others have cards to CARD_END:
+## LEVEL_ENDS.x, then the far level; on Low the level "low"), and the others
+## have cards to CARD_END:
 ## a crowd of meshes is over the budget of Low (D11: a vehicle with its rider
 ## is about 6 000 triangles at the far level and 15 000 at the mid level). On
 ## Low the traffic casts no shadow (a shadow pass doubles the draw calls), so
@@ -37,7 +39,7 @@ const WHEELS: Array[String] = ["front_wheel", "rear_wheel"]
 ## The most vehicles with meshes (the nearest) of each preset.
 const MESH_COUNT := {"low": 5, "medium": 8, "high": 12, "ultra": 16}
 ## The end of the mid level (x) and of the far level (y) of each preset, m.
-## Low has no mid level.
+## Low has no mid level: all its vehicles with meshes have the level "low".
 const LEVEL_ENDS := {"low": Vector2(0.0, 40.0), "medium": Vector2(15.0, 50.0), "high": Vector2(30.0, 80.0),
 		"ultra": Vector2(40.0, 110.0)}
 ## The end of the cards (D4: the boids are within 250 m of the player).
@@ -77,6 +79,8 @@ var _riders: Array[Dictionary] = []
 var _patch: _Part
 var _parts: Array[_Part] = []
 var _shadows := false
+## The levels that the parts have (LEVEL_IDS).
+var _made: Array[String] = []
 ## D-0035-04: the shadows that the parts cast now (-1: not set yet).
 var _shadows_set := -1
 var _mesh_vehicles: Array[int] = []
@@ -137,7 +141,7 @@ class _Level:
 	var wheel_keys: Array[String] = []
 
 
-## Makes the parts at once. False when a model has no files.
+## Makes the parts of all the levels at once. False when a model has no files.
 func setup(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, most := 150) -> bool:
 	begin(vehicles, riders, most)
 	while not built and not failed:
@@ -146,8 +150,9 @@ func setup(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, m
 
 
 ## Starts to make the parts: build_step() makes one model each call (about
-## 40 ms on a computer), so that the game can make them in some frames.
-func begin(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, most := 150) -> void:
+## 40 ms on a computer), so that the game can make them in some frames. With a
+## preset, only the levels that it shows (levels_for()).
+func begin(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, most := 150, preset := "") -> void:
 	vehicle_ids = vehicles.duplicate()
 	rider_ids = riders.duplicate()
 	capacity = most
@@ -155,6 +160,7 @@ func begin(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, m
 	failed = false
 	_shadows_set = -1
 	_pending.clear()
+	_made = levels_for(preset)
 	for id: String in vehicle_ids:
 		_pending.append(["kind", id])
 	for id: String in rider_ids:
@@ -162,9 +168,39 @@ func begin(vehicles: Array[String] = VEHICLES, riders: Array[String] = RIDERS, m
 	_pending.append(["patch", ""])
 
 
-## Makes the next model of begin(). True when all the parts are there.
+## Report 0035, D-0035-14: the levels of the meshes that a preset shows ("": all
+## of them). To load and to make the mid and the far level is about 13 times the
+## work of the level "low", and the web build made them in the first seconds
+## after "can move" (3.1 s in 10 frames), with no use on Low.
+static func levels_for(preset: String) -> Array[String]:
+	if preset == "":
+		return ["mid", "far", "low"]
+	if _far_level(preset) == "low":
+		return ["low"]
+	return ["mid", "far"]
+
+
+## The player can change the preset: true when the parts have its levels. Else
+## it adds the missing levels to the work of build_step(). Until they are
+## there, the vehicles show the levels that the parts have.
+func has_levels_of(preset: String) -> bool:
+	var missing: Array[String] = levels_for(preset)
+	for level in _made:
+		missing.erase(level)
+	if missing.is_empty():
+		return _pending.is_empty()
+	_made.append_array(missing)
+	for i in vehicle_ids.size():
+		_pending.append(["kind_levels", i, missing])
+	for i in rider_ids.size():
+		_pending.append(["rider_levels", i, missing])
+	return false
+
+
+## Makes the next model of begin() or of has_levels_of(). True when all the
+## parts are there.
 func build_step() -> bool:
-	if built or failed or _pending.is_empty():
+	if failed or _pending.is_empty():
 		return built
 	var item: Array = _pending.pop_front()
 	match item[0]:
@@ -184,10 +220,15 @@ func build_step() -> bool:
 			_riders.append(rider)
 		"patch":
 			_patch = _new_part(_patch_mesh(), true, "patch", true)
-	built = _pending.is_empty()
-	if built:
+		"kind_levels":
+			_add_kind_levels(_kinds[item[1]], item[2])
+		"rider_levels":
+			_add_rider_levels(_riders[item[1]], item[2])
+	built = built or _pending.is_empty()
+	if _pending.is_empty():
+		_mesh_triangles.clear()
 		_index()
-	return built
+	return _pending.is_empty()
 
 
 ## D-0035-04: puts the parts of the kinds and the riders in the arrays of
@@ -220,9 +261,17 @@ func _index() -> void:
 	_rider_low.clear()
 	for rider: Dictionary in _riders:
 		for level: String in LEVEL_IDS:
-			_rider_parts.append(rider.parts.get(level, rider.parts.get("far")))
+			_rider_parts.append(rider.parts.get(level, _any_level(rider.parts)))
 		_rider_cards.append(rider.card)
 		_rider_low.append(float(rider.low))
+
+
+## The parts of the least detailed level that a kind or a rider has.
+static func _any_level(parts: Dictionary) -> Variant:
+	for level: String in ["far", "low", "mid"]:
+		if parts.has(level):
+			return parts[level]
+	return null
 
 
 ## The box of the mesh of a rider at a level, in the frame of its vehicle.
@@ -288,7 +337,7 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		if with_mesh.has(i):
 			var level := MID if d_sq < mid_end_sq and _kind_levels[k * 3 + MID] != null else far_level
 			if _kind_levels[k * 3 + level] == null:
-				level = FAR
+				level = FAR if _kind_levels[k * 3 + FAR] != null else LOW
 			var parts: _Level = _kind_levels[k * 3 + level]
 			if parts.paint != null:
 				_put(parts.paint, at, v.paint)
@@ -361,7 +410,7 @@ func mesh_triangles(preset: String) -> int:
 	var level := "mid" if float((LEVEL_ENDS.get(preset, LEVEL_ENDS.low) as Vector2).x) > 0.0 else _far_level(preset)
 	var vehicle := 0
 	for kind: Dictionary in _kinds:
-		var parts: Dictionary = kind.parts.get(level, kind.parts.far)
+		var parts: Dictionary = kind.parts.get(level, _any_level(kind.parts))
 		var sum := 0
 		for part: Variant in [parts.paint, parts.rest]:
 			if part != null:
@@ -371,7 +420,7 @@ func mesh_triangles(preset: String) -> int:
 		vehicle = maxi(vehicle, sum)
 	var rider := 0
 	for r: Dictionary in _riders:
-		rider = maxi(rider, (r.parts.get(level, r.parts.get("far")) as _Part).triangles)
+		rider = maxi(rider, (r.parts.get(level, _any_level(r.parts)) as _Part).triangles)
 	var patch := 0 if SHADOW_PRESETS.has(preset) else 2
 	_mesh_triangles[preset] = vehicle + rider + patch - CARD_TRIANGLES
 	return _mesh_triangles[preset]
@@ -500,10 +549,12 @@ func _new_part(mesh: Mesh, colors: bool, group: String, white := false) -> _Part
 	part.group = group
 	part.surfaces = mesh.get_surface_count()
 	for s in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(s)
-		var index: Variant = arrays[Mesh.ARRAY_INDEX]
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		part.triangles += (index as PackedInt32Array).size() / 3 if index != null else points.size() / 3
+		if mesh is ArrayMesh:
+			# The lengths only: the arrays come back from the GPU, and the web build waits for the frame before.
+			var indices := (mesh as ArrayMesh).surface_get_array_index_len(s)
+			part.triangles += (indices if indices > 0 else (mesh as ArrayMesh).surface_get_array_len(s)) / 3
+		else:
+			part.triangles += ((mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]) as PackedInt32Array).size() / 3
 	part.node = MultiMeshInstance3D.new()
 	part.node.name = "%s_%d" % [group, _parts.size()]
 	part.node.multimesh = part.multimesh
@@ -514,23 +565,23 @@ func _new_part(mesh: Mesh, colors: bool, group: String, white := false) -> _Part
 	return part
 
 
-## The ranges that load the mid and the far level of a model, not the near one.
-static func _no_near() -> Dictionary:
-	var out := {}
-	for preset: String in WorldModel.RANGES:
-		out[preset] = Vector3(0.0, 1.0, 2.0)
-	return out
-
-
 func _make_kind(id: String) -> Dictionary:
-	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", _no_near())
-	if model == null:
-		return {}
 	var kind := {"id": id, "parts": {}, "card": null, "radius": 0.3, "seat_top": 0.0, "lift": 0.0}
-	model.add_low()
-	for level: String in LEVEL_IDS:
-		if model.level(level) == null:
-			continue
+	if not _add_kind_levels(kind, _made):
+		return {}
+	if not WorldRow.impostor_values(id).is_empty():
+		kind.card = _new_part(_card(id), true, "card")
+	return kind
+
+
+## Makes the parts of some levels of a kind. False when the model has no files.
+func _add_kind_levels(kind: Dictionary, levels: Array[String]) -> bool:
+	var id: String = kind.id
+	var some := _with_file(id, levels)
+	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, some)
+	if model == null:
+		return false
+	for level: String in some:
 		var baked := _bake(model, level, WHEELS, false)
 		var parts := {"paint": null, "rest": null, "wheels": {}}
 		if baked.groups.has("paint"):
@@ -544,28 +595,42 @@ func _make_kind(id: String) -> Dictionary:
 				if wheel == "front_wheel":
 					kind.radius = w.radius
 		kind.parts[level] = parts
-		# The seat of the most detailed level.
+		# The seat of the first level that the game makes: they are within 1 cm.
 		if kind.parts.size() == 1:
 			kind.seat_top = baked.seat_top
 	model.free()
 	if kind.parts.is_empty():
-		push_error("TrafficView: the model \"%s\" has no mid or far level." % id)
-		return {}
-	if not WorldRow.impostor_values(id).is_empty():
-		kind.card = _new_part(_card(id), true, "card")
-	return kind
+		push_error("TrafficView: the model \"%s\" has no level of %s." % [id, levels])
+	return not kind.parts.is_empty()
+
+
+## The levels of a model that have a file. A model with no level "low" has its far level in place of it.
+static func _with_file(id: String, levels: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for level: String in levels:
+		var with_file := level if ResourceLoader.exists(WorldModel.ROOT + id + WorldModel.SUFFIX[level]) else "far"
+		if not out.has(with_file):
+			out.append(with_file)
+	return out
 
 
 func _make_rider(id: String) -> Dictionary:
-	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", _no_near())
-	if model == null:
-		return {}
 	var rider := {"id": id, "parts": {}, "card": null, "low": 0.0}
-	model.add_low()
-	for level: String in LEVEL_IDS:
-		var node := model.level(level)
-		if node == null:
-			continue
+	if not _add_rider_levels(rider, _made):
+		return {}
+	if not WorldRow.impostor_values(id).is_empty():
+		rider.card = _new_part(_card(id), true, "card", true)
+	return rider
+
+
+## Makes the parts of some levels of a rider. False when the model has no files.
+func _add_rider_levels(rider: Dictionary, levels: Array[String]) -> bool:
+	var id: String = rider.id
+	var some := _with_file(id, levels)
+	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, some)
+	if model == null:
+		return false
+	for level: String in some:
 		var baked := _bake(model, level, [], true)
 		if baked.groups.has("rest"):
 			var mesh: ArrayMesh = baked.groups.rest
@@ -575,12 +640,9 @@ func _make_rider(id: String) -> Dictionary:
 			# point of the pose at the bottom of the picture).
 			rider.low = mesh.get_aabb().position.y
 	model.free()
-	if not rider.parts.has("far"):
-		push_error("TrafficView: the rider \"%s\" has no far level." % id)
-		return {}
-	if not WorldRow.impostor_values(id).is_empty():
-		rider.card = _new_part(_card(id), true, "card", true)
-	return rider
+	if rider.parts.is_empty():
+		push_error("TrafficView: the rider \"%s\" has no level of %s." % [id, levels])
+	return not rider.parts.is_empty()
 
 
 static func _card(id: String) -> QuadMesh:

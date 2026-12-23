@@ -114,6 +114,55 @@ func test_each_cut_of_a_sidewalk_has_a_curb() -> void:
 
 ## Plan 0032, Q9 to Q13: the line of the lots stays when the street moves, and
 ## the strip goes from the new curb to the front of the houses.
+## Report 0035, audit 5: the strip had the height of the ground only at the curb
+## and at the front of the houses. On a wide sidewalk the ground between them was
+## higher, and came through (Ba Cu at Trần Hưng Đạo): 136 of 5 496 steps.
+func test_no_ground_comes_through_a_sidewalk() -> void:
+	var height := func(x: float, z: float) -> float: return _data.height_at(x, z, true)
+	var count := 0
+	var through: Array = []
+	var quads_made := 0
+	for street: Dictionary in _streets:
+		var cut := RoadCut.new()
+		cut.add_chunks(_data, DataLots.chunks_of([street], _data))
+		for sidewalk: Dictionary in street.get("sidewalks", []):
+			var steps := DataLots.sidewalk_steps(_line_of(street), sidewalk, cut, DataLots.own_ways(street))
+			var tops := DataLots.sidewalk_tops(steps, height)
+			for i in steps.size():
+				count += 1
+				quads_made += tops[i].size()
+				var most := -INF
+				var at := Vector2.ZERO
+				for piece: PackedVector2Array in steps[i].pieces:
+					for p in _grid_in(piece, 0.5):
+						var over: float = height.call(p.x, p.y) - DataLots._on_quads(p, tops[i]).y
+						if over > most:
+							most = over
+							at = p
+				if most > -0.01:
+					through.append("%s %s %.2f m at %s" % [street.name, sidewalk.side, most, at])
+	gut.p("%d steps in %d quads; with the ground nearer than 1 cm to the top: %d" % [count, quads_made, through.size()])
+	assert_gt(count, 5000)
+	assert_eq(through, [], "the ground is under each sidewalk")
+
+
+## The points of a grid that are in a convex shape.
+static func _grid_in(shape: PackedVector2Array, step: float) -> PackedVector2Array:
+	var box := Rect2(shape[0], Vector2.ZERO)
+	for p in shape:
+		box = box.expand(p)
+	var out := PackedVector2Array()
+	var x := box.position.x + step / 4.0
+	while x < box.end.x:
+		var z := box.position.y + step / 4.0
+		while z < box.end.y:
+			if RoadCut.has_point(shape, Vector2(x, z)):
+				out.append(Vector2(x, z))
+			z += step
+		x += step
+	return out
+
+
 func test_a_sidewalk_goes_from_the_curb_of_the_moved_street() -> void:
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(60, 0)])
 	var steps := DataLots.sidewalk_steps(line, {"side": "right", "front_m": 7.0,

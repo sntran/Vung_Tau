@@ -195,7 +195,8 @@ static func is_loaded(model_id: String, model_ranges := {}) -> bool:
 
 
 ## A model of World, or null with an error.
-static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, set_name := "", model_ranges := {}) -> WorldModel:
+static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, set_name := "", model_ranges := {},
+		only: Array[String] = []) -> WorldModel:
 	if order(model_id).is_empty():
 		push_error("WorldModel: \"%s\" is not in %s." % [model_id, ORDERS])
 		return null
@@ -205,7 +206,7 @@ static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, 
 	model.paint = model_paint
 	model.material_set = set_name
 	model.custom_ranges = model_ranges
-	if not model._build():
+	if not model._build(only if not only.is_empty() else levels_shown(model_id, model_ranges)):
 		model.free()
 		return null
 	return model
@@ -224,8 +225,8 @@ static func set_ranges(preset_name: String, tree: SceneTree = null) -> void:
 			node.call("apply_ranges")
 
 
-func _build() -> bool:
-	for level: String in levels_shown(id, custom_ranges):
+func _build(some_levels: Array[String]) -> bool:
+	for level: String in some_levels:
 		if not _add_level(level):
 			return false
 	add_to_group(GROUP)

@@ -161,7 +161,7 @@ static func _make_unit_cylinder(segments: int, caps: bool) -> Array[PackedVector
 			points.append(corners[k])
 			normals.append(((d0 + d1) / 2.0).normalized())
 		if caps:
-			points.append_array([half, corners[3], corners[2], -half, corners[1], corners[0]])
+			points.append_array([half, corners[2], corners[3], -half, corners[0], corners[1]])
 			normals.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN])
 	return [points, normals]
 

@@ -51,8 +51,13 @@ const MERGED_RANGE := NEAR_RANGE + 30.0
 const BUILD_RANGE := 170.0
 const FREE_RANGE := 260.0
 ## Report 0035, D-0035-13: the start waits for the houses nearer than this (m),
-## and no block nearer than this changes in the middle of the view.
-const SEEN_RANGE := 45.0
+## and no block nearer than this changes in the middle of the view. On Low the
+## boxes have the full look from 59 m (LOW_NEAR_RANGE and the fade): thus in the
+## view of the start each place with a house has its house. The start on Ba Cu
+## takes the same time on the web with 20, 30, 45, 60, and 85 m (30.8, 29.9,
+## 30.2, 27.8, and 28.8 s to "can move"): the nearest houses build while the
+## ground and the poles build.
+const SEEN_RANGE := 60.0
 ## A block that is not built gets its own boxes nearer than the start of the far
 ## boxes and this margin (m).
 const BOX_MARGIN := 20.0
@@ -101,6 +106,10 @@ const ROOF_COLOR := Color("#8C8A84")
 const SIDEWALK_STEP := 2.0
 ## The far box is this much smaller than its lot (m): it stays in the house.
 const FAR_INSET := 0.2
+## A sidewalk keeps its top this far over the ground (m), else it goes along the
+## ground in bands this wide (m; sidewalk_tops()).
+const WALK_CLEAR := 0.05
+const WALK_BAND := 1.0
 ## The size of a cell of the lookup of the lots (m).
 const LOOKUP_CELL := 20.0
 
@@ -214,7 +223,6 @@ func setup(w: VungTau) -> bool:
 	_box_material = _color_material(0.92)
 	_far_material = _color_material(0.92)
 	_walk_material = _color_material(0.95)
-	_walk_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Nearer than NEAR_RANGE the houses show, and the boxes go (each pixel).
 	_far_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	var near_range := ranges_for(WorldModel.preset).x
@@ -851,27 +859,22 @@ func _add_boxes(block: Dictionary) -> void:
 ## ground (the curb is low).
 func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary) -> void:
 	var steps := sidewalk_steps(line, sidewalk, _roads, own)
-	for step: Dictionary in steps:
-		# The top of the strip at its four corners: edge, edge, front, front.
-		var corners: PackedVector2Array = step.corners
-		var tops: Array[Vector3] = []
-		for k in 2:
-			tops.append(_on_ground(corners[k], SIDEWALK_HEIGHT))
-		for k in [2, 3]:
-			var p := _on_ground(corners[k], SIDEWALK_HEIGHT)
-			p.y = maxf(p.y, tops[3 - k].y - 0.3)
-			tops.append(p)
+	var tops := sidewalk_tops(steps, _world.ground_height)
+	for i in steps.size():
+		var step: Dictionary = steps[i]
+		var quads: Array = tops[i]
 		for piece: PackedVector2Array in step.pieces:
-			var points: Array[Vector3] = []
-			for p in piece:
-				points.append(_on_step(p, tops))
-			for i in range(1, points.size() - 1):
-				for p: Vector3 in [points[0], points[i], points[i + 1]]:
-					tool.set_color(SIDEWALK_COLOR)
-					tool.add_vertex(p - center)
+			for quad: Array[Vector3] in quads:
+				var points: Array[Vector3] = []
+				for p in _in_band(piece, quad) if quads.size() > 1 else piece:
+					points.append(_on_quads(p, [quad]))
+				for k in range(1, points.size() - 1):
+					for p: Vector3 in [points[0], points[k], points[k + 1]]:
+						tool.set_color(SIDEWALK_COLOR)
+						tool.add_vertex(p - center)
 		for curb: Array in step.curbs:
-			var a := _on_step(curb[0], tops)
-			var b := _on_step(curb[1], tops)
+			var a := _on_quads(curb[0], quads)
+			var b := _on_quads(curb[1], quads)
 			var a_low := _on_ground(curb[0], -0.05)
 			var b_low := _on_ground(curb[1], -0.05)
 			for p: Vector3 in [a_low, b_low, b, a_low, b, a]:
@@ -883,24 +886,92 @@ func _on_ground(p: Vector2, over: float) -> Vector3:
 	return Vector3(p.x, _world.ground_height(p.x, p.y) + over, p.y)
 
 
-## A point of a step on its top: the step is the two triangles of its corners
-## 0, 1, 2 and 0, 2, 3.
-static func _on_step(p: Vector2, tops: Array[Vector3]) -> Vector3:
-	var best := tops[0].y
+## The tops of the steps of a sidewalk (sidewalk_steps()): for each step, its
+## quads [edge, edge, front, front] as points (Vector3). "height" gives the
+## ground at x, z.
+##
+## Report 0035, audit 5: a step is one quad when the ground under it is flat. At
+## a line across where the ground comes nearer than WALK_CLEAR to the top, the top
+## goes along the ground in bands of WALK_BAND, and the two steps at that line get
+## the bands. Two steps have the same heights at their common line.
+static func sidewalk_tops(steps: Array, height: Callable) -> Array:
+	var widest := 0.0
+	for step: Dictionary in steps:
+		var c: PackedVector2Array = step.corners
+		widest = maxf(widest, maxf(c[0].distance_to(c[3]), c[1].distance_to(c[2])))
+	var bands := maxi(ceili(widest / WALK_BAND), 1)
+	var lines := {}
+	var result: Array = []
+	for step: Dictionary in steps:
+		var c: PackedVector2Array = step.corners
+		var from: Array = _line_across(c[0], c[3], bands, height, lines)
+		var to: Array = _line_across(c[1], c[2], bands, height, lines)
+		var quads: Array = []
+		if from[1] or to[1]:
+			for k in bands:
+				quads.append([from[0][k], to[0][k], to[0][k + 1], from[0][k + 1]] as Array[Vector3])
+		else:
+			quads.append([from[0][0], to[0][0], to[0][bands], from[0][bands]] as Array[Vector3])
+		result.append(quads)
+	return result
+
+
+## The top of a sidewalk along a line across it, from the edge at the road to the
+## front: [bands + 1 points, true when they are not on one line]. "lines" keeps them.
+static func _line_across(edge: Vector2, front: Vector2, bands: int, height: Callable, lines: Dictionary) -> Array:
+	if lines.has(edge):
+		return lines[edge]
+	var first := float(height.call(edge.x, edge.y)) + SIDEWALK_HEIGHT
+	var last := maxf(float(height.call(front.x, front.y)) + SIDEWALK_HEIGHT, first - 0.3)
+	var points: Array[Vector3] = []
+	var bent := false
+	var on_ground: Array[Vector3] = []
+	var along := (front - edge).orthogonal().normalized() * SIDEWALK_STEP / 2.0
+	for k in bands + 1:
+		var t := float(k) / bands
+		var p := edge.lerp(front, t)
+		var y := lerpf(first, last, t)
+		points.append(Vector3(p.x, y, p.y))
+		var top := y
+		if k > 0:
+			# The ground can be higher between this line and the next one.
+			var ground := float(height.call(p.x, p.y))
+			var beside := maxf(float(height.call(p.x + along.x, p.y + along.y)), float(height.call(p.x - along.x, p.y - along.y)))
+			bent = bent or y - maxf(ground, beside) < WALK_CLEAR
+			top = maxf(y, maxf(ground + SIDEWALK_HEIGHT, beside + WALK_CLEAR))
+		on_ground.append(Vector3(p.x, top, p.y))
+	lines[edge] = [on_ground if bent else points, bent]
+	return lines[edge]
+
+
+## The part of a convex piece of a step in one of its quads (with a positive area).
+static func _in_band(piece: PackedVector2Array, quad: Array[Vector3]) -> PackedVector2Array:
+	var part := piece
+	for k: int in [0, 2]:
+		if part.size() >= 3:
+			part = RoadCut.half_of(part, Vector2(quad[k].x, quad[k].z), Vector2(quad[k + 1].x, quad[k + 1].z))
+	return part
+
+
+## A point of a step on its top. A quad is the two triangles of its corners 0,
+## 1, 2 and 0, 2, 3: the point is on the triangle that has it, or on the nearest one.
+static func _on_quads(p: Vector2, quads: Array) -> Vector3:
+	var best := 0.0
 	var least := -INF
-	for k in [1, 2]:
+	for tops: Array[Vector3] in quads:
 		var a := Vector2(tops[0].x, tops[0].z)
-		var b := Vector2(tops[k].x, tops[k].z) - a
-		var c := Vector2(tops[k + 1].x, tops[k + 1].z) - a
-		var whole := b.cross(c)
-		if absf(whole) < 1e-6:
-			continue
-		var u := (p - a).cross(c) / whole
-		var v := b.cross(p - a) / whole
-		var inside := minf(minf(u, v), 1.0 - u - v)
-		if inside > least:
-			least = inside
-			best = tops[0].y + u * (tops[k].y - tops[0].y) + v * (tops[k + 1].y - tops[0].y)
+		for k in [1, 2]:
+			var b := Vector2(tops[k].x, tops[k].z) - a
+			var c := Vector2(tops[k + 1].x, tops[k + 1].z) - a
+			var whole := b.cross(c)
+			if absf(whole) < 1e-6:
+				continue
+			var u := (p - a).cross(c) / whole
+			var v := b.cross(p - a) / whole
+			var inside := minf(minf(u, v), 1.0 - u - v)
+			if inside > least:
+				least = inside
+				best = tops[0].y + u * (tops[k].y - tops[0].y) + v * (tops[k + 1].y - tops[0].y)
 	return Vector3(p.x, best, p.y)
 
 

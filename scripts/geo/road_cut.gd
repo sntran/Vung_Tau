@@ -138,6 +138,12 @@ static func _half(shape: PackedVector2Array, a: Vector2, b: Vector2, sign: float
 	return result
 
 
+## The part of a convex shape on the inner side of an edge from a to b of a shape
+## with a positive area.
+static func half_of(shape: PackedVector2Array, a: Vector2, b: Vector2) -> PackedVector2Array:
+	return _half(shape, a, b, 1.0)
+
+
 ## The parts of the edges of a piece (with a positive area) where one of the
 ## shapes "others" is on the other side: [[from, to], ...].
 static func shared_edges(piece: PackedVector2Array, others: Array[PackedVector2Array]) -> Array:

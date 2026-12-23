@@ -504,7 +504,6 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 		view = TrafficView.new()
 		view.name = "TrafficView"
 		add_child(view)
-		view.begin(TrafficView.VEHICLES, TrafficView.RIDERS, WEB_MOST if web else int(MOST.ultra))
 	if bool(options.get("sounds", true)):
 		sounds = TrafficSounds.new()
 		add_child(sounds)
@@ -672,9 +671,12 @@ func _exit_tree() -> void:
 
 
 func _view_ready() -> bool:
-	if view.built:
-		return true
-	view.build_step()
+	# The game sets the preset after the start of the world (Quality): the view
+	# begins with the levels of the preset of the first frame with the traffic.
+	if view.vehicle_ids.is_empty():
+		view.begin(TrafficView.VEHICLES, TrafficView.RIDERS, WEB_MOST if web else int(MOST.ultra), preset)
+	if not view.built or not view.has_levels_of(preset):
+		view.build_step()
 	return view.built
 
 

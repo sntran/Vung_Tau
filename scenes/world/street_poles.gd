@@ -334,16 +334,18 @@ func _box(arrays: Parts, center: Vector3, x: Vector3, y: Vector3, z: Vector3, co
 			_quad(arrays, quad, n.normalized() * s, color)
 
 
-## Two triangles. The material draws both faces: the order does not matter.
+## Two triangles, each with its front to the normal.
 func _quad(arrays: Parts, q: Array, n: Vector3, color: Color) -> void:
 	_triangle(arrays, q[0], q[1], q[2], n, color)
 	_triangle(arrays, q[0], q[2], q[3], n, color)
 
 
 func _triangle(arrays: Parts, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color) -> void:
+	# Godot uses clockwise front faces.
+	var clockwise := (b - a).cross(c - a).dot(n) < 0.0
 	arrays.vertices.append(a)
-	arrays.vertices.append(b)
-	arrays.vertices.append(c)
+	arrays.vertices.append(b if clockwise else c)
+	arrays.vertices.append(c if clockwise else b)
 	for k in 3:
 		arrays.normals.append(n)
 		arrays.colors.append(color)
@@ -354,7 +356,6 @@ func _commit() -> void:
 	solid.vertex_color_use_as_albedo = true
 	solid.vertex_color_is_srgb = true
 	solid.roughness = 0.85
-	solid.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var wire := ShaderMaterial.new()
 	wire.shader = load("res://shaders/street_wire.gdshader")
 	wire.set_shader_parameter("color", WIRE_COLOR)
