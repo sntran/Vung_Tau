@@ -30,7 +30,7 @@ Where the poles stand:
   side, every LAMP_SPACING_M, half a step after the poles. On the other streets,
   every second pole has a lamp on an arm. The streets of LAMPS_ONLY, along the sea,
   have no poles: their wires are in the ground.
-- No pole stands in the opening of another street, within TREE_GAP_M of a
+- No pole stands on the asphalt of a road, in the opening of another street, within TREE_GAP_M of a
   street tree (data/geo/build/trees.json), or within HOUSE_GAP_M of a building: it
   moves along the street. On a street with houses at its two edges there can be no
   place for a pole.
@@ -82,6 +82,8 @@ CROSSING_M = 7.0
 TREE_GAP_M = 1.6
 # No pole within this distance of a building (m), or of a pole that is there (m).
 HOUSE_GAP_M = 0.25
+# No pole within this distance of the asphalt of a road (m): less than CURB_IN_M.
+ASPHALT_GAP_M = 0.3
 POLE_GAP_M = 5.0
 # A part of a street shorter than this has no poles of its own (m).
 SHORT_M = 25.0
@@ -168,6 +170,10 @@ class Around:
         self.trees = STRtree([Point(t) for t in trees])
         self.buildings = STRtree(buildings)
         self.poles: dict[tuple[int, int], list[tuple[float, float]]] = {}
+        # The asphalt of all the ways for vehicles, with the hẻm.
+        ways = [r for r in roads if r["type"] in TYPES and len(r["points"]) >= 2 and not r.get("bridge") and not r.get("tunnel")]
+        self.asphalt = STRtree([LineString([(p[0], p[2]) for p in r["points"]]).buffer(
+            min(road_shapes.curb(r, "left"), road_shapes.curb(r, "right")), cap_style="flat") for r in ways])
 
     def crossings(self, line: LineString, name: str, reach: float) -> list[LineString]:
         """The middle lines of the other roads near a street (not of the street of this name)."""
@@ -177,7 +183,11 @@ class Around:
     def is_free(self, p: Point, crossings: list[LineString]) -> bool:
         return not (any(line.distance(p) < CROSSING_M for line in crossings)
                     or self.trees.query(p, predicate="dwithin", distance=TREE_GAP_M).size
-                    or self.is_at_house(p))
+                    or self.is_at_house(p) or self.is_on_asphalt(p))
+
+    def is_on_asphalt(self, p: Point) -> bool:
+        """A road that crosses the street, or another way of it: no pole stands on it."""
+        return self.asphalt.query(p, predicate="dwithin", distance=ASPHALT_GAP_M).size > 0
 
     def is_at_house(self, p: Point) -> bool:
         return self.buildings.query(p, predicate="dwithin", distance=HOUSE_GAP_M).size > 0
@@ -335,7 +345,8 @@ def poles_of_part(part: dict, around: Around, photos: list[dict], photo_tree: ST
         t = None
         if source == "photo":
             offset = offset_at(line, name, side, s, streets)
-            t = s if offset is not None and not around.is_at_house(Point(place(line, side, s, offset)[:2])) else None
+            spot = Point(place(line, side, s, offset)[:2]) if offset is not None else None
+            t = s if spot is not None and not around.is_at_house(spot) and not around.is_on_asphalt(spot) else None
         if t is None:
             t = free_s(line, name, side, s, around, crossings, streets)
         if t is None:
@@ -480,7 +491,7 @@ def packed(parts: list[dict], height) -> dict:
         ends += [[first + i, x, z, across] for across, some in ((1, part["across"]), (0, part["drops"])) for i, x, z in some]
 
     def tile(p) -> tuple[int, int]:
-        return math.floor(p[0] / TILE_M), math.floor(p[1] / TILE_M)
+        return tuple(math.floor(round(v / STEP_M) * STEP_M / TILE_M) for v in p[:2])
     order = sorted(range(len(poles)), key=lambda i: (tile(poles[i]), i))
     new = {old: i for i, old in enumerate(order)}
     poles = [poles[i] for i in order]
@@ -515,18 +526,15 @@ def town_of(folder: Path) -> tuple[list, list[tuple[float, float]]]:
     sys.path.insert(0, str(ROOT / "tools" / "geo"))
     from geodata import town_lots  # noqa: E402
     outlines, fronts = [], []
-    for path in sorted(folder.glob("*.json")):
-        if path.name == "index.json":
-            continue
-        for group in town_lots.groups_of(json.loads(path.read_text(encoding="utf-8"))):
-            for r in group["buildings"]:
-                ring = list(zip(r[6][0::2], r[6][1::2]))
-                outlines.append(shapely.Polygon(ring))
-                for wall, _lot, count, _left, _right in zip(*[iter(r[9])] * 5):
-                    a, b = ring[int(wall)], ring[(int(wall) + 1) % len(ring)]
-                    for k in range(int(count)):
-                        t = (k + 0.5) / count
-                        fronts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    files = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.json")) if path.name != "index.json"}
+    for r in town_lots.shown(files):
+        ring = list(zip(r[6][0::2], r[6][1::2]))
+        outlines.append(shapely.Polygon(ring))
+        for wall, _lot, count, _left, _right in zip(*[iter(r[9])] * 5):
+            a, b = ring[int(wall)], ring[(int(wall) + 1) % len(ring)]
+            for k in range(int(count)):
+                t = (k + 0.5) / count
+                fronts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
     return outlines, fronts
 
 
