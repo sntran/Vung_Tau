@@ -1198,7 +1198,7 @@ func start_waits_for(point: Vector3) -> String:
 	# Report 0035, D-0035-13: only the sidewalks that the player sees near the start.
 	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.SEEN_RANGE) > 0:
 		parts.append("the sidewalks")
-	if street_poles and street_poles.pending() > 0:
+	if street_poles and not street_poles.is_shown():
 		parts.append("the poles and the wires of the streets")
 	# Plan 0036, step 2 (R8): on a computer the passes of the start build the town.
 	if town and GameState.web_start() and town.start_pending(point):

@@ -37,8 +37,9 @@ Where the poles stand:
 
 It writes data/geo/build/street_poles.json, in columns of numbers and by tiles
 (packed()). The game reads it (scenes/world/street_poles.gd, but not with
---look=old): it takes the ground height of each pole, and makes the wires between
-the poles with a sag, for the tiles near the camera.
+--look=old): it makes the poles, and the wires between them with a sag, for the
+tiles near the camera. The heights are the ground of data/geo/build/height/: run
+this tool after tools/geo/build.py.
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 import shapely.ops
+from PIL import Image
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 
@@ -158,7 +160,8 @@ def parts_of_streets(streets: list[dict]) -> list[dict]:
 class Around:
     """What a pole keeps away from: the other roads, the trees, the buildings, and the poles that are there."""
 
-    def __init__(self, roads: list[dict], trees: list[tuple[float, float]], buildings: list) -> None:
+    def __init__(self, roads: list[dict], trees: list[tuple[float, float]], buildings: list, ground) -> None:
+        self.ground = ground
         self.roads = [r for r in roads if len(r.get("points", [])) >= 2 and not r.get("hem", False)]
         self.lines = [LineString([(p[0], p[2]) for p in r["points"]]) for r in self.roads]
         self.road_tree = STRtree(self.lines)
@@ -180,7 +183,9 @@ class Around:
         return self.buildings.query(p, predicate="dwithin", distance=HOUSE_GAP_M).size > 0
 
     def add(self, x: float, z: float) -> bool:
-        """Puts a pole there. False: a pole is there already."""
+        """Puts a pole there. False: a pole is there already, or it is past the edge of the map."""
+        if not self.ground.is_there(x, z):
+            return False
         cell = (math.floor(x / POLE_GAP_M), math.floor(z / POLE_GAP_M))
         for dx in (-1, 0, 1):
             for dz in (-1, 0, 1):
@@ -431,10 +436,41 @@ LEFT, PHOTO = 4, 8
 STEP_M = 1.0 / 32.0
 
 
-def packed(parts: list[dict]) -> dict:
-    """The poles in columns of numbers (base64, little-endian), sorted by tiles of TILE_M: "poles" has x, z, and yaw;
-    "flags" the kind, the side, and the source; "wires" [pole, pole, the number of wires]; "ends" [pole, x, z, 1 for a
-    wire across the street]. "tiles": x_z -> [the first pole, the poles, the first wire, the wires, the first end, the
+class Ground:
+    """The height of the ground, as GeoData.height_at() of the game."""
+
+    def __init__(self, build: Path) -> None:
+        self.folder = build / "height"
+        world = json.loads((build / "world.json").read_text(encoding="utf-8"))
+        self.step, self.offset = float(world["height"]["step"]), float(world["height"]["offset"])
+        self.size, self.grid = float(world["chunk_size"]), float(world["grid"])
+        self.chunks: dict[tuple[int, int], np.ndarray | None] = {}
+
+    def is_there(self, x: float, z: float) -> bool:
+        """False past the edge of the map: the game has no ground there."""
+        return (self.folder / f"{math.floor(x / self.size)}_{math.floor(z / self.size)}.png").exists()
+
+    def at(self, x: float, z: float) -> float:
+        key = (math.floor(x / self.size), math.floor(z / self.size))
+        if key not in self.chunks:
+            path = self.folder / f"{key[0]}_{key[1]}.png"
+            image = np.asarray(Image.open(path)).astype(np.float64) if path.exists() else None
+            self.chunks[key] = image * self.step + self.offset if image is not None else None
+        heights = self.chunks[key]
+        if heights is None:
+            return 0.0
+        col, row = (x - key[0] * self.size) / self.grid, (z - key[1] * self.size) / self.grid
+        c, r = min(int(col), heights.shape[1] - 2), min(int(row), heights.shape[0] - 2)
+        fc, fr = col - c, row - r
+        top = heights[r, c] * (1 - fc) + heights[r, c + 1] * fc
+        bottom = heights[r + 1, c] * (1 - fc) + heights[r + 1, c + 1] * fc
+        return float(top * (1 - fr) + bottom * fr)
+
+
+def packed(parts: list[dict], height) -> dict:
+    """The poles in columns of numbers (base64, little-endian), sorted by tiles of TILE_M: "poles" has x, the height of
+    the ground, z, and yaw; "flags" the kind, the side, and the source; "wires" [pole, pole, the number of wires];
+    "ends" [pole, x, the height of the ground, z, 1 for a wire across the street]. "tiles": x_z -> [the first pole, the poles, the first wire, the wires, the first end, the
     ends]. A wire is in the tile of its first pole."""
     poles, wires, ends = [], [], []
     for part in parts:
@@ -465,10 +501,10 @@ def packed(parts: list[dict]) -> dict:
         return np.round(np.asarray(values, dtype=float) / STEP_M) * STEP_M
     return {
         "count": len(poles),
-        "poles": text(steps([[p[0], p[1], p[3]] for p in poles]), "f4"),
+        "poles": text(steps([[p[0], height(p[0], p[1]), p[1], p[3]] for p in poles]), "f4"),
         "flags": text([KINDS.index(p[2]) + (LEFT if p[4] > 0 else 0) + (PHOTO if p[5] == "photo" else 0) for p in poles], "u1"),
         "wires": text(wires, "i4"),
-        "ends": text(steps(ends), "f4"),
+        "ends": text(steps([[i, x, height(x, z), z, across] for i, x, z, across in ends]), "f4"),
         "tile_m": TILE_M,
         "tiles": tiles,
     }
@@ -504,7 +540,8 @@ def main() -> int:
     photo_tree = STRtree([Point(f["x"], f["z"]) for f in photos])
     streets = road_shapes.Roads(roads)
     outlines, fronts = town_of(BUILD / "town")
-    around = Around(roads, trees, outlines)
+    ground = Ground(BUILD)
+    around = Around(roads, trees, outlines, ground)
     showcase = json.loads((ROOT / "data" / "showcase" / "bai_truoc.json").read_text(encoding="utf-8"))["outline"]
     first = parts_of_streets(lots)
     parts = [poles_of_part(part, around, photos, photo_tree, streets)
@@ -516,7 +553,7 @@ def main() -> int:
                 f"{SPACING_M:.0f} m, as in the photos of 2014). The game reads it, but not with --look=old "
                 "(scenes/world/street_poles.gd). Do not change by hand.",
         "photo_features": len(photos),
-        **packed(parts),
+        **packed(parts, ground.at),
     }
     (BUILD / "street_poles.json").write_text(json.dumps(out, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     by_name: dict[str, dict[str, int]] = {}
