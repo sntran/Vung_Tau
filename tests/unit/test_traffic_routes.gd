@@ -219,6 +219,34 @@ func test_a_point_off_the_road_goes_to_the_nearest_point_of_the_road() -> void:
 	assert_false(r.on_road(Vector2(-30.0, 5.0)))
 
 
+## D-0035-14: road_point() looks at the segments near a cell of 10 m first, and
+## in_band() at the lane of the vehicle. The two give what a look at each segment
+## of the cell of 50 m gives.
+func test_the_point_of_the_road_is_the_same_with_the_small_cells() -> void:
+	var r := TrafficRoutes.load_file()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var other := []
+	var wrong_band := []
+	var off := 0
+	for i in 3000:
+		var e := rng.randi() % r.edges.size()
+		var s := rng.randf() * r.length(e)
+		var d := r.tangent_at(e, s)
+		# From the lane to 40 m off it, the most near the curb.
+		var side := rng.randf_range(-1.5, 1.5) * r.half_of(e) if i % 4 > 0 else rng.randf_range(-40.0, 40.0)
+		var p := r.point_at(e, s) + Vector2(-d.y, d.x) * side
+		var all := r._road_point_of(p, r._segment_cells.get(Vector2i(floori(p.x / TrafficRoutes.CELL), floori(p.y / TrafficRoutes.CELL)), PackedInt32Array()))
+		off += int(all != p)
+		if r.road_point(p) != all:
+			other.append([p, r.road_point(p), all])
+		if r.in_band(e, p, s) and all != p:
+			wrong_band.append(p)
+	assert_gt(off, 500, "points off the roads")
+	assert_eq(other.size(), 0, "other points: %s" % [other.slice(0, 5)])
+	assert_eq(wrong_band.size(), 0, "in the band of a lane but off the road: %s" % [wrong_band.slice(0, 5)])
+
+
 func test_the_next_lane_comes_by_its_chance() -> void:
 	var r := TrafficRoutes.from_record(_cross())
 	var counts := {}

@@ -791,7 +791,10 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	var s := routes.along_near(v.edge, pos, v.s, STEP_REACH + MAX_SPEED * MOST_STEP_S)
 	var half := routes.half_of(v.edge)
 	var on := pos
-	if pos.distance_squared_to(routes.point_at(v.edge, s)) > half * half:
+	# D-0035-14 (D11): the point of the lane, its direction, the side of the
+	# vehicle, and the height, one time for the step.
+	var frame := routes.frame_at(v.edge, pos, s)
+	if pos.distance_squared_to(frame[0]) > half * half:
 		on = routes.road_point(pos)
 	if keep_out.is_valid():
 		on = keep_out.call(on)
@@ -806,7 +809,9 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		s = routes.along_near(v.edge, pos, s, STEP_REACH)
 		if not near_player:
 			_along_curb_to_lane(v, b, pos, s, out, wanted)
-	pos = _body_on_road(v, b, pos, s, half)
+		frame = routes.frame_at(v.edge, pos, s)
+	var before := pos
+	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
@@ -814,25 +819,30 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		pos = _off_my_body(v, b, pos)
 	v.at = pos
 	v.vel = b.vel
-	if s >= routes.length(v.edge) - 1.0 or _on_next(v, pos, s):
+	var edge := v.edge
+	var length := routes.length(edge)
+	# _on_next() looks only at the last CORNER m of a lane.
+	if s >= length - 1.0 or (s >= length - CORNER and _on_next(v, pos, s)):
 		if v.next < 0:
 			v.gone = true
 			return
 		_enter(v, b, v.next, pos, near_player)
 	else:
 		v.s = s
-		var end := s > routes.length(v.edge) - NEAR_JUNCTION
-		var brake := near_player or (routes.ends_at_junction(v.edge) and end) \
-				or (routes.starts_at_junction(v.edge) and s < NEAR_JUNCTION)
-		var slow := (end and v.next >= 0 and _turns(v.edge, v.next)) or (v.turned and s < NEAR_JUNCTION)
+		var end := s > length - NEAR_JUNCTION
+		var brake := near_player or (end and routes.ends_at_junction(edge)) \
+				or (s < NEAR_JUNCTION and routes.starts_at_junction(edge))
+		var slow := (end and v.turns_next) or (v.turned and s < NEAR_JUNCTION)
 		if brake != v.brake or slow != v.slow or s > v.follow_end - FOLLOW_AGAIN:
 			v.brake = brake
 			v.slow = slow
 			v.limit = _max_speed(v)
 			b.set_option("rules", _rules(v))
 			b.set_option("max_speed", v.limit)
-	v.y_now = routes.height_at(v.edge, v.s)
-	v.place = routes.side_at(v.edge, pos, v.s)
+	if v.edge != edge or pos != before:
+		frame = routes.frame_at(v.edge, pos, v.s)
+	v.y_now = frame[3]
+	v.place = frame[2]
 	if v.held != Vector2.ZERO:
 		v.h_now = v.held
 	elif v.vel.length_squared() > 0.09:
@@ -846,11 +856,11 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 ## its velocity can turn 40 degrees in one step, and its back would go into the
 ## wall: it turns to the new heading only as far as its box stays on the road
 ## ("held": its heading after this step).
-func _body_on_road(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float) -> Vector2:
+## "way": the direction of the lane there; "side": the distance of the vehicle
+## from its line.
+func _body_on_road(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float, way: Vector2, side: float) -> Vector2:
 	v.held = Vector2.ZERO
 	var wanted := b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now
-	var way := routes.tangent_at(v.edge, s)
-	var side := absf(routes.side_at(v.edge, pos, s))
 	if side + _box_across(wanted, way) <= half:
 		return pos
 	var least := Vector2.INF
@@ -862,6 +872,9 @@ func _body_on_road(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: floa
 		points.append((points[0] + points[3]) / 2.0)
 		points.append((points[1] + points[2]) / 2.0)
 		for point: Vector2 in points:
+			# The most points are on the road of its own lane.
+			if routes.in_band(v.edge, point, s):
+				continue
 			var back := routes.road_point(point) - point
 			if back.length_squared() > most.length_squared():
 				most = back
@@ -1293,8 +1306,7 @@ func _rules(v: _Vehicle) -> Array:
 	v.follow_end = to if to < length else INF
 	if v.next >= 0 and to > length:
 		line = routes.join(line, routes.line(v.next, v.spread * routes.half_of(v.next), 0.0, to - length))
-	# The library takes a path as an Array of Vector2 only.
-	return [[&"follow", 1.0, {"path": Array(line), "ahead": TURN_AHEAD if v.slow else AHEAD}],
+	return [[&"follow", 1.0, {"path": line, "ahead": TURN_AHEAD if v.slow else AHEAD}],
 			[&"cruise", 0.5, {"speed": _cruise_speed(v)}],
 			[&"separation", 1.5, {"radius": 2.0 * VEHICLE_RADIUS + SEPARATION_GAP, "oncoming": false}],
 			[Traffic._dodge.bind(v.brake), 3.0]]
@@ -1314,6 +1326,8 @@ func _rules(v: _Vehicle) -> Array:
 ## the dodge of the library had 1 ride with a touch (-0.16 m: a faster vehicle
 ## at its side pushed a vehicle to my line), and this rule had 0.
 static func _dodge(b: BoidsBoid, ns: Array, _seen: Dictionary, brake: bool) -> Vector2:
+	if ns.is_empty():
+		return Vector2.ZERO
 	var heights := BoidsBody.span(b.body)
 	var own := BoidsBody.radius_of(b.body)
 	var vel := b.vel
@@ -1360,14 +1374,15 @@ static func _side_from_me(b: BoidsBoid, me: BoidsNeighbor) -> Vector2:
 	var along := Vector2.ZERO
 	for r: Dictionary in b.rules:
 		# Only the rule follow has the parts of a path.
-		if not r.has("segments"):
+		if not r.has("parts"):
 			continue
-		for part: Array in r.segments:
-			var a: Vector2 = part[0]
-			var length: float = part[2]
+		var parts: BoidsPath = r.parts
+		for i in parts.lengths.size():
+			var a := parts.starts[i]
+			var length := parts.lengths[i]
 			if length <= 0.0:
 				continue
-			var d: Vector2 = (part[1] - a) / length
+			var d := parts.spans[i] / length
 			var p := a + d * clampf((me.pos - a).dot(d), 0.0, length)
 			var dist := me.pos.distance_squared_to(p)
 			if dist < best:

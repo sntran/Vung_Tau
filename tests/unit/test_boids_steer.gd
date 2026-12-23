@@ -80,3 +80,40 @@ func test_a_neighbor_at_the_position_gives_a_random_force() -> void:
 	n.dist = 0.0
 	var force := BoidsSteer.separation(b, [n])
 	assert_almost_eq((force + b.vel).length(), 5.0, 0.001, "the force has the length of the maximum speed")
+
+
+## D-0035-14: BoidsPath looks at the part of its last search first and leaves
+## out the parts that cannot be nearer. It gives the distance of a look at
+## each part.
+func test_a_path_finds_the_same_nearest_point_as_a_look_at_each_part() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var other := []
+	for path_of in 40:
+		var points := PackedVector2Array([Vector2(rng.randf_range(-900.0, 900.0), rng.randf_range(-900.0, 900.0))])
+		var heading := rng.randf() * TAU
+		for i in rng.randi_range(1, 20):
+			# A part of the length 0 too.
+			heading += rng.randf_range(-1.2, 1.2)
+			points.append(points[-1] + Vector2.from_angle(heading) * rng.randf_range(0.0, 6.0) * float(i % 7 != 3))
+		var path := BoidsPath.make(points, path_of % 4 == 0)
+		var at := points[0]
+		for look in 60:
+			at += Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0)) if look % 10 > 0 else Vector2(40.0, -20.0)
+			var best := INF
+			var best_along := 0.0
+			for i in path.lengths.size():
+				var length := path.lengths[i]
+				var span := path.spans[i]
+				var t := 0.0
+				if length != 0.0:
+					var ap := at - path.starts[i]
+					t = maxf(0.0, minf(1.0, (float(ap.x) * span.x + float(ap.y) * span.y) / (length * length)))
+				var v := at - (path.starts[i] + span * t)
+				var d2 := float(v.x) * v.x + float(v.y) * v.y
+				if d2 < best:
+					best = d2
+					best_along = path.before[i] + t * length
+			if path.nearest(at) != best_along:
+				other.append([path_of, look])
+	assert_eq(other.size(), 0, "other points: %s" % [other.slice(0, 5)])

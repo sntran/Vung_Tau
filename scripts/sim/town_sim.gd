@@ -28,11 +28,11 @@ extends RefCounted
 
 ## D4: 10 steps each second.
 const TICK_MS := 100
-## The size of a cell of the search of the neighbors, in meters: the
-## perception of a vehicle (a search looks in 3 x 3 cells; with 8 m, in up
-## to 4 x 4, and it took 40 % more time). A boid goes to its new cell after
-## each step and each update of its position.
-const CELL := 10.0
+## The size of a cell of the search of the neighbors, in meters: two times the
+## perception of a vehicle (12 m), so that a search looks in 2 x 2 cells
+## (D-0035-14: with 10 m it looked in up to 4 x 4). A boid goes to its new cell
+## after each step and each update of its position.
+const CELL := 24.0
 ## The numbers of each boid in packed_snapshot(): pos (x, y), vel (x, y),
 ## last_pos (x, y), step_time, and step_dt.
 const PACKED := 8
@@ -130,6 +130,7 @@ func _init() -> void:
 	# A Callable of a method does not keep the object: no cycle (a lambda
 	# keeps it, and the simulation then stays after the game quits).
 	_lookup = _entry_of
+	_seen["lookup"] = _lookup
 
 
 ## boids:add/2: a boid with the options of BoidsBoid.make(), and the options
@@ -337,8 +338,9 @@ func has_near(pos: Vector2, radius: float) -> bool:
 
 
 ## The neighbors of near(), in _near_buf: the objects are the views of the
-## boids (Record.view), good until the next call.
-func _gather(pos: Vector2, radius: float) -> Array:
+## boids (Record.view), good until the next call. "but" is left out: the boid
+## of a step does not see itself.
+func _gather(pos: Vector2, radius: float, but: Record = null) -> Array:
 	var out := _near_buf
 	out.clear()
 	_near_d.clear()
@@ -358,7 +360,7 @@ func _gather(pos: Vector2, radius: float) -> Array:
 				var dx := float(bp.x) - pos.x
 				var dy := float(bp.y) - pos.y
 				var d2 := dx * dx + dy * dy
-				if d2 > r2:
+				if d2 > r2 or rec == but:
 					continue
 				var n := rec.view
 				var d := sqrt(d2)
@@ -478,16 +480,22 @@ func _advance(dt: float) -> int:
 
 func _step(r: Record, dt: float) -> void:
 	var b := r.boid
-	var near_by := _gather(b.pos, b.perception)
-	var neighbors := b.perceive(near_by)
-	var bodies := b.bodies(near_by)
+	var near_by := _gather(b.pos, b.perception, r)
 	var seen := _seen
-	seen.clear()
-	seen["bodies"] = bodies
-	seen["blockers"] = b.blockers(near_by) if bodies else []
-	seen["lookup"] = _lookup
+	var neighbors := near_by
+	if near_by.is_empty():
+		# D-0035-14: most vehicles have no neighbor at a step.
+		seen["bodies"] = b.body != null
+		seen["blockers"] = near_by
+	else:
+		neighbors = b.perceive(near_by)
+		var bodies := b.bodies(near_by)
+		seen["bodies"] = bodies
+		seen["blockers"] = b.blockers(near_by) if bodies else []
 	seen["dt"] = dt
-	if not _obstacles.is_empty():
+	if _obstacles.is_empty():
+		seen.erase("obstacles")
+	else:
 		var reach := b.reach()
 		var found: Array = []
 		for o: Dictionary in _obstacles.values():
@@ -503,7 +511,8 @@ func _step(r: Record, dt: float) -> void:
 	r.step_time = time
 	r.step_dt = dt
 	r.steps += 1
-	_move_cell(r)
+	if ((floori(b.pos.x / CELL) << 20) | (floori(b.pos.y / CELL) & 0xFFFFF)) != r.cell:
+		_move_cell(r)
 
 
 ## The view of a boid as a neighbor takes its options again.

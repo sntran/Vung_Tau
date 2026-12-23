@@ -109,8 +109,9 @@ var _web_can_move_ms := -1
 var frames_after_move := FrameStats.new()
 ## Plan 0032, D11: after "can move", the frames, their seconds, and the ms of
 ## the traffic on the main thread in them (the line of the times, and
-## window.vungTau.traffic for PT-85), with the most vehicles at one time.
-var traffic_frames := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0, "mostVehicles": 0}
+## window.vungTau.traffic for PT-85), with the most vehicles at one time and the
+## ms of each part of the traffic (Traffic.cost_usec: "begin" has the steps on the web).
+var traffic_frames := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0, "mostVehicles": 0, "parts": {}}
 ## The same for the last second (the line of the times).
 var _traffic_second := {"frames": 0, "seconds": 0.0, "trafficMs": 0.0}
 var _traffic_line := {}
@@ -370,6 +371,9 @@ func _process(delta: float) -> void:
 				stats.seconds += delta
 				stats.trafficMs += ms
 			traffic_frames.mostVehicles = maxi(int(traffic_frames.mostVehicles), vung_tau.traffic.vehicle_count())
+			var cost: Dictionary = vung_tau.traffic.cost_usec
+			for part: String in cost:
+				traffic_frames.parts[part] = float(traffic_frames.parts.get(part, 0.0)) + int(cost[part]) / 1000.0
 	else:
 		_move_frame_usec = -1
 	_end_profile()
