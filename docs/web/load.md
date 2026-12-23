@@ -955,3 +955,23 @@ The goal (at most 20 % later) holds in each pair. Before audit 5, `data` had 283
 - **The triangles.** The most in the ride is 297 608, near the limit of 300 000. A vehicle on Low has 2 902 triangles now, 1 880 before (D-0035-12).
 - **R16** passes. **The console** has no script error.
 - **The strip of ground** (audit 4) is still in the pictures of the phone at the start on Ba Cu, with the two looks. The pictures of a computer do not have it. It needs a look on a real phone.
+
+## Report 0035, audit 5: the build of `main` at `d47cd2b0e183` (the merge of `fix/0032-street-lines`). No old Godot process (2026-12-23)
+
+CI on `main` was green first (Test 51441591817, 18 of 18 jobs). Then I deployed `main` to the Worker, `https://vung-tau.fifo.workers.dev`, and ran `node tools/web/check.js https://vung-tau.fifo.workers.dev OUT --pt85` one time, and the page `bai_truoc_ride` two more times.
+
+**What is worse than before.** On Bãi Trước, one frame just after "can move" takes 1 244 ms to 1 394 ms (587 ms on `8b647e8c`, 671 ms on `6089e144`). The pack `models` is still in download in that frame, so the pack is not the cause. With `traffic=off` the same frame takes 452 ms, and with the traffic 1 554 ms: the first frames of the traffic are the cause (D-0035-19, open).
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride`, run 1 | 35.1 s | 45.3 s | 301 m | 226 ms / 1 375 ms | 227, 48.0 s, 906 ms, 21 | 1.9 % | **1 394 ms** / 450 ms (476 ms) | 921 MB (2 115 MB) | 417, 281 648 | FAIL (R18) |
+| `bai_truoc_ride`, run 2 | 33.9 s | 43.7 s | 305 m | 210 ms / 1 232 ms | 239, 48.7 s, 839 ms, 21 | 1.7 % | **1 244 ms** / 374 ms (460 ms) | 920 MB (2 101 MB) | 409, 282 521 | FAIL (R18) |
+| `bai_truoc_ride`, run 3 | 34.6 s | 44.2 s | 304 m | 219 ms / 1 243 ms | 231, 48.1 s, 837 ms, 21 | 1.7 % | **1 252 ms** / 374 ms (469 ms) | 920 MB (2 109 MB) | 409, 282 521 | FAIL (R18) |
+| `hem` | 33.9 s | 40.3 s | – | 205 ms / 731 ms | – | – | **723 ms** / 295 ms (455 ms) | 832 MB (1 986 MB) | 406, 270 204 | FAIL (R18) |
+| `ba_cu_traffic` | 35.2 s | 43.1 s | 304 m | 218 ms / 692 ms | 203, 45.3 s, 1 503 ms, 60 | 3.3 % | **689 ms** / 424 ms (468 ms) | 745 MB (2 047 MB) | 536, 292 332 | FAIL (R18) |
+| `ba_cu_no_traffic` | 35.0 s | 42.5 s | 301 m | 205 ms / 660 ms | 216, 45.0 s, 11 ms, 0 | 0 % | **667 ms** / 401 ms (455 ms) | 918 MB (2 171 MB) | 516, 281 862 | FAIL (R18) |
+
+- **D11** passes: the traffic takes 3.3 % of the time of the frames on Ba Cu, and the frames each second with the traffic are 4.6 against 4.9 with no traffic.
+- **"Can move" on Ba Cu** comes at 43.1 s with the traffic and 42.5 s with no traffic (78.4 s and 84.2 s on `8b647e8c`).
+- **The houses in front of a rider.** On Ba Cu, each place in the view that had only its boxes was at least 160 m away.
+- **R16** passes: at most 921 MB. **The console** has no script error. **R18** fails on the pack `models` on the four pages, as in all the measures since plan 0032; the pack `people` passes on all pages.
