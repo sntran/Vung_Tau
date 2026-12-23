@@ -69,6 +69,8 @@ var _tasks := 0
 ## its tasks when it leaves the tree.
 var _task_ids: Array[int] = []
 var _material: StandardMaterial3D
+var spike_fronts: Dictionary = {}
+var spike_shader: ShaderMaterial
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
 var _keep_out: Dictionary = {}
@@ -138,6 +140,10 @@ func setup(w: VungTau) -> bool:
 	# read as linear colors, each wall shows almost white.
 	_material.vertex_color_is_srgb = true
 	_material.roughness = 0.92
+	var fronts_text := GeoData.read_text(w.data.root.path_join("town_fronts.json"))
+	spike_fronts = JSON.parse_string(fronts_text)
+	spike_shader = ShaderMaterial.new()
+	spike_shader.shader = load("res://shaders/spike_facade.gdshader")
 	_set_ground()
 	return true
 
@@ -389,7 +395,7 @@ func _show(result: Dictionary) -> void:
 func _add_mesh(key: Vector2i, part: Dictionary, end: float, prefix: String) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.arrays)
-	mesh.surface_set_material(0, _material)
+	mesh.surface_set_material(0, spike_shader)
 	var node := MeshInstance3D.new()
 	node.name = "%s_%d_%d_%d" % [prefix, key.x, key.y, get_child_count()]
 	node.mesh = mesh
@@ -400,6 +406,7 @@ func _add_mesh(key: Vector2i, part: Dictionary, end: float, prefix: String) -> M
 	# A far level casts no shadow (R10).
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	SpikeFacade.show_cells(self, part.get("cells", {}))
 	return node
 
 
@@ -687,7 +694,8 @@ func _make(key: Vector2i, records: Array, cell_m := 0.0) -> Dictionary:
 	var part_m := size / PARTS
 	var parts := []
 	for i in PARTS * PARTS:
-		parts.append({"verts": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray()})
+		parts.append({"verts": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray(),
+				"uv": PackedVector2Array(), "uv2": PackedVector2Array(), "cells": {}})
 	for b: Array in records:
 		var flat: Array = b[6]
 		var ring := PackedVector2Array()
@@ -713,7 +721,12 @@ func _make(key: Vector2i, records: Array, cell_m := 0.0) -> Dictionary:
 		var wall := Color(str(b[4]))
 		var roof_color := Color(str(b[5]))
 		var hidden: Array = b[7]
-		_walls(ring, hidden, base, top, wall, verts, normals, colors, foot_shade)
+		var front_edges := {}
+		for fe: Array in spike_fronts.get(str(b[0]), []):
+			front_edges[int(fe[0])] = int(fe[1])
+		var uva: PackedVector2Array = part.uv
+		var uvb: PackedVector2Array = part.uv2
+		SpikeFacade.walls(ring, hidden, base, top, wall, verts, normals, colors, uva, uvb, foot_shade, front_edges, str(b[0]).hash(), part.cells, cell_m > 0.0)
 		match roof:
 			ROOF_TILES:
 				_hip(ring, top, float(b[8]) if b.size() > 8 else 1.5, roof_color, verts, normals, colors)
@@ -724,6 +737,13 @@ func _make(key: Vector2i, records: Array, cell_m := 0.0) -> Dictionary:
 		part.verts = verts
 		part.normals = normals
 		part.colors = colors
+		var fill := PackedVector2Array()
+		fill.resize(verts.size() - uva.size())
+		fill.fill(Vector2(-1.0, -1.0))
+		uva.append_array(fill)
+		part.uv = uva
+		uvb.append_array(fill)
+		part.uv2 = uvb
 		result.made += 1
 		result.middles.append(Vector3(middle.x, top, middle.y))
 		# 24 bits: a float of 32 bits keeps it exactly.
@@ -753,7 +773,9 @@ func _make(key: Vector2i, records: Array, cell_m := 0.0) -> Dictionary:
 		arrays[Mesh.ARRAY_VERTEX] = verts
 		arrays[Mesh.ARRAY_NORMAL] = part.normals
 		arrays[Mesh.ARRAY_COLOR] = part.colors
-		result.parts.append({"origin": origin, "arrays": arrays})
+		arrays[Mesh.ARRAY_TEX_UV] = part.uv
+		arrays[Mesh.ARRAY_TEX_UV2] = part.uv2
+		result.parts.append({"origin": origin, "arrays": arrays, "cells": part.cells})
 		result.triangles += verts.size() / 3
 	return result
 
