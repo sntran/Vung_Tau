@@ -15,7 +15,7 @@ extends Node3D
 ## past FREE_RANGE. The build of a side goes in steps of at most STEP_MS in a
 ## frame (a house in each step, then each merged mesh), and the side shows
 ## when all its steps are done. While the world builds its start, the steps
-## take START_FRAME_MS of a frame (VungTau.builds_start()); the first frame
+## take VungTau.lots_time_ms() of a frame (VungTau.builds_start()); the first frame
 ## does not wait for them, and the start waits only for the near houses
 ## (pending_near()). A house keeps its own nodes (its solid body, its shutter,
 ## its sign, its lamps) only near the camera (detail_range()); farther it is
@@ -310,11 +310,11 @@ func _next_work() -> void:
 			_start_side(next[0], next[1])
 
 
-## The time of the build in a frame (ms): STEP_MS, or START_FRAME_MS while the
-## world builds its start (plan 0031, D12).
+## The time of the build in a frame (ms): STEP_MS, or the time of the start that
+## is left in the frame while the world builds its start (plan 0031, D12).
 func _frame_ms() -> float:
 	if _world != null and _world.builds_start():
-		return VungTau.START_FRAME_MS
+		return _world.lots_time_ms()
 	return STEP_MS
 
 

@@ -202,6 +202,8 @@ const START_FRAME_MS := 100.0
 const START_FRAME_MAX_MS := 1000.0
 ## The end of the work of the start in the last frame (Time.get_ticks_usec()), or -1.
 var _start_frame_usec := -1
+## The end of the time of the start in this frame (Time.get_ticks_msec()).
+var _start_end_msec := 0.0
 ## Plan 0031, D19: true when the world was settled one time after the start
 ## (a computer builds the rest of the world with the passes of the start until then).
 var _settled_once := false
@@ -1039,6 +1041,19 @@ static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> 
 	return budget
 
 
+## The time of the houses of the data in a frame of the start (ms): the part of
+## start_budget_ms() that the passes left ("left_ms"), START_FRAME_MS at least.
+## With 100 ms in each frame of 600 ms, the start of the web build on Ba Cu was
+## mostly frames (report 0035, audit 4). A computer: START_FRAME_MS, as before.
+static func lots_budget_ms(left_ms: float, web: bool) -> float:
+	return maxf(left_ms, START_FRAME_MS) if web else START_FRAME_MS
+
+
+## The time that the houses of the data have in this frame (ms).
+func lots_time_ms() -> float:
+	return lots_budget_ms(_start_end_msec - Time.get_ticks_msec(), GameState.web_start())
+
+
 ## Plan 0031, D19: the time of each frame for the far stairs after "can move"
 ## (ms): STAIRS_FRAME_MS in the start of the web build ("web"), INF on a
 ## computer (a whole stairs in a frame, as before).
@@ -1048,7 +1063,7 @@ static func stairs_budget_ms(web: bool) -> float:
 
 ## True while the world builds with the passes of the start: before "can move"
 ## ("starting"), and on a computer until the world is settled one time. The
-## houses of the data take START_FRAME_MS of a frame then (report 0032, D-0032-02).
+## houses of the data take lots_time_ms() of a frame then (report 0032, D-0032-02).
 func builds_start() -> bool:
 	return starting or rest_in_start_passes(GameState.web_start(), _settled_once)
 
@@ -1068,6 +1083,7 @@ func _build_start_passes() -> void:
 	var web := GameState.web_start()
 	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, web)
 	var end := Time.get_ticks_msec() + budget
+	_start_end_msec = end
 	while true:
 		var before := _work
 		var steps := showcase.steps_left() if showcase != null else 0
