@@ -879,7 +879,7 @@ I deployed the branch to its preview address, `https://fix-0032-street-lines-vun
 
 - **The draw calls and the triangles** stay under the budgets (600 and 300 000).
 - **The targets of D10 fail** with the two looks, as in the measures before in this workspace, which has no graphics card. With `look=data` the time until the player can move on Ba Cu is much longer than with `look=old`. On Bãi Trước it is almost the same.
-- **The cause.** The start waits for the houses of the data near the player. On the phone measure one house takes about 0.2 s. Also, the houses had only 100 ms of each frame of the start, but the other parts of the start have the time of the last frame (plan 0031, D12). A frame of 600 ms gave the houses 100 ms. In `5b1bfefc` the houses take the time that the other parts leave in the frame (`VungTau.lots_budget_ms()`, `tests/unit/test_start_budget.gd`). The build of part A (`4ff74fe7`) has the same cause: 93.7 s until the player can move on Ba Cu with `look=data`.
+- **The cause.** The start waits for the houses of the data near the player. On the phone measure one house takes about 0.2 s. Also, the houses had only 100 ms of each frame of the start, but the other parts of the start have the time of the last frame (plan 0031, D12). A frame of 600 ms gave the houses 100 ms. In `5b1bfefc` the houses take the time that the other parts leave in the frame (`VungTau.lots_budget_ms()`, `tests/unit/test_start_budget.gd`). The build of audit 3 (`4ff74fe7`) has the same cause: 93.7 s until the player can move on Ba Cu with `look=data`.
 - **The workspace was slower in the measures of `5b1bfefc`.** All the parts of the start took about 20 % more time, also the parts before the correction. Thus the first frame is later there.
 
 **PT-85** (`node tools/web/check.js URL OUT --pt85 --only=ba_cu_traffic,ba_cu_no_traffic`), two times on the first two builds, and one time on the last build:
@@ -897,15 +897,15 @@ I deployed the branch to its preview address, `https://fix-0032-street-lines-vun
 | `0a711464`, `ba_cu_traffic` | 43.9 s | 70.3 s | 308 m | 345 ms / 1 283 ms | 173, 46.0 s, 5 122 ms, 60 | **11.1 %** | **1 384 ms** / **630 ms** (595 ms) | 749 MB (2 161 MB) | FAIL (R18, D11) |
 | `0a711464`, `ba_cu_no_traffic` | 41.1 s | 68.6 s | 301 m | 313 ms / 928 ms | 187, 49.2 s, 12 ms, 0 | 0 % | **926 ms** / **624 ms** (563 ms) | 935 MB (2 272 MB) | FAIL (R18) |
 
-**D11 fails on `5b1bfefc` and on `0a711464`, but the traffic is the same as in part A.** The code of the traffic did not change after part A (only its captions). The speed of the workspace changed: the same fixed loop took 1.3 s to 2.3 s with nothing else in the workspace. Thus I ran the page `ba_cu_traffic` on the build of part A (`4ff74fe7`) and on `5b1bfefc` in turns, three times each:
+**D11 fails on `5b1bfefc` and on `0a711464`.** There are two causes. The traffic takes more time: after the build of audit 3 (`4ff74fe7`), D-0035-07 and the decisions Q9 and Q14 changed the rules of the traffic. PT-94 run 1 has 1.31 ms to 1.46 ms now, and 1.12 ms to 1.28 ms on `main` before part A. Also, the speed of the workspace changed: the same fixed loop took 1.3 s to 2.3 s with nothing else in the workspace. To divide the two causes, I ran the page `ba_cu_traffic` on `4ff74fe7` (before D-0035-07) and on `5b1bfefc` in turns, three times each. I did not measure the build of `main` after part A on the web.
 
-| Pair | Part A: ms of the traffic in a frame, share, can move | `5b1bfefc`: ms of the traffic in a frame, share, can move |
+| Pair | `4ff74fe7`: ms of the traffic in a frame, share, can move | `5b1bfefc`: ms of the traffic in a frame, share, can move |
 |---|---|---|
 | 1 | 25.3 ms, 9.5 %, 89.7 s | 24.1 ms, 9.1 %, 67.3 s |
 | 2 | 24.4 ms, 9.2 %, 86.6 s | 27.7 ms, **10.4 %**, 70.1 s |
 | 3 | 25.5 ms, 9.6 %, 94.6 s | 28.4 ms, **10.7 %**, 69.0 s |
 
-In the pairs 2 and 3 the fixed loop was slower before the page of `5b1bfefc` (2.15 s) than before the page of part A (1.61 s and 1.72 s). In the audit before, part A had 18.0 ms and 7.0 % in this workspace. The traffic is thus at the limit of D11 when the workspace is slow. The limit does not change.
+The mean is 25.1 ms on `4ff74fe7` and 26.7 ms on `5b1bfefc` (+7 %). In the pairs 2 and 3 the fixed loop was slower before the page of `5b1bfefc` (2.15 s) than before the page of `4ff74fe7` (1.61 s and 1.72 s), so a part of the 7 % can be the workspace. In audit 3, `4ff74fe7` had 18.0 ms and 7.0 % in this workspace. The traffic is thus at the limit of D11 when the workspace is slow, and it has less room than before. The limit does not change.
 
 - **R16** passes on all pages: 746 MB to 935 MB (limit 1 000 MB).
 - **R18** and **R19** fail on all pages, as on the builds of `main`. The longest frame after "can move" is 707 ms to 1 323 ms (879 ms and 791 ms in the audit before).
