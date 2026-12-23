@@ -1,0 +1,90 @@
+# Report 0036: the whole town, step by step
+
+| Field | Value |
+|---|---|
+| Plan | [0036](../plans/0036-whole-town.md) |
+| Branch | `feat/0036-whole-town` |
+| Step 1 | 2026-12-23: the fronts of the whole town (section 1) |
+| Pictures | `docs/playtests/0036/`: the same streets before and after, on Low, at 09:30, 1280 × 720 |
+
+All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
+
+## 1. Step 1: each house has a front (R1 to R6)
+
+**What is worse than before.** A view has more to draw: +5 to +31 draw calls and +1 400 to +32 300 triangles in the views of the table below. All views stay in the budget. On Low, the rows of parked scooters now lose their small parts from 18 m (30 m before) and end at 150 m: with the houses, one place on Quang Trung was over 300 000 triangles.
+
+**The data (R1, R4, R9).**
+
+| What | Value | Limit |
+|---|---|---|
+| Buildings of the town | 46 508 | |
+| With a front on a street or a hẻm | 46 362 (99.7 %) | 99 % |
+| Lots (houses side by side) | 188 864 | |
+| Signs (the kind of a shop, no real name) | 35 125 | |
+| Buildings with more than 1 m² on the asphalt | 0 | 0 |
+| Boxes that I cut at a road or a hẻm | 7 400 | |
+| Boxes that are out (more than half on a road) | 120 | |
+| Houses of two buildings side by side that are the same | 0 | |
+
+**The parts (R3).** 14 ground floors, 12 upper floors, 10 roofs, and 8 things in front of a house, from the shapes of the house kit. A unit test compares the lists of the tool and the game.
+
+**PT-99, the ride through the town.** I rode 13 400 m, and I was at the end of each part.
+
+| Part | Draw calls (most, 600) | Triangles (most, 300 000) | Heap, MB | Plain walls (1 in 50) | Houses in a frame (4 ms) |
+|---|---|---|---|---|---|
+| Bãi Trước to Ba Cu | 440 | 269 510 | 588 | 0 of 57 | 3.46 ms |
+| Ba Cu to Lê Hồng Phong | 382 | 257 513 | 589 | 0 of 123 | 3.55 ms |
+| Trương Công Định | 331 | 129 543 | 581 | 0 of 144 | 3.53 ms |
+| Six hẻm | 302 | 155 609 | 578 | 0 of 47 | 2.90 ms |
+| Nguyễn An Ninh to Bình Giã | 334 | 149 012 | 576 | 0 of 153 | 1.90 ms |
+| Bình Giã to Đường 2 Tháng 9 | 294 | 132 733 | 567 | 0 of 142 | 3.56 ms |
+| Nguyễn Hữu Cảnh | 221 | 125 159 | 567 | 0 of 90 | 3.49 ms |
+| Nguyễn An Ninh to Thùy Vân | 342 | 136 983 | 556 | 0 of 95 | 3.08 ms |
+| Thùy Vân | 272 | 192 321 | 550 | 0 of 77 | 3.67 ms |
+| Thùy Vân to Hạ Long | 204 | 185 635 | 551 | 0 of 55 | 3.52 ms |
+| Hạ Long, south | 293 | 180 902 | 542 | 0 of 27 | 1.32 ms |
+| Hạ Long to Bãi Trước | 415 | 289 703 | 556 | 0 of 78 | 2.61 ms |
+
+- No bump into a building or a pole. One bump into a vehicle on Ba Cu in one of two runs: PT-91 and PT-98 test the traffic.
+- Two steps of the ground stop the scooter: the junction of Lê Hồng Phong and Đường 2 Tháng 9 at (1386, −1101), where the ground drops 0.26 m, and Đường 3 Tháng 2 at (2539, −1647), 0.22 m. At the second place the scooter goes over the step in the last run. The test puts the rider 8 m farther when the scooter cannot go on. Step 3 (the ground) corrects them, and then a step is a failure.
+
+**PT-100, solid walls (R6).** I walked and I rode into the fronts of 20 buildings on 20 streets. On foot I stand 0.45 m to 0.47 m before the wall, and the scooter stops 1.11 m to 1.16 m before it: 20 of 20.
+
+**The same streets before and after.**
+
+![Nguyễn An Ninh, Lê Hồng Phong, Bình Giã, Trương Công Định](0036/step1_streets_a.jpg)
+![Nguyễn Hữu Cảnh, Hoàng Hoa Thám, Phan Chu Trinh, Nam Kỳ Khởi Nghĩa](0036/step1_streets_b.jpg)
+![Thùy Vân, hẻm 139 Huyền Trân Công Chúa, Ba Cu, Lê Lợi](0036/step1_streets_c.jpg)
+
+| Street | Draw calls, before → after | Triangles, before → after |
+|---|---|---|
+| Nguyễn An Ninh | 182 → 209 | 79 867 → 97 891 |
+| Lê Hồng Phong | 193 → 224 | 111 765 → 122 429 |
+| Bình Giã | 317 → 348 | 126 299 → 137 621 |
+| Trương Công Định | 274 → 304 | 128 811 → 138 016 |
+| Nguyễn Hữu Cảnh | 143 → 165 | 72 063 → 104 346 |
+| Hoàng Hoa Thám | 154 → 184 | 83 395 → 92 817 |
+| Phan Chu Trinh | 111 → 142 | 57 552 → 70 660 |
+| Nam Kỳ Khởi Nghĩa | 245 → 273 | 101 386 → 112 158 |
+| Thùy Vân | 164 → 177 | 135 187 → 136 915 |
+| Hẻm 139 Huyền Trân Công Chúa | 178 → 209 | 85 432 → 93 639 |
+| Ba Cu | 275 → 294 | 179 761 → 181 979 |
+| Lê Lợi | 214 → 219 | 147 560 → 149 003 |
+
+I looked at each picture. What I still see:
+
+- Bare soil between the sidewalk and the houses, and in the hẻm: step 3.
+- The plain green wall on Ba Cu is a house of the old way (`DataLots`), and Lê Lợi and Ba Cu do not change in this step: step 2.
+- Near a wall, a roller door of one color can fill half of the view (the test of a flat picture counts at most 50 %).
+
+**Tests.** 401 unit tests of the game and 366 tests of the tools pass. One narrow sidewalk on Ba Cu (8.5 m long) is now 2 m again: the box beside it is not on the street any more.
+
+**The web.** I measure the web after the deploy of this step, before the merge of step 2.
+
+## To correct later
+
+The places where I chose alive in place of exact:
+
+- Each kind, each sign, and each color of a house is a choice with the status "Check". Only the places of `data/city/places.json` give a real kind.
+- A flower shop, a barber, and a shop for motorbike parts show the same shelves with boxes as a grocery.
+- 5 boxes at the streets of the traffic and 115 boxes at the other roads and hẻm are out, because more than half of the box is on the road. `data/geo/build/town/index.json` lists them (`numbers.on_roads.gone`).

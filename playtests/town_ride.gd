@@ -11,6 +11,9 @@ extends RefCounted
 # triangles (Low), and at most 1 plain wall in 50 of the walls that face me
 # within WALL_M m; the houses take at most 4 ms in a frame. The record has the
 # memory at each place. A picture at each PICTURE_M m.
+# A step of the ground on a road is in the record too. When the scooter cannot go
+# over it, the test puts the rider OVER_M m farther: step 3 of the plan corrects
+# the ground, and then a step is a failure.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=bai_truoc_ba_cu
 # phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=ba_cu_le_hong_phong
@@ -36,6 +39,10 @@ const PLAIN_OF := 50
 const HOUSES_US := 4000
 ## A vehicle this near at a bump: the bump was into it (m).
 const VEHICLE_M := 2.6
+## The scooter stands this long at a step of the ground (s of game time), and the
+## rider goes on this far behind it (m).
+const STANDS_S := 1.5
+const OVER_M := 8.0
 ## The types of the roads for vehicles, and the extra weight of a small road.
 const TYPES := ["primary", "secondary", "tertiary", "unclassified", "residential", "service", "living_street", "alley"]
 const HEM_WEIGHT := 3.0
@@ -67,7 +74,8 @@ func run(d: PlaytestDriver) -> void:
 	await d.wait_ground(120.0)
 	await d.wait_seconds(1.0)
 	var player: Player = d.main().player
-	var record := {"places": [], "next": 0.0, "bumps": [], "vehicle_bumps": [], "ground": [], "plain": 0, "walls": 0, "where": [], "most_us": 0}
+	var record := {"places": [], "next": 0.0, "bumps": [], "vehicle_bumps": [], "ground": [], "plain": 0, "walls": 0, "where": [], "most_us": 0,
+			"drop_at": Vector3.INF, "stands_from": INF, "over": []}
 	var on_bump := func() -> void:
 		var near := INF
 		var me := player.ride_middle()
@@ -76,10 +84,12 @@ func run(d: PlaytestDriver) -> void:
 				near = minf(near, Vector2(v.pos.x - me.x, v.pos.z - me.z).length())
 		# A step or a hole of the ground stops the scooter too: the record has it, for step 3 of the plan (the ground).
 		var ground := "a drop ahead" in player.hit_note or "(the ground)" in player.hit_note
+		if ground:
+			record.drop_at = me
 		(record.vehicle_bumps if near < VEHICLE_M else record.ground if ground else record.bumps).append("(%.1f, %.1f): %s" % [me.x, me.z, player.hit_note])
 	player.bumped.connect(on_bump)
 	var watch := func() -> void:
-		record.most_us = maxi(record.most_us, houses_us(w.town.fronts, d.get_viewport().get_camera_3d()))
+		record.most_us = maxi(record.most_us, houses_us(w.town.fronts, player.get_viewport().get_camera_3d()))
 		if PlaytestDriver.route_distance(route, player.ride_middle()) >= record.next:
 			record.next += EACH_M
 			_measure(w, player, record)
@@ -91,8 +101,19 @@ func run(d: PlaytestDriver) -> void:
 	while ok and at < end - 1.0:
 		at = minf(at + PICTURE_M, end)
 		var shot := "%s_%04d" % [part.id, roundi(at)]
-		ok = await d.ride_along(route, at, HEM_KMH if hem else RIDE_KMH, watch, at >= end, 170.0, Callable(), shot, false, most)
-		if ok:
+		var kmh := HEM_KMH if hem else RIDE_KMH
+		var stands := func() -> bool: return _stands_at_a_step(player, record)
+		ok = await d.ride_along(route, at, kmh, watch, at >= end, 170.0, stands, shot, false, most)
+		var here := PlaytestDriver.route_distance(route, player.ride_middle())
+		if ok and here < at - 1.0:
+			# The scooter stands at a step of the ground: the rider goes on behind it.
+			record.over.append("%s at %.0f m" % [player.ride_middle(), here])
+			var behind := minf(here + OVER_M, end - 1.0)
+			var goes_to := PlaytestDriver.route_point(route, behind + 6.0) - PlaytestDriver.route_point(route, behind)
+			await d.start_at(PlaytestDriver.route_point(route, behind), rad_to_deg(atan2(-goes_to.x, -goes_to.z)))
+			at = behind
+			record.stands_from = INF
+		elif ok:
 			d.expect_not_flat(shot)
 	d.set_time_scale(1.0)
 	player.bumped.disconnect(on_bump)
@@ -105,6 +126,16 @@ func run(d: PlaytestDriver) -> void:
 			part.id, PLAIN_OF, WALL_M, record.plain, record.walls, record.where.slice(0, 5)])
 	d.expect(record.most_us <= HOUSES_US, "%s: the houses take at most %.1f ms in a frame: %.2f ms" % [part.id, HOUSES_US / 1000.0, record.most_us / 1000.0])
 	_print(part.id, record, end)
+
+
+## True when the scooter stands for STANDS_S at a step or a hole of the ground.
+static func _stands_at_a_step(player: Player, record: Dictionary) -> bool:
+	var now: float = Playtest.frame_s
+	if player.ride_speed_kmh() > 3.0 or player.ride_middle().distance_to(record.drop_at) > 2.0:
+		record.stands_from = INF
+	elif record.stands_from == INF:
+		record.stands_from = now
+	return now - record.stands_from > STANDS_S
 
 
 ## The time (µs) of the houses in this frame. A time over the budget counts only when the same
@@ -143,9 +174,9 @@ static func _print(id: String, record: Dictionary, end: float) -> void:
 		print("town_ride: %s (%.0f, %.0f) draw calls %d triangles %d heap %.0f MB video %.0f MB parts %d chunks %d walls %d plain %d" % [
 				id, place.x, place.z, place.draw_calls, place.triangles, place.heap_mb, place.video_mb, place.parts, place.chunks,
 				place.walls.fronts + place.walls.sides, place.walls.plain])
-	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s" % [
+	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s, over %d %s" % [
 			id, end, most.draw_calls, most.triangles, most.heap_mb, most.video_mb, record.plain, record.walls, record.most_us / 1000.0,
-			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground])
+			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground, record.over.size(), record.over])
 
 
 ## The way of a part on the right side of the roads: the shortest way on the roads
