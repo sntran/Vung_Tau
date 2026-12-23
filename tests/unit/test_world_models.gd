@@ -447,7 +447,7 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 	row.apply_ranges()
 	var cell: Dictionary = row.cells[0]
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near level ends at 6 m")
-	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 18.0, "on Low the mid level ends at 18 m")
+	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 21.0, "on Low the mid level ends at 21 m")
 	WorldModel.set_ranges("high")
 	row.apply_ranges()
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")

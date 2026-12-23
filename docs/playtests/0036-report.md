@@ -11,16 +11,16 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 ## 1. Step 1: each house has a front (R1 to R6)
 
-**What is worse than before.** A view has more to draw: +5 to +31 draw calls and +1 400 to +32 300 triangles in the views of the table below. All views stay in the budget. On Low, the rows of parked scooters now lose their small parts from 18 m (30 m before) and end at 150 m: with the houses, one place on Quang Trung was over 300 000 triangles.
+**What is worse than before.** A view has more to draw: +5 to +31 draw calls and +1 400 to +32 300 triangles in the views of the table below. All views stay in the budget. On Low, the rows of parked scooters now lose their small parts from 21 m (25 m before) and end at 150 m: with the houses, one place on Quang Trung was over 300 000 triangles (302 238).
 
 **The data (R1, R4, R9).**
 
 | What | Value | Limit |
 |---|---|---|
-| Buildings of the town | 46 508 | |
-| With a front on a street or a hẻm | 46 362 (99.7 %) | 99 % |
-| Lots (houses side by side) | 188 864 | |
-| Signs (the kind of a shop, no real name) | 35 125 | |
+| Buildings of the town | 46 507 | |
+| With a front on a street or a hẻm | 46 361 (99.7 %) | 99 % |
+| Lots (houses side by side) | 188 823 | |
+| Signs (the kind of a shop, no real name) | 35 124 | |
 | Buildings with more than 1 m² on the asphalt | 0 | 0 |
 | Boxes that I cut at a road or a hẻm | 7 400 | |
 | Boxes that are out (more than half on a road) | 120 | |
@@ -77,7 +77,16 @@ I looked at each picture. What I still see:
 - The plain green wall on Ba Cu is a house of the old way (`DataLots`), and Lê Lợi and Ba Cu do not change in this step: step 2.
 - Near a wall, a roller door of one color can fill half of the view (the test of a flat picture counts at most 50 %).
 
-**Tests.** 401 unit tests of the game and 366 tests of the tools pass. One narrow sidewalk on Ba Cu (8.5 m long) is now 2 m again: the box beside it is not on the street any more.
+**Failures in CI, and their corrections.** The first run of this step (51434713727, on `073b9462`) had four failures. Each one was a real defect of this step, and no limit changed:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 158936414930 (part 5) | PT-62 `cau_da_jetty`, run 1 | The player stopped at (−313.9, 516.0): the walls are solid now, and the box `ee223844-010` stood on the deck of the jetty | The map tool cuts the way over the jetty out of the boxes (`jetty_ways()`), with a test |
+| 158936415153 (part 8) | PT-74 `showcase_walk`, run 8 | The player stopped at (−297.4, 485.7): the same box closed the way from the path of the port to the jetty | The tool cuts this way too (`jetty_access()`), with a test |
+| 158936415005 (part 4) | PT-57 `parked_rows`, run 1 | At 20 m the parked scooters were already flat pictures: I had put the range at 18 m | The range is 21 m |
+| 158936415205 (part 2) | PT-68 `town_views`, run 1 | The towers had the saturation 0.14, the photo has 0.05 (at most 0.08 apart): the twin towers were orange, and one tower was cyan | A building of 25 m or more takes a color of the towers of the photos, with a test. The saturation is 0.08 now |
+
+**Tests.** 401 unit tests of the game and 368 tests of the tools pass, and the four play tests of the table above pass.
 
 **The web.** I measure the web after the deploy of this step, before the merge of step 2.
 

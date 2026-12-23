@@ -179,6 +179,16 @@ def test_no_two_houses_of_the_town_side_by_side_are_the_same(records, lots):
     assert len(same(inside)) <= 0.1 * len(inside), (len(same(inside)), len(inside))
 
 
+def test_a_tower_has_a_paint_of_the_towers_of_the_photos(records, lots):
+    # Report 0009, D-0009-24: a building of 25 m or more is white, cream, grey, or glass, not orange or cyan.
+    groups = [p["group"] for p in fronts.paints(PALETTE)]
+    towers = [r for r in records if r[2] - r[1] >= town.TALL_M and len(r) > 9 and r[9]]
+    assert len(towers) > 100
+    wrong = [r[0] for r in towers for first, count in zip(r[9][1::5], r[9][2::5])
+             for k in range(first, first + count) if groups[int(lots[fronts.pixel_of(k)[::-1]][0])] != "tower"]
+    assert wrong == []
+
+
 def test_no_building_stands_on_the_asphalt(records):
     """R9: no building has more than 1 m² on the asphalt of a road or a hẻm."""
     roads = json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))["roads"]

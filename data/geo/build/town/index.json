@@ -408,7 +408,7 @@
 		[
 			-2,
 			1,
-			2
+			1
 		],
 		[
 			-2,
@@ -3172,15 +3172,15 @@
 		]
 	],
 	"numbers": {
-		"buildings": 46508,
-		"left_out_small": 120,
+		"buildings": 46507,
+		"left_out_small": 121,
 		"roofs": {
 			"terrace": 18492,
-			"metal": 25943,
+			"metal": 25942,
 			"tiles": 2073
 		},
 		"hidden_walls": 7459,
-		"walls": 229555,
+		"walls": 229533,
 		"chunks": 633,
 		"tall": 176,
 		"roof_shares": {
@@ -3195,7 +3195,7 @@
 			"gone": 5
 		},
 		"on_roads": {
-			"cut": 7056,
+			"cut": 7055,
 			"gone": [
 				[
 					"c03ff7c3-b5e",
@@ -3804,6 +3804,12 @@
 					15.8
 				],
 				[
+					"ee223844-010",
+					-312.4,
+					501.7,
+					3710.2
+				],
+				[
 					"1398a315-927",
 					1814.9,
 					590.0,
@@ -3890,27 +3896,27 @@
 			]
 		},
 		"raster": 1304,
-		"written": 46508
+		"written": 46507
 	},
 	"fronts": {
-		"buildings": 46508,
-		"with_front": 46362,
-		"fronts": 87930,
-		"corners": 24215,
-		"raised": 662,
-		"lots": 188864,
+		"buildings": 46507,
+		"with_front": 46361,
+		"fronts": 87918,
+		"corners": 24206,
+		"raised": 0,
+		"lots": 188823,
 		"kinds": {
-			"tube": 29899,
-			"low": 9222,
-			"villa": 5130,
-			"hotel": 795,
-			"office": 708,
+			"tube": 29906,
+			"low": 9216,
+			"villa": 5129,
+			"hotel": 794,
+			"office": 709,
 			"school": 395,
-			"warehouse": 359
+			"warehouse": 358
 		},
 		"share": 0.9969,
 		"width_ok": 0.9403,
-		"signs": 35125,
-		"places": 12216
+		"signs": 35124,
+		"places": 12179
 	}
 }

@@ -420,10 +420,11 @@ class Chooser:
         return order
 
     def lot(self, seed: str, at, normal, kind: str, rank: int, gap: float, roof: str, sign: str | None, like: dict | None,
-            corner: bool, middle: bool, width: float, deep: float) -> dict:
+            corner: bool, middle: bool, width: float, deep: float, tower: bool = False) -> dict:
         """One lot. "like": the lot whose paint and parts it takes (a building
         of one owner, or the second front of a house). "corner": this wall is not
-        the main front."""
+        the main front. "tower": a building of town.TALL_M or more has a paint of
+        the towers of the photos (report 0009, D-0009-24)."""
         near = self.near(at, normal)
         taken = {self.paints[r["paint"]]["color"] for r in near}
         row = {"flags": FLAG_ON}
@@ -432,7 +433,7 @@ class Chooser:
             row["flags"] |= like["flags"] & (AGE_BITS | FLAG_WHITE)
         else:
             group = "villa" if kind == "villa" and unit(seed + "v") < 0.35 else "muted"
-            if kind in ("hotel", "office") and unit(seed + "v") < 0.6:
+            if tower or kind in ("hotel", "office") and unit(seed + "v") < 0.6:
                 group = "tower"
             elif kind == "warehouse":
                 group = "muted"
@@ -603,7 +604,8 @@ def make(records: list, sample, roads: list, places: list, palette: dict, signs:
                 at = walls.a[wall] + (walls.b[wall] - walls.a[wall]) * t
                 like = main if one_owner or corner else None
                 row = chooser.lot(f"{seed}-{walls.edge[wall]}-{k}", at, walls.normal[wall], kind, rank, gap, roof, by_lot.get(k), like,
-                                  corner and k not in by_lot, k == n // 2, length / n, walls.polygons[i].area / max(length, 0.1))
+                                  corner and k not in by_lot, k == n // 2, length / n, walls.polygons[i].area / max(length, 0.1),
+                                  r[2] - r[1] >= town.TALL_M)
                 if main is None:
                     main = row
                 widths.append(length / n)
