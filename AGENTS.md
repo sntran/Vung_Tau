@@ -163,6 +163,7 @@ python -m pytest -q tools/voices/tests
 
 # Geodata (plan 0005). Python 3.13 with the packages of tools/geo/requirements.txt.
 python -m pip install -r tools/geo/requirements.txt
+python tools/geo/fronts.py         # the fronts of the town (plan 0036): the lots and their choices, after a change of the signs or the shares (build.py does it too)
 python tools/geo/build.py          # data/geo/raw/ to data/geo/build/ (about 5 minutes, no download; the town step gets buildings_2019 from the release)
 python tools/geo/fetch.py --only bare_earth   # plan 0009, R5b: the windows of GEDTM30 and DeltaDTM (workspace and CI)
 python -m pytest -q tools/geo/tests
@@ -292,6 +293,12 @@ tools/playtest.sh walkers_boids    # PT-93: the walkers of the showcase (runs 5 
 tools/playtest.sh traffic_budget   # PT-94: the draw calls, the triangles, and the time of the main thread (four runs)
 tools/playtest.sh data_memory      # PT-95: the heap, the nodes, and the first frame at Ba Cu with the houses of the data and with --look=old
 tools/playtest.sh traffic_ride_bai_truoc   # PT-98: five rides near Bãi Trước with the traffic: Quang Trung, Nguyễn Trãi, Hạ Long
+# The houses of the whole town (plan 0036, section 5k)
+tools/playtest.sh town_ride        # PT-99: the ride through the town, center and hẻm (also town_ride_north, town_ride_south; the parts: data/geo/town_ride.json)
+tools/playtest.sh solid_town       # PT-100: into the fronts of 20 buildings, on foot and on the scooter
+tools/playtest.sh town_pictures    # the pictures of the same twelve streets before and after a step (data/geo/town_streets.json, docs/playtests/0036/)
+tools/town/bake_fronts.sh          # assets/town/fronts.png: the far pictures of the parts (after each change of town_parts.gd or town_look.gdshaderinc)
+python tools/town/signs.py         # assets/town/signs.png from data/world/town_signs.json (--check: only compare)
 # The arguments: --look=old (the boxes of the town in place of the houses of the data, with no poles and no traffic), --traffic=off|some|town
 # (on the web, the URL: traffic=...). Without --traffic, the switch "Traffic" of the Settings app gives the level.
 
@@ -424,6 +431,17 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 
 - **The houses of the data** (plan 0009, plan 0032, Q3, `scenes/world/data_lots.gd`): the default look of the Vũng Tàu world. `--look=old` (on the web `look=old`) is for tests. The lots of a side of a street are in blocks of 40 m; the nearest block builds first. The start waits only for the blocks nearer than `SEEN_RANGE` (report 0035, D-0035-13). A block that is not built shows its boxes, and a block nearer than `SEEN_RANGE` does not change in the middle of the view. All the merged houses use one shader (`scenes/world/parts/house_merged.gdshader`; the looks are in `house_looks.gdshaderinc`, which the shaders of the single parts use too): each more shader adds five or six programs to link in the start of the web. A mesh with a front on the two sides has the two faces in its data (`HouseMerge._add_back()`), not `CULL_DISABLED`.
 
+## 5k. The houses of the whole town (plan 0036)
+
+- **One system for the whole town.** A house is its box of `data/geo/build/town/` (section 5h) with shared parts in front of the walls that face a street: one ground floor, one part for each upper floor, and one roof (D2, D3). No house has a mesh of its own.
+- **The tool** (`tools/geo/geodata/fronts.py`, in `build.py` or alone with `tools/geo/fronts.py`) finds the walls that face a road or a hẻm with nothing between, cuts them into lots of 3.6 m to 6.4 m, and gives each house its kind (tube house, low old house, villa, hotel, office, school, warehouse) from its area, its height, its free sides, and the places of `data/city/places.json`. It adds the columns `fronts`, `kind`, and `floors` to the records, and writes the choices of each lot in `town/lots.png` (two pixels for a lot: the paint, the ground floor, the upper floor, the sign; the roof, the accent, the free ground in front, the flags). The file stays as it is (`importer="keep"`): the game reads it with `FileAccess`. No two houses side by side have the same parts and the same paint. Each choice has the status "Check".
+- **The signs** (`data/world/town_signs.json`) show the kind of a shop, never a real name. The category of a place gives the sign.
+- **The parts** (`scenes/world/parts/town_parts.gd`): 14 ground floors, 12 upper floors, 10 roofs, and 8 things in front of a house (goods, tables, a villa wall, a vertical sign, an air conditioner, plants), each 6 to 130 triangles and one surface. The vertex color has the tint, and its alpha the look (`town_look.gdshaderinc`: glass, a room with goods, a shutter, louvers, bars, a sign). The paint, the accent, and the sign come from `lots.png` in the shader, so one MultiMesh draws a part for all houses. A new part goes at the end of its list, in the tool too: a unit test compares the lists.
+- **Near and far.** `TownFronts` (`scenes/world/town_fronts.gd`) puts the parts near me (45 m on Low, 70, 90, 120 m) in cells of 16 m: new cells in some frames, then the parts in one frame, each at most 4 ms (plan 0036, section 6). Behind that range the shader of the walls (`town_wall.gdshader`) paints the same choices with the pictures of `assets/town/fronts.png`. After a change of a part, run `tools/town/bake_fronts.sh`: a unit test finds an old picture. The side walls have stains and at least one window (`TownWalls.has_window()`).
+- **Solid walls** (R6): `TownField._make_solid()` makes one shape of the walls within 32 m of me. The body is in the group `Player.WALLS_GROUP`: no part of it is a step (PT-100: the scooter went up a wall to the roof). **Memory** (R5): `_free_far()` frees the chunks 500 m behind the range.
+- **No building on a road** (R9): `town.StreetCut` with `ROAD_INTO_M` cuts each road and each hẻm out of each box. A building that is more than half on a road is out; `town/index.json` lists them (`numbers.on_roads.gone`).
+- **Play tests**: PT-99 `town_ride`, `town_ride_north`, `town_ride_south` (each 100 m the draw calls, the triangles, the memory, and the plain walls), PT-100 `solid_town`, and `town_pictures` (the same twelve streets before and after). **Unit tests**: `tests/unit/test_town_fronts.gd`, `tools/geo/tests/test_fronts.py`.
+
 ## 6. Repository map
 
 | Path | Content |
@@ -450,6 +468,7 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 | `shaders/` | The ground shader, the sea shader, the tree shaders of plan 0020 (`tree_*.gdshader`, `tree_common.gdshaderinc`), and the canopy shader (the far hill trees) of the Vũng Tàu world. |
 | `tests/unit/` | GUT unit tests. |
 | `data/world/` | Plan 0004: the hẻm layout and the palette. Plan 0023: the orders of World, the lock, the materials of the roles, the parked rows, and the morning exercise. Plan 0026: the places of the models of World (`places/`) and the models of this game (`drawings/`, `blueprints/`, `docs/world-models.md`). |
+| `assets/town/` | Plan 0036: the pictures of the parts of the houses for the far fronts (`fronts.png`, `fronts_more.png`, with the hash of their sources in `fronts.json`) and the letters of the signs (`signs.png`). |
 | `assets/world/` | Plan 0023: the files of the models of World that `tools/world/fetch.py` gets, and the impostors. |
 | `docs/world/` | Plan 0023: the review sheets of PT-56 (published at `/world/`). |
 | `data/showcase/` | Plan 0026: the area of the showcase of Bãi Trước and its five shots. |
@@ -458,7 +477,7 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 | `docs/showcase/` | Plan 0026: the sheets of the shots of PT-72. |
 | `tests/data/world/` | The test file of the GPU instancing import (`instancing.glb`) and the script that makes it. |
 | `addons/` | `gut/` (the unit tests) and `gpu_instancing/` (the import of `EXT_mesh_gpu_instancing` for the GLB files of World). |
-| `playtests/` | Play-test scenarios PT-01, PT-03 to PT-17, PT-18 to PT-24 of plan 0003, PT-25 to PT-32 of plan 0004, PT-33 to PT-39 of plan 0005, PT-52 to PT-55 of plan 0020, PT-56 to PT-58 of plan 0023, PT-60 to PT-64 of plan 0008, PT-71 to PT-77 of plan 0026, PT-80 and PT-81 of plan 0018, PT-86 and PT-87 of plan 0031, PT-90 to PT-94 of plan 0032, PT-95 of report 0032, and PT-98 of report 0035 (PT-85 of plan 0031 is `tools/web/check.js --pt85`; PT-02 and PT-07 were removed in plan 0002). |
+| `playtests/` | Play-test scenarios PT-01, PT-03 to PT-17, PT-18 to PT-24 of plan 0003, PT-25 to PT-32 of plan 0004, PT-33 to PT-39 of plan 0005, PT-52 to PT-55 of plan 0020, PT-56 to PT-58 of plan 0023, PT-60 to PT-64 of plan 0008, PT-71 to PT-77 of plan 0026, PT-80 and PT-81 of plan 0018, PT-86 and PT-87 of plan 0031, PT-90 to PT-94 of plan 0032, PT-95 of report 0032, PT-98 of report 0035, and PT-99 and PT-100 of plan 0036 (PT-85 of plan 0031 is `tools/web/check.js --pt85`; PT-02 and PT-07 were removed in plan 0002). |
 | `tools/` | `setup.sh`, `test.sh`, `playtest.sh`, `voices/` (the voice build and its tests), `trees/` (the tree build of plan 0020), `boids/` (the numbers of the library and the bench of plan 0032), `world/` (the models of World of plan 0023: `fetch.py`, `impostors.py`, `sheets.py`, and the tests; plan 0026: `drawings.py` and `look.gd`), `photos/` (the reference photos of plan 0026, R17), `showcase/` (the sheets of PT-72), `look/` (the texture sets of plan 0026), and `geo/` (the geodata pipeline: `fetch.py`, `build.py`, `tide.py`, the `geodata` package, and its tests). |
 | `assets/` | Fonts, icons, voices, and `CREDITS.md`. |
 | `docs/voices/` | The voice audition page (made by the voices workflow). |
