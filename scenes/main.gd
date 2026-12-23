@@ -651,10 +651,16 @@ func _update_traffic() -> void:
 	# caption of my engine shows: Riding).
 	_traffic_caption_left -= get_process_delta_time()
 	var sounds := vung_tau.traffic.sounds
-	if not riding and sounds != null and _traffic_caption_left <= 0.0 \
-			and sounds.nearest_m <= float(Content.sound("traffic").get("range_m", 8.0)):
-		subtitles.show_caption(Content.sound("traffic").get("caption", ""))
-		_traffic_caption_left = TRAFFIC_CAPTION_S
+	if not riding and sounds != null and sounds.nearest_m <= float(Content.sound("traffic").get("range_m", 8.0)):
+		_show_engines_caption()
+
+
+## The caption of the engines waits while the caption of another sound shows.
+func _show_engines_caption() -> void:
+	if _traffic_caption_left > 0.0 or subtitles.is_showing_caption():
+		return
+	subtitles.show_caption(Content.sound("traffic").get("caption", ""))
+	_traffic_caption_left = TRAFFIC_CAPTION_S
 
 
 ## Plan 0032, R8: the walkers of the showcase see my body, on foot or on the
@@ -674,7 +680,16 @@ func _on_honked(at: Vector3) -> void:
 		return
 	var sound := Content.sound("horn")
 	if player.eye_position().distance_to(at) <= float(sound.get("range_m", 30.0)):
-		subtitles.show_caption(sound.get("caption", ""))
+		_show_horn_caption()
+
+
+## The horn takes the place of the caption of the engines. When that caption
+## showed for less than half of its time, it shows again after the horn (PT-91
+## run 2: a horn in the same frame, and no caption of the engines for 8 s).
+func _show_horn_caption() -> void:
+	if TRAFFIC_CAPTION_S - _traffic_caption_left < Subtitles.CAPTION_SECONDS / 2.0:
+		_traffic_caption_left = 0.0
+	subtitles.show_caption(Content.sound("horn").get("caption", ""))
 
 
 # --- Focus and the action button --------------------------------------------

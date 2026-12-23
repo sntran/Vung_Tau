@@ -177,6 +177,11 @@ func is_showing_line() -> bool:
 	return _index >= 0
 
 
+## True while a sound caption shows.
+func is_showing_caption() -> bool:
+	return _index < 0 and _caption_left > 0.0
+
+
 ## A speaker color that is easy to read on the dark box.
 static func _lighter(color: Color) -> Color:
 	return color if color.get_luminance() > 0.45 else color.lightened(0.45)
