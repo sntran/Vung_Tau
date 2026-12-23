@@ -60,9 +60,8 @@ func test_the_traffic_keeps_the_budget_of_low() -> void:
 
 
 func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level_low() -> void:
-	# D11, PT-69: the streets of the data leave about 13 000 triangles of the
-	# budget of Low (286 872 in CI with no traffic). On Low the vehicles with
-	# meshes have the level "low" (the far level with fewer triangles).
+	# D11, PT-69: on Low the vehicles with meshes have the level "low" of
+	# tools/world/low_level.py (report 0035, D-0035-12).
 	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES, TrafficView.LOW_MESH_TRIANGLES,
 			"a vehicle with its rider on Low")
 	assert_gt(view.mesh_triangles("medium"), view.mesh_triangles("low"), "the other presets keep their levels")

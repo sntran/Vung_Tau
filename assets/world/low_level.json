@@ -1,0 +1,50 @@
+{
+	"note": "The level \"low\" of the two-wheelers and of the riders (report 0035, D-0035-12): tools/world/low_level.py makes them.",
+	"models": {
+		"scooter_tay_ga_1": {
+			"key": "f82ae5417bcf379dc35f36766aa034bbfe2cf7eca89155e23fae3c3e437dda92",
+			"sha256": "7e3fffb6d039a2889834ef82ff4de227d36883d43467c34d552f522858487083",
+			"triangles": 1900
+		},
+		"cub_50": {
+			"key": "6cc39b5065c50d92b848eccf9e4b64f5f9feb61d005a0a4d2e8e621f107fc9d2",
+			"sha256": "924ef72e5a92a48d8d837ddcdf45cd3c34065917569d04b866c92b8630accb49",
+			"triangles": 1899
+		},
+		"dream_100": {
+			"key": "ae15f62ac4f7d6273c380554e12a7c9cecad1a1408f01343463d2d1ad72b8e87",
+			"sha256": "8fadc28186679f39e5b92000883dd971acad3a8da34ddf4cda21e44d1e4888e9",
+			"triangles": 1900
+		},
+		"rider_1": {
+			"key": "679f8179cf8a904dc8987004f0f59b58b2a70ae3cc6146c4c78f66648811ed1b",
+			"sha256": "3b2ec5f010c8036dd58c86539a5131fee54fee9621d56eb090a56d359eac2dc4",
+			"triangles": 1000
+		},
+		"rider_2": {
+			"key": "231a96c462f385559334342cac6d5a4401ef939898030d91503762ac686f3d0d",
+			"sha256": "4aa3ceb2193263d8fb2f03425304789f371a2ce915ad054892b1d5f00b332190",
+			"triangles": 999
+		},
+		"rider_3": {
+			"key": "691faf4201b09e440ca72cd658c0e944f3338cb951a43ce5bcbf9ba9ef0e2570",
+			"sha256": "5871e7ce8261b2d77a17da037404cdf6c65cf758e7ad4387b95af9f7180f9d39",
+			"triangles": 1000
+		},
+		"rider_4": {
+			"key": "1db4a88c42081f9e39561d7ccbb6f2be4d9e4bfdc3fd6288493beed1d039d41c",
+			"sha256": "c51f1c2179fd3b7182b585d38cedd25a4dacf889491a814c06b835b34348d3be",
+			"triangles": 999
+		},
+		"rider_5": {
+			"key": "ae98b102b596711f33e886dbf9eba3f1de121f6f96f95f51f2aa0847f17ed979",
+			"sha256": "7f25084665b604f5032a5e95d018dca57c080ccb7782749fc42685b252299275",
+			"triangles": 999
+		},
+		"rider_6": {
+			"key": "5d699cc07f6cb03dd19414d36a76269dbcf65cff31b917d8884dbbd56fbe7a24",
+			"sha256": "bad9d586b0eea5f8a22079f04b8fed7724168df90962c070fdb96ee4ff6a30f1",
+			"triangles": 999
+		}
+	}
+}

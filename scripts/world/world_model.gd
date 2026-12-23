@@ -18,7 +18,7 @@ extends Node3D
 const ROOT := "res://assets/world/"
 const ORDERS := "res://data/world/orders.json"
 const LEVELS: Array[String] = ["near", "mid", "far"]
-const SUFFIX := {"near": ".glb", "mid": ".mid.glb", "far": ".far.glb"}
+const SUFFIX := {"near": ".glb", "mid": ".mid.glb", "far": ".far.glb", "low": ".low.glb"}
 ## The levels of each id with a file (levels_of()).
 static var _levels_cache := {}
 ## The end of the near level, the mid level, and the far level, for each
@@ -583,7 +583,19 @@ func upgrade() -> bool:
 	return true
 
 
-## The node of a level ("near", "mid", "far").
+## Report 0035, D-0035-12: gives the model its level "low"
+## (tools/world/low_level.py), that is not a level of World and does not show by
+## the ranges: the traffic and the parked rows take its meshes on Low. False when
+## the model has no such file.
+func add_low() -> bool:
+	if _levels.has("low"):
+		return true
+	if not ResourceLoader.exists(ROOT + id + SUFFIX.low):
+		return false
+	return _add_level("low")
+
+
+## The node of a level ("near", "mid", "far", or "low" after add_low()).
 func level(level_name: String) -> Node3D:
 	return _levels.get(level_name)
 

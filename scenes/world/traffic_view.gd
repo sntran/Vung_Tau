@@ -45,15 +45,12 @@ const CARD_END := 250.0
 ## The triangles of a vehicle with no meshes: the card of the vehicle, the
 ## card of its rider, and its patch.
 const CARD_TRIANGLES := 6
-## D11, PT-69: on Low the vehicles with meshes have the level "low": each
-## mesh of the far level with fewer triangles (WorldRow.simpler(): at least
-## LOW_SHARE of them), made when the view is built. The streets of the data leave
-## about 13 000 triangles of the budget of Low (300 000; 286 872 at most in CI
-## with no traffic, on the ride of old_center_streets). The five meshes of the
-## far level took 31 600 triangles. A vehicle with its rider and its patch at
-## the level "low" has at most LOW_MESH_TRIANGLES.
-const LOW_SHARE := 0.2
-const LOW_MESH_TRIANGLES := 1900
+## D11, PT-69: on Low the vehicles with meshes have the level "low" of
+## tools/world/low_level.py (WorldModel.add_low()): the fork, the handlebar,
+## the mirrors, the two tires, and the helmet stay (report 0035, D-0035-12). A
+## vehicle with its rider and its patch has at most LOW_MESH_TRIANGLES. The
+## traffic gives a vehicle a card when the frame has no room for it (Traffic.LOW_TRIANGLES).
+const LOW_MESH_TRIANGLES := 2950
 ## The presets on which the vehicles with meshes cast shadows.
 const SHADOW_PRESETS: Array[String] = ["medium", "high", "ultra"]
 ## The card of a rider is nearer to the camera than the card of its vehicle by
@@ -530,7 +527,8 @@ func _make_kind(id: String) -> Dictionary:
 	if model == null:
 		return {}
 	var kind := {"id": id, "parts": {}, "card": null, "radius": 0.3, "seat_top": 0.0, "lift": 0.0}
-	for level: String in LEVELS:
+	model.add_low()
+	for level: String in LEVEL_IDS:
 		if model.level(level) == null:
 			continue
 		var baked := _bake(model, level, WHEELS, false)
@@ -550,8 +548,6 @@ func _make_kind(id: String) -> Dictionary:
 		if kind.parts.size() == 1:
 			kind.seat_top = baked.seat_top
 	model.free()
-	if kind.parts.has("far"):
-		kind.parts["low"] = _low_parts(kind.parts.far)
 	if kind.parts.is_empty():
 		push_error("TrafficView: the model \"%s\" has no mid or far level." % id)
 		return {}
@@ -565,7 +561,8 @@ func _make_rider(id: String) -> Dictionary:
 	if model == null:
 		return {}
 	var rider := {"id": id, "parts": {}, "card": null, "low": 0.0}
-	for level: String in LEVELS:
+	model.add_low()
+	for level: String in LEVEL_IDS:
 		var node := model.level(level)
 		if node == null:
 			continue
@@ -581,25 +578,9 @@ func _make_rider(id: String) -> Dictionary:
 	if not rider.parts.has("far"):
 		push_error("TrafficView: the rider \"%s\" has no far level." % id)
 		return {}
-	rider.parts["low"] = _new_part(WorldRow.simpler((rider.parts.far as _Part).multimesh.mesh, LOW_SHARE), false, "mesh")
 	if not WorldRow.impostor_values(id).is_empty():
 		rider.card = _new_part(_card(id), true, "card", true)
 	return rider
-
-
-## The parts of the level "low" of a kind: each part of its far level with
-## fewer triangles.
-func _low_parts(far: Dictionary) -> Dictionary:
-	var parts := {"paint": null, "rest": null, "wheels": {}}
-	for key: String in ["paint", "rest"]:
-		var part: Variant = far[key]
-		if part != null:
-			parts[key] = _new_part(WorldRow.simpler((part as _Part).multimesh.mesh, LOW_SHARE), (part as _Part).colors, "mesh")
-	for wheel: String in far.wheels:
-		var w: Dictionary = far.wheels[wheel]
-		parts.wheels[wheel] = {"part": _new_part(WorldRow.simpler((w.part as _Part).multimesh.mesh, LOW_SHARE), false, "mesh"),
-				"pivot": w.pivot, "axis": w.axis}
-	return parts
 
 
 static func _card(id: String) -> QuadMesh:
