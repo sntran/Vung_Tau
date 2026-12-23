@@ -8,6 +8,7 @@
 | Audit 2 | 2026-12-21, `main` at `d96f4b5` (section 6) |
 | Audit 3 | 2026-12-21, `main` at `9be17db` (section 7) |
 | Audit 4 | 2026-12-22, `fix/0035-report-3` at `0637d0d` (section 8) |
+| Audit 5 | 2026-12-23, `fix/0032-street-lines` at `261f096` (section 9) |
 | Result | The plan is built as it says. The people wear the colors of their orders, and no budget is worse. The merge waits for my look (acceptance 3). Two findings are on `main`, not on the branch: a bump of PT-91 (D-0035-01) and three checks that depend on the frame rate (D-0035-02). |
 
 ## 1. What I audited
@@ -186,4 +187,56 @@ In CI the count went from 47 to 34, so CI passes. The builder gave the two value
 - D-0035-05 and D-0035-06: corrected. In `main` since 2026-12-22 (the merge `f0a423a7` of `fix/0035-report-3`).
 - D-0035-07 to D-0035-10: open. I want D-0035-07 corrected before the merge. Later the same day: corrected on `fix/0035-report-3` (the notes of plan 0032, section 9), and in `main` with the same merge. CI was green two times on the head `cac12e5b` (run 51152016423, attempts 1 and 2). The price: the traffic takes 1.4 ms to 1.6 ms of a frame in PT-94 run 1, against 1.1 ms to 1.3 ms on `main` (the limit is 2 ms).
 - PT-91 failed two times in CI on the branch: a touch at 5 cm, and a scooter that a vehicle pushed at the place where the test put it. Both are corrected (the notes of plan 0032, section 9).
+- D-0035-02 (PT-80) and D-0034-04 (PT-37): open until a CI run gives a record.
+
+## 9. Audit 5 (2026-12-23)
+
+### 9.1 What I audited
+
+- The report of the builder on part A (in `main` since `f0a423a`) and part B (`fix/0032-street-lines` at `261f096`, not merged). Each commit has my identity and no trailer.
+- The CI runs of the green results: Test 51152016423 and 51235561478 (each green in attempts 1 and 2), Test 51197475447, and Export 51197475348.
+- The code of the traffic, of the start of the world, and of the play tests, and the 12 sheets of the streets.
+- My runs on the branch, on a computer with 2 processors and no graphics card: the unit tests (373 of 373 pass), PT-90 run 1 (two times), PT-91 (two times), PT-92, PT-94, and the ride of PT-80 with the traffic on (run 1 one time, run 5 three times).
+- I did not open the preview: my workspace cannot reach its address. The values of the web are those of the builder.
+
+### 9.2 What is good
+
+- **D-0035-07, corrected.** 29 and 30 vehicles passed me in 60 s in PT-90. Before the correction it was 17 to 23.
+- **D-0035-08 and D-0009-29, corrected.** The sheets show no sidewalk and no ground on the asphalt of the junctions.
+- **The streets of 2019 (Q9 to Q14).** Ba Cu, Lê Lai, Thống Nhất, Trần Phú, and Trương Công Định look like streets now: the line is in the middle, and the two sides have a sidewalk where there is room.
+- **PT-91 passes:** no bump and no touch. The least gap is 0.44 m with the stream, 0.65 m against it, and 1.57 m on foot.
+- **The scooter near Bãi Trước with the traffic on.** PT-80 has no traffic now, because the rider had a bump in 3 of 7 runs of the builder. I rode it with the traffic: 4 of 4 runs with no bump.
+- The report says first what got worse, as I asked.
+
+**Not a finding: two stops for time.** My first run of PT-91 and run 3 of PT-94 went over 300 s on my slow computer. PT-91 passed the second time, and the two are green in CI. Runs 1 and 2 of PT-94 are in the limit (1.28 ms and 1.60 ms of 2 ms).
+
+### 9.3 Findings
+
+**D-0035-12: on Low, a scooter of the traffic near me has missing parts (medium, on `main` since plan 0032).** The web build uses Low.
+
+![The three scooters of the traffic at 5 m, on Low and on Medium](0035/scooters_low_medium.jpg)
+
+- The Cub has no fork and no handlebar, and its front wheel stands free in the air. The rear tires of the Cub and the Dream are missing, and the front tires have corners. The helmets have holes.
+- The cause: on Low, each vehicle with meshes has the level "low" at each distance. `WorldRow.simpler()` keeps about 20 % of the triangles of the far level, and it takes away thin parts first. The spokes stay and the tires go.
+- Plan 0032 says that the rider keeps the helmet at this level. My picture shows that this is not true for two of the three riders. I did not look at a vehicle this near in audits 1 to 4.
+- One vehicle with its rider has 1 874 triangles on Low and 12 530 on Medium.
+
+**D-0035-11: 209 buildings of 2019 are missing (medium, on `main`).** The builder found it. I read the code and agree: `on_water()` takes a place of the map (x, −z), and `buildings_on_land()` gives it a place of the game (x, z). `write_houses()` in `tools/geo/build.py` has the same mistake for the houses of World. It takes no house out now, but it can later.
+
+**D-0035-13: with the houses of the data, the web start on Ba Cu is too late (medium, on the branch).** I can move after 48 s as a computer (20 s with the old look), and after 231 s as a phone with an empty cache (114 s with the old look). `start_waits_for()` waits for all the houses within 85 m on Low, and `DataLots` builds each side of a piece of a street as a whole. On a computer there is no difference. The times are from a slow software renderer, so a real phone is faster, but the houses cost the same share there.
+
+**D-0035-14: D11 fails (low, on the branch).** The traffic takes 9.1 % to 11.1 % of the time of a frame on the web in the last seven measures of this build (the limit is 10 %). The new rules added about 7 % to the time of the traffic.
+
+**Small things in the sheets (low):**
+
+- A piece of ground of 1 m by 3 m comes through the left sidewalk of Ba Cu at Trần Hưng Đạo.
+- Two pieces of sidewalk lie between the carriageways at Trương Công Định and Quang Trung.
+- The sidewalks of Lê Lợi stop at each footway of the map that crosses the street.
+
+**Known and not new:** many houses of Trần Phú and Trương Công Định are plain boxes. That is the next step of plan 0009, not a defect of this branch. R18 and R19 are out of reach on the web (plan 0031).
+
+### 9.4 The status
+
+- D-0035-07 to D-0035-10: corrected, in `main`.
+- D-0035-11 to D-0035-14: open. I want them corrected on `fix/0032-street-lines` before its merge.
 - D-0035-02 (PT-80) and D-0034-04 (PT-37): open until a CI run gives a record.
