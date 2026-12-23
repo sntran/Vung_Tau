@@ -10,10 +10,13 @@ extends RefCounted
 ## 4096 places), thus about 50 houses. And each mesh is one draw call.
 ##
 ## Here the values of each house go into the vertices: CUSTOM0 to CUSTOM3 (16
-## numbers), and the position of each vertex in the space of its house goes
-## into UV (x, y) and UV2.x (z), with the turn of the house in UV2.y. A copy of
-## each shader reads them from there (the instance uniforms become varyings).
+## numbers), and the place of the house goes into UV (x, z) and UV2 (y, the
+## turn). A copy of each shader reads them from there (the instance uniforms
+## become varyings), and gets the position of the vertex in the space of its house.
 ## Thus the houses of a part of the street are one draw call for each material.
+##
+## Report 0035, D-0035-13: the values of a house are the same at each vertex, so
+## the merge is a few operations on whole arrays, not a loop over the vertices.
 
 ## The length of a part of the street along x of the parent (m).
 const CHUNK := 40.0
@@ -23,10 +26,24 @@ static var _shaders: Dictionary = {}
 ## The copies of the materials, by the material key.
 static var _materials: Dictionary = {}
 
-## material key -> chunk -> {arrays}
+## The arrays of one material in one part of the street.
+class Part:
+	var material: Material
+	var uses_values := false
+	var vertex := PackedVector3Array()
+	var normal := PackedVector3Array()
+	var color := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var custom0 := PackedFloat32Array()
+	var custom1 := PackedFloat32Array()
+	var custom2 := PackedFloat32Array()
+	var custom3 := PackedFloat32Array()
+
+## material key -> chunk -> Part
 var _parts: Dictionary = {}
-## The number of the meshes that the merge took.
-var meshes_in := 0
+## The number of the shapes of a material that the merge took.
+var shapes_in := 0
 
 
 ## Frees the copies of the shaders and of the materials. Call it when the
@@ -37,68 +54,54 @@ static func clear_cache() -> void:
 	_materials = {}
 
 
-## Takes the meshes of a built house (its "meshes": material key ->
-## MeshInstance3D) into the merge, and frees them at once. The house is a child of the
-## parent of the merge (its transform is in that space).
+## Takes the shapes of a built house (TubeHouse.shapes: material key ->
+## MeshBatch.Shapes) into the merge. The transform of the house is in the space
+## of the parent of the merge.
 func add(house: TubeHouse) -> void:
 	var to_parent := house.transform
-	var turn := house.transform.basis.get_euler().y
-	var chunk := floori(house.transform.origin.x / CHUNK)
-	for key: String in house.meshes:
-		var instance: MeshInstance3D = house.meshes[key]
-		if instance == null or instance.mesh == null:
-			continue
-		var material := instance.material_override
-		var info := _instance_info(material)
-		var values := PackedFloat32Array()
-		if not info.is_empty():
-			values = _values(instance, info)
-		for surface in instance.mesh.get_surface_count():
-			_add_surface(key, chunk, material, instance.mesh.surface_get_arrays(surface), to_parent, turn, values,
-					not info.is_empty())
-		meshes_in += 1
-		# Free it now: its instance uniforms keep their places until it goes.
-		instance.get_parent().remove_child(instance)
-		instance.free()
-	house.meshes = {}
+	var turned := Transform3D(to_parent.basis, Vector3.ZERO)
+	var turn := to_parent.basis.get_euler().y
+	var chunk := floori(to_parent.origin.x / CHUNK)
+	var materials := HouseMaterials.all()
+	for key: String in house.shapes:
+		var shapes: MeshBatch.Shapes = house.shapes[key]
+		var info := _instance_info(materials[key])
+		if not _parts.has(key):
+			_parts[key] = {}
+		if not _parts[key].has(chunk):
+			_parts[key][chunk] = Part.new()
+			_parts[key][chunk].material = materials[key]
+			_parts[key][chunk].uses_values = not info.is_empty()
+		var part: Part = _parts[key][chunk]
+		part.vertex.append_array(to_parent * shapes.vertex)
+		part.normal.append_array(turned * shapes.normal)
+		part.color.append_array(shapes.color)
+		if part.uses_values:
+			var count := shapes.vertex.size()
+			part.uv.append_array(_same2(Vector2(to_parent.origin.x, to_parent.origin.z), count))
+			part.uv2.append_array(_same2(Vector2(to_parent.origin.y, turn), count))
+			var values := _values(house.shape_values.get(key, {}), info)
+			part.custom0.append_array(_same4(values, 0, count))
+			part.custom1.append_array(_same4(values, 4, count))
+			part.custom2.append_array(_same4(values, 8, count))
+			part.custom3.append_array(_same4(values, 12, count))
+		shapes_in += 1
+	house.shapes = {}
 
 
-func _add_surface(key: String, chunk: int, material: Material, arrays: Array, xform: Transform3D, turn: float,
-		values: PackedFloat32Array, uses_values: bool) -> void:
-	if not _parts.has(key):
-		_parts[key] = {}
-	if not _parts[key].has(chunk):
-		_parts[key][chunk] = {"material": material, "uses_values": uses_values, "vertex": PackedVector3Array(),
-				"normal": PackedVector3Array(), "color": PackedColorArray(), "uv": PackedVector2Array(),
-				"uv2": PackedVector2Array(), "custom": [PackedFloat32Array(), PackedFloat32Array(),
-				PackedFloat32Array(), PackedFloat32Array()], "index": PackedInt32Array()}
-	var part: Dictionary = _parts[key][chunk]
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: Variant = arrays[Mesh.ARRAY_NORMAL]
-	var colors: Variant = arrays[Mesh.ARRAY_COLOR]
-	var uvs: Variant = arrays[Mesh.ARRAY_TEX_UV]
-	var indices: Variant = arrays[Mesh.ARRAY_INDEX]
-	var start: int = part.vertex.size()
-	var basis := xform.basis
-	for i in vertices.size():
-		var v := vertices[i]
-		part.vertex.append(xform * v)
-		part.normal.append((basis * (normals[i] as Vector3)).normalized() if normals != null else Vector3.UP)
-		part.color.append(colors[i] if colors != null else Color.WHITE)
-		if uses_values:
-			part.uv.append(Vector2(v.x, v.y))
-			part.uv2.append(Vector2(v.z, turn))
-			for c in 4:
-				for k in 4:
-					part.custom[c].append(values[c * 4 + k])
-		else:
-			part.uv.append(uvs[i] if uvs != null else Vector2.ZERO)
-	if indices != null and (indices as PackedInt32Array).size() > 0:
-		for index: int in indices:
-			part.index.append(start + index)
-	else:
-		for i in vertices.size():
-			part.index.append(start + i)
+static func _same2(value: Vector2, count: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(count)
+	out.fill(value)
+	return out
+
+
+## "count" times the 4 numbers from "at": a color is 4 floats.
+static func _same4(values: PackedFloat32Array, at: int, count: int) -> PackedFloat32Array:
+	var out := PackedColorArray()
+	out.resize(count)
+	out.fill(Color(values[at], values[at + 1], values[at + 2], values[at + 3]))
+	return out.to_byte_array().to_float32_array()
 
 
 ## Makes one MeshInstance3D for each material and each part, and adds them to
@@ -127,20 +130,20 @@ func commit_next(parent: Node3D, prefix := "Merged") -> MeshInstance3D:
 
 
 func _commit_part(parent: Node3D, prefix: String, key: String, chunk: int) -> MeshInstance3D:
-	var part: Dictionary = _parts[key][chunk]
+	var part: Part = _parts[key][chunk]
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = part.vertex
 	arrays[Mesh.ARRAY_NORMAL] = part.normal
 	arrays[Mesh.ARRAY_COLOR] = part.color
-	arrays[Mesh.ARRAY_TEX_UV] = part.uv
-	arrays[Mesh.ARRAY_INDEX] = part.index
 	var flags := 0
 	var material: Material = part.material
 	if part.uses_values:
+		arrays[Mesh.ARRAY_TEX_UV] = part.uv
 		arrays[Mesh.ARRAY_TEX_UV2] = part.uv2
+		var custom := [part.custom0, part.custom1, part.custom2, part.custom3]
 		for c in 4:
-			arrays[Mesh.ARRAY_CUSTOM0 + c] = part.custom[c]
+			arrays[Mesh.ARRAY_CUSTOM0 + c] = custom[c]
 			flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 		material = merged_material(key, part.material)
 	var mesh := ArrayMesh.new()
@@ -179,13 +182,11 @@ static func _instance_info(material: Material) -> Array:
 	return info
 
 
-## The 16 numbers of the values of the instance, in the order of the uniforms.
-static func _values(instance: MeshInstance3D, info: Array) -> PackedFloat32Array:
+## The 16 numbers of the values of a house (name -> value), in the order of the uniforms.
+static func _values(of_house: Dictionary, info: Array) -> PackedFloat32Array:
 	var values := PackedFloat32Array()
 	for entry: Dictionary in info:
-		var value: Variant = instance.get_instance_shader_parameter(entry.name)
-		if value == null:
-			value = entry.default
+		var value: Variant = of_house.get(entry.name, entry.default)
 		if entry.type == "vec4":
 			var c: Color
 			if value is Vector4:
@@ -242,8 +243,10 @@ static func _merged_shader(shader: Shader) -> Shader:
 			at += 1
 		unpack += "\t%s = %s(%s);\n" % [entry.name, entry.type, ", ".join(parts)]
 	code = code.replace("void vertex() {\n", "void vertex() {\n" + unpack)
-	code = code.replace("local_pos = VERTEX;", "local_pos = vec3(UV.x, UV.y, UV2.x);")
-	# The normal in the space of the house: the turn of the house back.
+	# The position and the normal in the space of the house: from its place, and the turn of the house back.
+	code = code.replace("local_pos = VERTEX;", "vec3 from_house = VERTEX - vec3(UV.x, UV2.x, UV.y);\n"
+			+ "\tlocal_pos = vec3(cos(UV2.y) * from_house.x - sin(UV2.y) * from_house.z, from_house.y, "
+			+ "sin(UV2.y) * from_house.x + cos(UV2.y) * from_house.z);")
 	code = code.replace("local_normal = NORMAL;", "local_normal = vec3(cos(UV2.y) * NORMAL.x - sin(UV2.y) * NORMAL.z, "
 			+ "NORMAL.y, sin(UV2.y) * NORMAL.x + cos(UV2.y) * NORMAL.z);")
 	var copy := Shader.new()

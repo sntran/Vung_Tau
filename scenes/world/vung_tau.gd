@@ -1185,9 +1185,8 @@ func start_waits_for(point: Vector3) -> String:
 		parts.append("the stairs of the known places")
 	if showcase_pending(point):
 		parts.append("the showcase")
-	# Report 0032, D-0032-02: the houses of the data that show from the start
-	# (the merged houses and the small parts of the near houses).
-	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.ranges_for(WorldModel.preset).y) > 0:
+	# Report 0035, D-0035-13: only the houses that the player sees near the start.
+	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.SEEN_RANGE) > 0:
 		parts.append("the houses of the data")
 	if street_poles and street_poles.pending() > 0:
 		parts.append("the poles and the wires of the streets")

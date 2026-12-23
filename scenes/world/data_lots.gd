@@ -10,22 +10,30 @@ extends Node3D
 ## Each lot has its own house of the house kit (TubeHouse, plan 0004): its
 ## width, depth, and height come from the data, and its front from the rules of
 ## the kit with the id of the lot as the seed. The streets are in pieces of
-## about 150 m. The game builds the houses of a piece when the camera comes
-## nearer than BUILD_RANGE, one side of a piece after the other, and frees them
-## past FREE_RANGE. The build of a side goes in steps of at most STEP_MS in a
-## frame (a house in each step, then each merged mesh), and the side shows
-## when all its steps are done. While the world builds its start, the steps
-## take VungTau.lots_time_ms() of a frame (VungTau.builds_start()); the first frame
-## does not wait for them, and the start waits only for the near houses
-## (pending_near()). A house keeps its own nodes (its solid body, its shutter,
-## its sign, its lamps) only near the camera (detail_range()); farther it is
-## only in the merged meshes, the parts, and the occluder of its side
-## (report 0032, D-0032-02: the 538 houses near Ba Cu had 21 000 nodes and
-## made the first frame 10 s later). From far, each lot is a box in the color of its paint (in tiles
-## of FAR_TILE m); the boxes go away nearer than NEAR_RANGE, where the houses
-## show. A sidewalk with a curb goes from the road to the front of the houses.
-## The town leaves out its boxes under the lots (footprints), and the street
-## trees leave out the lots (has_lot_at()).
+## about 150 m, and the lots of a side of a piece are in blocks of
+## HouseMerge.CHUNK m. The game builds a block when the camera comes nearer than
+## BUILD_RANGE, the nearest block first, and frees it past FREE_RANGE. The build
+## goes in steps of at most STEP_MS in a frame (a house in each step, then each
+## merged mesh), and the block shows when all its steps are done.
+##
+## Report 0035, D-0035-13: the start waits only for the blocks nearer than
+## SEEN_RANGE; the other blocks come after "can move", and so do the sidewalks
+## and the far boxes that are farther. A block that is not built yet shows its
+## boxes at each distance, so no street has a hole. A block nearer than
+## SEEN_RANGE does not change from its boxes to its houses in the middle of the
+## view: it waits until the player looks away (_may_show()).
+##
+## While the world builds its start, the steps take VungTau.lots_time_ms() of a
+## frame (VungTau.builds_start()); the first frame does not wait for them. The
+## houses of a block are only in its merged meshes, its parts, and its occluder.
+## A house gets its own nodes (its solid body, its shutter, its sign, its lamps)
+## only near the camera (detail_range(); report 0032, D-0032-02: the 538 houses
+## near Ba Cu had 21 000 nodes and made the first frame 10 s later). From far,
+## each lot is a box in the color of its paint (in tiles of FAR_TILE m); the
+## boxes go away nearer than NEAR_RANGE, where the houses show. A sidewalk with a
+## curb goes from the road to the front of the houses. The town leaves out its
+## boxes under the lots (footprints), and the street trees leave out the lots
+## (has_lot_at()).
 
 const FILE := "lots.json"
 ## outside_point(): the gap out of a lot (m), and the most lots to go out of.
@@ -36,16 +44,25 @@ const LINE_STEP := 2.0
 const TubeHouseScene := preload("res://scenes/world/tube_house.tscn")
 ## The far boxes go away nearer than this (m); the houses show to it.
 const NEAR_RANGE := 75.0
-## The merged meshes of a part of a side (HouseMerge.CHUNK long) show to this
+## The merged meshes of a block (HouseMerge.CHUNK long) show to this
 ## distance of their middle (m): their nearest point can be a half chunk nearer.
 const MERGED_RANGE := NEAR_RANGE + 30.0
-## The game builds the houses of a piece nearer than this (m), and frees them past FREE_RANGE.
+## The game builds the houses of a block nearer than this (m), and frees them past FREE_RANGE.
 const BUILD_RANGE := 170.0
 const FREE_RANGE := 260.0
+## Report 0035, D-0035-13: the start waits for the houses nearer than this (m),
+## and no block nearer than this changes in the middle of the view.
+const SEEN_RANGE := 45.0
+## A block that is not built gets its own boxes nearer than the start of the far
+## boxes and this margin (m).
+const BOX_MARGIN := 20.0
+## The camera goes farther than this in a frame only when the player goes to
+## another place: then the blocks of the new place show as soon as they are built (m).
+const JUMP := 20.0
 ## The time between two looks at the distances (s).
 const CHECK_TIME := 0.25
 ## The time of the build of the houses in a frame (ms): the game does the next
-## step of a side only before this time.
+## step of a block only before this time.
 const STEP_MS := 4.0
 ## Report 0009, D-0009-30: on Low the boxes come nearer, and the merged houses
 ## and their small parts end nearer (ranges_for()). With the ranges of the
@@ -87,9 +104,13 @@ const FAR_INSET := 0.2
 ## The size of a cell of the lookup of the lots (m).
 const LOOKUP_CELL := 20.0
 
-## The pieces of the file: {id, name, line, sides: {side: [lots]}, middle,
-## radius, built: {side: Node3D}}.
+## The pieces of the file: {id, name, line, sides: {side: [lots]},
+## ways: the ids of its ways, chunks: of the ground}.
 var pieces: Array[Dictionary] = []
+## The blocks: {name, lots, at: the transform of its node, middle, radius,
+## distance: from the last look, node: Node3D or null, shown, boxes: the node of
+## its own boxes, or null}. The node has the merged houses; it shows with "shown".
+var blocks: Array[Dictionary] = []
 ## All the lots.
 var lots: Array[Dictionary] = []
 ## The outline of each lot (game x, z): the town leaves out its boxes there.
@@ -97,42 +118,48 @@ var footprints: Array[PackedVector2Array] = []
 ## The houses that have their own nodes now (near the camera), by "Lot_" and
 ## the id of the lot.
 var houses: Dictionary = {}
-## The number of the sides of pieces that the game built, the most time of the
-## build of one (ms, all its steps), and the most time of the build in one frame (ms).
-var sides_built := 0
-var slowest_side_ms := 0.0
+## The number of the blocks that the game built, the most time of the build of
+## one (ms, all its steps), and the most time of the build in one frame (ms).
+var blocks_built := 0
+var slowest_block_ms := 0.0
 var slowest_frame_ms := 0.0
-## The asphalt of the roads near the streets, only in setup().
-var _roads: RoadCut = null
-## The side that the game builds now, in steps: {piece, side, group, parts,
-## merge, row, lots, next, occluder_vertices, occluder_indices, work_usec}, or {}.
+## The asphalt of the roads near the sidewalks that are built.
+var _roads := RoadCut.new()
+## The block that the game builds now, in steps: {block, parts, merge, next,
+## occluder_vertices, occluder_indices, work_usec}, or {}.
 var _job: Dictionary = {}
-## The sides to build, the nearest first: [[piece, side]].
+## The blocks to build, the nearest first.
 var _wanted: Array = []
-## The lots whose houses get their nodes again: [[distance, piece, side, lot]],
-## the nearest last.
+## The blocks that are built and do not show yet (_may_show()).
+var _ready_blocks: Array = []
+## The lots whose houses get their nodes again: [[distance, block, lot]], the
+## nearest last.
 var _details: Array = []
-## The camera (x, z) at the last look at the distances.
+## The camera (x, z) at the last look at the distances, and in the last frame.
 var _eye := Vector2.INF
+var _last_eye := Vector2.INF
+## True after a jump of the camera until each block nearer than SEEN_RANGE shows.
+var _new_place := true
 var _lookup: Dictionary = {}
 ## The box of each footprint (PT-94: lot_at() tests the box first).
 var _boxes: Array[Rect2] = []
 var _world: VungTau
 var _wait := 0.0
 var _first := true
-## The tiles of the far boxes and of the sidewalks until they show after the
-## first frame: [far tiles, sidewalk tiles], or [].
-var _later: Array = []
+## False until the first frame is on the screen.
+var _drawn := false
+## The tiles to build after the first frame: tile -> [lots] of the far boxes, and
+## tile -> {entries: [[piece, sidewalk]], box: of their lines, tool: SurfaceTool or
+## null, distance: from the last look} of the sidewalks.
+var _far_tiles: Dictionary = {}
+var _walk_tiles: Dictionary = {}
+var _far_material: StandardMaterial3D
+var _box_material: StandardMaterial3D
+var _walk_material: StandardMaterial3D
 
 
 func _exit_tree() -> void:
-	# The houses of a side that the build did not add yet are not in the tree.
-	# Free them, or they keep their materials after the game stops.
-	if not _job.is_empty():
-		var row: Array[TubeHouse] = _job.row
-		for i in range(_job.next, row.size()):
-			row[i].free()
-		_job = {}
+	_job = {}
 	HouseMerge.clear_cache()
 	HouseMaterials.clear_cache()
 
@@ -165,23 +192,44 @@ func setup(w: VungTau) -> bool:
 	if not parsed is Dictionary:
 		push_error("DataLots: %s cannot be read." % path)
 		return false
-	var far_tiles := {}
-	var walk_tiles := {}
-	_roads = RoadCut.new()
-	_roads.add_chunks(w.data, chunks_of(parsed.get("streets", []), w.data))
 	for street: Dictionary in parsed.get("streets", []):
 		var piece := _read_piece(street)
 		if piece.is_empty():
 			continue
 		pieces.append(piece)
 		for side: String in piece.sides:
-			_add_far_boxes(far_tiles, piece.sides[side])
+			for lot: Dictionary in piece.sides[side]:
+				var key := _tile_of(_middle_of(lot.ring))
+				if not _far_tiles.has(key):
+					_far_tiles[key] = []
+				_far_tiles[key].append(lot)
+		var line: PackedVector2Array = piece.line
 		for sidewalk: Dictionary in street.get("sidewalks", []):
-			_add_sidewalk(walk_tiles, sidewalk, piece.line, own_ways(street))
-	_roads = null
-	_later = [far_tiles, walk_tiles]
+			var key := _tile_of(line[line.size() / 2])
+			if not _walk_tiles.has(key):
+				_walk_tiles[key] = {"entries": [], "box": Rect2(line[0], Vector2.ZERO), "tool": null, "distance": INF}
+			_walk_tiles[key].entries.append([piece, sidewalk])
+			for p in line:
+				_walk_tiles[key].box = (_walk_tiles[key].box as Rect2).expand(p)
+	_box_material = _color_material(0.92)
+	_far_material = _color_material(0.92)
+	_walk_material = _color_material(0.95)
+	_walk_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Nearer than NEAR_RANGE the houses show, and the boxes go (each pixel).
+	_far_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	var near_range := ranges_for(WorldModel.preset).x
+	_far_material.distance_fade_min_distance = near_range - 4.0
+	_far_material.distance_fade_max_distance = near_range + 4.0
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
+
+
+static func _color_material(roughness: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = roughness
+	return material
 
 
 ## The chunks of the ground with the lines of the streets.
@@ -207,15 +255,7 @@ static func own_ways(street: Dictionary) -> Dictionary:
 ## pipelines of the look of the data made the first frame 41 % later in CI
 ## (20.9 s and 14.8 s; in my workspace with no caches 19.6 s and 13.6 s).
 func _after_first_draw() -> void:
-	_show_later.call_deferred()
-
-
-func _show_later() -> void:
-	if _later.is_empty() or not is_inside_tree():
-		return
-	_commit_far_boxes(_later[0])
-	_commit_sidewalks(_later[1])
-	_later = []
+	set_deferred("_drawn", true)
 
 
 ## Reads a piece: the line, the lots of each side with their ground height,
@@ -226,12 +266,6 @@ func _read_piece(street: Dictionary) -> Dictionary:
 		line.append(Vector2(p[0], p[1]))
 	if line.size() < 2:
 		return {}
-	var middle := Vector2.ZERO
-	for p in line:
-		middle += p / line.size()
-	var radius := 0.0
-	for p in line:
-		radius = maxf(radius, p.distance_to(middle))
 	var sides := {}
 	for side: String in ["left", "right"]:
 		var side_lots: Array = street.lots.filter(func(l: Dictionary) -> bool: return l.side == side)
@@ -253,61 +287,138 @@ func _read_piece(street: Dictionary) -> Dictionary:
 			footprints.append(ring)
 			lots.append(lot)
 		sides[side] = side_lots
+		_add_blocks("%s_%s" % [street.id, side], line, side_lots)
 	return {"id": str(street.id), "name": str(street.get("name", "")), "line": line, "sides": sides,
-			"middle": middle, "radius": radius + 30.0, "built": {}}
+			"ways": own_ways(street), "chunks": chunks_of([street], _world.data)}
+
+
+## Adds the blocks of one side of a piece. The x of a block runs along the
+## street, so that HouseMerge makes one mesh of it for each material. Each lot
+## gets the place of its house in the space of its block ("at"), and the heights
+## of the houses at its left and at its right.
+func _add_blocks(side_name: String, line: PackedVector2Array, side_lots: Array) -> void:
+	var along := (line[line.size() - 1] - line[0]).normalized()
+	var at := Transform3D(Basis(Vector3.UP, atan2(-along.y, along.x)), Vector3(line[0].x, 0.0, line[0].y))
+	var to_block := at.affine_inverse()
+	var by_id := {}
+	var by_part := {}
+	for lot: Dictionary in side_lots:
+		var place := Transform3D(Basis(Vector3.UP, deg_to_rad(float(lot.yaw))), Vector3(lot.front[0], lot.base, lot.front[1]))
+		lot["at"] = to_block * place
+		by_id[lot.id] = lot
+		var part := floori((lot.at as Transform3D).origin.x / HouseMerge.CHUNK)
+		if not by_part.has(part):
+			by_part[part] = []
+		by_part[part].append(lot)
+	# The side walls over a shorter neighbor are bare (plan 0004, R9). The
+	# left of a house is its -x.
+	for lot: Dictionary in side_lots:
+		lot["left_height"] = 0.0
+		lot["right_height"] = 0.0
+		for key: String in ["previous", "next"]:
+			if lot.has(key) and by_id.has(lot[key]):
+				var other: Dictionary = by_id[lot[key]]
+				var toward: Vector3 = (other.at as Transform3D).origin - (lot.at as Transform3D).origin
+				lot["right_height" if toward.dot((lot.at as Transform3D).basis.x) > 0.0 else "left_height"] = _top(other)
+	for part: int in by_part:
+		var middle := Vector2.ZERO
+		for lot: Dictionary in by_part[part]:
+			middle += Vector2(lot.front[0], lot.front[1]) / by_part[part].size()
+		var radius := 0.0
+		for lot: Dictionary in by_part[part]:
+			radius = maxf(radius, middle.distance_to(Vector2(lot.front[0], lot.front[1])) + float(lot.width) / 2.0)
+		blocks.append({"name": "%s_%d" % [side_name, part], "lots": by_part[part], "at": at, "middle": middle,
+				"radius": radius, "distance": INF, "node": null, "shown": false, "boxes": null})
 
 
 func _process(delta: float) -> void:
-	if _has_work():
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	if eye.distance_to(_last_eye) > JUMP:
+		_new_place = true
+		_wait = 0.0
+	_last_eye = eye
+	if _drawn and _has_work():
 		var started := Time.get_ticks_usec()
 		var budget := _frame_ms() * 1000.0
 		while _has_work() and Time.get_ticks_usec() - started < budget:
 			_next_work()
 		slowest_frame_ms = maxf(slowest_frame_ms, (Time.get_ticks_usec() - started) / 1000.0)
+	for block: Dictionary in _ready_blocks.duplicate():
+		if _may_show(block, camera):
+			_show_block(block)
 	_wait -= delta
 	if _wait > 0.0 and not _first:
 		return
 	_wait = CHECK_TIME
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
 	_first = false
-	_look(Vector2(camera.global_position.x, camera.global_position.z))
+	_look(eye)
 
 
-## Looks at the distances from a point: frees the far sides, and lists the
-## sides to build and the houses that get their nodes.
+## Looks at the distances from a point: frees the far blocks, and lists the
+## blocks to build and the houses that get their nodes.
 func _look(eye: Vector2) -> void:
 	_eye = eye
-	var wanted: Array = []
-	for piece: Dictionary in pieces:
-		var distance := _piece_distance(piece, eye)
-		for side: String in piece.sides:
-			var built: bool = piece.built.has(side)
-			if distance > FREE_RANGE and built:
-				_free_side(piece, side)
-			elif distance < BUILD_RANGE and not built:
-				wanted.append([distance, piece, side])
-	wanted.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	_wanted = wanted.map(func(entry: Array) -> Array: return [entry[1], entry[2]])
+	var box_range := ranges_for(WorldModel.preset).x + BOX_MARGIN
+	var waits := false
+	_wanted.clear()
+	for block: Dictionary in blocks:
+		block.distance = _block_distance(block, eye)
+		if block.distance > FREE_RANGE:
+			if block.node != null:
+				_free_block(block)
+		elif block.distance < BUILD_RANGE and block.node == null:
+			_wanted.append(block)
+		if not block.shown:
+			if block.distance < box_range and block.boxes == null and _drawn:
+				_add_boxes(block)
+			waits = waits or block.distance < SEEN_RANGE
+	for key: Vector2i in _walk_tiles:
+		_walk_tiles[key].distance = _box_distance(_walk_tiles[key].box, eye)
+	_wanted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
+	if _drawn and not waits:
+		_new_place = false
 	_update_details()
 
 
 func _has_work() -> bool:
-	return not _details.is_empty() or not _job.is_empty() or not _wanted.is_empty()
+	return not _details.is_empty() or not _job.is_empty() or not _wanted.is_empty() \
+			or not _far_tiles.is_empty() or not _walk_tiles.is_empty()
 
 
-## The next step of the work: the nodes of a near house, a step of the side that
-## builds, or the start of the next side.
+## The next step of the work: the far boxes; then the nodes of a near house, a
+## step of the block that builds, or the start of the next block; then the
+## sidewalks. The sidewalks nearer than the next block go before it.
 func _next_work() -> void:
-	if not _details.is_empty():
+	if not _far_tiles.is_empty():
+		_build_far_tile(_far_tiles.keys()[0])
+	elif not _details.is_empty():
 		_build_detail(_details.pop_back())
 	elif not _job.is_empty():
 		_step()
-	elif not _wanted.is_empty():
-		var next: Array = _wanted.pop_front()
-		if not (next[0] as Dictionary).built.has(next[1]):
-			_start_side(next[0], next[1])
+	else:
+		var walk := _nearest_walk()
+		if not walk.is_empty() and (_wanted.is_empty() or float(walk[1].distance) <= float(_wanted[0].distance)):
+			_step_sidewalks(walk[0])
+		else:
+			var next: Dictionary = _wanted.pop_front()
+			if next.node == null:
+				_start_block(next)
+
+
+## The tile of the sidewalks to build next, [key, tile]: the one with a part, or
+## the nearest one. [] when all are built.
+func _nearest_walk() -> Array:
+	var best := []
+	for key: Vector2i in _walk_tiles:
+		var tile: Dictionary = _walk_tiles[key]
+		if tile.tool != null:
+			return [key, tile]
+		if best.is_empty() or tile.distance < best[1].distance:
+			best = [key, tile]
+	return best
 
 
 ## The time of the build in a frame (ms): STEP_MS, or the time of the start that
@@ -318,9 +429,51 @@ func _frame_ms() -> float:
 	return STEP_MS
 
 
-## The distance from a point to the nearest part of a piece (m).
-static func _piece_distance(piece: Dictionary, point: Vector2) -> float:
-	return maxf(point.distance_to(piece.middle) - float(piece.radius), 0.0)
+## The distance from a point to the front of the nearest lot of a block (m).
+## Far away, the distance to the circle round the block.
+static func _block_distance(block: Dictionary, point: Vector2) -> float:
+	var to_circle := maxf(point.distance_to(block.middle) - float(block.radius), 0.0)
+	if to_circle > BUILD_RANGE:
+		return to_circle
+	var best := INF
+	for lot: Dictionary in block.lots:
+		best = minf(best, point.distance_to(Vector2(lot.front[0], lot.front[1])) - float(lot.width) / 2.0)
+	return maxf(best, 0.0)
+
+
+## True when a block that is built can show now. After "can move", a block nearer
+## than SEEN_RANGE does not change in the middle of the view (a third of its
+## width): it waits until the player looks away. In a new place it shows at once.
+func _may_show(block: Dictionary, camera: Camera3D) -> bool:
+	if _new_place or (_world != null and _world.builds_start()):
+		return true
+	var eye := Vector2(camera.global_position.x, camera.global_position.z)
+	return _block_distance(block, eye) >= SEEN_RANGE \
+			or not in_middle(camera.global_transform, half_width(camera), block.lots)
+
+
+## The tangent of the half of the horizontal angle of view of a camera.
+static func half_width(camera: Camera3D) -> float:
+	var size := camera.get_viewport().get_visible_rect().size
+	var half := tan(deg_to_rad(camera.fov) / 2.0)
+	return half * size.x / size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else half
+
+
+## True when a part of a lot is in the middle third of the width of a view.
+static func in_middle(view: Transform3D, half: float, some_lots: Array) -> bool:
+	var to_view := view.affine_inverse()
+	for lot: Dictionary in some_lots:
+		var least := INF
+		var most := -INF
+		for p: Vector2 in lot.ring:
+			var q := to_view * Vector3(p.x, view.origin.y, p.y)
+			# A point behind the camera is at the edge of the view on its side.
+			var across := q.x / -q.z if q.z < -0.1 else signf(q.x) * 1000.0
+			least = minf(least, across)
+			most = maxf(most, across)
+		if least < half / 3.0 and most > -half / 3.0 and (least > -1000.0 or most < 1000.0):
+			return true
+	return false
 
 
 ## The distance from the camera within which a house has its own nodes (m).
@@ -330,8 +483,7 @@ static func detail_range() -> float:
 
 ## Report 0032, D-0032-02: the houses nearer than detail_range() to the camera
 ## get their nodes (_details), and the houses farther than detail_range() and
-## DETAIL_KEEP lose them. The side that builds now gives its houses their
-## nodes in _step().
+## DETAIL_KEEP lose them.
 func _update_details() -> void:
 	var reach := detail_range()
 	for key: String in houses.keys():
@@ -343,221 +495,182 @@ func _update_details() -> void:
 			house.queue_free()
 			houses.erase(key)
 	_details.clear()
-	var job_group: Node = null if _job.is_empty() else _job.group
-	for piece: Dictionary in pieces:
-		if _piece_distance(piece, _eye) > reach:
+	for block: Dictionary in blocks:
+		if not block.shown or float(block.distance) > reach:
 			continue
-		for side: String in piece.built:
-			if piece.built[side] == job_group:
-				continue
-			for lot: Dictionary in piece.sides[side]:
-				var distance := _eye.distance_to(Vector2(lot.front[0], lot.front[1]))
-				if distance < reach and not houses.has("Lot_%s" % lot.id):
-					_details.append([distance, piece, side, lot])
+		for lot: Dictionary in block.lots:
+			var distance := _eye.distance_to(Vector2(lot.front[0], lot.front[1]))
+			if distance < reach and not houses.has("Lot_%s" % lot.id):
+				_details.append([distance, block, lot])
 	_details.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 
 
-## Builds the house of a lot of a built side again, with only its own nodes:
-## its main meshes are in the merged meshes of the side, its small parts in the
-## parts of the side, and its occluder in the occluder of the side.
+## Gives the house of a lot of a built block its own nodes: its main shapes are in
+## the merged meshes of the block, its small parts in the parts of the block, and
+## its occluder in the occluder of the block.
 func _build_detail(entry: Array) -> void:
-	var piece: Dictionary = entry[1]
-	var side: String = entry[2]
-	var lot: Dictionary = entry[3]
+	var block: Dictionary = entry[1]
+	var lot: Dictionary = entry[2]
 	var key := "Lot_%s" % lot.id
-	if houses.has(key) or not piece.built.has(side) or not lot.has("at"):
+	if houses.has(key) or block.node == null:
 		return
-	var house := _make_house(lot, lot.paint)
-	house.transform = lot.at
-	house.left_neighbor_height = lot.left_height
-	house.right_neighbor_height = lot.right_height
+	var house := _make_house(lot)
 	house.own_occluder = false
 	house.merged = true
-	# The parts of the side have the small parts of this house already.
+	# The parts of the block have the small parts of this house already.
 	var parts := HouseParts.new()
 	house.parts = parts
-	(piece.built[side] as Node3D).add_child(house)
+	(block.node as Node3D).add_child(house)
 	house.parts = null
 	parts.free()
 	_set_range(house)
 	houses[key] = house
 
 
-## The number of the lots in the built sides (their houses are in the merged
-## meshes of the side).
+## The number of the lots in the blocks that show (their houses are in the
+## merged meshes of the block).
 func built_count() -> int:
 	var count := 0
-	for piece: Dictionary in pieces:
-		for side: String in piece.built:
-			count += (piece.sides[side] as Array).size()
+	for block: Dictionary in blocks:
+		count += (block.lots as Array).size() if block.shown else 0
 	return count
 
 
-## The number of the builds that wait near the camera: the sides within
-## BUILD_RANGE that are not built, the side that builds now, and the near
-## houses with no nodes (pending_near()).
+## The number of the builds that wait near the camera: the far boxes, the
+## sidewalks, the blocks within BUILD_RANGE that do not show, and the near houses
+## with no nodes (pending_near()).
 func pending() -> int:
+	var count := _far_tiles.size() + _walk_tiles.size()
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null:
-		return 0 if _job.is_empty() else 1
-	return pending_near(Vector2(camera.global_position.x, camera.global_position.z), BUILD_RANGE)
+	if camera != null:
+		count += pending_near(Vector2(camera.global_position.x, camera.global_position.z), BUILD_RANGE)
+	return count
 
 
 ## The number of the builds that wait within the distance of a point: the
-## far boxes and the sidewalks until they show, the sides that are not built,
-## the side that builds now, and the houses with no nodes nearer than the end
-## of their small parts. The builds go by the
+## tiles of the far boxes (at each distance: a street with no far box is a hole),
+## the tiles of the sidewalks, the blocks that do not show, and the houses with
+## no nodes nearer than the end of their small parts. The builds go by the
 ## camera, and the camera is less than DETAIL_MARGIN from the point.
 func pending_near(point: Vector2, distance: float) -> int:
-	var count := (0 if _job.is_empty() else 1) + (0 if _later.is_empty() else 1)
+	var count := _far_tiles.size()
+	for key: Vector2i in _walk_tiles:
+		count += 1 if _box_distance(_walk_tiles[key].box, point) < distance else 0
 	var reach := minf(distance, ranges_for(WorldModel.preset).z)
-	var job_group: Node = null if _job.is_empty() else _job.group
-	for piece: Dictionary in pieces:
-		var to_piece := _piece_distance(piece, point)
-		if to_piece >= minf(distance, BUILD_RANGE):
+	for block: Dictionary in blocks:
+		var to_block := _block_distance(block, point)
+		if to_block >= minf(distance, BUILD_RANGE):
 			continue
-		for side: String in piece.sides:
-			if not piece.built.has(side):
-				count += 1
-			elif to_piece < reach and piece.built[side] != job_group:
-				for lot: Dictionary in piece.sides[side]:
-					if point.distance_to(Vector2(lot.front[0], lot.front[1])) < reach and not houses.has("Lot_%s" % lot.id):
-						count += 1
+		if not block.shown:
+			count += 1
+		elif to_block < reach:
+			for lot: Dictionary in block.lots:
+				if point.distance_to(Vector2(lot.front[0], lot.front[1])) < reach and not houses.has("Lot_%s" % lot.id):
+					count += 1
 	return count
 
 
-## Builds the houses of all the pieces near a point now (for the start of the
-## game and for the play tests).
+## Builds the houses of all the blocks near a point now, and all the tiles (for
+## the play tests).
 func build_near(x: float, z: float) -> void:
 	_eye = Vector2(x, z)
+	while not _far_tiles.is_empty():
+		_build_far_tile(_far_tiles.keys()[0])
+	while not _walk_tiles.is_empty():
+		_step_sidewalks(_walk_tiles.keys()[0])
 	while not _job.is_empty():
 		_step()
-	for piece: Dictionary in pieces:
-		if _piece_distance(piece, _eye) < BUILD_RANGE:
-			for side: String in piece.sides:
-				if not piece.built.has(side):
-					_build_side(piece, side)
+	for block: Dictionary in blocks:
+		block.distance = _block_distance(block, _eye)
+		if block.distance < BUILD_RANGE and block.node == null:
+			_build_block(block)
+	for block: Dictionary in _ready_blocks.duplicate():
+		_show_block(block)
 	_update_details()
 	while not _details.is_empty():
 		_build_detail(_details.pop_back())
 
 
-## Builds the houses of one side of a piece now (all the steps).
-func _build_side(piece: Dictionary, side: String) -> void:
-	_start_side(piece, side)
+## Builds the houses of a block now (all the steps).
+func _build_block(block: Dictionary) -> void:
+	_start_block(block)
 	while not _job.is_empty():
 		_step()
 
 
-## Starts the build of the houses of one side of a piece. They share one
-## HouseParts; the group turns so that its x runs along the street (the parts
-## are in chunks along x). The group is hidden until the last step.
-func _start_side(piece: Dictionary, side: String) -> void:
-	var started := Time.get_ticks_usec()
-	var side_lots: Array = piece.sides[side]
-	var line: PackedVector2Array = piece.line
-	var group := Node3D.new()
-	group.name = "%s_%s" % [piece.id, side]
-	var along := (line[line.size() - 1] - line[0]).normalized()
-	group.transform = Transform3D(Basis(Vector3.UP, atan2(-along.y, along.x)), Vector3(line[0].x, 0.0, line[0].y))
-	group.visible = false
-	add_child(group)
+## Starts the build of the houses of a block. They share one HouseParts and one
+## HouseMerge: the web build has room for the values of about 50 houses of the
+## kit, and each mesh of a house is a draw call. The node is hidden until
+## _show_block().
+func _start_block(block: Dictionary) -> void:
+	var node := Node3D.new()
+	node.name = block.name
+	node.transform = block.at
+	node.visible = false
+	add_child(node)
 	var parts := HouseParts.new()
 	parts.name = "HouseParts"
 	parts.visible_range = parts_range(WorldModel.preset)
-	group.add_child(parts)
-	var row: Array[TubeHouse] = []
-	var by_id := {}
-	for lot: Dictionary in side_lots:
-		var house := _make_house(lot, lot.paint)
-		house.parts = parts
-		house.own_occluder = false
-		var at := Transform3D(Basis(Vector3.UP, deg_to_rad(float(lot.yaw))), Vector3(lot.front[0], lot.base, lot.front[1]))
-		house.transform = group.transform.affine_inverse() * at
-		row.append(house)
-		by_id[lot.id] = house
-	# The side walls over a shorter neighbor are bare (plan 0004, R9). The
-	# left of a house is its -x.
-	for lot: Dictionary in side_lots:
-		var house: TubeHouse = by_id[lot.id]
-		var right := house.transform.basis.x
-		house.left_neighbor_height = 0.0
-		house.right_neighbor_height = 0.0
-		for key: String in ["previous", "next"]:
-			if not lot.has(key) or not by_id.has(lot[key]):
-				continue
-			var other: TubeHouse = by_id[lot[key]]
-			var toward := other.transform.origin - house.transform.origin
-			if toward.dot(right) > 0.0:
-				house.right_neighbor_height = other.top_height()
-			else:
-				house.left_neighbor_height = other.top_height()
-		# For the build of its nodes again near the camera (_build_detail()).
-		lot["at"] = house.transform
-		lot["left_height"] = house.left_neighbor_height
-		lot["right_height"] = house.right_neighbor_height
-	# One mesh for each material and each part of the side (HouseMerge): the
-	# web build has room for the values of about 50 houses of the kit, and each
-	# mesh of a house is a draw call.
-	piece.built[side] = group
-	_job = {"piece": piece, "side": side, "group": group, "parts": parts, "merge": HouseMerge.new(), "row": row,
-			"lots": side_lots, "next": 0, "occluder_vertices": PackedVector3Array(),
-			"occluder_indices": PackedInt32Array(), "work_usec": Time.get_ticks_usec() - started}
+	node.add_child(parts)
+	block.node = node
+	_job = {"block": block, "parts": parts, "merge": HouseMerge.new(), "next": 0,
+			"occluder_vertices": PackedVector3Array(), "occluder_indices": PackedInt32Array(), "work_usec": 0}
 
 
-## One step of the build of the side of _job: the next house, or the merge
-## when all the houses are built.
+## One step of the build of the block of _job: the next house, then the merged
+## meshes, one in each step, then the parts and the occluder.
 func _step() -> void:
 	var started := Time.get_ticks_usec()
-	var row: Array[TubeHouse] = _job.row
-	var group: Node3D = _job.group
-	if _job.next < row.size():
-		var house := row[_job.next]
-		var lot: Dictionary = _job.lots[_job.next]
+	var block: Dictionary = _job.block
+	var node: Node3D = block.node
+	if _job.next < block.lots.size():
+		var house := _make_house(block.lots[_job.next])
 		_job.next += 1
-		group.add_child(house)
+		house.only_shapes = true
+		house.parts = _job.parts
+		house.build()
 		(_job.merge as HouseMerge).add(house)
 		_add_occluder(_job, house)
-		# Report 0032, D-0032-02: a house far from the camera is only in the
-		# merged meshes, the parts, and the occluder of the side.
-		if _eye.distance_to(Vector2(lot.front[0], lot.front[1])) < detail_range():
-			_set_range(house)
-			houses["Lot_%s" % lot.id] = house
-		else:
-			house.free()
+		house.free()
 		_job.work_usec += Time.get_ticks_usec() - started
 		return
-	# Then the merged meshes, one in each step.
-	var node := (_job.merge as HouseMerge).commit_next(group)
-	if node != null:
-		node.visibility_range_end = ranges_for(WorldModel.preset).y
-		node.visibility_range_end_margin = 5.0
+	var mesh := (_job.merge as HouseMerge).commit_next(node)
+	if mesh != null:
+		mesh.visibility_range_end = ranges_for(WorldModel.preset).y
+		mesh.visibility_range_end_margin = 5.0
 		_job.work_usec += Time.get_ticks_usec() - started
 		return
 	(_job.parts as HouseParts).commit()
 	_commit_occluder(_job)
-	group.visible = true
-	sides_built += 1
-	slowest_side_ms = maxf(slowest_side_ms, (_job.work_usec + Time.get_ticks_usec() - started) / 1000.0)
+	blocks_built += 1
+	slowest_block_ms = maxf(slowest_block_ms, (_job.work_usec + Time.get_ticks_usec() - started) / 1000.0)
+	_ready_blocks.append(block)
 	_job = {}
 
 
-func _free_side(piece: Dictionary, side: String) -> void:
-	var group: Node3D = piece.built[side]
-	if not _job.is_empty() and _job.group == group:
-		# The houses that the build did not add yet are not in the tree.
-		var row: Array[TubeHouse] = _job.row
-		for i in range(_job.next, row.size()):
-			row[i].free()
+## The houses of a block show, and its own boxes go.
+func _show_block(block: Dictionary) -> void:
+	_ready_blocks.erase(block)
+	(block.node as Node3D).visible = true
+	block.shown = true
+	if block.boxes != null:
+		(block.boxes as Node).queue_free()
+		block.boxes = null
+	_wait = 0.0
+
+
+func _free_block(block: Dictionary) -> void:
+	if not _job.is_empty() and _job.block == block:
 		_job = {}
-	for lot: Dictionary in piece.sides[side]:
+	_ready_blocks.erase(block)
+	for lot: Dictionary in block.lots:
 		houses.erase("Lot_%s" % lot.id)
-		lot.erase("at")
-	group.queue_free()
-	piece.built.erase(side)
+	(block.node as Node).queue_free()
+	block.node = null
+	block.shown = false
 
 
-## Adds the box of the occluder of a house to the occluder of its side.
+## Adds the box of the occluder of a house to the occluder of its block.
 func _add_occluder(job: Dictionary, house: TubeHouse) -> void:
 	var box := house.occluder_box()
 	if box.size == Vector3.ZERO:
@@ -575,7 +688,7 @@ func _add_occluder(job: Dictionary, house: TubeHouse) -> void:
 	job.occluder_indices = indices
 
 
-## One occluder for all the houses of the side (a node for each house was 538
+## One occluder for all the houses of the block (a node for each house was 538
 ## nodes near Ba Cu).
 func _commit_occluder(job: Dictionary) -> void:
 	var vertices: PackedVector3Array = job.occluder_vertices
@@ -586,7 +699,7 @@ func _commit_occluder(job: Dictionary) -> void:
 	var occluder := OccluderInstance3D.new()
 	occluder.name = "Occluders"
 	occluder.occluder = shape
-	(job.group as Node3D).add_child(occluder)
+	(job.block.node as Node3D).add_child(occluder)
 
 
 ## The other parts of a house (the shutter, the signs, the lamps, the room of
@@ -600,8 +713,12 @@ func _set_range(node: Node) -> void:
 		_set_range(child)
 
 
-func _make_house(lot: Dictionary, paint: Dictionary) -> TubeHouse:
+func _make_house(lot: Dictionary) -> TubeHouse:
+	var paint: Dictionary = lot.paint
 	var house: TubeHouse = TubeHouseScene.instantiate()
+	house.transform = lot.at
+	house.left_neighbor_height = lot.left_height
+	house.right_neighbor_height = lot.right_height
 	house.name = "Lot_%s" % lot.id
 	house.width = float(lot.width)
 	house.depth = float(lot.depth)
@@ -639,72 +756,92 @@ static func _tile_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / FAR_TILE), floori(p.y / FAR_TILE))
 
 
-static func _tile_tool(tiles: Dictionary, key: Vector2i) -> SurfaceTool:
-	if not tiles.has(key):
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tiles[key] = tool
-	return tiles[key]
+static func _tile_center(key: Vector2i) -> Vector3:
+	return Vector3((key.x + 0.5) * FAR_TILE, 0.0, (key.y + 0.5) * FAR_TILE)
 
 
-## Adds a box for each lot to the tile of its middle: the walls in the paint,
-## a flat grey roof. The positions are from the middle of the tile.
-func _add_far_boxes(tiles: Dictionary, side_lots: Array) -> void:
-	for lot: Dictionary in side_lots:
+static func _box_distance(box: Rect2, point: Vector2) -> float:
+	return point.distance_to(point.clamp(box.position, box.end))
+
+
+static func _middle_of(ring: PackedVector2Array) -> Vector2:
+	var middle := Vector2.ZERO
+	for p in ring:
+		middle += p / ring.size()
+	return middle
+
+
+## The boxes of the lots: the walls in the paint, a flat grey roof. The positions
+## are from "center".
+static func boxes_mesh(some_lots: Array, center: Vector3) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for lot: Dictionary in some_lots:
 		var ring: PackedVector2Array = lot.ring
-		var middle := Vector2.ZERO
-		for p in ring:
-			middle += p / ring.size()
-		var key := _tile_of(middle)
-		var origin := (Vector2(key) + Vector2(0.5, 0.5)) * FAR_TILE
-		var tool := _tile_tool(tiles, key)
-		var base := float(lot.base)
+		var middle := _middle_of(ring)
+		var base := float(lot.base) - center.y
 		var top := base + _top(lot) - 0.1
-		var pts: Array[Vector3] = []
+		var pts := PackedVector2Array()
 		for p in ring:
-			var q := p + (middle - p).normalized() * FAR_INSET - origin
-			pts.append(Vector3(q.x, 0.0, q.y))
+			pts.append(p + (middle - p).normalized() * FAR_INSET - Vector2(center.x, center.z))
 		# Each wall faces out: the ring turns one way or the other.
-		var area := 0.0
-		for e in pts.size():
-			area += pts[e].x * pts[(e + 1) % pts.size()].z - pts[(e + 1) % pts.size()].x * pts[e].z
-		if area > 0.0:
+		if Geometry2D.is_polygon_clockwise(pts):
 			pts.reverse()
 		var paint: Color = lot.paint.color
+		var low := paint.darkened(0.25)
 		for e in pts.size():
 			var a := pts[e]
 			var b := pts[(e + 1) % pts.size()]
-			var quad := [Vector3(a.x, base, a.z), Vector3(b.x, base, b.z), Vector3(b.x, top, b.z), Vector3(a.x, top, a.z)]
-			for k: int in [0, 2, 1, 0, 3, 2]:
-				tool.set_color(paint.darkened(0.25) if k < 2 else paint)
-				tool.add_vertex(quad[k])
+			var a_low := Vector3(a.x, base, a.y)
+			var b_low := Vector3(b.x, base, b.y)
+			var a_top := Vector3(a.x, top, a.y)
+			var b_top := Vector3(b.x, top, b.y)
+			var out := Vector3(a.y - b.y, 0.0, b.x - a.x).normalized()
+			vertices.append_array([a_low, b_top, b_low, a_low, a_top, b_top])
+			colors.append_array([low, paint, low, low, paint, paint])
+			for k in 6:
+				normals.append(out)
 		for e in range(1, pts.size() - 1):
-			for p: Vector3 in [pts[0], pts[e + 1], pts[e]]:
-				tool.set_color(ROOF_COLOR)
-				tool.add_vertex(Vector3(p.x, top, p.z))
+			for p: Vector2 in [pts[0], pts[e + 1], pts[e]]:
+				vertices.append(Vector3(p.x, top, p.y))
+				normals.append(Vector3.UP)
+				colors.append(ROOF_COLOR)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
-func _commit_far_boxes(tiles: Dictionary) -> void:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.92
-	# Nearer than NEAR_RANGE the houses show, and the boxes go (each pixel).
-	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	var near_range := ranges_for(WorldModel.preset).x
-	material.distance_fade_min_distance = near_range - 4.0
-	material.distance_fade_max_distance = near_range + 4.0
-	for key: Vector2i in tiles:
-		var tool: SurfaceTool = tiles[key]
-		tool.generate_normals()
-		var node := MeshInstance3D.new()
-		node.name = "Far_%d_%d" % [key.x, key.y]
-		node.mesh = tool.commit()
-		node.material_override = material
-		node.position = Vector3((key.x + 0.5) * FAR_TILE, 0.0, (key.y + 0.5) * FAR_TILE)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end = TownField.range_end
-		add_child(node)
+func _add_tile(node_name: String, mesh: Mesh, material: Material, center: Vector3, range_end: float) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	node.mesh = mesh
+	node.material_override = material
+	node.position = center
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = range_end
+	add_child(node)
+	return node
+
+
+func _build_far_tile(key: Vector2i) -> void:
+	_add_tile("Far_%d_%d" % [key.x, key.y], boxes_mesh(_far_tiles[key], _tile_center(key)), _far_material,
+			_tile_center(key), TownField.range_end)
+	_far_tiles.erase(key)
+
+
+## The own boxes of a block that is not built: the far boxes with no fade near the
+## camera. Where the far boxes show too, the two are the same.
+func _add_boxes(block: Dictionary) -> void:
+	var center := _tile_center(_tile_of(block.middle))
+	var range_end := ranges_for(WorldModel.preset).x + BOX_MARGIN + 2.0 * float(block.radius)
+	block.boxes = _add_tile("Boxes_%s" % block.name, boxes_mesh(block.lots, center), _box_material, center, 0.0)
+	(block.boxes as MeshInstance3D).visibility_range_end = range_end
 
 
 ## Adds the sidewalk of one side of a piece to its tile: a strip from the road
@@ -712,15 +849,8 @@ func _commit_far_boxes(tiles: Dictionary) -> void:
 ## face. The strip stops at the asphalt of the other roads, with a curb there
 ## too (report 0035, D-0035-08). Only a look: the player walks over it on the
 ## ground (the curb is low).
-func _add_sidewalk(tiles: Dictionary, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary) -> void:
+func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary) -> void:
 	var steps := sidewalk_steps(line, sidewalk, _roads, own)
-	if steps.is_empty():
-		return
-	var middle: PackedVector2Array = steps[steps.size() / 2].corners
-	var key := _tile_of(middle[0])
-	var origin := (Vector2(key) + Vector2(0.5, 0.5)) * FAR_TILE
-	var center := Vector3(origin.x, 0.0, origin.y)
-	var tool := _tile_tool(tiles, key)
 	for step: Dictionary in steps:
 		# The top of the strip at its four corners: edge, edge, front, front.
 		var corners: PackedVector2Array = step.corners
@@ -830,23 +960,25 @@ static func sidewalk_steps(line: PackedVector2Array, sidewalk: Dictionary, roads
 	return result
 
 
-func _commit_sidewalks(tiles: Dictionary) -> void:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.95
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for key: Vector2i in tiles:
-		var tool: SurfaceTool = tiles[key]
-		tool.generate_normals()
-		var node := MeshInstance3D.new()
-		node.name = "Sidewalks_%d_%d" % [key.x, key.y]
-		node.mesh = tool.commit()
-		node.material_override = material
-		node.position = Vector3((key.x + 0.5) * FAR_TILE, 0.0, (key.y + 0.5) * FAR_TILE)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end = SIDEWALK_RANGE
-		add_child(node)
+## One step of the build of a tile of the sidewalks: the sidewalk of one side of a
+## piece, then the mesh.
+func _step_sidewalks(key: Vector2i) -> void:
+	var tile: Dictionary = _walk_tiles[key]
+	if tile.tool == null:
+		tile.tool = SurfaceTool.new()
+		(tile.tool as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	if not tile.entries.is_empty():
+		var entry: Array = tile.entries.pop_back()
+		var piece: Dictionary = entry[0]
+		_roads.add_chunks(_world.data, piece.chunks)
+		_add_sidewalk(tile.tool, _tile_center(key), entry[1], piece.line, piece.ways)
+		return
+	(tile.tool as SurfaceTool).generate_normals()
+	_add_tile("Sidewalks_%d_%d" % [key.x, key.y], (tile.tool as SurfaceTool).commit(), _walk_material,
+			_tile_center(key), SIDEWALK_RANGE)
+	_walk_tiles.erase(key)
+	if _walk_tiles.is_empty():
+		_roads = null
 
 
 ## The part of a line from s0 to s1 (m along the line).

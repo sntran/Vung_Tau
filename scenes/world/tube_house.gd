@@ -84,6 +84,14 @@ var meshes: Dictionary = {}
 ## (the solid body, the shutter, the sign, the lamps).
 var own_occluder := true
 var merged := false
+## With only_shapes the build makes no node: the house gives its main shapes
+## (shapes) and the values of its materials (shape_values) to HouseMerge, and its
+## small parts to "parts" (report 0035, D-0035-13). It needs no place in the tree.
+var only_shapes := false
+## material key -> MeshBatch.Shapes, only with only_shapes.
+var shapes: Dictionary = {}
+## material key -> {the name of the instance uniform: its value}.
+var shape_values: Dictionary = {}
 ## The axis-aligned boxes of the main parts in the local space, for PT-31:
 ## {name: AABB}.
 var part_boxes: Dictionary = {}
@@ -145,7 +153,8 @@ func build() -> void:
 	if trim_color.a == 0.0:
 		trim_color = paint.darkened(0.12) if style == "old" else paint.lightened(0.1)
 	_recess = _rng.randf_range(0.15, 0.25)
-	solid = Greybox.solid_body(self)
+	if not only_shapes:
+		solid = Greybox.solid_body(self)
 	_plan_shape()
 	_plan_windows()
 	_build_body()
@@ -164,6 +173,10 @@ func build() -> void:
 	_build_roof()
 	_build_side_walls()
 	_build_clutter()
+	if only_shapes:
+		shapes = _batch.take()
+		shape_values = _instance_values(shapes.keys())
+		return
 	if sign_text != "":
 		_build_sign()
 	meshes = _batch.commit(self, HouseMaterials.all(), "House")
@@ -249,6 +262,11 @@ func _box(key: String, size: Vector3, center: Vector3, color := Color.WHITE, par
 		part_boxes[part] = AABB(center - size / 2.0, size)
 
 
+## A box that the player cannot walk through.
+func _solid_box(size: Vector3, center: Vector3) -> CollisionShape3D:
+	return null if only_shapes else Greybox.solid_shape(solid, size, center)
+
+
 # --- The body and the front wall --------------------------------------------------
 
 ## The house behind the front wall. A shop has an open room on the ground floor.
@@ -264,15 +282,15 @@ func _build_body() -> void:
 		for side: float in [-1.0, 1.0]:
 			_box(HouseMaterials.PLASTER, Vector3(WALL, OPENING_HEIGHT, ROOM_DEPTH - FRONT),
 					Vector3(side * (width - WALL) / 2.0, OPENING_HEIGHT / 2.0, -FRONT - (ROOM_DEPTH - FRONT) / 2.0))
-		Greybox.solid_shape(solid, Vector3(width, upper, _body_depth), Vector3(0, OPENING_HEIGHT + upper / 2.0, -_body_depth / 2.0))
-		Greybox.solid_shape(solid, Vector3(width, OPENING_HEIGHT, behind), Vector3(0, OPENING_HEIGHT / 2.0, -ROOM_DEPTH - behind / 2.0))
+		_solid_box(Vector3(width, upper, _body_depth), Vector3(0, OPENING_HEIGHT + upper / 2.0, -_body_depth / 2.0))
+		_solid_box(Vector3(width, OPENING_HEIGHT, behind), Vector3(0, OPENING_HEIGHT / 2.0, -ROOM_DEPTH - behind / 2.0))
 		for side: float in [-1.0, 1.0]:
-			Greybox.solid_shape(solid, Vector3(WALL, OPENING_HEIGHT, ROOM_DEPTH),
+			_solid_box(Vector3(WALL, OPENING_HEIGHT, ROOM_DEPTH),
 					Vector3(side * (width - WALL) / 2.0, OPENING_HEIGHT / 2.0, -ROOM_DEPTH / 2.0))
 	else:
 		_box(HouseMaterials.PLASTER, Vector3(width, height, back), Vector3(0, height / 2.0, -FRONT - back / 2.0),
 				Color.WHITE, "body")
-		Greybox.solid_shape(solid, Vector3(width, height, _body_depth), Vector3(0, height / 2.0, -_body_depth / 2.0))
+		_solid_box(Vector3(width, height, _body_depth), Vector3(0, height / 2.0, -_body_depth / 2.0))
 
 
 ## The front wall of the upper floors, with openings for the windows, the
@@ -329,6 +347,17 @@ func _build_shop() -> void:
 	else:
 		_box(key, Vector3(width, 0.4, FRONT), Vector3(0, OPENING_HEIGHT + 0.2, -FRONT / 2.0))
 	_build_ground_piers(WALL, OPENING_HEIGHT)
+	if not only_shapes:
+		_build_interior(w)
+	# The rolled shutter box is inside the top of the opening, behind the
+	# front, so that the sign in front of the wall does not touch it.
+	_box(HouseMaterials.METAL, Vector3(w, ROLL_HEIGHT, 0.3), Vector3(0, OPENING_HEIGHT - ROLL_HEIGHT / 2.0, -FRONT - 0.15),
+			Color("#8E979A"), "shutter_roll")
+	_build_awning(w)
+
+
+## The nodes of an open shop: its room, its lamp, its fan, and its shutter.
+func _build_interior(w: float) -> void:
 	var interior := Node3D.new()
 	interior.name = "Interior"
 	add_child(interior)
@@ -347,15 +376,11 @@ func _build_shop() -> void:
 			Color("#C9D1D3"), "Table")
 	for x: float in [w * 0.18 - 0.6, w * 0.18 + 0.6]:
 		Greybox.stool(interior, Vector3(x, 0, -1.8), Color("#D8433A") if x < w * 0.18 else Color("#2F72C4"))
-		Greybox.solid_shape(solid, Vector3(0.3, 0.32, 0.3), Vector3(x, 0.16, -1.8))
+		_solid_box(Vector3(0.3, 0.32, 0.3), Vector3(x, 0.16, -1.8))
 	var lamp := Greybox.lamp(interior, Vector3(w * 0.6, 0.06, 0.06), Vector3(0, OPENING_HEIGHT - 0.1, -2.0),
 			Color("#FFE7A0"), "Lamp")
 	_glow_nodes.append(lamp)
 	_add_ceiling_fan(interior, Vector3(0, OPENING_HEIGHT, -1.4))
-	# The rolled shutter box is inside the top of the opening, behind the
-	# front, so that the sign in front of the wall does not touch it.
-	_box(HouseMaterials.METAL, Vector3(w, ROLL_HEIGHT, 0.3), Vector3(0, OPENING_HEIGHT - ROLL_HEIGHT / 2.0, -FRONT - 0.15),
-			Color("#8E979A"), "shutter_roll")
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(w, 1.0, 0.03)
 	_shutter_node = MeshInstance3D.new()
@@ -364,8 +389,7 @@ func _build_shop() -> void:
 	_shutter_node.material_override = _shutter_material()
 	add_child(_shutter_node)
 	# The shutter stops the player when it is closed or half open.
-	_shutter_shape = Greybox.solid_shape(solid, Vector3(w, OPENING_HEIGHT, 0.1), Vector3(0, OPENING_HEIGHT / 2.0, 0.05))
-	_build_awning(w)
+	_shutter_shape = _solid_box(Vector3(w, OPENING_HEIGHT, 0.1), Vector3(0, OPENING_HEIGHT / 2.0, 0.05))
 
 
 ## A shutter with horizontal slats.
@@ -414,9 +438,9 @@ func _build_gate() -> void:
 	_box(HouseMaterials.METAL, Vector3(opening, 0.04, 0.06), Vector3(0, 0.04, gate_z), iron)
 	# Behind the gate: the dark front room with a scooter shape.
 	_box(HouseMaterials.DETAIL, Vector3(opening, gate_height, 0.04), Vector3(0, gate_height / 2.0, -FRONT - 0.6), Color("#3A3632"))
-	var lamp := Greybox.lamp(self, Vector3(0.18, 0.18, 0.12), Vector3(opening / 2.0 - 0.2, 2.6, 0.08),
-			Color("#FFE7A0"), "GateLamp")
-	_glow_nodes.append(lamp)
+	if not only_shapes:
+		_glow_nodes.append(Greybox.lamp(self, Vector3(0.18, 0.18, 0.12), Vector3(opening / 2.0 - 0.2, 2.6, 0.08),
+				Color("#FFE7A0"), "GateLamp"))
 
 
 ## A ceiling fan of World under the ceiling of the front room (plan 0023, R9c).
@@ -467,6 +491,8 @@ func _build_awning(opening: float) -> void:
 func _build_step() -> void:
 	var key := HouseMaterials.TILES
 	_box(key, Vector3(width, STEP_HEIGHT, STEP_DEPTH), Vector3(0, STEP_HEIGHT / 2.0, STEP_DEPTH / 2.0), Color.WHITE, "step")
+	if only_shapes:
+		return
 	# The step is a floor: the player walks on it, and a tap on it walks there.
 	var body := StaticBody3D.new()
 	body.name = "Step"
@@ -732,7 +758,7 @@ func _build_extension() -> void:
 	var z0 := -_body_depth
 	var z1 := -depth
 	_box(HouseMaterials.PLASTER, Vector3(width, h, _extension_depth), Vector3(0, h / 2.0, (z0 + z1) / 2.0), Color.WHITE, "extension")
-	Greybox.solid_shape(solid, Vector3(width, h, _extension_depth), Vector3(0, h / 2.0, (z0 + z1) / 2.0))
+	_solid_box(Vector3(width, h, _extension_depth), Vector3(0, h / 2.0, (z0 + z1) / 2.0))
 	_box(HouseMaterials.GLASS, Vector3(0.8, 0.9, 0.02), Vector3(0, h - 1.4, z1 - 0.01), Color("#41525A"))
 	var hw := width / 2.0
 	if _shape_rng.randf() < 0.6:
@@ -936,42 +962,40 @@ var _tile_roof_color := Color.WHITE
 
 
 func _set_instance_values() -> void:
+	var values := _instance_values(meshes.keys())
+	for key: String in values:
+		for uniform: String in values[key]:
+			(meshes[key] as MeshInstance3D).set_instance_shader_parameter(uniform, values[key][uniform])
+
+
+## The values of the instance uniforms of the materials in "keys":
+## material key -> {name: value}.
+func _instance_values(keys: Array) -> Dictionary:
+	var values := {}
 	var window: Array = _windows[0]
-	var info := Vector4(wall_height() + _parapet_height(), floor_height, float(window[1]) / 2.0, float(window[0]))
 	for key: String in [HouseMaterials.PLASTER, HouseMaterials.BARE]:
-		if not meshes.has(key):
-			continue
-		var instance: MeshInstance3D = meshes[key]
-		instance.set_instance_shader_parameter("paint_color", paint)
-		instance.set_instance_shader_parameter("stripe_color", stripe)
-		instance.set_instance_shader_parameter("paint_age", paint_age)
-		instance.set_instance_shader_parameter("seed", float(seed % 1000) * 0.137)
-		instance.set_instance_shader_parameter("wall_info", info)
-		instance.set_instance_shader_parameter("half_width", width / 2.0)
-	if meshes.has(HouseMaterials.METAL_ROOF):
-		var roof_instance: MeshInstance3D = meshes[HouseMaterials.METAL_ROOF]
-		roof_instance.set_instance_shader_parameter("roof_color", _metal_roof_color)
-		roof_instance.set_instance_shader_parameter("rust", clampf(paint_age + _rng.randf_range(-0.2, 0.2), 0.0, 1.0))
-		roof_instance.set_instance_shader_parameter("seed", float(seed % 1000) * 0.071)
-		roof_instance.set_instance_shader_parameter("ridges_along_z", 1.0)
-	if meshes.has(HouseMaterials.TILE_ROOF):
-		var tile_instance: MeshInstance3D = meshes[HouseMaterials.TILE_ROOF]
-		tile_instance.set_instance_shader_parameter("roof_color", _tile_roof_color)
-		tile_instance.set_instance_shader_parameter("age", paint_age)
-		tile_instance.set_instance_shader_parameter("seed", float(seed % 1000) * 0.053)
-	if meshes.has(HouseMaterials.TILES):
-		var tiles_instance: MeshInstance3D = meshes[HouseMaterials.TILES]
+		if keys.has(key):
+			values[key] = {"paint_color": paint, "stripe_color": stripe, "paint_age": paint_age,
+					"seed": float(seed % 1000) * 0.137, "half_width": width / 2.0,
+					"wall_info": Vector4(wall_height() + _parapet_height(), floor_height, float(window[1]) / 2.0, float(window[0]))}
+	# The bare side walls: grey plaster, or brick on some old houses (R9).
+	if keys.has(HouseMaterials.BARE):
+		values[HouseMaterials.BARE]["bare"] = 2.0 if style == "old" and seed % 3 == 0 else 1.0
+	if keys.has(HouseMaterials.METAL_ROOF):
+		values[HouseMaterials.METAL_ROOF] = {"roof_color": _metal_roof_color,
+				"rust": clampf(paint_age + _rng.randf_range(-0.2, 0.2), 0.0, 1.0),
+				"seed": float(seed % 1000) * 0.071, "ridges_along_z": 1.0}
+	if keys.has(HouseMaterials.TILE_ROOF):
+		values[HouseMaterials.TILE_ROOF] = {"roof_color": _tile_roof_color, "age": paint_age,
+				"seed": float(seed % 1000) * 0.053}
+	if keys.has(HouseMaterials.TILES):
 		var tile_rng := RandomNumberGenerator.new()
 		tile_rng.seed = seed + 7
-		tiles_instance.set_instance_shader_parameter("tile_color", HousePalette.accent("tiles", tile_rng))
-		tiles_instance.set_instance_shader_parameter("second_color", HousePalette.accent("tiles", tile_rng))
-		tiles_instance.set_instance_shader_parameter("pattern", 2.0 if front_tiles == "full" else float(seed % 2))
-		tiles_instance.set_instance_shader_parameter("tile_size", 0.3 if front_tiles != "full" else 0.2)
-		tiles_instance.set_instance_shader_parameter("seed", float(seed % 1000) * 0.31)
-	# The bare side walls: grey plaster, or brick on some old houses (R9).
-	if meshes.has(HouseMaterials.BARE):
-		var bare_instance: MeshInstance3D = meshes[HouseMaterials.BARE]
-		bare_instance.set_instance_shader_parameter("bare", 2.0 if style == "old" and seed % 3 == 0 else 1.0)
+		values[HouseMaterials.TILES] = {"tile_color": HousePalette.accent("tiles", tile_rng),
+				"second_color": HousePalette.accent("tiles", tile_rng),
+				"pattern": 2.0 if front_tiles == "full" else float(seed % 2),
+				"tile_size": 0.3 if front_tiles != "full" else 0.2, "seed": float(seed % 1000) * 0.31}
+	return values
 
 
 ## The transform of a rail bar in the space of the parts collector.

@@ -17,15 +17,18 @@ const FOOT_TYPES := ["footway", "path", "steps", "pedestrian", "cycleway", "trac
 ## [id of the road, the corners (game x, z) in the order of a positive area, box].
 var _quads: Array = []
 var _cells: Dictionary = {}
+var _chunks: Dictionary = {}
 
 
-## Adds the roads of a chunk and of the chunks round it.
+## Adds the roads of the chunks and of the chunks round them, each one time.
 func add_chunks(data: GeoData, keys: Array) -> void:
 	var seen := {}
 	for key: Vector2i in keys:
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
-				seen[key + Vector2i(dx, dz)] = true
+				if not _chunks.has(key + Vector2i(dx, dz)):
+					seen[key + Vector2i(dx, dz)] = true
+	_chunks.merge(seen)
 	for key: Vector2i in seen:
 		for part: Array in data.road_parts.get(key, []):
 			var road: Dictionary = data.roads[part[0]]

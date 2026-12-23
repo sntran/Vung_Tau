@@ -44,8 +44,8 @@ func run(d: PlaytestDriver) -> void:
 		var lots := w.data_lots
 		var data_nodes := _count(lots)
 		values["data_nodes"] = data_nodes
-		d.step("the houses of the data: %d sides built (%d lots), %d houses with their nodes, %d nodes, %d to build" % [
-				lots.sides_built, lots.built_count(), lots.houses.size(), data_nodes, lots.pending()])
+		d.step("the houses of the data: %d blocks built (%d lots), %d houses with their nodes, %d nodes, %d to build" % [
+				lots.blocks_built, lots.built_count(), lots.houses.size(), data_nodes, lots.pending()])
 	var file := FileAccess.open(d.out_dir.path_join("phase_%d.json" % d.phase), FileAccess.WRITE)
 	file.store_string(JSON.stringify(values))
 	file.close()

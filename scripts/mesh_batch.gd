@@ -6,98 +6,101 @@ extends RefCounted
 ##
 ## The vertex positions stay in the local space of the parent, so a shader can
 ## use them for the patterns of a wall.
+##
+## Report 0035, D-0035-13: a shape is a few operations on whole arrays (a unit
+## box or a unit cylinder times a transform), not a call for each vertex. A
+## house of the streets has about 130 boxes, and the web build made 500 houses
+## before the player could move.
+
+## The arrays of one material.
+class Shapes:
+	var vertex := PackedVector3Array()
+	var normal := PackedVector3Array()
+	var color := PackedColorArray()
+
+	func add(points: PackedVector3Array, normals: PackedVector3Array, tint: Color) -> void:
+		vertex.append_array(points)
+		normal.append_array(normals)
+		var colors := PackedColorArray()
+		colors.resize(points.size())
+		colors.fill(tint)
+		color.append_array(colors)
+
+## The corners of a quad in the order of its two triangles. Godot uses
+## clockwise front faces: each triangle is in the reverse order.
+const QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
+
+## The unit box and the unit cylinders: [vertices, normals].
+static var _unit_box: Array[PackedVector3Array] = []
+static var _unit_cylinders := {}
 
 ## With skip, the batch takes no shape: the main meshes of a house that the
 ## game builds again near the camera are in the merged meshes of its side
 ## (DataLots, report 0032, D-0032-02).
 var skip := false
-var _tools: Dictionary = {}
-var _counts: Dictionary = {}
+## With no uv, the meshes have none (the materials of the houses use none).
+var with_uv := true
+## material key -> Shapes
+var _shapes: Dictionary = {}
 
 
-func _tool(key: String) -> SurfaceTool:
-	if not _tools.has(key):
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_tools[key] = tool
-		_counts[key] = 0
-	return _tools[key]
+func _of(key: String) -> Shapes:
+	if not _shapes.has(key):
+		_shapes[key] = Shapes.new()
+	return _shapes[key]
 
 
 ## True when no shape uses the material key.
 func is_empty(key: String) -> bool:
-	return int(_counts.get(key, 0)) == 0
+	return not _shapes.has(key)
+
+
+## The material keys with a shape.
+func keys() -> Array:
+	return _shapes.keys()
+
+
+## Gives the arrays of the materials (key -> Shapes), and keeps no shape.
+func take() -> Dictionary:
+	var out := _shapes
+	_shapes = {}
+	return out
 
 
 ## A box with the center and the size, turned by the basis.
-func box(key: String, size: Vector3, center: Vector3, color: Color, basis := Basis()) -> void:
+func box(key: String, size: Vector3, center: Vector3, color: Color, basis := Basis.IDENTITY) -> void:
 	if skip:
 		return
-	var tool := _tool(key)
-	_counts[key] += 1
-	var h := size / 2.0
-	# Each face: the normal, then the four corners in the order of a quad.
-	var faces := [
-		[Vector3(0, 0, 1), [Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]],
-		[Vector3(0, 0, -1), [Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z)]],
-		[Vector3(1, 0, 0), [Vector3(h.x, -h.y, h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z)]],
-		[Vector3(-1, 0, 0), [Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, -h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z)]],
-		[Vector3(0, 1, 0), [Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z)]],
-		[Vector3(0, -1, 0), [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z)]],
-	]
-	for face: Array in faces:
-		var normal: Vector3 = basis * face[0]
-		var corners: Array = face[1]
-		var points: Array[Vector3] = []
-		for corner: Vector3 in corners:
-			points.append(center + basis * corner)
-		_quad(tool, points, normal, color)
+	if _unit_box.is_empty():
+		_make_unit_box()
+	_of(key).add(Transform3D(basis.scaled_local(size), center) * _unit_box[0],
+			_unit_box[1] if basis == Basis.IDENTITY else Transform3D(basis, Vector3.ZERO) * _unit_box[1], color)
 
 
 ## A quad with four corners in counterclockwise order, seen from the front.
 func quad(key: String, points: Array[Vector3], color: Color) -> void:
 	if skip:
 		return
-	var tool := _tool(key)
-	_counts[key] += 1
-	var normal := (points[1] - points[0]).cross(points[2] - points[0]).normalized()
-	_quad(tool, points, normal, color)
+	_quad(key, points, (points[1] - points[0]).cross(points[2] - points[0]).normalized(), color)
 
 
 ## An upright cylinder (or a cylinder along the basis Y axis).
 func cylinder(key: String, radius: float, height: float, center: Vector3, color: Color, segments := 10,
-		basis := Basis(), caps := true) -> void:
+		basis := Basis.IDENTITY, caps := true) -> void:
 	if skip:
 		return
-	var tool := _tool(key)
-	_counts[key] += 1
-	var half := height / 2.0
-	for i in segments:
-		var a0 := TAU * i / segments
-		var a1 := TAU * (i + 1) / segments
-		var d0 := Vector3(cos(a0), 0, sin(a0))
-		var d1 := Vector3(cos(a1), 0, sin(a1))
-		var points: Array[Vector3] = [
-			center + basis * (d1 * radius + Vector3(0, -half, 0)),
-			center + basis * (d0 * radius + Vector3(0, -half, 0)),
-			center + basis * (d0 * radius + Vector3(0, half, 0)),
-			center + basis * (d1 * radius + Vector3(0, half, 0)),
-		]
-		var normal := basis * ((d0 + d1) / 2.0).normalized()
-		_quad(tool, points, normal, color)
-		if caps:
-			var top := center + basis * Vector3(0, half, 0)
-			var bottom := center + basis * Vector3(0, -half, 0)
-			_triangle(tool, [top, points[2], points[3]] as Array[Vector3], basis * Vector3.UP, color)
-			_triangle(tool, [bottom, points[0], points[1]] as Array[Vector3], basis * Vector3.DOWN, color)
+	var id := segments * 2 + int(caps)
+	if not _unit_cylinders.has(id):
+		_unit_cylinders[id] = _make_unit_cylinder(segments, caps)
+	var unit: Array[PackedVector3Array] = _unit_cylinders[id]
+	_of(key).add(Transform3D(basis.scaled_local(Vector3(radius, height, radius)), center) * unit[0],
+			unit[1] if basis == Basis.IDENTITY else Transform3D(basis, Vector3.ZERO) * unit[1], color)
 
 
 ## A tube along a line of points (for example a sagging cable).
 func tube(key: String, line: PackedVector3Array, radius: float, color: Color, segments := 4) -> void:
 	if skip:
 		return
-	var tool := _tool(key)
-	_counts[key] += 1
 	for i in line.size() - 1:
 		var a := line[i]
 		var b := line[i + 1]
@@ -113,21 +116,54 @@ func tube(key: String, line: PackedVector3Array, radius: float, color: Color, se
 			var d0 := side * cos(a0) + up * sin(a0)
 			var d1 := side * cos(a1) + up * sin(a1)
 			var points: Array[Vector3] = [a + d0 * radius, b + d0 * radius, b + d1 * radius, a + d1 * radius]
-			_quad(tool, points, ((d0 + d1) / 2.0).normalized(), color)
+			_quad(key, points, ((d0 + d1) / 2.0).normalized(), color)
 
 
-func _quad(tool: SurfaceTool, points: Array[Vector3], normal: Vector3, color: Color) -> void:
-	_triangle(tool, [points[0], points[1], points[2]] as Array[Vector3], normal, color)
-	_triangle(tool, [points[0], points[2], points[3]] as Array[Vector3], normal, color)
+func _quad(key: String, points: Array[Vector3], normal: Vector3, color: Color) -> void:
+	var normals := PackedVector3Array()
+	normals.resize(6)
+	normals.fill(normal)
+	_of(key).add(PackedVector3Array([points[0], points[2], points[1], points[0], points[3], points[2]]), normals, color)
 
 
-func _triangle(tool: SurfaceTool, points: Array[Vector3], normal: Vector3, color: Color) -> void:
-	# Godot uses clockwise front faces: add the points in the reverse order.
-	for i in [0, 2, 1]:
-		tool.set_color(color)
-		tool.set_normal(normal)
-		tool.set_uv(Vector2(points[i].x + points[i].z, points[i].y))
-		tool.add_vertex(points[i])
+static func _make_unit_box() -> void:
+	var h := 0.5
+	# Each face: the normal, then the four corners in the order of a quad.
+	var faces := [
+		[Vector3(0, 0, 1), [Vector3(-h, -h, h), Vector3(h, -h, h), Vector3(h, h, h), Vector3(-h, h, h)]],
+		[Vector3(0, 0, -1), [Vector3(h, -h, -h), Vector3(-h, -h, -h), Vector3(-h, h, -h), Vector3(h, h, -h)]],
+		[Vector3(1, 0, 0), [Vector3(h, -h, h), Vector3(h, -h, -h), Vector3(h, h, -h), Vector3(h, h, h)]],
+		[Vector3(-1, 0, 0), [Vector3(-h, -h, -h), Vector3(-h, -h, h), Vector3(-h, h, h), Vector3(-h, h, -h)]],
+		[Vector3(0, 1, 0), [Vector3(-h, h, h), Vector3(h, h, h), Vector3(h, h, -h), Vector3(-h, h, -h)]],
+		[Vector3(0, -1, 0), [Vector3(-h, -h, -h), Vector3(h, -h, -h), Vector3(h, -h, h), Vector3(-h, -h, h)]],
+	]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for face: Array in faces:
+		for i in QUAD:
+			points.append(face[1][i])
+			normals.append(face[0])
+	_unit_box = [points, normals]
+
+
+## A cylinder with the radius 1 and the height 1 round its center.
+static func _make_unit_cylinder(segments: int, caps: bool) -> Array[PackedVector3Array]:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var half := Vector3(0, 0.5, 0)
+	for i in segments:
+		var a0 := TAU * i / segments
+		var a1 := TAU * (i + 1) / segments
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var corners: Array[Vector3] = [d1 - half, d0 - half, d0 + half, d1 + half]
+		for k in QUAD:
+			points.append(corners[k])
+			normals.append(((d0 + d1) / 2.0).normalized())
+		if caps:
+			points.append_array([half, corners[3], corners[2], -half, corners[1], corners[0]])
+			normals.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN])
+	return [points, normals]
 
 
 ## Makes one MeshInstance3D for each material key and adds it to the parent.
@@ -136,17 +172,28 @@ func _triangle(tool: SurfaceTool, points: Array[Vector3], normal: Vector3, color
 ## the data at Ba Cu.
 func commit(parent: Node3D, materials: Dictionary, prefix := "Batch") -> Dictionary:
 	var result := {}
-	for key: String in _tools:
-		if is_empty(key):
-			continue
-		var tool: SurfaceTool = _tools[key]
+	var all := take()
+	for key: String in all:
+		var shapes: Shapes = all[key]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = shapes.vertex
+		arrays[Mesh.ARRAY_NORMAL] = shapes.normal
+		arrays[Mesh.ARRAY_COLOR] = shapes.color
+		if with_uv:
+			var uv := PackedVector2Array()
+			uv.resize(shapes.vertex.size())
+			for i in uv.size():
+				var p := shapes.vertex[i]
+				uv[i] = Vector2(p.x + p.z, p.y)
+			arrays[Mesh.ARRAY_TEX_UV] = uv
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var instance := MeshInstance3D.new()
 		instance.name = "%s_%s" % [prefix, key]
-		instance.mesh = tool.commit()
+		instance.mesh = mesh
 		if materials.has(key):
 			instance.material_override = materials[key]
 		parent.add_child(instance)
 		result[key] = instance
-	_tools = {}
-	_counts = {}
 	return result

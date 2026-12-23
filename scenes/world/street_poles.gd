@@ -54,6 +54,14 @@ var counts: Dictionary = {}
 var _world: VungTau
 ## tile -> {"solid": Parts, "wire": Parts}
 var _tiles: Dictionary = {}
+## The streets of the file until their poles and wires are built (after the first frame).
+var _streets: Array = []
+## The forms of the poles and the lamps at the origin (_form()), by their name.
+var _forms: Dictionary = {}
+## The points of a wire (_make_wire_form()): t, 4 t (1 - t), 0; and the parts of
+## the offset of each point.
+var _wire_points := PackedVector3Array()
+var _wire_offsets := PackedVector3Array()
 ## True when the meshes of the tiles are in the tree.
 var _shown := false
 
@@ -79,8 +87,8 @@ func setup(w: VungTau) -> bool:
 	if not parsed is Dictionary:
 		push_error("StreetPoles: %s cannot be read." % path)
 		return false
-	for street: Dictionary in parsed.get("streets", []):
-		_add_street(street)
+	_streets = parsed.get("streets", [])
+	set_process(false)
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
 
@@ -90,13 +98,22 @@ func setup(w: VungTau) -> bool:
 ## no cache of the driver, the pipelines of the look of the data made the
 ## first frame 41 % later in CI.
 func _after_first_draw() -> void:
-	_show.call_deferred()
+	set_process.call_deferred(true)
 
 
-func _show() -> void:
-	if not _shown and is_inside_tree():
-		_commit()
-		_shown = true
+## Report 0035, D-0035-13: the poles build after the first frame, one street in
+## each step, in the time that the houses of the data have too (the poles took
+## 0.5 s before the first frame, about 2 s on the web).
+func _process(_delta: float) -> void:
+	var end := Time.get_ticks_msec() + (_world.lots_time_ms() if _world.builds_start() else DataLots.STEP_MS)
+	while not _streets.is_empty() and Time.get_ticks_msec() < end:
+		_add_street(_streets.pop_back())
+	if not _streets.is_empty():
+		return
+	_commit()
+	_forms = {}
+	_shown = true
+	set_process(false)
 
 
 ## The end of the wires on a quality preset (m).
@@ -132,9 +149,9 @@ func _add_street(street: Dictionary) -> void:
 		counts[kind] = int(counts.get(kind, 0)) + 1
 		var seed := hash("%s/%d" % [street.id, poles.size()])
 		if kind == "lamp":
-			_add_lamp(base, out, seed)
+			_add_lamp(base, along, float(p[4]))
 		else:
-			_add_power_pole(base, along, out, kind == "power_lamp", seed)
+			_add_power_pole(base, along, float(p[4]), kind == "power_lamp", seed)
 	for wire: Array in street.get("wires", []):
 		var a: Dictionary = poles[int(wire[0])]
 		var b: Dictionary = poles[int(wire[1])]
@@ -149,39 +166,53 @@ func _add_street(street: Dictionary) -> void:
 
 # --- The poles and the lamps ----------------------------------------------------
 
-func _add_power_pole(base: Vector3, along: Vector3, out: Vector3, lamp: bool, seed: int) -> void:
-	var tile := _tile(base)
-	_cylinder(tile, base, base + Vector3.UP * POLE_HEIGHT, POLE_BASE, POLE_TOP, 8, CONCRETE)
-	# The cross arm, at a right angle to the street.
-	var arm := base + Vector3.UP * ARM_HEIGHT
-	_box(tile, arm, out * ARM_LENGTH * 0.5, Vector3.UP * 0.05, along * 0.05, ARM_COLOR)
-	# The rack of the bundle of cables, and on some poles a box of the phone lines.
-	_box(tile, base + Vector3.UP * BUNDLE_HEIGHT, out * 0.35, Vector3.UP * 0.04, along * 0.04, ARM_COLOR)
-	if seed % 3 == 0:
-		var box := base + Vector3.UP * 3.2 - out * 0.22
-		_box(tile, box, out * 0.08, Vector3.UP * 0.25, along * 0.18, BOX_COLOR)
-	if lamp:
-		_lamp_arm(tile, base + Vector3.UP * POLE_LAMP_HEIGHT - out * POLE_BASE * 0.6, -out, 1.4)
+## Adds a form (its points round the base at the origin, the street along z) at the
+## base of a pole. "make" makes it the first time.
+func _add_form(form_name: String, base: Vector3, along: Vector3, make: Callable) -> void:
+	if not _forms.has(form_name):
+		_forms[form_name] = Parts.new()
+		make.call(_forms[form_name])
+	var form: Parts = _forms[form_name]
+	var arrays: Parts = _tiles[_tile(base)].solid
+	var turn := Basis(Vector3.UP, atan2(along.x, along.z))
+	arrays.vertices.append_array(Transform3D(turn, base) * form.vertices)
+	arrays.normals.append_array(Transform3D(turn, Vector3.ZERO) * form.normals)
+	arrays.colors.append_array(form.colors)
 
 
-func _add_lamp(base: Vector3, out: Vector3, _seed: int) -> void:
-	var tile := _tile(base)
-	_cylinder(tile, base, base + Vector3.UP * LAMP_HEIGHT, 0.1, 0.055, 8, STEEL)
-	_cylinder(tile, base, base + Vector3.UP * 0.5, 0.16, 0.14, 8, STEEL)
-	_lamp_arm(tile, base + Vector3.UP * (LAMP_HEIGHT - 0.3), -out, LAMP_ARM)
+func _add_power_pole(base: Vector3, along: Vector3, side: float, lamp: bool, seed: int) -> void:
+	var box := seed % 3 == 0
+	_add_form("pole %s %s %s" % [side, lamp, box], base, along, func(form: Parts) -> void:
+		var out := Vector3(side, 0.0, 0.0)
+		_cylinder(form, Vector3.ZERO, Vector3.UP * POLE_HEIGHT, POLE_BASE, POLE_TOP, 8, CONCRETE)
+		# The cross arm, at a right angle to the street.
+		_box(form, Vector3.UP * ARM_HEIGHT, out * ARM_LENGTH * 0.5, Vector3.UP * 0.05, Vector3.BACK * 0.05, ARM_COLOR)
+		# The rack of the bundle of cables, and on some poles a box of the phone lines.
+		_box(form, Vector3.UP * BUNDLE_HEIGHT, out * 0.35, Vector3.UP * 0.04, Vector3.BACK * 0.04, ARM_COLOR)
+		if box:
+			_box(form, Vector3.UP * 3.2 - out * 0.22, out * 0.08, Vector3.UP * 0.25, Vector3.BACK * 0.18, BOX_COLOR)
+		if lamp:
+			_lamp_arm(form, Vector3.UP * POLE_LAMP_HEIGHT - out * POLE_BASE * 0.6, -out, 1.4))
+
+
+func _add_lamp(base: Vector3, along: Vector3, side: float) -> void:
+	_add_form("lamp %s" % side, base, along, func(form: Parts) -> void:
+		_cylinder(form, Vector3.ZERO, Vector3.UP * LAMP_HEIGHT, 0.1, 0.055, 8, STEEL)
+		_cylinder(form, Vector3.ZERO, Vector3.UP * 0.5, 0.16, 0.14, 8, STEEL)
+		_lamp_arm(form, Vector3.UP * (LAMP_HEIGHT - 0.3), Vector3(-side, 0.0, 0.0), LAMP_ARM))
 
 
 ## An arm that goes up and over the road from the point, with the lamp at its end.
-func _lamp_arm(tile: Vector2i, from: Vector3, toward: Vector3, length: float) -> void:
+func _lamp_arm(form: Parts, from: Vector3, toward: Vector3, length: float) -> void:
 	var points: Array[Vector3] = []
 	for k in 5:
 		var t := float(k) / 4.0
 		points.append(from + toward * (length * t) + Vector3.UP * (0.55 * sin(t * PI * 0.5)))
 	for k in 4:
-		_cylinder(tile, points[k], points[k + 1], 0.04, 0.035, 5, STEEL)
+		_cylinder(form, points[k], points[k + 1], 0.04, 0.035, 5, STEEL)
 	var head := points[4] + toward * 0.25 - Vector3.UP * 0.02
 	var side := toward.cross(Vector3.UP).normalized()
-	_box(tile, head, toward * 0.32, Vector3.UP * 0.06, side * 0.13, LAMP_COLOR)
+	_box(form, head, toward * 0.32, Vector3.UP * 0.06, side * 0.13, LAMP_COLOR)
 
 
 # --- The wires --------------------------------------------------------------------
@@ -224,33 +255,38 @@ func _add_drop(a: Dictionary, front: Vector2, count: int, sag: float) -> void:
 
 ## One wire from a to b with a sag in the middle (m): a parabola of
 ## WIRE_STEPS parts, each part two thin quads across each other (a wire looks
-## the same from the side and from below).
+## the same from the side and from below). All the wires are one form with
+## another transform.
 func _wire(a: Vector3, b: Vector3, sag: float, width: float) -> void:
-	var tile := _tile(a.lerp(b, 0.5))
-	var arrays: Parts = _tiles[tile].wire
+	if _wire_points.is_empty():
+		_make_wire_form()
+	var arrays: Parts = _tiles[_tile(a.lerp(b, 0.5))].wire
 	var flat := b - a
 	flat.y = 0.0
-	var side := Vector3.UP.cross(flat).normalized() if flat.length() > 0.01 else Vector3.RIGHT
-	var points: Array[Vector3] = []
-	for k in WIRE_STEPS + 1:
-		var t := float(k) / float(WIRE_STEPS)
-		points.append(a.lerp(b, t) - Vector3.UP * (sag * 4.0 * t * (1.0 - t)))
+	var length := maxf(flat.length(), 0.01)
+	var along := flat / length if flat.length() > 0.01 else Vector3.FORWARD
+	arrays.vertices.append_array(Transform3D(Basis(b - a, Vector3.DOWN * sag, Vector3.ZERO), a) * _wire_points)
+	# The second quad is at a right angle to the wire: it goes along with the slope.
+	var slope := (b.y - a.y) / length
+	var half := width * 0.5 / sqrt(1.0 + slope * slope)
+	var offsets := Transform3D(Basis(Vector3.UP.cross(along) * width * 0.5, (along * slope - Vector3.UP) * half,
+			along * (-4.0 * sag / length * half)), Vector3.ZERO) * _wire_offsets
+	arrays.offsets.append_array(offsets.to_byte_array().to_float32_array())
+
+
+## The points of a wire: (t, 4 t (1 - t), 0) with t from 0 to 1 along it. The
+## shader moves each point from the center line by its offset (one pixel at
+## least): (the side, 0, 0) in the first quad of a part, and (0, the side, the side
+## x (1 - 2 t)) in the second one.
+func _make_wire_form() -> void:
 	for k in WIRE_STEPS:
-		var p0 := points[k]
-		var p1 := points[k + 1]
-		var dir := (p1 - p0).normalized()
-		var up := side.cross(dir).normalized()
-		for across: Vector3 in [side * width * 0.5, up * width * 0.5]:
-			_wire_quad(arrays, p0, p1, across)
-
-
-## Two triangles of a wire from p0 to p1. The vertices are on the center line
-## and the shader moves them by their offset (one pixel at least).
-func _wire_quad(arrays: Parts, p0: Vector3, p1: Vector3, across: Vector3) -> void:
-	for corner: Array in [[p0, -1.0], [p0, 1.0], [p1, 1.0], [p0, -1.0], [p1, 1.0], [p1, -1.0]]:
-		arrays.vertices.append(corner[0])
-		var offset: Vector3 = across * float(corner[1])
-		arrays.offsets.append_array([offset.x, offset.y, offset.z])
+		var t0 := float(k) / float(WIRE_STEPS)
+		var t1 := float(k + 1) / float(WIRE_STEPS)
+		for across: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 1.0 - t0 - t1)]:
+			for corner: Array in [[t0, -1.0], [t0, 1.0], [t1, 1.0], [t0, -1.0], [t1, 1.0], [t1, -1.0]]:
+				var t: float = corner[0]
+				_wire_points.append(Vector3(t, 4.0 * t * (1.0 - t), 0.0))
+				_wire_offsets.append(across * float(corner[1]))
 
 
 # --- The meshes -----------------------------------------------------------------
@@ -266,8 +302,7 @@ func _tile(p: Vector3) -> Vector2i:
 
 
 ## A tapered tube from a to b with the radii, of the sides.
-func _cylinder(tile: Vector2i, a: Vector3, b: Vector3, ra: float, rb: float, sides: int, color: Color) -> void:
-	var arrays: Parts = _tiles[tile].solid
+func _cylinder(arrays: Parts, a: Vector3, b: Vector3, ra: float, rb: float, sides: int, color: Color) -> void:
 	var axis := (b - a).normalized()
 	var u := axis.cross(Vector3.FORWARD if absf(axis.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	var v := axis.cross(u)
@@ -286,8 +321,7 @@ func _cylinder(tile: Vector2i, a: Vector3, b: Vector3, ra: float, rb: float, sid
 
 
 ## A box with the center and the half axes.
-func _box(tile: Vector2i, center: Vector3, x: Vector3, y: Vector3, z: Vector3, color: Color) -> void:
-	var arrays: Parts = _tiles[tile].solid
+func _box(arrays: Parts, center: Vector3, x: Vector3, y: Vector3, z: Vector3, color: Color) -> void:
 	for axis: Array in [[x, y, z], [y, z, x], [z, x, y]]:
 		var n: Vector3 = axis[0]
 		var e1: Vector3 = axis[1]
@@ -331,11 +365,9 @@ func _commit() -> void:
 			var vertices := arrays.vertices
 			if vertices.is_empty():
 				continue
-			for i in vertices.size():
-				vertices[i] -= origin
 			var mesh_arrays := []
 			mesh_arrays.resize(Mesh.ARRAY_MAX)
-			mesh_arrays[Mesh.ARRAY_VERTEX] = vertices
+			mesh_arrays[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, -origin) * vertices
 			var flags := 0
 			if form == "solid":
 				mesh_arrays[Mesh.ARRAY_NORMAL] = arrays.normals
