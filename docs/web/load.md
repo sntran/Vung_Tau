@@ -913,3 +913,45 @@ The mean is 25.1 ms on `4ff74fe7` and 26.7 ms on `5b1bfefc` (+7 %). In the pairs
 - **The packs.** All pages got `models` and `people`. PT-85 did not wait at the end (0 s).
 - **The console.** No script error and no engine error on the pages.
 - **A hole in the pictures of the phone.** At the start on Ba Cu, 1 m in front of the eye, a strip of ground of about 0.1 m shows through the asphalt, with the two looks. Its edges are vertical on the screen. It is not in the game on a computer (the same place, size, and hour). The builds before have a hole of the same form at the same place in the white line across the road. I think that the software renderer of the browser in the workspace makes it in a triangle that goes behind the eye. I did not prove it. It needs a look on a real phone.
+
+## Report 0035, audit 5: the build of `fix/0032-street-lines` at `4b55b0d8` (the start on Ba Cu, and the traffic). No old Godot process (2026-12-23)
+
+I deployed the branch to its preview address, `https://fix-0032-street-lines-vung-tau.fifo.workers.dev`. The commits after `4b55b0d8` change documents only. A fixed loop took 1.0 s to 1.2 s before each measure (1.3 s to 2.3 s in the measures of audit 4), so the workspace was faster than on 2026-12-22.
+
+**The two looks as a computer on Ba Cu** (`check.js URL/?start=ba_cu&look=old` and `look=data`, 1280 × 720, no limit on the network). I ran the two looks in turns, three pairs, and then two more pairs because of pair 1:
+
+| Pair | `old`: first frame, can move | `data`: first frame, can move | `data` is later by |
+|---|---|---|---|
+| 1 | 21.0 s, 22.3 s | 23.1 s, 28.7 s | **6.4 s** |
+| 2 | 19.9 s, 21.6 s | 22.2 s, 23.8 s | 2.2 s |
+| 3 | 18.8 s, 20.8 s | 20.2 s, 23.7 s | 2.9 s |
+| 4 | 23.1 s, 26.3 s | 22.6 s, 28.1 s | 1.8 s |
+| 5 | 26.0 s, 28.2 s | 22.4 s, 30.0 s | 1.8 s |
+
+The goal (D-0035-13) is at most 5 s later. The mean is 3.0 s, and pair 1 is over the goal. Before audit 5, `data` was 27 s to 28 s later (47.8 s and 48.7 s against 20.6 s and 20.3 s). The engine has a heap of 412 MB with the two looks (495 MB with `data` before). The most draw calls and triangles with `data`: 371 and 244 162.
+
+**The two looks as a phone on Ba Cu** (720 × 1280, 25 Mbit/s, the processor four times slower, an empty cache, in turns). To save time, the last five measures did not wait for the packs:
+
+| Pair | `old`: first frame, can move | `data`: first frame, can move | `data` is later by | The longest frame in the 25 s after "can move": `old`, `data` |
+|---|---|---|---|---|
+| 1 | 86.6 s, 113.7 s | 84.0 s, 113.0 s | −0.6 % | 1 002 ms, 1 204 ms |
+| 2 | 80.2 s, 103.2 s | 81.3 s, 110.4 s | 7.0 % | 851 ms, 1 288 ms |
+| 3 | 84.0 s, 110.4 s | 85.9 s, 117.3 s | 6.3 % | 898 ms, 1 598 ms |
+
+The goal (at most 20 % later) holds in each pair. Before audit 5, `data` had 283.4 s and 231.0 s, and `old` had 113.9 s.
+
+**PT-85 with the traffic** (`check.js URL OUT --pt85 --only=ba_cu_traffic`), three times:
+
+| Run | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | The nearest place in the view with only its boxes | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 37.5 s | 47.8 s | 308 m | 307 ms / 841 ms | 206, 53.3 s, 2 257 ms, 60 | 4.2 % | **840 ms** / 552 ms (557 ms) | 746 MB (2 060 MB) | 534, 289 975 | 161 m | FAIL (R18) |
+| 2 | 37.5 s | 46.6 s | 301 m | 249 ms / 745 ms | 190, 46.5 s, 1 724 ms, 60 | 3.7 % | **731 ms** / **764 ms** (499 ms) | 745 MB (2 064 MB) | 538, 295 354 | 163 m | FAIL (R18) |
+| 3 | 38.3 s | 47.8 s | 305 m | 281 ms / 847 ms | 195, 50.6 s, 1 973 ms, 60 | 3.9 % | **854 ms** / 494 ms (531 ms) | 746 MB (2 046 MB) | 535, 297 608 | 160 m | FAIL (R18) |
+
+- **D11 passes** in the three runs. Before audit 5 it was 7.5 % to 11.1 %. The traffic takes 9.1 ms to 11.0 ms in a frame, against 24.1 ms to 28.4 ms on `5b1bfefc`. A part of the difference is the faster workspace: with no window, the same steps of the traffic took 30 % less time after the correction (plan 0032, section 9).
+- **"Can move" with the traffic** comes at 46.6 s to 47.8 s, against 59.0 s to 92.0 s in audit 4.
+- **The longest frame after "can move"** is 745 ms to 847 ms (846 ms to 1 323 ms with the traffic in audit 4). R18 and R19 are still out of reach on the web (plan 0031).
+- **The houses in front of a rider (a new check).** On the 300 m of the ride, each place in the view that had only its boxes was at least 160 m away.
+- **The triangles.** The most in the ride is 297 608, near the limit of 300 000. A vehicle on Low has 2 902 triangles now, 1 880 before (D-0035-12).
+- **R16** passes. **The console** has no script error.
+- **The strip of ground** (audit 4) is still in the pictures of the phone at the start on Ba Cu, with the two looks. The pictures of a computer do not have it. It needs a look on a real phone.
