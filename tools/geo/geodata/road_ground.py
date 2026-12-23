@@ -100,8 +100,11 @@ def junction_bands(roads) -> list[tuple[np.ndarray, float, float]]:
     own = [k for k, road in enumerate(roads) if _has_sidewalk(road)]
     if not own:
         return []
-    parts = [carriageway(r) for r in roads]
+    # A way for people (a crossing) does not stop a sidewalk (report 0035, audit 5).
+    others = [k for k, road in enumerate(roads) if road.type not in NOT_ASPHALT]
+    parts = [carriageway(roads[k]) for k in others]
     areas = STRtree(buffer([line for line, _half in parts], [half + EDGE_M for _line, half in parts]))
+    number = np.array(others)
     bands = []
     for k in own:
         road = roads[k]
@@ -114,7 +117,7 @@ def junction_bands(roads) -> list[tuple[np.ndarray, float, float]]:
             free = np.ones(len(line), dtype=bool)
             for offset in (inner + 0.1, (inner + half) / 2.0, half - 0.1):
                 at, other = areas.query(make_points(line[:, [0, 2]] + across * offset * side), predicate="intersects")
-                free[at[other != k]] = False
+                free[at[number[other] != k]] = False
             # A segment with one end on the other road has the surface of the road.
             on = ~(free[:-1] & free[1:])
             edges = np.flatnonzero(np.diff(np.concatenate([[False], on, [False]]).astype(int)))

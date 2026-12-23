@@ -126,3 +126,18 @@ func test_a_sidewalk_goes_from_the_curb_of_the_moved_street() -> void:
 			assert_between(p[0].x, 9.99, 50.01, "the strip starts and ends with the curb")
 	# From 40 m on, the strip is only 0.2 m wide: none.
 	assert_almost_eq(area, 4.0 * 10.0 + 3.0 * 10.0 + 1.1 * 10.0, 0.2, "the area of the strip")
+
+
+## Report 0035, audit 5: a footway of the map that crosses a street (Lê Lợi) made
+## a gap in its sidewalks. A side road makes one, and a way for people does not.
+func test_a_way_for_people_does_not_stop_the_sidewalk_of_a_street() -> void:
+	var street := {"id": 1, "type": "tertiary", "width": 14.0, "sidewalk": "both", "points": [[-30.0, 0.0, 0.0], [30.0, 0.0, 0.0]]}
+	var line := RoadBuilder._dense(PackedVector3Array([Vector3(-30, 0, 0), Vector3(30, 0, 0)]), 0.5)
+	var gaps := {}
+	for type: String in ["footway", "path", "steps", "residential"]:
+		var data := GeoData.new()
+		data.roads = [street, {"id": 2, "type": type, "width": 3.0, "points": [[0.0, 0.0, -20.0], [0.0, 0.0, 20.0]]}]
+		data.road_parts = {Vector2i(0, 0): [[0, 0, 1], [1, 0, 1]]}
+		gaps[type] = RoadBuilder._sidewalk_runs(line, 5.0, 1.0, PackedFloat32Array(), Vector3.ZERO,
+				RoadBuilder._carriageways(data, Vector2i(0, 0)), 0).size() - 1
+	assert_eq(gaps, {"footway": 0, "path": 0, "steps": 0, "residential": 2}, "the changes along the sidewalk")

@@ -127,3 +127,11 @@ def test_no_ground_is_over_the_asphalt_of_the_built_streets():
         assert int((value > 0.0).sum()) == 0, (
             f"grid of {stride * grid.step:.0f} m: the ground is over the asphalt at {(value > 0.0).sum()} points, at most "
             f"{value[worst]:.2f} m at ({points[0][worst]:.0f}, {points[1][worst]:.0f})")
+
+
+def test_a_way_for_people_that_crosses_a_street_does_not_stop_its_sidewalk():
+    """Report 0035, audit 5: the sidewalks of Lê Lợi had a gap at a footway of the map."""
+    street = _road(1, [[-30.0, 0.0], [30.0, 0.0]], [0.0, 0.0], width=14.0, sidewalk="both")
+    points, heights = [[0.0, -20.0], [0.0, 20.0]], [0.0, 0.0]
+    assert road_ground.junction_bands([street, _road(2, points, heights, width=3.0, kind="footway")]) == []
+    assert len(road_ground.junction_bands([street, _road(2, points, heights, width=3.0)])) == 2

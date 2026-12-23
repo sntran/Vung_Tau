@@ -226,8 +226,9 @@ static func carriageway_half(road: Dictionary) -> float:
 
 
 ## The carriageways of the roads of the chunk and of the chunks round it:
-## [road index, middle line (x, z), half width, box].
-static func _carriageways(data: GeoData, key: Vector2i) -> Array:
+## [road index, middle line (x, z), half width, box]. With "foot" also the ways for
+## people: they do not stop the sidewalk of a street, but no motorbike parks on them.
+static func _carriageways(data: GeoData, key: Vector2i, foot := false) -> Array:
 	var result: Array = []
 	var seen := {}
 	for dx in range(-1, 2):
@@ -237,6 +238,8 @@ static func _carriageways(data: GeoData, key: Vector2i) -> Array:
 					continue
 				seen[part[0]] = true
 				var road: Dictionary = data.roads[part[0]]
+				if not foot and road.type in RoadCut.FOOT_TYPES:
+					continue
 				var half := carriageway_half(road)
 				var points := carriageway_line(road)
 				var box := Rect2(points[0], Vector2.ZERO)
@@ -297,7 +300,7 @@ static func _on_another(q: Vector2, others: Array, road: int) -> bool:
 static func carriageways_near(data: GeoData, place: Vector2, reach: float, road: Dictionary) -> Array:
 	var area := Rect2(place, Vector2.ZERO).grow(reach)
 	var own := data.roads.find(road)
-	return _carriageways(data, data.chunk_of(place.x, place.y)).filter(func(other: Array) -> bool:
+	return _carriageways(data, data.chunk_of(place.x, place.y), true).filter(func(other: Array) -> bool:
 		return other[0] != own and area.intersects(other[3]))
 
 

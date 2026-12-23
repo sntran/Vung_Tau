@@ -887,6 +887,8 @@ def roads_of_2019(map_ways: list, projection, config, geo: Path, raw: Path, out:
     map_roads = roads_module.make_roads(map_ways, projection, roads_module.of_the_map(config.road_widths))
     for road in roads + map_roads:
         road.points = roads_module.densify(road.points, ROAD_POINT_STEP_M)
+    between = roads_module.no_sidewalk_between_carriageways(roads)
+    log(f"{len(between)} short parts of a street between two carriageways have no sidewalk")
     for move in street_lines.apply(roads, changes):
         log(f"the line of {move['name']} moved by at most {move['most_m']} m ({move['length_m']} m)")
     routes_config = load_json(geo / "routes.json") if (geo / "routes.json").exists() else None
@@ -980,7 +982,7 @@ def write_houses(out: Path, raw: Path, geo: Path, projection, grid, on_water=Non
     for street in load_json(streets_path)["streets"]:
         result = street_houses.houses_of_street(street, roads, boxes, blocked, photos)
         for house in result["houses"]:
-            if on_water is not None and on_water(house["x"], house["z"]):
+            if on_water is not None and on_water(house["x"], -house["z"]):  # map coordinates (D-0035-11)
                 continue
             # The base: the ground at the middle of the front (the step from the sidewalk is in the model).
             house["base"] = round(float(grid.sample(np.array([house["front"][0]]), np.array([house["front"][1]]))[0]), 2)
@@ -1059,13 +1061,13 @@ def buildings_of_2019(raw: Path) -> tuple[list, int]:
 
 def buildings_on_land(buildings: list, on_water) -> list:
     """D-0009-16: no box on the water of the land (an outline whose middle is on
-    it). D-0035-11 (open): on_water reads map coordinates (x, -z), and this step
-    gives it game coordinates (x, z). Thus 209 buildings at the mirror places of
-    the water are out, and no building of 2019 is on the water."""
+    it). An outline is in game coordinates (x, z), and on_water reads map
+    coordinates (x, -z) (report 0035, D-0035-11: with z, 209 buildings at the
+    mirror places of the water were out)."""
     dry = []
     for b in buildings:
         middle = shapely.Polygon(b["outline"]).representative_point() if len(b["outline"]) >= 3 else None
-        if middle is None or not on_water(middle.x, middle.y):
+        if middle is None or not on_water(middle.x, -middle.y):
             dry.append(b)
     log(f"town: {len(buildings) - len(dry)} buildings on the water of the land are out")
     return dry

@@ -1,6 +1,6 @@
 # Geodata report
 
-Made by `tools/geo/build.py` on 2026-12-22.
+Made by `tools/geo/build.py` on 2026-12-23.
 
 ## Extents
 
@@ -54,17 +54,17 @@ Total road length: 689.3 km. Roads with a width tag: 6 of 4115. Hẻm: 2364.
 
 ### The ground on the asphalt (report 0009, D-0009-29)
 
-The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a point each 0.25 m. 7300 samples of the ground went down, the most by 1.63 m.
+The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a point each 0.25 m. 7292 samples of the ground went down, the most by 1.63 m.
 
 | Grid of the ground | Ground over the asphalt before | After |
 |---|---|---|
-| 2 m | 1802 m², at most 1.49 m | 0 m², at most 0.00 m |
-| 4 m | 4863 m², at most 1.89 m | 0 m², at most 0.00 m |
-| 8 m | 42124 m², at most 3.63 m | 0 m², at most 0.00 m |
+| 2 m | 1801 m², at most 1.49 m | 0 m², at most 0.00 m |
+| 4 m | 4864 m², at most 1.89 m | 0 m², at most 0.00 m |
+| 8 m | 42128 m², at most 3.63 m | 0 m², at most 0.00 m |
 
 ## Blocks and buildings
 
-- Blocks: 1948.
+- Blocks: 1949.
 - Blocks with OSM building outlines: 405.
 - Buildings: 2193.
 
@@ -127,15 +127,15 @@ None.
 ## Trees (R12a)
 
 - araucaria: 6
-- bang: 1873
-- casuarina: 3091
-- coconut: 777
-- flame: 1576
+- bang: 1886
+- casuarina: 3099
+- coconut: 772
+- flame: 1579
 - frangipani: 746
-- rain_tree: 272
-- shade: 3454
-- tall_shade: 172
-- From: bai_truoc_road 76, bai_truoc_road_snapped 9, coast_roads 3478, coast_roads_snapped 306, grove 37, kept_off_walks 10, named_roads 447, named_roads_snapped 173, no_data_in_showcase 151, osm 385, park_bai_truoc 303, park_bai_truoc_snapped 64, parks 1391, parks_snapped 1391, street 5850, street_snapped 5850.
+- rain_tree: 271
+- shade: 3446
+- tall_shade: 169
+- From: bai_truoc_road 76, bai_truoc_road_snapped 9, coast_roads 3478, coast_roads_snapped 305, grove 37, kept_off_walks 10, named_roads 452, named_roads_snapped 176, no_data_in_showcase 151, osm 385, park_bai_truoc 302, park_bai_truoc_snapped 63, parks 1394, parks_snapped 1394, street 5850, street_snapped 5850.
 
 ## Land cover and trees (report 0005, D-0005-09; plan 0020, D8)
 
@@ -164,13 +164,13 @@ The street and park trees and the canopy map (report 0020, D-0020-03): on the ro
 
 | Group | Trees | Moved to a tree top | Not in the map |
 |---|---|---|---|
-| Quang Trung (Bãi Trước) | 76 | 12 % | 86 % |
+| Quang Trung (Bãi Trước) | 76 | 12 % | 88 % |
 | Thùy Vân, Hạ Long, Trần Phú | 3478 | 9 % | 70 % |
 | grove | 37 | 0 % | 27 % |
-| Trần Hưng Đạo, Ba Cu | 447 | 39 % | 24 % |
+| Trần Hưng Đạo, Ba Cu | 452 | 39 % | 24 % |
 | The trees of OSM | 385 | 0 % | 36 % |
-| The park of Bãi Trước | 303 | 21 % | 18 % |
-| The other parks | 1391 | 100 % | 0 % |
+| The park of Bãi Trước | 302 | 21 % | 19 % |
+| The other parks | 1394 | 100 % | 0 % |
 | The other main roads | 5850 | 100 % | 0 % |
 
 ## Town anchors (R6a)

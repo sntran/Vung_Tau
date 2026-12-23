@@ -157,3 +157,39 @@ def test_the_configuration_has_the_decisions():
     lai = {"name": "Lê Lai"}
     assert roads.asphalt_of(lai, "tertiary", TABLE, 953253566) == 6.0
     assert roads.asphalt_of(lai, "tertiary", TABLE, CONFIG["splits"][0]["new_id"]) == 8.0
+
+
+def _crossing(oneway=False, part_name="B", to_south="A", length=12.0):
+    """The street A with two carriageways, "length" m from each other, and a part of the street B between them."""
+    east = _road(1, [(0, 0), (100, 0), (200, 0)], [1, 2, 3], name="A")
+    west = _road(2, [(200, length), (100, length), (0, length)], [4, 5, 6], name=to_south)
+    east.oneway = west.oneway = True
+    east.sidewalk = west.sidewalk = "right"
+    part = _road(3, [(100, 0), (100, length)], [2, 5], width=16.0, name=part_name)
+    part.oneway = oneway
+    return [east, west, part]
+
+
+def test_a_short_part_of_a_street_between_two_carriageways_has_no_sidewalk():
+    """Report 0035, audit 5: two pieces of sidewalk were in the median at Trương Công Định and Quang Trung."""
+    town = _crossing()
+    assert [r.id for r in roads.no_sidewalk_between_carriageways(town)] == [3]
+    # The asphalt stays 12 m wide, and the carriageways keep their sidewalks.
+    assert (town[2].sidewalk, town[2].width) == ("", 12.0)
+    assert [r.sidewalk for r in town[:2]] == ["right", "right"]
+
+
+@pytest.mark.parametrize("town", [
+    _crossing(length=60.0),        # not a short part
+    _crossing(to_south="C"),       # two streets, and not two carriageways of one
+    _crossing(part_name="A"),      # the same street goes on
+])
+def test_another_part_of_a_street_keeps_its_sidewalk(town):
+    assert roads.no_sidewalk_between_carriageways(town) == []
+    assert town[2].sidewalk == "both"
+
+
+def test_two_carriageways_in_the_same_direction_are_the_two_sides_of_a_roundabout():
+    town = _crossing()
+    town[1].oneway_reverse = True
+    assert roads.no_sidewalk_between_carriageways(town) == []

@@ -212,6 +212,37 @@ def make_roads(ways, projection, table: dict) -> list[Road]:
     return roads
 
 
+# A part of a street that is at most this long and goes from one carriageway of
+# another street to the other one has no sidewalk (report 0035, audit 5).
+BETWEEN_CARRIAGEWAYS_M = 40.0
+
+
+def no_sidewalk_between_carriageways(roads: list[Road]) -> list[Road]:
+    """Takes the sidewalk of the short parts of a street between the two
+    carriageways of a divided street: a person has the median there, and no
+    sidewalk. The two carriageways have the same name, another one than the
+    part, and opposite directions. The asphalt stays as wide as it was."""
+    at_node: dict[int, list[tuple[Road, np.ndarray]]] = {}
+    for road in roads:
+        if not road.oneway or not road.name:
+            continue
+        for i, ref in enumerate(road.refs):
+            way = road.node_points[min(i + 1, len(road.refs) - 1)] - road.node_points[max(i - 1, 0)]
+            at_node.setdefault(ref, []).append((road, -way if road.oneway_reverse else way))
+    changed = []
+    for road in roads:
+        if not road.sidewalk or road.length > BETWEEN_CARRIAGEWAYS_M:
+            continue
+        ends = [[(other.name, way) for other, way in at_node.get(ref, []) if other.id != road.id
+                 and other.name != road.name] for ref in (road.refs[0], road.refs[-1])]
+        if any(a == b and float(one @ two) < 0.0 for a, one in ends[0] for b, two in ends[1]):
+            if road.width >= MIN_SIDEWALK_ROAD_M:
+                road.width = round(road.width - sidewalks_of(road) * SIDEWALK_WIDTH_M, 2)
+            road.sidewalk = ""
+            changed.append(road)
+    return changed
+
+
 def densify(points: np.ndarray, step: float) -> np.ndarray:
     """Adds points so that no part of the line is longer than step."""
     result = [points[0]]
