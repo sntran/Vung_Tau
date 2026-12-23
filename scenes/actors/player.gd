@@ -58,6 +58,8 @@ const RIDE_STEP := RoadBuilder.CURB + RoadBuilder.LIFT + 0.01
 ## A drop of more than this in front of the wheels stops the scooter (stairs,
 ## a wall over the sand). A curb down to a road is 19 cm.
 const RIDE_DROP := 0.22
+## The second look at the floor under a point is this far beside it (m).
+const FLOOR_ASIDE := Vector3(0.01, 0.0, 0.007)
 ## The capsule along the scooter: its radius and its length.
 const RIDE_RADIUS := 0.33
 const RIDE_LENGTH := 1.9
@@ -415,13 +417,20 @@ func _drop_ahead(direction: float, step: float) -> bool:
 	return floor_y < here - RIDE_DROP
 
 
-## The height of the floor under the point, from "top" down, or -INF.
+## The height of the floor under the point, from "top" down, or -INF. A ray
+## straight down exactly beside a line of the samples of the ground goes between
+## two triangles of its HeightMapShape3D: when it hits nothing, a second ray goes
+## down FLOOR_ASIDE from it (report 0035, audit 5: the scooter stopped at "no
+## floor" on the flat Hạ Long).
 func _floor_under(point: Vector3, top: float) -> float:
-	var query := PhysicsRayQueryParameters3D.create(Vector3(point.x, top, point.z),
-			Vector3(point.x, top - 3.0, point.z), Layers.FLOOR | Layers.SOLID)
-	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return float(hit.position.y) if not hit.is_empty() else -INF
+	for aside: Vector3 in [Vector3.ZERO, FLOOR_ASIDE]:
+		var from := Vector3(point.x, top, point.z) + aside
+		var query := PhysicsRayQueryParameters3D.create(from, from - Vector3(0.0, 3.0, 0.0), Layers.FLOOR | Layers.SOLID)
+		query.exclude = [get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			return float(hit.position.y)
+	return -INF
 
 
 ## A curb or a ramp of RIDE_STEP or less: up, and on. A stair (a second step

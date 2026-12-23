@@ -1635,9 +1635,12 @@ const STICK_ONLY_TURN_UP := 0.3
 ## "shot", the screenshot of that name is taken then, before the thumb lets
 ## go of the stick. With "stick_only" (plan 0018, D10, D11): no brake; the
 ## stick up gives the speed, and hard to the side makes a turn tight. A play
-## test of the town can use it to go far fast.
+## test of the town can use it to go far fast. "most_speed" gives the most speed
+## that the rider wants now (m/s; PT-98: a vehicle comes into the way of the
+## rider). While it is about 0 the rider waits, and the ride does not fail.
 func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check := Callable(),
-		stop := false, max_s := 170.0, until := Callable(), shot := "", stick_only := false) -> bool:
+		stop := false, max_s := 170.0, until := Callable(), shot := "", stick_only := false,
+		most_speed := Callable()) -> bool:
 	if not state().riding:
 		fail("ride_along: the player does not ride a scooter")
 		return false
@@ -1659,6 +1662,7 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 	var still_s := 0.0
 	var frame_before: float = Playtest.frame_s
 	var reached := false
+	var waits := false
 	while true:
 		var s := state()
 		if not s.riding:
@@ -1700,6 +1704,10 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 				want = minf(want, sqrt(3.0 / bend))
 			if stop:
 				want = minf(want, sqrt(2.0 * 3.0 * maxf(to - here, 0.0)))
+			if most_speed.is_valid():
+				var most: float = most_speed.call()
+				want = minf(want, most)
+				waits = most < 0.5
 			# D10: the up part of the stick is the speed that the rider wants; the
 			# engine slows the scooter at 1.5 m/s². The brake (down) only when the
 			# scooter must slow more than the engine does.
@@ -1727,6 +1735,8 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		var frame_now: float = Playtest.frame_s
 		if here > best + 0.3:
 			best = here
+			still_s = 0.0
+		elif waits:
 			still_s = 0.0
 		else:
 			still_s += frame_now - frame_before
