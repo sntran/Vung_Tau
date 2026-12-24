@@ -1,4 +1,4 @@
-# tools/ci/parts.py: the time of each play test in CI (s)
+# tools/ci/playtest_parts.py: the time of each play test in CI (s)
 435 bai_truoc_trees:1280x720:mobile
 138 boot_intro:1280x720:mobile
 195 boot_intro:2400x1080:mobile

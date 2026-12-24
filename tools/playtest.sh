@@ -9,7 +9,7 @@
 #                                          find a defect in a long scenario).
 #   tools/playtest.sh --all --shard=I/N    Run the I-th of N parts of the
 #                                          scenarios (CI runs the parts at the
-#                                          same time; tools/ci/parts.py).
+#                                          same time; tools/ci/playtest_parts.py).
 #
 # Output goes to build/playtest/NAME/WxH/: numbered screenshots, log.json,
 # and godot-N.log (the Godot output of run N).
@@ -234,12 +234,12 @@ for scenario in "${scenarios[@]}"; do
   fi
 done
 
-# A shard I/N: tools/ci/parts.py divides the runs into N parts that take about the same time.
+# A shard I/N: tools/ci/playtest_parts.py divides the runs into N parts that take about the same time.
 if [[ -n "$shard" ]]; then
   selected=()
   while read -r run; do
     [[ -n "$run" ]] && selected+=("$run")
-  done < <(printf '%s\n' "${runs[@]}" | python3 "$ROOT/tools/ci/parts.py" "$shard")
+  done < <(printf '%s\n' "${runs[@]}" | python3 "$ROOT/tools/ci/playtest_parts.py" "$shard")
   if [[ ${#selected[@]} == 0 ]]; then
     echo "The part $shard has no run." >&2
     exit 2

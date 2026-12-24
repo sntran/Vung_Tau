@@ -140,7 +140,7 @@ jobs:
   playtest:
     name: Play tests (part ${{ matrix.shard }} of 12)
     runs-on: ubuntu-latest
-    # Each part takes about 60 minutes (tools/ci/parts.py). A slow runner takes longer.
+    # Each part takes about 60 minutes (tools/ci/playtest_parts.py). A slow runner takes longer.
     timeout-minutes: 150
     strategy:
       fail-fast: false

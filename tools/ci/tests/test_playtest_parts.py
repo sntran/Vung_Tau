@@ -1,4 +1,4 @@
-"""Tests of the parts of the play tests in CI (tools/ci/parts.py)."""
+"""Tests of the parts of the play tests in CI (tools/ci/playtest_parts.py)."""
 
 import sys
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 
-import parts  # noqa: E402
+import playtest_parts as parts  # noqa: E402
 
 RUNS = ["a:1x1:mobile", "b:1x1:mobile", "c:1x1:mobile", "d:1x1:compatibility", "new:1x1:mobile"]
 TIMES = {"a:1x1:mobile": 100, "b:1x1:mobile": 60, "c:1x1:mobile": 50, "d:1x1:compatibility": 30}

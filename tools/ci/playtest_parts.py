@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Divides the play tests of CI into parts that take about the same time.
 
-    tools/ci/parts.py 3/12 < RUNS     the runs of the part 3 of 12, one in each line
-    tools/ci/parts.py --write LOG...  writes playtest_times.txt from the logs of the jobs
+    tools/ci/playtest_parts.py 3/12 < RUNS     the runs of the part 3 of 12, one in each line
+    tools/ci/playtest_parts.py --write LOG...  writes playtest_times.txt from the logs of the jobs
 
 A run is SCENARIO:SIZE:RENDERER, as in tools/playtest.sh. playtest_times.txt has the time of
 each run in a run of CI (s). A run that is not in the file counts as the mean of the others.
@@ -54,7 +54,7 @@ def main(args: list[str]) -> int:
     if len(args) > 1 and args[0] == "--write":
         times = times_of_logs([Path(a).read_text(encoding="utf-8", errors="replace") for a in args[1:]])
         lines = [f"{seconds} {run}" for run, seconds in sorted(times.items())]
-        TIMES.write_text("# tools/ci/parts.py: the time of each play test in CI (s)\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        TIMES.write_text("# tools/ci/playtest_parts.py: the time of each play test in CI (s)\n" + "\n".join(lines) + "\n", encoding="utf-8")
         print(f"{TIMES}: {len(lines)} runs, {sum(times.values())} s")
         return 0
     if len(args) != 1 or not re.fullmatch(r"[1-9]\d*/[1-9]\d*", args[0]):
