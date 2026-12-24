@@ -169,6 +169,48 @@ PT-85 passes but for two checks: R18, as in all measures since plan 0032, and th
 
 ![The web build: Ba Cu at the start and after 300 m, Bãi Trước, Hẻm 2 Hải Đăng](0036/step2_web.jpg)
 
+## 3. Step 3: the ground (R9, R10)
+
+**What is worse than before.** The map data is larger: 44.0 MB in place of 40.5 MB (the paved ground is a small picture for each tile). The most triangles on the ride from Bãi Trước to Ba Cu are 281 951 (286 234 after step 2, the limit is 300 000): not worse, but this ride stays the nearest one to the limit.
+
+**What changed.**
+
+- **Concrete at the houses (R10).** The ground between a sidewalk and a front is concrete, and a hẻm is concrete too. 1 158 ha of the town are paved. A median has grass (18.4 ha). An empty lot, a park, a slope, and a beach keep their soil and their grass.
+- **The level of the street.** The ground at the houses was up to 1.2 m over the street, because the height data has noise in a town. The sidewalk of Ba Cu had hollows, and a parked scooter stood half in the ground. The ground goes up or down at most 3 cm in each meter now, to 9 m from the asphalt. 1 145 767 cells of 2 m changed; 336 005 of them more than 25 cm, and 11 589 more than 1 m. A hill keeps its form.
+- **No step on a road.** Where two ways met at two heights, the ground had a step, and my scooter stopped there. 1 160 places are even now (873 of them on slopes).
+- **No ground over the asphalt.** On all roads, 360 912 points of the ground were over the asphalt (4.81 m at most). Now there are none.
+- **No house on a road (R9)** was ready in step 1: no building has more than 1 m² on the asphalt.
+
+**The same places before and after.**
+
+![Eight streets before and after](0036/step3_streets.jpg)
+![The sidewalk of Ba Cu before and after](0036/step3_sidewalk.jpg)
+
+I looked at the twelve pictures of the streets, the 34 pictures of the rides, and nine pictures of sidewalks. No bare soil is at a house on the named streets. What I still see is in the list "To correct later".
+
+**PT-99.** All 12 rides pass (13 281 m). The test has a new step now: a step or a hole of the ground on a road is a failure. It found none.
+
+| Ride | Draw calls (most, 600) | Triangles (most, 300 000) | Heap, MB | Plain walls (1 in 50) | Houses in a frame (4 ms) |
+|---|---|---|---|---|---|
+| Bãi Trước to Ba Cu | 401 | 281 951 | 567 | 0 of 85 | 3.67 ms |
+| Ba Cu to Lê Hồng Phong | 347 | 187 018 | 583 | 0 of 146 | 2.60 ms |
+| Trương Công Định | 333 | 133 331 | 582 | 0 of 147 | 3.63 ms |
+| Six hẻm | 308 | 157 366 | 575 | 0 of 47 | 3.95 ms |
+| Nguyễn An Ninh to Bình Giã | 334 | 148 892 | 575 | 0 of 151 | 2.97 ms |
+| Bình Giã to Đường 2 Tháng 9 | 290 | 131 589 | 566 | 0 of 138 | 3.44 ms |
+| Nguyễn Hữu Cảnh | 219 | 125 137 | 566 | 0 of 94 | 2.61 ms |
+| Nguyễn An Ninh to Thùy Vân | 340 | 143 711 | 555 | 0 of 95 | 3.27 ms |
+| Thùy Vân | 272 | 192 807 | 548 | 0 of 77 | 2.90 ms |
+| Thùy Vân to Hạ Long | 203 | 185 519 | 550 | 0 of 55 | 3.23 ms |
+| Hạ Long, south | 294 | 181 054 | 540 | 0 of 27 | 3.07 ms |
+| Hạ Long to Bãi Trước | 407 | 284 507 | 557 | 0 of 60 | 1.91 ms |
+
+On the ride from Ba Cu to Lê Hồng Phong, I hit two vehicles at 38 km/h. PT-99 writes such a hit, and does not fail: the ride does not brake for the traffic.
+
+**PT-100** passes: the walls stop me at 20 of 20 buildings, 10 on foot (0.45 m to 0.47 m before the wall) and 10 on the scooter (1.15 m to 1.16 m).
+
+**Tests.** 405 unit tests of the game and 387 tests of the tools pass.
+
 ## To correct later
 
 The places where I chose alive in place of exact:
@@ -176,3 +218,6 @@ The places where I chose alive in place of exact:
 - Each kind, each sign, and each color of a house is a choice with the status "Check". Only the places of `data/city/places.json` give a real kind.
 - A flower shop, a barber, and a shop for motorbike parts show the same shelves with boxes as a grocery.
 - 5 boxes at the streets of the traffic and 115 boxes at the other roads and hẻm are out, because more than half of the box is on the road. `data/geo/build/town/index.json` lists them (`numbers.on_roads.gone`).
+- The corners of some blocks have a small bank of up to 0.4 m between the sidewalk and the concrete (Ba Cu at 1 016 m of the first ride), because two streets with two heights meet there.
+- The sidewalk of a street with no block next to it ends as a slab with an open edge (Nam Kỳ Khởi Nghĩa, Ba Cu at 300 m of the second ride).
+- The houses on the slope at the end of Thùy Vân stand on soil and grass, not on concrete.
