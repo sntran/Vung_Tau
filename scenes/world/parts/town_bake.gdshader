@@ -10,20 +10,22 @@ uniform int channel = 0;
 uniform vec2 size = vec2(4.8, 3.4);
 uniform float seed = 40.0;
 
+varying vec4 tint;  // CUSTOM0 of the vertex: the tint, and the look (TownParts)
 varying vec3 at;
 varying vec3 facing;
 
 void vertex() {
+	tint = CUSTOM0;
 	at = VERTEX * vec3(size, 1.0);
 	facing = NORMAL;
-	if (int(COLOR.a * 32.0 + 0.5) == LOOK_SIGN) {
+	if (int(tint.a * 32.0 + 0.5) == LOOK_SIGN) {
 		VERTEX = vec3(0.0);
 	}
 }
 
 void fragment() {
-	int look = int(COLOR.a * 32.0 + 0.5);
-	Surface s = part_look(look, COLOR.rgb, UV, at, facing, size, vec3(0.0, -0.05, -0.99), seed, FRAGCOORD.xy);
+	int look = int(tint.a * 32.0 + 0.5);
+	Surface s = part_look(look, tint.rgb, UV, at, facing, size, vec3(0.0, -0.05, -0.99), seed, FRAGCOORD.xy);
 	if (s.cut) {
 		discard;
 	}

@@ -40,6 +40,32 @@ func test_there_are_enough_parts_and_each_one_is_small() -> void:
 		assert_true(count[prefix] >= LEAST[prefix], "%s: at least %d parts: %d" % [prefix, LEAST[prefix], count[prefix]])
 
 
+func test_no_shader_reads_the_color_of_a_vertex_and_the_custom_data_of_an_instance() -> void:
+	# The Compatibility renderer (the web) multiplies COLOR by a color of the instance.
+	# With custom data and no colors in the MultiMesh, that color was (0, 1, 0, 1): the
+	# houses were black and green on the web only.
+	var found := 0
+	for path in _shaders("res://scenes"):
+		var text := FileAccess.get_file_as_string(path)
+		if text.contains("INSTANCE_CUSTOM"):
+			found += 1
+			assert_false(text.contains("COLOR."), "%s reads COLOR and INSTANCE_CUSTOM" % path)
+	assert_true(found >= 1, "the shader of the parts reads INSTANCE_CUSTOM")
+	var arrays := TownParts.mesh("g_shop").surface_get_arrays(0)
+	assert_null(arrays[Mesh.ARRAY_COLOR], "the parts have no vertex color")
+	assert_eq((arrays[Mesh.ARRAY_CUSTOM0] as PackedByteArray).size(), (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
+
+
+func _shaders(folder: String) -> Array[String]:
+	var out: Array[String] = []
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gdshader"):
+			out.append(folder.path_join(file))
+	for name in DirAccess.get_directories_at(folder):
+		out.append_array(_shaders(folder.path_join(name)))
+	return out
+
+
 func test_a_ground_floor_and_an_upper_floor_fill_the_whole_lot() -> void:
 	# No gap between two houses: each part goes from one side of the lot to the
 	# other. A mesh is one unit wide and one unit high: TownFronts gives it its size.
@@ -62,7 +88,7 @@ func test_the_paints_of_the_shader_are_the_paints_of_the_tool() -> void:
 	# paints() of the tool: the muted walls, the bold walls, the villa, the towers, and the bare plaster.
 	var d := HousePalette.data()
 	assert_eq(HousePalette.town_paints().size(), d.walls.size() + d.bold_walls.size() + 1 + d.towers.colors.size() + 1)
-	assert_true(HousePalette.town_paints().size() <= 64, "the array of the shader has 64 places")
+	assert_true(HousePalette.town_paints().size() <= 32, "the array of the shader has 32 places")
 	assert_eq(HousePalette.town_accents().size(), 16)
 	assert_eq(HousePalette.town_signs()[0].size(), 16)
 

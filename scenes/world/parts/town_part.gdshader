@@ -16,6 +16,7 @@ const float FLAT_M = 8.0;
 uniform float part_end = 45.0;
 uniform float extra_end = 32.0;
 
+varying vec4 tint;  // CUSTOM0 of the vertex: the tint, and the look (TownParts)
 varying vec3 at;
 varying vec3 facing;
 varying vec3 ray;
@@ -27,6 +28,7 @@ varying flat vec2 size;
 varying flat float floor_number;
 
 void vertex() {
+	tint = CUSTOM0;
 	int lot = int(INSTANCE_CUSTOM.x + 0.5) + int(INSTANCE_CUSTOM.y + 0.5) * 512;
 	int group = int(INSTANCE_CUSTOM.z + 0.5) / 64;
 	vec4 a = lot_a(lot);
@@ -34,7 +36,7 @@ void vertex() {
 	size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 	at = VERTEX * vec3(size, 1.0);
 	facing = NORMAL;
-	int look = int(COLOR.a * 32.0 + 0.5);
+	int look = int(tint.a * 32.0 + 0.5);
 	int number = sign_of(a);
 	lot_paint = paints[int(a.r + 0.5)];
 	lot_trim = trim_of(lot_paint.rgb, b.a);
@@ -63,18 +65,18 @@ void vertex() {
 }
 
 void fragment() {
-	int look = int(COLOR.a * 32.0 + 0.5);
+	int look = int(tint.a * 32.0 + 0.5);
 	float seed = lot_values.y;
 	if (look == LOOK_SIGN || look == LOOK_SIGN_V) {
 		int number = int(lot_values.z + 0.5);
 		int pair = int(lot_values.w + 0.5);
 		vec2 uv = look == LOOK_SIGN ? UV : vec2(UV.y, 1.0 - UV.x);
-		float text = COLOR.r > 0.5 ? letters(number, uv, dFdx(uv), dFdy(uv)) : 0.0;
-		ALBEDO = mix(sign_backs[pair].rgb * (COLOR.r > 0.5 ? 1.0 : 0.6), sign_letters[pair].rgb, text);
+		float text = tint.r > 0.5 ? letters(number, uv, dFdx(uv), dFdy(uv)) : 0.0;
+		ALBEDO = mix(sign_backs[pair].rgb * (tint.r > 0.5 ? 1.0 : 0.6), sign_letters[pair].rgb, text);
 		EMISSION = ALBEDO * night * open_now * 0.7;
 		ROUGHNESS = 0.6;
 	} else {
-		Surface s = part_look(look, COLOR.rgb, UV, at, facing, size, normalize(ray), seed + floor_number * 37.0 * (look == LOOK_WINDOW ? 1.0 : 0.0), FRAGCOORD.xy);
+		Surface s = part_look(look, tint.rgb, UV, at, facing, size, normalize(ray), seed + floor_number * 37.0 * (look == LOOK_WINDOW ? 1.0 : 0.0), FRAGCOORD.xy);
 		if (s.cut) {
 			discard;
 		}

@@ -3,9 +3,11 @@ extends RefCounted
 # (data/geo/town_streets.json), from the eyes of a rider (EYE m) on the right
 # half of the road, on Low at 09:30. The pictures before and after each step of
 # the plan are in docs/playtests/0036/. The test writes the draw calls and the
-# triangles of each view, and they stay in the budget of Low.
+# triangles of each view, and they stay in the budget of Low. Run 2 has the renderer of
+# the web: a shader can be correct on one renderer and wrong on the other.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=09:30 --quality=low --traffic=off
+# phase: --world=vung_tau --start=ba_cu --start-time=09:30 --quality=low --traffic=off --renderer=compatibility
 
 const FILE := "res://data/geo/town_streets.json"
 const EYE := 1.7

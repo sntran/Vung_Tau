@@ -11,14 +11,18 @@ extends RefCounted
 ## town, and the front wall of the part stands FRONT m in front of it, so that the
 ## windows and the doors are behind the front wall, as in the house kit (plan 0004).
 ##
-## The color of a vertex is a tint, and its alpha is the look (Look) of the
+## CUSTOM0 of a vertex is a tint, and its alpha is the look (Look) of the
 ## surface: the shader has the paint, the shutters, the windows, the bars, the open
-## shops, and the signs. UV is the place on the surface from 0 to 1.
+## shops, and the signs. UV is the place on the surface from 0 to 1. The tint is not in
+## COLOR: when a MultiMesh has custom data and no colors, the Compatibility renderer
+## (the web) multiplies COLOR by a color that is not white.
 
 const LOT_W := 4.8
 const FLOOR_H := 3.4
 const FRONT := 0.2
 const PANE := 0.85
+## The format of CUSTOM0 in the meshes.
+const LOOKS := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
 ## The names in the order of the choices of the tool (tools/geo/geodata/fronts.py).
 const GROUNDS: Array[String] = ["shop", "glass", "cafe", "eatery", "shutter", "gate", "door", "lobby", "workshop", "veranda",
@@ -77,7 +81,7 @@ static func mesh(name: String) -> ArrayMesh:
 		var arrays := parts._make(name)
 		var made := ArrayMesh.new()
 		if not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-			made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, LOOKS)
 		_meshes[name] = made
 	return _meshes[name]
 
@@ -94,7 +98,7 @@ static func side(name: String) -> ArrayMesh:
 	parts._side(name)
 	var arrays := parts._arrays(FLOOR_H)
 	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, LOOKS)
 	return made
 
 
@@ -113,7 +117,11 @@ func _arrays(high: float) -> Array:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(1.0 / LOT_W, 1.0 / high, 1.0)), Vector3.ZERO) * _vertex
 	arrays[Mesh.ARRAY_NORMAL] = _normal
-	arrays[Mesh.ARRAY_COLOR] = _color
+	var looks := PackedByteArray()
+	looks.resize(_color.size() * 4)
+	for i in _color.size():
+		looks.encode_u32(i * 4, _color[i].clamp().to_abgr32())
+	arrays[Mesh.ARRAY_CUSTOM0] = looks
 	arrays[Mesh.ARRAY_TEX_UV] = _uv
 	arrays[Mesh.ARRAY_INDEX] = _index
 	return arrays
