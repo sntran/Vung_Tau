@@ -99,6 +99,12 @@ The second run (51456972635, on `b87181ac`) had one failure:
 |---|---|---|---|
 | 159012366165 (part 10) | PT-79 `street_houses`, 2400 × 1080, run 1 | All the steps were good, but the run took 301 s. The limit is 300 s. This play test took 488 s on `main`, 463 s on the branch before, and 447 s on `073b9462`: run 1 was always near its limit | The left side of the street is in two runs now, as the right side. No step and no limit changed |
 
+The third run (51491769010, on `bdd9ddce`) had one failure:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159129107241 (part 9) | `town_pictures`, run 2 (the renderer of the web) | All the pictures were good, but at the end the engine wrote that two textures were still in memory. The defect is older than this plan: `main` has it too, and this run is the first play test of Vũng Tàu with the renderer of the web. The scene had the sky of the test street, the sky of Vũng Tàu replaced it before the first frame, and the renderer lost the two pictures of the first one (0.7 MB) | The main scene makes the sky of the test street only for the test street. The textures use 699 048 bytes less |
+
 **Tests.** 405 unit tests of the game and 368 tests of the tools pass, and the four play tests of the table above pass.
 
 **The web** (the build `bfaf80639de6` on the preview, and the same build from a server on this computer). The tables are in `docs/web/load.md`.

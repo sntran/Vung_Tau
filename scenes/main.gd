@@ -234,6 +234,7 @@ func _ready() -> void:
 	if GameState.arg_value("world") == "vung_tau":
 		_start_vung_tau()
 	if vung_tau == null:
+		_make_street_sky()
 		clack_player = AudioStreamPlayer3D.new()
 		clack_player.name = "Clack"
 		clack_player.stream = Tones.clack()
@@ -282,8 +283,21 @@ func _end_profile() -> void:
 		JavaScriptBridge.eval("window.vungTau.profile = %s" % StartProfile.json(), true)
 
 
+## The sky of the test street. It is not in the scene: when another sky comes
+## before the first frame, the renderer of the web keeps the two pictures of this
+## one (0.7 MB) to the end of the game (CI run 51491769010).
+func _make_street_sky() -> void:
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.498, 0.765, 0.925)
+	sky_material.sky_horizon_color = Color(0.863, 0.937, 0.965)
+	sky_material.ground_bottom_color = Color(0.35, 0.4, 0.42)
+	sky_material.ground_horizon_color = Color(0.863, 0.937, 0.965)
+	environment.sky = Sky.new()
+	environment.sky.sky_material = sky_material
+
+
 ## Plan 0005: the real ground in place of the hẻm. The hẻm world, its sun,
-## and its sky go. The save of the hẻm world stays as it is.
+## and its environment go. The save of the hẻm world stays as it is.
 func _start_vung_tau() -> void:
 	var begin := Time.get_ticks_msec()
 	var world: VungTau = load("res://scenes/world/vung_tau.tscn").instantiate()
