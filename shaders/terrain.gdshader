@@ -67,6 +67,8 @@ uniform float roof_far_even = 0.8;
 // sets it), the far town has the mean color of the boxes, so that no line shows.
 uniform vec3 town_box_color : source_color = vec3(0.5);
 uniform float town_box_range = 1.0e9;
+// The light through the crowns on the ground of the hills near the eye.
+uniform float hill_light = 0.32;
 // The paved ground of the town near the camera (plan 0036, step 3, R10; red),
 // and the grass of the medians (green): the
 // part of each square meter, in a texture that repeats each paved_side m
@@ -308,6 +310,9 @@ void fragment() {
 	bush_color *= mix(0.75, 1.1, smoothstep(0.5, 0.8, blobs));
 	float bush_strength = mix(0.8, 1.0, smoothstep(30.0, 90.0, camera_distance));
 	color = mix(color, bush_color, bush * hill_ground * bush_strength * (1.0 - mask.r));
+	// Near the eye, the light through the crowns makes the ground of the hills lighter
+	// (D-0005-09: on the Hải Đăng road the land was at the dark end of its range).
+	color *= 1.0 + hill_light * hill_ground * (1.0 - smoothstep(60.0, 200.0, camera_distance));
 	// The paved ground in front of the houses: concrete with stains. Its edge to
 	// the soil of an empty lot is not a straight line.
 	// The soil of an empty lot and of a yard has grass in patches.
