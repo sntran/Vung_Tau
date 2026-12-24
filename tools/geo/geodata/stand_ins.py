@@ -30,6 +30,10 @@ GATE_M = (12.0, 12.0)
 GATE_MOST_M2 = 260.0
 # The curb of an island is this far inside the edge of the asphalt (m).
 ISLAND_EDGE_M = 0.4
+# The grass goes this far past the curb, to the sidewalk on the inner side of the ring (m).
+ISLAND_GRASS_M = 6.0
+# The paved ground around the halls of each kind of place (m).
+APRON_M = {"market": 12.0, "station": 6.0, "church": 4.0, "pagoda": 4.0}
 
 
 def polygon_of(record: list) -> Polygon:
@@ -56,11 +60,13 @@ def make(config: dict, files: dict, roads: list, landmarks: dict, sample) -> dic
     """The records of the places. "files": the chunks of the town (fronts.read_town());
     the boxes that a stand-in replaces go to the "replaced" list of their group."""
     boxes, where = [], {}
+    # The boxes that only go away: no hall takes their place.
+    gone = {name for place in config["places"] for name in place.get("away", [])}
     for data in files.values():
         for group in town_lots.groups_of(data):
             for i, record in enumerate(group["buildings"]):
                 where[record[0]] = (group, i, record)
-                if len(record[6]) >= 6:
+                if len(record[6]) >= 6 and record[0] not in gone:
                     boxes.append(polygon_of(record))
     vehicle = [r for r in roads if len(r["points"]) >= 2 and r["type"] not in road_ground.NOT_ASPHALT]
     asphalt = [line_of(r).buffer(float(r.get("asphalt") or r["width"]) / 2.0, cap_style="flat") for r in vehicle]
@@ -76,7 +82,7 @@ def make(config: dict, files: dict, roads: list, landmarks: dict, sample) -> dic
                 record[key] = place[key]
         if "boxes" in place:
             record["halls"] = [_hall(where[name][2], place, vehicle, sample) for name in place["boxes"] if name in where]
-            away = [name for name in place["boxes"] if name in where]
+            away = [name for name in [*place["boxes"], *place.get("away", [])] if name in where]
             if "sign" in place:
                 away += _before_the_gate(record["halls"][0]["front"], {k: v[2] for k, v in where.items() if k not in place["boxes"]})
             for name in away:
@@ -102,14 +108,24 @@ def make(config: dict, files: dict, roads: list, landmarks: dict, sample) -> dic
             "status": config["status"], "places": out}
 
 
-def yards(made: dict) -> list:
-    """The yards of the stations in the records of make(): paved ground for paving.add()."""
-    return [Polygon(np.array(place["yard"]).reshape(-1, 2)).buffer(0) for place in made["places"] if "yard" in place]
+def paved(made: dict) -> list:
+    """The paved ground of the places in the records of make(), for paving.add(): the yards, and an apron around each hall."""
+    out = [_polygon(place["yard"]) for place in made["places"] if "yard" in place]
+    return out + [_polygon(hall["outline"]).buffer(APRON_M[place["kind"]]) for place in made["places"] for hall in place.get("halls", [])]
 
 
-def islands(made: dict) -> list:
-    """The islands of the roundabouts in the records of make(): circles of grass for paving.add()."""
-    return [Point(place["middle"]).buffer(place["radius"]) for place in made["places"] if place["kind"] == "island"]
+def islands(made: dict, streets: list) -> list:
+    """The grass of the islands in the records of make(), for paving.add(): to the sidewalks. "streets" is of paving.surfaces()."""
+    tree, out = STRtree(streets), []
+    for place in made["places"]:
+        if place["kind"] == "island":
+            circle = Point(place["middle"]).buffer(place["radius"] + ISLAND_GRASS_M)
+            out.append(circle.difference(shapely.union_all([streets[i] for i in tree.query(circle)])).buffer(0))
+    return out
+
+
+def _polygon(flat: list) -> Polygon:
+    return Polygon(np.array(flat).reshape(-1, 2)).buffer(0)
 
 
 class Free:

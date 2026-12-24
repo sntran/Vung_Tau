@@ -3899,14 +3899,14 @@
 		"written": 46507
 	},
 	"fronts": {
-		"buildings": 47390,
-		"with_front": 47245,
-		"fronts": 88633,
+		"buildings": 47389,
+		"with_front": 47244,
+		"fronts": 88629,
 		"corners": 24242,
 		"raised": 1,
-		"lots": 188331,
+		"lots": 188316,
 		"kinds": {
-			"tube": 30850,
+			"tube": 30849,
 			"low": 9176,
 			"villa": 5118,
 			"hotel": 833,
@@ -3916,13 +3916,13 @@
 		},
 		"share": 0.9969,
 		"width_ok": 0.9391,
-		"signs": 34739,
+		"signs": 34737,
 		"places": 12178,
 		"paved": {
 			"chunks": 632,
-			"hectares": 1158.4,
+			"hectares": 1161.0,
 			"green_hectares": 20.6,
-			"kilobytes": 3277
+			"kilobytes": 3279
 		},
 		"streets": {
 			"lots": 1383,
