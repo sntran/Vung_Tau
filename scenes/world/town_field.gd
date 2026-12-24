@@ -32,12 +32,7 @@ const TALL_RANGE := 6000.0
 ## The tall boxes are in one mesh for each square of this many chunks on a side.
 const TALL_TILE := 4
 const MAX_TASKS := 2
-## Each chunk has PARTS x PARTS meshes.
-const PARTS := 1
 const MAX_APPLY_PER_FRAME := 2
-const ROOF_TERRACE := 0
-const ROOF_METAL := 1
-const ROOF_TILES := 2
 ## The part of an outline that other parts of the world cover when the box is
 ## left out (report 0009, D-0009-13).
 const KEEP_OUT_SHARE := 0.3
@@ -45,6 +40,18 @@ const KEEP_OUT_SHARE := 0.3
 const COVER_SAMPLES := 64
 ## The size of a cell of the grid of the kept parts (m, keep_out_grid()).
 const KEEP_OUT_CELL := 32.0
+## The most distance from the middle of a box to its corner (m, boxes_near()).
+const BOX_REACH := 160.0
+## Plan 0036, R5: a chunk this much farther than the range of the town goes out of the memory.
+const FREE_MARGIN := 500.0
+const FREE_EVERY_S := 1.0
+## Plan 0036, R6: the walls nearer than this to the player are solid, and they
+## change when the player went this far.
+const SOLID_RADIUS := 32.0
+const SOLID_MOVE := 6.0
+## The solid wall is this much in front of the wall of the box: the front of the house (TownParts.FRONT).
+const SOLID_OUT := 0.2
+const FENCE_HIGH := 2.1
 ## The cell of the grid of the roofs that the count of the boxes that show uses.
 const TOP_CELL := 4.0
 
@@ -68,7 +75,11 @@ var _tasks := 0
 ## index" at the end of a run of tree_budget in CI), so the field waits for
 ## its tasks when it leaves the tree.
 var _task_ids: Array[int] = []
-var _material: StandardMaterial3D
+var _material: ShaderMaterial
+## Plan 0036: the choices of the lots (town/lots.png), and the parts of the
+## houses near the camera with the same choices.
+var lots: ImageTexture
+var fronts: TownFronts
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
 var _keep_out: Dictionary = {}
@@ -83,11 +94,24 @@ var far_color := Color(0.5, 0.5, 0.5)
 ## The cost of the tall boxes (PT-69): their triangles and their meshes (one draw call each when it shows).
 var tall_triangles := 0
 var tall_meshes := 0
-## The shade of the street at the foot of a wall (index.json, from data/world/palette.json).
-var foot_shade := 1.0
+## The time (µs) of all the builds of chunks in the tasks, and of the longest one.
+var build_us := 0
+var most_build_us := 0
 var _keep_out_ready := false
+## The keep-out areas are read, also when those of the showcase are not there yet.
+var _keep_out_read := false
+## The start of the web build (start_pending()): the count of the drawn frames when the
+## houses near the start came (-1: not yet), and the small box that draws the walls one time.
+var _start_drawn := -1
+var _start_box: MeshInstance3D
 var _showcase_area := PackedVector2Array()
+var _showcase_box := Rect2()
 var _focus := Vector3.ZERO
+var _solid: StaticBody3D
+var _solid_shape: ConcavePolygonShape3D
+var _solid_at := Vector2(INF, INF)
+var _solid_chunks := -1
+var _free_wait := 0.0
 var _applied_range := -1.0
 
 
@@ -110,6 +134,10 @@ func setup(w: VungTau) -> bool:
 	world = w
 	if w.showcase:
 		_showcase_area = w.showcase.outline
+		if not _showcase_area.is_empty():
+			_showcase_box = Rect2(_showcase_area[0], Vector2.ZERO)
+			for p in _showcase_area:
+				_showcase_box = _showcase_box.expand(p)
 	var path := w.data.root.path_join(FOLDER).path_join("index.json")
 	if not GeoData.has_file(path):
 		return false
@@ -120,7 +148,6 @@ func setup(w: VungTau) -> bool:
 	for entry: Array in index.get("chunks", []):
 		counts[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2])
 	far_color = Color(str(index.get("far_color", "#808080")))
-	foot_shade = float(index.get("foot_shade", 1.0))
 	var tall_path := w.data.root.path_join(FOLDER).path_join("tall.json")
 	var tall: Variant = JSON.parse_string(GeoData.read_text(tall_path)) if GeoData.has_file(tall_path) else null
 	if tall is Dictionary:
@@ -132,14 +159,43 @@ func setup(w: VungTau) -> bool:
 				_tall[tile] = {"records": [], "chunks": []}
 			(_tall[tile].records as Array).append_array(entry[2])
 			(_tall[tile].chunks as Array).append(chunk)
-	_material = StandardMaterial3D.new()
-	_material.vertex_color_use_as_albedo = true
-	# The colors of the palette are sRGB (as in sea_objects.gd and roadworks.gd):
-	# read as linear colors, each wall shows almost white.
-	_material.vertex_color_is_srgb = true
-	_material.roughness = 0.92
+	_material = _make_material(index)
+	fronts = TownFronts.new()
+	fronts.name = "Fronts"
+	add_child(fronts)
+	fronts.setup(w, lots)
 	_set_ground()
 	return true
+
+
+## Plan 0036, step 1 (R2): one material for the walls and the roofs of all the boxes.
+func _make_material(index: Dictionary) -> ShaderMaterial:
+	var image := Image.new()
+	var error := image.load_png_from_buffer(FileAccess.get_file_as_bytes(w_path(TownLook.LOTS)))
+	if error != OK:
+		push_error("TownField: %s cannot be read." % w_path(TownLook.LOTS))
+		image = Image.create_empty(1024, 1, false, Image.FORMAT_RGBA8)
+	lots = ImageTexture.create_from_image(image)
+	var material := ShaderMaterial.new()
+	material.shader = load("res://scenes/world/parts/town_wall.gdshader")
+	TownLook.set_values(material, lots)
+	material.set_shader_parameter("fronts", load("res://assets/town/fronts.png"))
+	material.set_shader_parameter("fronts_more", load("res://assets/town/fronts_more.png"))
+	material.set_shader_parameter("foot_shade", clampf(float(index.get("foot_shade", 1.0)) + 0.2, 0.0, 1.0))
+	return material
+
+
+func w_path(file: String) -> String:
+	return world.data.root.path_join(file)
+
+
+## Plan 0036: the light of the windows, and the hours of the shops.
+func update_time(minutes: int) -> void:
+	var on := 1.0 if DayLight.lamps_on(minutes) else 0.0
+	var open := TownFronts.shops_open(minutes)
+	_material.set_shader_parameter("night", on)
+	_material.set_shader_parameter("open_now", 1.0 if open else 0.0)
+	fronts.update_time(on, open)
 
 
 ## The far town of the ground shader: the mean color of the boxes past their range.
@@ -168,7 +224,7 @@ func prepare_at(point: Vector3, radius: float) -> void:
 	for key: Vector2i in counts:
 		if _distance_to(key) < minf(radius, range_end) and _state(key) == 0 and _can_make(key):
 			_chunks[key] = {"state": 1}
-			_show(_build(key))
+			_show(_build(key, _keep_out))
 	_make_tall()
 
 
@@ -178,13 +234,14 @@ func _make_tall() -> void:
 	for key: Vector2i in _tall:
 		if _tall_made.has(key) or not _tall_ready(key):
 			continue
-		var result := _make(key, _tall[key].records, world.data.chunk_size * TALL_TILE)
+		var result := _make(key, _tall[key].records, _keep_out, world.data.chunk_size * TALL_TILE)
 		_tall_made[key] = {"middles": result.middles, "boxes": result.boxes, "rings": result.rings, "nodes": []}
 		_tops.merge(result.tops, true)
 		made += int(result.made)
 		left_out += int(result.left_out)
 		triangles += int(result.triangles)
 		tall_triangles += int(result.triangles)
+		fronts.add_chunk("tall_%d_%d" % [key.x, key.y], result.fronts, result.cells)
 		for part: Dictionary in result.parts:
 			_tall_made[key].nodes.append(_add_mesh(key, part, TALL_RANGE, "Tall"))
 			tall_meshes += 1
@@ -200,26 +257,112 @@ func _tall_ready(key: Vector2i) -> bool:
 	return near
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world == null or counts.is_empty():
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		_focus = camera.global_position
 	_set_range_for_height(_focus.y)
-	if not _keep_out_ready and (world.showcase == null or world.showcase.is_built()):
+	if not _keep_out_read or (not _keep_out_ready and (world.showcase == null or world.showcase.is_built())):
 		_read_keep_out()
 	if _applied_range != range_end:
 		apply_range()
 	# Plan 0031, D19: in the start of the web build the town builds after "can
 	# move" (on the web its tasks run on the main thread and took the time of
-	# the start). On a computer the passes of the start build it (build_start()).
+	# the start), but for the houses near the start (start_pending()). On a computer
+	# the passes of the start build it (build_start()).
 	if world.starting and GameState.web_start():
+		if camera != null and Engine.get_frames_drawn() > 0:
+			_show_start(camera)
 		return
-	if _keep_out_ready and _tall_made.size() < _tall.size():
+	if _start_box != null:
+		_start_box.queue_free()
+		_start_box = null
+	if _tall_made.size() < _tall.size():
 		_make_tall()
 	_start_tasks()
 	_apply_done()
+	_free_wait -= delta
+	if _free_wait <= 0.0:
+		_free_wait = FREE_EVERY_S
+		_free_far()
+
+
+func _physics_process(_delta: float) -> void:
+	if world == null or counts.is_empty():
+		return
+	# The camera is at the player or some meters behind.
+	var at := Vector2(_focus.x, _focus.z)
+	if at.distance_to(_solid_at) > SOLID_MOVE or _solid_chunks != _chunks.size() + _tall_made.size():
+		_make_solid(at)
+
+
+## Plan 0036, R6: the walls of the boxes near the player are solid, on foot and
+## on the scooter. A wall stops only from outside: a player who is in a box can go out.
+func _make_solid(at: Vector2) -> void:
+	_solid_at = at
+	_solid_chunks = _chunks.size() + _tall_made.size()
+	if _solid == null:
+		_solid = StaticBody3D.new()
+		_solid.name = "TownSolid"
+		_solid.collision_layer = Layers.SOLID
+		_solid.collision_mask = 0
+		_solid.add_to_group(Player.WALLS_GROUP)
+		_solid_shape = ConcavePolygonShape3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = _solid_shape
+		_solid.add_child(shape)
+		add_child(_solid)
+	_solid_shape.set_faces(solid_faces(boxes_near(at, SOLID_RADIUS), fronts.fences_near(at, SOLID_RADIUS), at, SOLID_RADIUS))
+
+
+## The triangles of the walls nearer than "radius" of the boxes [ring, base, top], and
+## of the walls of the villas [left end, right end, ground]. The front of a triangle is outside.
+static func solid_faces(some_boxes: Array, fences: Array, at: Vector2, radius: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for box: Array in some_boxes:
+		var ring: PackedVector2Array = box[0]
+		for e in ring.size():
+			var p := ring[e]
+			var q := ring[(e + 1) % ring.size()]
+			if p.distance_squared_to(q) < 0.01 or at.distance_to(Geometry2D.get_closest_point_to_segment(at, p, q)) > radius:
+				continue
+			var normal := Vector2(p.y - q.y, q.x - p.x).normalized() * SOLID_OUT
+			_solid_quad(out, p + normal, q + normal, box[1], box[2])
+	for fence: Array in fences:
+		_solid_quad(out, fence[0], fence[1], float(fence[2]) - 1.0, float(fence[2]) + FENCE_HIGH)
+		_solid_quad(out, fence[1], fence[0], float(fence[2]) - 1.0, float(fence[2]) + FENCE_HIGH)
+	return out
+
+
+static func _solid_quad(out: PackedVector3Array, p: Vector2, q: Vector2, low: float, high: float) -> void:
+	var a := Vector3(p.x, low, p.y)
+	var b := Vector3(q.x, low, q.y)
+	var c := Vector3(q.x, high, q.y)
+	var d := Vector3(p.x, high, p.y)
+	out.append_array(PackedVector3Array([a, d, c, a, c, b]))
+
+
+## Plan 0036, R5: frees the chunks far behind. They build again when the player comes back.
+func _free_far() -> void:
+	var far: Array[Vector2i] = []
+	for key: Vector2i in _chunks:
+		if _state(key) == 2 and _distance_to(key) > range_end + FREE_MARGIN:
+			far.append(key)
+	for key in far:
+		var chunk: Dictionary = _chunks[key]
+		for node: MeshInstance3D in chunk.nodes:
+			node.queue_free()
+		var tops: Dictionary = chunk.tops
+		for cell: Vector2i in tops:
+			if is_same(_tops.get(cell), tops[cell]):
+				_tops.erase(cell)
+		made -= int(chunk.made)
+		left_out -= int(chunk.left_out)
+		triangles -= int(chunk.triangles)
+		fronts.remove_chunk("%d_%d" % [key.x, key.y])
+		_chunks.erase(key)
 
 
 func _state(key: Vector2i) -> int:
@@ -227,9 +370,13 @@ func _state(key: Vector2i) -> int:
 
 
 func _distance_to(key: Vector2i) -> float:
+	return _distance_from(key, _focus)
+
+
+func _distance_from(key: Vector2i, point: Vector3) -> float:
 	var size := world.data.chunk_size
-	var dx := maxf(maxf(key.x * size - _focus.x, _focus.x - (key.x + 1) * size), 0.0)
-	var dz := maxf(maxf(key.y * size - _focus.z, _focus.z - (key.y + 1) * size), 0.0)
+	var dx := maxf(maxf(key.x * size - point.x, point.x - (key.x + 1) * size), 0.0)
+	var dz := maxf(maxf(key.y * size - point.z, point.z - (key.y + 1) * size), 0.0)
 	return Vector2(dx, dz).length()
 
 
@@ -259,6 +406,68 @@ func made_chunks() -> int:
 ## True while chunks build in other threads (plan 0031, D12).
 func busy() -> bool:
 	return _tasks > 0
+
+
+## Plan 0036, step 2 (R8): the start of the web build makes the houses nearer than
+## START_NEAR_M before "can move". Without them, I stood in an empty street, and the first
+## frame with the walls took 2.3 s: the browser compiles a shader at its first use. So
+## "can move" also waits for their first draw.
+const START_NEAR_M := 100.0
+
+
+## The chunks nearer to the point than "radius" that can be made and are not made.
+func pending_near(point: Vector3, radius: float) -> int:
+	var n := 0
+	for key: Vector2i in counts:
+		if _state(key) != 2 and _distance_from(key, point) < minf(radius, range_end) and _can_make(key):
+			n += 1
+	return n
+
+
+## Makes the nearest chunk of pending_near() on the main thread. False: there is none.
+func build_near(point: Vector3, radius := START_NEAR_M) -> bool:
+	var best := Vector2i.ZERO
+	var best_distance := minf(radius, range_end)
+	var found := false
+	for key: Vector2i in counts:
+		var d := _distance_from(key, point)
+		if d < best_distance and _state(key) == 0 and _can_make(key):
+			best_distance = d
+			best = key
+			found = true
+	if not found:
+		return false
+	if not _keep_out_read:
+		_read_keep_out()
+	_chunks[best] = {"state": 1}
+	_show(_build(best, _keep_out))
+	return true
+
+
+## True while "can move" waits for the houses near the start (the web build).
+func start_pending(point: Vector3) -> bool:
+	return not counts.is_empty() and (_start_drawn < 0 or Engine.get_frames_drawn() <= _start_drawn
+			or pending_near(point, START_NEAR_M) > 0)
+
+
+## The first draws of the town in the start of the web build: the parts near the camera, and
+## a box of START_BOX_M in front of it, too small to see (at Bãi Trước no chunk is near).
+func _show_start(camera: Camera3D) -> void:
+	if pending_near(_focus, START_NEAR_M) > 0:
+		_start_drawn = -1
+		return
+	if _start_drawn >= 0:
+		return
+	_start_drawn = Engine.get_frames_drawn()
+	fronts.show_start(camera)
+	var at := TownFronts.start_place(camera)
+	var ring: Array = []
+	for corner: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]:
+		ring.append_array([at.x + corner.x * TownFronts.START_BOX_M, at.z + corner.y * TownFronts.START_BOX_M])
+	var record := ["start", at.y, at.y + 0.1, "flat", "#808080", "#808080", ring, [0, 0, 0, 0], 0.0, [0, 0, 1, at.y, at.y], 0, 1]
+	var made_box := _make(Vector2i.ZERO, [record], {})
+	if not made_box.parts.is_empty():
+		_start_box = _add_mesh(Vector2i.ZERO, made_box.parts[0], 0.0, "Start")
 
 
 ## Plan 0031, D12: one pass of the start (VungTau.starting) on a computer: the
@@ -305,9 +514,9 @@ func _start_tasks() -> void:
 		_tasks += 1
 		# The web build has no threads: --no-threads does the same on a computer.
 		if GameState.has_arg("no-threads"):
-			_task.call(best)
+			_task.call(best, _keep_out)
 		else:
-			_task_ids.append(WorkerThreadPool.add_task(_task.bind(best), false, "town chunk"))
+			_task_ids.append(WorkerThreadPool.add_task(_task.bind(best, _keep_out), false, "town chunk"))
 
 
 func _exit_tree() -> void:
@@ -316,8 +525,11 @@ func _exit_tree() -> void:
 	_task_ids.clear()
 
 
-func _task(key: Vector2i) -> void:
-	var result := _build(key)
+func _task(key: Vector2i, keep_out: Dictionary) -> void:
+	var start := Time.get_ticks_usec()
+	var result := _build(key, keep_out)
+	most_build_us = maxi(most_build_us, Time.get_ticks_usec() - start)
+	build_us += Time.get_ticks_usec() - start
 	_mutex.lock()
 	_done.append(result)
 	_mutex.unlock()
@@ -362,7 +574,11 @@ func middles() -> PackedVector3Array:
 func boxes_near(at: Vector2, radius: float) -> Array:
 	var out: Array = []
 	for made_parts: Dictionary in [_chunks, _tall_made]:
+		var size := world.data.chunk_size * (TALL_TILE if made_parts == _tall_made else 1)
 		for key: Vector2i in made_parts:
+			# (A box has its middle in its chunk; the largest one reaches less than BOX_REACH m.)
+			if not Rect2(Vector2(key) * size, Vector2(size, size)).grow(radius + BOX_REACH).has_point(at):
+				continue
 			var boxes: PackedFloat32Array = made_parts[key].get("boxes", PackedFloat32Array())
 			var rings: Array = made_parts[key].get("rings", [])
 			for i in rings.size():
@@ -372,13 +588,60 @@ func boxes_near(at: Vector2, radius: float) -> Array:
 	return out
 
 
+## Plan 0036, PT-99: the walls of the town that face the point and are nearer than
+## "radius", with nothing between: {"fronts", "sides", "plain"} (a side wall with a
+## window is no plain wall), and the middle of each plain one.
+func walls_that_face(eye: Vector2, radius: float) -> Dictionary:
+	var out := {"fronts": 0, "sides": 0, "plain": 0, "where": []}
+	var size := world.data.chunk_size
+	var near := boxes_near(eye, radius)
+	for key: Vector2i in _chunks:
+		if not Rect2(Vector2(key) * size, Vector2(size, size)).grow(radius + BOX_REACH).has_point(eye):
+			continue
+		var some: PackedFloat32Array = _chunks[key].get("sides", PackedFloat32Array())
+		for i in range(0, some.size(), TownWalls.SIDE_STRIDE):
+			if _faces(eye, Vector2(some[i], some[i + 1]), Vector2(some[i + 2], some[i + 3]), radius, near):
+				out.sides += 1
+				if some[i + 4] < 0.5:
+					out.plain += 1
+					out.where.append(Vector2(some[i] + some[i + 2], some[i + 1] + some[i + 3]) * 0.5)
+		some = fronts.fronts_of("%d_%d" % [key.x, key.y])
+		for i in range(0, some.size(), TownWalls.FRONT_STRIDE):
+			if _faces(eye, Vector2(some[i], some[i + 1]), Vector2(some[i + 2], some[i + 3]), radius, near):
+				out.fronts += 1
+	return out
+
+
+## True when the wall a -> b is nearer than "radius", turns at most 60 degrees away
+## from the point, and no box is between.
+static func _faces(eye: Vector2, a: Vector2, b: Vector2, radius: float, near: Array) -> bool:
+	var middle := (a + b) * 0.5
+	var to := eye - middle
+	var far := to.length()
+	if far > radius or far < 0.5:
+		return false
+	var normal := Vector2(a.y - b.y, b.x - a.x).normalized()
+	if normal.dot(to / far) < 0.5:
+		return false
+	var from := middle + normal * 0.3
+	for box: Array in near:
+		var ring: PackedVector2Array = box[0]
+		for e in ring.size():
+			if Geometry2D.segment_intersects_segment(from, eye, ring[e], ring[(e + 1) % ring.size()]) != null:
+				return false
+	return true
+
+
 func _show(result: Dictionary) -> void:
 	var key: Vector2i = result.key
-	_chunks[key] = {"state": 2, "middles": result.middles, "boxes": result.boxes, "rings": result.rings, "nodes": []}
+	_chunks[key] = {"state": 2, "middles": result.middles, "boxes": result.boxes, "rings": result.rings, "nodes": [],
+			"tops": result.tops, "made": result.made, "left_out": result.left_out, "triangles": result.triangles,
+			"sides": result.sides}
 	_tops.merge(result.tops, true)
 	made += int(result.made)
 	left_out += int(result.left_out)
 	triangles += int(result.triangles)
+	fronts.add_chunk("%d_%d" % [key.x, key.y], result.fronts, result.cells)
 	for part: Dictionary in result.parts:
 		_chunks[key].nodes.append(_add_mesh(key, part, range_end, "Town"))
 	# Report 0031, D-0031-06: only apply_range() sets _applied_range. A chunk that
@@ -388,7 +651,7 @@ func _show(result: Dictionary) -> void:
 
 func _add_mesh(key: Vector2i, part: Dictionary, end: float, prefix: String) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.arrays, [], {}, TownWalls.FORMAT)
 	mesh.surface_set_material(0, _material)
 	var node := MeshInstance3D.new()
 	node.name = "%s_%d_%d_%d" % [prefix, key.x, key.y, get_child_count()]
@@ -446,9 +709,11 @@ func _read_keep_out() -> void:
 			box = box.expand(p)
 			middle += p / ring.size()
 		kept.append([ring, box, middle])
-	# One assignment: a worker thread reads the old grid or the new one.
+	# A task has the grid of its start (_start_tasks()): a read in a worker thread
+	# during this assignment stopped the game (PT-100, plan 0036).
 	_keep_out = keep_out_grid(kept)
-	_keep_out_ready = true
+	_keep_out_read = true
+	_keep_out_ready = world.showcase == null or world.showcase.is_built()
 
 
 ## The kept parts ([outline, its box, its middle]) on a grid of KEEP_OUT_CELL
@@ -501,14 +766,15 @@ static func _circle(c: Vector2, r: float) -> PackedVector2Array:
 
 
 ## True when a part of the world already draws the building of this outline.
-func _kept(ring: PackedVector2Array, middle: Vector2) -> bool:
+func _kept(ring: PackedVector2Array, middle: Vector2, grid: Dictionary) -> bool:
 	var on_walk := Callable()
-	if world.showcase and _showcase_area.size() >= 3:
-		on_walk = _on_walk
 	var box := Rect2(ring[0], Vector2.ZERO)
 	for p in ring:
 		box = box.expand(p)
-	return is_left_out(ring, middle, keep_out_near(_keep_out, box), on_walk)
+	# (A box out of the area of the showcase needs no test of its points.)
+	if world.showcase and _showcase_area.size() >= 3 and _showcase_box.intersects(box):
+		on_walk = _on_walk
+	return is_left_out(ring, middle, keep_out_near(grid, box), on_walk)
 
 
 ## True on a part of the showcase that a player walks on: a lawn, the paving,
@@ -671,186 +937,56 @@ func _clear(eye: Vector3, target: Vector3, tag: int, step := 1.0) -> bool:
 
 ## Runs in a worker thread (or at once in prepare_at()): the mesh arrays of the
 ## boxes of a chunk.
-func _build(key: Vector2i) -> Dictionary:
+func _build(key: Vector2i, keep_out: Dictionary) -> Dictionary:
 	var path := world.data.root.path_join(FOLDER).path_join("%d_%d.json" % [key.x, key.y])
 	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
-	return _make(key, parsed.get("buildings", []) if parsed is Dictionary else [])
+	return _make(key, parsed.get("buildings", []) if parsed is Dictionary else [], keep_out)
 
 
-## The mesh arrays of the boxes of these records of a chunk.
-func _make(key: Vector2i, records: Array, cell_m := 0.0) -> Dictionary:
-	var result := {"key": key, "parts": [], "made": 0, "left_out": 0, "triangles": 0, "middles": PackedVector3Array(),
-			"boxes": PackedFloat32Array(), "rings": [], "tops": {}}
-	# PARTS x PARTS parts of a chunk (one part: four parts of 128 m saved few
-	# triangles for many draw calls in S5 of PT-73). cell_m: a larger cell (the tall boxes).
+## The mesh arrays of the boxes of these records of a chunk. cell_m: a larger cell (the tall boxes).
+func _make(key: Vector2i, records: Array, keep_out: Dictionary, cell_m := 0.0) -> Dictionary:
 	var size := cell_m if cell_m > 0.0 else world.data.chunk_size
-	var part_m := size / PARTS
-	var parts := []
-	for i in PARTS * PARTS:
-		parts.append({"verts": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray()})
+	# The mesh is at the middle of its chunk: a visibility range is measured
+	# from the origin of the node.
+	var origin := Vector3((key.x + 0.5) * size, 0.0, (key.y + 0.5) * size)
+	var walls := TownWalls.new(origin)
+	var tops := {}
+	var boxes := PackedFloat32Array()
+	var middles := PackedVector3Array()
+	var rings := []
+	var count := 0
+	var out := 0
 	for b: Array in records:
-		var flat: Array = b[6]
+		var flat := PackedFloat32Array(b[6])
 		var ring := PackedVector2Array()
-		for i in range(0, flat.size(), 2):
-			ring.append(Vector2(flat[i], flat[i + 1]))
+		ring.resize(flat.size() / 2)
+		var middle := Vector2.ZERO
+		for i in ring.size():
+			ring[i] = Vector2(flat[i * 2], flat[i * 2 + 1])
+			middle += ring[i]
 		if ring.size() < 3:
 			continue
-		var middle := Vector2.ZERO
-		for p in ring:
-			middle += p / ring.size()
-		if _kept(ring, middle):
-			result.left_out += 1
+		middle /= ring.size()
+		if _kept(ring, middle, keep_out):
+			out += 1
 			continue
-		var px := clampi(int(floor((middle.x - key.x * size) / part_m)), 0, PARTS - 1)
-		var pz := clampi(int(floor((middle.y - key.y * size) / part_m)), 0, PARTS - 1)
-		var part: Dictionary = parts[pz * PARTS + px]
-		var verts: PackedVector3Array = part.verts
-		var normals: PackedVector3Array = part.normals
-		var colors: PackedColorArray = part.colors
 		var base := float(b[1])
 		var top := float(b[2])
-		var roof := int(b[3])
-		var wall := Color(str(b[4]))
-		var roof_color := Color(str(b[5]))
-		var hidden: Array = b[7]
-		_walls(ring, hidden, base, top, wall, verts, normals, colors, foot_shade)
-		match roof:
-			ROOF_TILES:
-				_hip(ring, top, float(b[8]) if b.size() > 8 else 1.5, roof_color, verts, normals, colors)
-			_:
-				# A terrace and a metal roof are flat from far: only their colors differ.
-				_cap(ring, top, roof_color, verts, normals, colors)
-		# (The packed arrays are copies: put them back, AGENTS.md section 5.)
-		part.verts = verts
-		part.normals = normals
-		part.colors = colors
-		result.made += 1
-		result.middles.append(Vector3(middle.x, top, middle.y))
+		walls.add(b, ring, middle)
+		count += 1
+		middles.append(Vector3(middle.x, top, middle.y))
 		# 24 bits: a float of 32 bits keeps it exactly.
 		var tag := str(b[0]).hash() & 0xFFFFFF
 		# The reach of the outline from its middle (boxes_seen(): the face toward the eye).
 		var reach := 0.0
 		for p in ring:
 			reach = maxf(reach, p.distance_to(middle))
-		var boxes: PackedFloat32Array = result.boxes
 		boxes.append_array(PackedFloat32Array([middle.x, middle.y, base, top, tag, reach]))
-		(result.rings as Array).append(ring)
-		result.boxes = boxes
-		_rasterize(ring, middle, top, tag, result.tops)
-	result.parts = []
-	for i in parts.size():
-		var part: Dictionary = parts[i]
-		var verts: PackedVector3Array = part.verts
-		if verts.is_empty():
-			continue
-		# The mesh is at the middle of its part: a visibility range is measured
-		# from the origin of the node.
-		var origin := Vector3(key.x * size + (i % PARTS + 0.5) * part_m, 0.0, key.y * size + (i / PARTS + 0.5) * part_m)
-		for v in verts.size():
-			verts[v] -= origin
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = part.normals
-		arrays[Mesh.ARRAY_COLOR] = part.colors
-		result.parts.append({"origin": origin, "arrays": arrays})
-		result.triangles += verts.size() / 3
-	return result
-
-
-## The ring is counterclockwise on the map (x east, y north), so in the game
-## (x, z = -north) it is clockwise seen from above. The front of a face has its
-## corners clockwise seen from outside (AGENTS.md, section 5f).
-static func _walls(ring: PackedVector2Array, hidden: Array, base: float, top: float, color: Color,
-		verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, foot_shade := 1.0) -> void:
-	var n := ring.size()
-	for e in n:
-		var a := ring[e]
-		var c := ring[(e + 1) % n]
-		var bottom := maxf(base, float(hidden[e]) if e < hidden.size() else base)
-		if bottom >= top - 0.05:
-			continue
-		var edge := c - a
-		if edge.length() < 0.05:
-			continue
-		var normal := Vector3(-edge.y, 0.0, edge.x).normalized()
-		var a0 := Vector3(a.x, bottom, a.y)
-		var a1 := Vector3(a.x, top, a.y)
-		var c0 := Vector3(c.x, bottom, c.y)
-		var c1 := Vector3(c.x, top, c.y)
-		# The shade of the street at the foot of a wall from the street (not over a neighbor).
-		var foot := color * Color(foot_shade, foot_shade, foot_shade, 1.0) if bottom <= base + 0.05 else color
-		for p: Array in [[a0, foot], [a1, color], [c1, color], [a0, foot], [c1, color], [c0, foot]]:
-			verts.append(p[0])
-			normals.append(normal)
-			colors.append(p[1])
-
-
-static func _tri(p: Vector3, q: Vector3, r: Vector3, normal: Vector3, color: Color,
-		verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
-	# The order of the corners: clockwise seen from the side of the normal.
-	if (q - p).cross(r - p).dot(normal) > 0.0:
-		var t := q
-		q = r
-		r = t
-	verts.append_array([p, q, r])
-	normals.append_array([normal, normal, normal])
-	colors.append_array([color, color, color])
-
-
-static func _cap(ring: PackedVector2Array, y: float, color: Color,
-		verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
-	var indices := Geometry2D.triangulate_polygon(ring)
-	for i in range(0, indices.size(), 3):
-		var p := ring[indices[i]]
-		var q := ring[indices[i + 1]]
-		var r := ring[indices[i + 2]]
-		_tri(Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(r.x, y, r.y), Vector3.UP, color, verts, normals, colors)
-
-
-## A hip roof: a rectangle has a ridge along its long side; another outline a
-## point over its middle.
-static func _hip(ring: PackedVector2Array, top: float, rise: float, color: Color,
-		verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> void:
-	var middle := Vector2.ZERO
-	for p in ring:
-		middle += p / ring.size()
-	var ridge := [middle, middle]
-	if ring.size() == 4:
-		var long_axis := ring[1] - ring[0]
-		var short := (ring[2] - ring[1]).length()
-		if long_axis.length() < short:
-			long_axis = ring[2] - ring[1]
-			short = (ring[1] - ring[0]).length()
-		var half := maxf(long_axis.length() * 0.5 - short * 0.5, 0.0)
-		ridge = [middle - long_axis.normalized() * half, middle + long_axis.normalized() * half]
-	var n := ring.size()
-	for e in n:
-		var a := ring[e]
-		var c := ring[(e + 1) % n]
-		# The nearer end of the ridge to this side.
-		var mid := (a + c) * 0.5
-		var r0: Vector2 = ridge[0]
-		var r1: Vector2 = ridge[1]
-		var pa := Vector3(a.x, top, a.y)
-		var pc := Vector3(c.x, top, c.y)
-		var q0 := Vector3(r0.x, top + rise, r0.y)
-		var q1 := Vector3(r1.x, top + rise, r1.y)
-		var normal := (pc - pa).cross(q0 - pa)
-		if normal.y < 0.0:
-			normal = -normal
-		if r0.distance_to(r1) < 0.05 or absf((c - a).normalized().dot((r1 - r0).normalized())) < 0.7:
-			var q := q0 if mid.distance_to(r0) <= mid.distance_to(r1) else q1
-			normal = (pc - pa).cross(q - pa)
-			if normal.y < 0.0:
-				normal = -normal
-			_tri(pa, pc, q, normal.normalized(), color, verts, normals, colors)
-		else:
-			# A long side: a trapezoid to the whole ridge.
-			var near_a := q0 if a.distance_to(r0) <= a.distance_to(r1) else q1
-			var near_c := q1 if near_a == q0 else q0
-			normal = (pc - pa).cross(near_a - pa)
-			if normal.y < 0.0:
-				normal = -normal
-			_tri(pa, pc, near_c, normal.normalized(), color, verts, normals, colors)
-			_tri(pa, near_c, near_a, normal.normalized(), color, verts, normals, colors)
+		rings.append(ring)
+		_rasterize(ring, middle, top, tag, tops)
+	var parts := []
+	if walls.triangles() > 0:
+		parts.append({"origin": origin, "arrays": walls.arrays()})
+	return {"key": key, "parts": parts, "made": count, "left_out": out, "triangles": walls.triangles(), "middles": middles,
+			"boxes": boxes, "rings": rings, "tops": tops, "fronts": walls.fronts, "cells": walls.cells,
+			"sides": walls.sides}

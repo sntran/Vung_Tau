@@ -146,6 +146,18 @@ func test_the_nearest_block_builds_first() -> void:
 			"the start waits for the near blocks only")
 
 
+func test_the_start_waits_only_for_the_near_far_boxes() -> void:
+	# Plan 0036, step 1: the far boxes of the 12 streets held "can move" everywhere in the town.
+	var town := _town(0)
+	var at := Vector2(150.0, 8.0)
+	town._far_tiles = {Vector2i(4, 0): [], Vector2i(0, 0): []}
+	assert_eq(town.pending_near(at, DataLots.SEEN_RANGE), 1, "the tile 900 m away does not count")
+	assert_eq(town._nearest_far_tile(at)[0], Vector2i(0, 0), "the nearest tile builds first")
+	town._far_tiles.erase(Vector2i(0, 0))
+	assert_eq(town.pending_near(at, DataLots.SEEN_RANGE), 0)
+	assert_eq(town.pending(), 1, "the world is not settled before all the tiles are there")
+
+
 func test_a_block_with_no_house_yet_shows_its_boxes() -> void:
 	var town := _town(60)
 	town._look(Vector2(150.0, 8.0))

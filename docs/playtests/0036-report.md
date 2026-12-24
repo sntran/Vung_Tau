@@ -1,0 +1,139 @@
+# Report 0036: the whole town, step by step
+
+| Field | Value |
+|---|---|
+| Plan | [0036](../plans/0036-whole-town.md) |
+| Branch | `feat/0036-whole-town` |
+| Step 1 | 2026-12-23: the fronts of the whole town (section 1) |
+| Pictures | `docs/playtests/0036/`: the same streets before and after, on Low, at 09:30, 1280 × 720 |
+
+All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
+
+## 1. Step 1: each house has a front (R1 to R6)
+
+**What is worse than before.**
+
+- **The web start on Ba Cu.** I can move 9.9 % later than with `look=old` (mean of 17 pairs on one day; the limit is 10 %), and 3.2 s later than on `main` (33.2 s against 30.0 s, four pairs). The last 12 pairs alone are over the limit (+12.6 %). The cause is the old houses of the 12 streets (D-0035-13): on `main` they had +12.7 % too. Step 2 removes them, and has +6.3 %.
+- **The web ride on Ba Cu at 17:00** had one frame of 317 043 triangles in one ride and 301 611 in another ride (292 259 in the third, 297 608 on the branch before). The views of PT-69 and PT-99 stay in the budget. The shared parts have at most 15 200 of them; the old houses of Ba Cu have the most. Step 2 has at most 253 533 on the same ride.
+- **The longest frame just after "can move" on Ba Cu** was 1.2 s and 1.3 s in two of 17 starts (at most 1.06 s on `main`).
+- **The web pack** is 101.2 MB (98.7 MB before).
+- **A view has more to draw:** +5 to +31 draw calls and +1 400 to +32 300 triangles in the views of the table below. All views stay in the budget.
+- **The parked scooters on Low** now lose their small parts from 21 m (25 m before) and end at 150 m: with the houses, one place on Quang Trung was over 300 000 triangles (302 238).
+
+**The data (R1, R4, R9).**
+
+| What | Value | Limit |
+|---|---|---|
+| Buildings of the town | 46 507 | |
+| With a front on a street or a hẻm | 46 361 (99.7 %) | 99 % |
+| Lots (houses side by side) | 188 823 | |
+| Signs (the kind of a shop, no real name) | 35 124 | |
+| Buildings with more than 1 m² on the asphalt | 0 | 0 |
+| Boxes that I cut at a road or a hẻm | 7 400 | |
+| Boxes that are out (more than half on a road) | 120 | |
+| Houses of two buildings side by side that are the same | 0 | |
+
+**The parts (R3).** 14 ground floors, 12 upper floors, 10 roofs, and 8 things in front of a house, from the shapes of the house kit. A unit test compares the lists of the tool and the game.
+
+**PT-99, the ride through the town.** I rode 13 400 m, and I was at the end of each part.
+
+| Part | Draw calls (most, 600) | Triangles (most, 300 000) | Heap, MB | Plain walls (1 in 50) | Houses in a frame (4 ms) |
+|---|---|---|---|---|---|
+| Bãi Trước to Ba Cu | 440 | 269 510 | 588 | 0 of 57 | 3.46 ms |
+| Ba Cu to Lê Hồng Phong | 382 | 257 513 | 589 | 0 of 123 | 3.55 ms |
+| Trương Công Định | 331 | 129 543 | 581 | 0 of 144 | 3.53 ms |
+| Six hẻm | 302 | 155 609 | 578 | 0 of 47 | 2.90 ms |
+| Nguyễn An Ninh to Bình Giã | 334 | 149 012 | 576 | 0 of 153 | 1.90 ms |
+| Bình Giã to Đường 2 Tháng 9 | 294 | 132 733 | 567 | 0 of 142 | 3.56 ms |
+| Nguyễn Hữu Cảnh | 221 | 125 159 | 567 | 0 of 90 | 3.49 ms |
+| Nguyễn An Ninh to Thùy Vân | 342 | 136 983 | 556 | 0 of 95 | 3.08 ms |
+| Thùy Vân | 272 | 192 321 | 550 | 0 of 77 | 3.67 ms |
+| Thùy Vân to Hạ Long | 204 | 185 635 | 551 | 0 of 55 | 3.52 ms |
+| Hạ Long, south | 293 | 180 902 | 542 | 0 of 27 | 1.32 ms |
+| Hạ Long to Bãi Trước | 415 | 289 703 | 556 | 0 of 78 | 2.61 ms |
+
+- No bump into a building or a pole. One bump into a vehicle on Ba Cu in one of two runs: PT-91 and PT-98 test the traffic.
+- Two steps of the ground stop the scooter: the junction of Lê Hồng Phong and Đường 2 Tháng 9 at (1386, −1101), where the ground drops 0.26 m, and Đường 3 Tháng 2 at (2539, −1647), 0.22 m. At the second place the scooter goes over the step in the last run. The test puts the rider 8 m farther when the scooter cannot go on. Step 3 (the ground) corrects them, and then a step is a failure.
+
+**PT-100, solid walls (R6).** I walked and I rode into the fronts of 20 buildings on 20 streets. On foot I stand 0.45 m to 0.47 m before the wall, and the scooter stops 1.11 m to 1.16 m before it: 20 of 20.
+
+**The same streets before and after.**
+
+![Nguyễn An Ninh, Lê Hồng Phong, Bình Giã, Trương Công Định](0036/step1_streets_a.jpg)
+![Nguyễn Hữu Cảnh, Hoàng Hoa Thám, Phan Chu Trinh, Nam Kỳ Khởi Nghĩa](0036/step1_streets_b.jpg)
+![Thùy Vân, hẻm 139 Huyền Trân Công Chúa, Ba Cu, Lê Lợi](0036/step1_streets_c.jpg)
+
+| Street | Draw calls, before → after | Triangles, before → after |
+|---|---|---|
+| Nguyễn An Ninh | 182 → 209 | 79 867 → 97 891 |
+| Lê Hồng Phong | 193 → 224 | 111 765 → 122 429 |
+| Bình Giã | 317 → 348 | 126 299 → 137 621 |
+| Trương Công Định | 274 → 304 | 128 811 → 138 016 |
+| Nguyễn Hữu Cảnh | 143 → 165 | 72 063 → 104 346 |
+| Hoàng Hoa Thám | 154 → 184 | 83 395 → 92 817 |
+| Phan Chu Trinh | 111 → 142 | 57 552 → 70 660 |
+| Nam Kỳ Khởi Nghĩa | 245 → 273 | 101 386 → 112 158 |
+| Thùy Vân | 164 → 177 | 135 187 → 136 915 |
+| Hẻm 139 Huyền Trân Công Chúa | 178 → 209 | 85 432 → 93 639 |
+| Ba Cu | 275 → 294 | 179 761 → 181 979 |
+| Lê Lợi | 214 → 219 | 147 560 → 149 003 |
+
+I looked at each picture. What I still see:
+
+- Bare soil between the sidewalk and the houses, and in the hẻm: step 3.
+- The plain green wall on Ba Cu is a house of the old way (`DataLots`), and Lê Lợi and Ba Cu do not change in this step: step 2.
+- Near a wall, a roller door of one color can fill half of the view (the test of a flat picture counts at most 50 %).
+
+**Failures in CI, and their corrections.** The first run of this step (51434713727, on `073b9462`) had four failures. Each one was a real defect of this step, and no limit changed:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 158936414930 (part 5) | PT-62 `cau_da_jetty`, run 1 | The player stopped at (−313.9, 516.0): the walls are solid now, and the box `ee223844-010` stood on the deck of the jetty | The map tool cuts the way over the jetty out of the boxes (`jetty_ways()`), with a test |
+| 158936415153 (part 8) | PT-74 `showcase_walk`, run 8 | The player stopped at (−297.4, 485.7): the same box closed the way from the path of the port to the jetty | The tool cuts this way too (`jetty_access()`), with a test |
+| 158936415005 (part 4) | PT-57 `parked_rows`, run 1 | At 20 m the parked scooters were already flat pictures: I had put the range at 18 m | The range is 21 m |
+| 158936415205 (part 2) | PT-68 `town_views`, run 1 | The towers had the saturation 0.14, the photo has 0.05 (at most 0.08 apart): the twin towers were orange, and one tower was cyan | A building of 25 m or more takes a color of the towers of the photos, with a test. The saturation is 0.08 now |
+
+The second run (51456972635, on `b87181ac`) had one failure:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159012366165 (part 10) | PT-79 `street_houses`, 2400 × 1080, run 1 | All the steps were good, but the run took 301 s. The limit is 300 s. This play test took 488 s on `main`, 463 s on the branch before, and 447 s on `073b9462`: run 1 was always near its limit | The left side of the street is in two runs now, as the right side. No step and no limit changed |
+
+The third run (51491769010, on `bdd9ddce`) had one failure:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159129107241 (part 9) | `town_pictures`, run 2 (the renderer of the web) | All the pictures were good, but at the end the engine wrote that two textures were still in memory. The defect is older than this plan: `main` has it too, and this run is the first play test of Vũng Tàu with the renderer of the web. The scene had the sky of the test street, the sky of Vũng Tàu replaced it before the first frame, and the renderer lost the two pictures of the first one (0.7 MB) | The main scene makes the sky of the test street only for the test street. The textures use 699 048 bytes less |
+
+**Tests.** 405 unit tests of the game and 368 tests of the tools pass, and the four play tests of the table above pass.
+
+**The web** (the build `bfaf80639de6` on the preview, and the same build from a server on this computer). The tables are in `docs/web/load.md`.
+
+| What | Value | Limit |
+|---|---|---|
+| Ba Cu, "can move" against `look=old`, 17 pairs | 30.9 s → 33.9 s, **+9.9 %** | 10 % |
+| Nguyễn An Ninh, "can move" against `look=old`, 6 pairs | 23.9 s → 24.5 s, +2.5 % | |
+| The heaps at the end of the ride (PT-85) | 747 MB, 750 MB, 921 MB; 932 MB in the hẻm | 1 000 MB |
+| The traffic on Ba Cu (D11) | 3.7 % | 10 % |
+| The longest frame in the 8 s to 15 s after "can move", Ba Cu, 17 starts | 0.75 s to 1.29 s (0.6 s to 0.9 s on `main`, four starts) | |
+| The same, Nguyễn An Ninh | 0.9 s to 1.0 s (2.3 s in the first build of this step) | |
+| The same, Bãi Trước | 0.9 s to 1.0 s (1.2 s to 1.4 s on `main`, D-0035-19) | |
+
+What I corrected on the web in this step:
+
+- **The near parts were black and green on the web only.** The renderer of the web multiplies the color of a vertex by a color of the instance. When a MultiMesh has custom data and no colors, that color was (0, 1, 0, 1). My play tests use another renderer, and the numbers of the web were all good: only the pictures of the web showed it. The tint of a part is in `CUSTOM0` now. A unit test finds a shader that reads `COLOR` and `INSTANCE_CUSTOM` together, and `town_pictures` has a second run with the renderer of the web.
+- **The first houses came in one frame of 2.3 s after "can move".** The web waits for the houses within 100 m now, and draws their two materials one time before I can move.
+- **The first frame of the traffic** (D-0035-19): the traffic shows after all its parts drew one time, at most one new kind of material in a frame.
+- **The far boxes of the 12 streets**: the start waits only for the boxes within 150 m.
+
+![The renderer of the web on Low: the twelve streets](0036/step1_web.jpg)
+
+PT-85 passes but for two checks. R18 (the longest frame while the pack `models` loads) fails as in all measures since plan 0032. The frames each second with the traffic are 89 % and 92 % of the frames without it in two rides (the check asks for 90 %).
+
+## To correct later
+
+The places where I chose alive in place of exact:
+
+- Each kind, each sign, and each color of a house is a choice with the status "Check". Only the places of `data/city/places.json` give a real kind.
+- A flower shop, a barber, and a shop for motorbike parts show the same shelves with boxes as a grocery.
+- 5 boxes at the streets of the traffic and 115 boxes at the other roads and hẻm are out, because more than half of the box is on the road. `data/geo/build/town/index.json` lists them (`numbers.on_roads.gone`).

@@ -201,6 +201,28 @@ def test_no_box_of_the_raster_stands_on_a_road():
     assert not on_roads, f"{len(on_roads)} boxes of the raster stand on a road: {sorted(on_roads, key=lambda r: -r[1])[:8]}"
 
 
+def test_no_box_stands_on_the_way_over_the_jetty_to_the_land():
+    """Plan 0036, R9 (PT-62): at Cầu Đá the deck goes on along its line to the
+    land. A building with a solid wall stood on it, and I could not walk on."""
+    import json
+    import shapely
+    root = Path(__file__).resolve().parents[3] / "data" / "geo"
+    found = {r["id"]: r for r in json.loads((root / "build" / "landmarks.json").read_text(encoding="utf-8"))["landmarks"]}
+    line = found["cau_da"]["line"]
+    first, second = (np.array(p) for p in (line[-1], line[-2]))
+    on = first + (first - second) / np.linalg.norm(first - second) * 100.0
+    way = shapely.LineString([first, on]).buffer(2.0, cap_style="flat")
+    # From the path of the port to the deck (PT-74): the two ends of the way of the walk that stopped.
+    way = shapely.union_all([way, shapely.LineString([(-297.2, 484.7), (-292.7, 523.7)]).buffer(2.0)])
+    near = []
+    for path in (root / "build" / "town").glob("*_*.json"):
+        for record in json.loads(path.read_text(encoding="utf-8")).get("buildings", []):
+            polygon = shapely.Polygon(list(zip(record[6][0::2], record[6][1::2]))).buffer(0)
+            if polygon.intersection(way).area > 0.5:
+                near.append((record[0], round(polygon.intersection(way).area)))
+    assert not near, near
+
+
 def test_a_street_is_cut_out_of_a_box_and_a_small_rest_goes_away():
     """Report 0035, D-0035-05: a box 4 m into a street of 16 m loses this part,
     a box beside it stays as it is, and a box on the street goes away."""

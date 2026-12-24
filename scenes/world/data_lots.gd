@@ -85,6 +85,9 @@ const LOW_SMALL_RANGE := 30.0
 const LOW_PARTS_RANGE := 45.0
 ## The size of a tile of the far boxes and of the sidewalks (m).
 const FAR_TILE := 256.0
+## The start waits for the tiles of the far boxes nearer than this (m), as for the ground
+## (VungTau.START_M). The others come just after "can move", with the far chunks of the town.
+const FAR_WAIT_M := 150.0
 ## The sidewalks show to this distance of the middle of their tile (m).
 const SIDEWALK_RANGE := 450.0
 ## The top of the sidewalk over the ground (m).
@@ -432,8 +435,11 @@ func _has_work() -> bool:
 ## step of the block that builds, or the start of the next block; then the
 ## sidewalks. The sidewalks nearer than the next block go before it.
 func _next_work() -> void:
-	if not _far_tiles.is_empty():
-		_build_far_tile(_far_tiles.keys()[0])
+	var far := _nearest_far_tile(_eye)
+	var others := not (_details.is_empty() and _job.is_empty() and _walk_tiles.is_empty() and _wanted.is_empty())
+	var starting := _world != null and _world.starting
+	if not far.is_empty() and (float(far[1]) < FAR_WAIT_M or not starting or not others):
+		_build_far_tile(far[0])
 	elif not _details.is_empty():
 		_build_detail(_details.pop_back())
 	elif not _job.is_empty():
@@ -446,6 +452,20 @@ func _next_work() -> void:
 			var next: Dictionary = _wanted.pop_front()
 			if next.node == null:
 				_start_block(next)
+
+
+## The nearest tile of the far boxes that is not built, [key, distance]. [] when all are built.
+func _nearest_far_tile(point: Vector2) -> Array:
+	var best := []
+	for key: Vector2i in _far_tiles:
+		var distance := _far_distance(key, point)
+		if best.is_empty() or distance < float(best[1]):
+			best = [key, distance]
+	return best
+
+
+static func _far_distance(key: Vector2i, point: Vector2) -> float:
+	return _box_distance(Rect2(Vector2(key) * FAR_TILE, Vector2(FAR_TILE, FAR_TILE)), point)
 
 
 ## The tile of the sidewalks to build next, [key, tile]: the one with a part, or
@@ -590,12 +610,14 @@ func pending() -> int:
 
 
 ## The number of the builds that wait within the distance of a point: the
-## tiles of the far boxes (at each distance: a street with no far box is a hole),
+## tiles of the far boxes nearer than FAR_WAIT_M (a street with no far box is a hole),
 ## the tiles of the sidewalks, the blocks that do not show, and the houses with
 ## no nodes nearer than the end of their small parts. The builds go by the
 ## camera, and the camera is less than DETAIL_MARGIN from the point.
 func pending_near(point: Vector2, distance: float) -> int:
-	var count := _far_tiles.size()
+	var count := 0
+	for key: Vector2i in _far_tiles:
+		count += 1 if _far_distance(key, point) < maxf(distance, FAR_WAIT_M) else 0
 	for key: Vector2i in _walk_tiles:
 		count += 1 if _box_distance(_walk_tiles[key].box, point) < distance else 0
 	var reach := minf(distance, ranges_for(WorldModel.preset).z)

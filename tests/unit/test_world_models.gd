@@ -435,7 +435,7 @@ func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
 
 
 # Report 0009, D-0009-30: a parked row has the merged mid level, and on Low
-# the near level to 6 m and the mid level to 25 m (ParkedRows.LOW_RANGES): the
+# the near level to 6 m and the mid level to 18 m (ParkedRows.LOW_RANGES): the
 # motorbikes of the streets of the old center made 100 000 triangles of a frame
 # of the ride on Ba Cu. The other presets keep the ranges of World.
 func test_a_parked_row_has_short_ranges_on_low() -> void:
@@ -447,7 +447,7 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 	row.apply_ranges()
 	var cell: Dictionary = row.cells[0]
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near level ends at 6 m")
-	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 25.0, "on Low the mid level ends at 25 m")
+	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 21.0, "on Low the mid level ends at 21 m")
 	WorldModel.set_ranges("high")
 	row.apply_ranges()
 	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")

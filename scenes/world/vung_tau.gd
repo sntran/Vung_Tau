@@ -776,6 +776,8 @@ func update_time(minutes: int, day: int) -> void:
 	_ground_material.set_shader_parameter("last_high", last_high)
 	if day != _season_day:
 		_apply_season(day)
+	if town:
+		town.update_time(minutes)
 	if roadworks:
 		roadworks.update_time(minutes)
 	if traffic:
@@ -1103,6 +1105,9 @@ func _build_start_passes() -> void:
 			# Plan 0031, D17: one stairs of the known places in each pass, after the first frame.
 			if places and Engine.get_frames_drawn() > 0 and places.build_next_stairs():
 				_work += 1
+		elif town and Engine.get_frames_drawn() > 0 and _tasks == 0 and town.build_near(_focus):
+			# Plan 0036, step 2 (R8): the houses near the start, the nearest first.
+			_work += 1
 		var left := end - Time.get_ticks_msec()
 		if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0 and left > 0:
 			showcase.build_some(left)
@@ -1155,7 +1160,8 @@ func showcase_pending(point: Vector3) -> bool:
 ## Plan 0031, D19 (D7): true when the start at the point is ready: the ground
 ## and the roads of each chunk within START_M (at the detail that the world
 ## wants, with its patches), the stairs of the known places and the steps of
-## the showcase within START_M. The town, the far tiles, the far stairs, and
+## the showcase within START_M, and on the web the houses of the town within
+## TownField.START_NEAR_M. The rest of the town, the far tiles, the far stairs, and
 ## the far part of the showcase build after it. The play tests keep
 ## is_settled() for their waits.
 func start_ready(point: Vector3) -> bool:
@@ -1190,6 +1196,9 @@ func start_waits_for(point: Vector3) -> String:
 		parts.append("the houses of the data")
 	if street_poles and street_poles.pending() > 0:
 		parts.append("the poles and the wires of the streets")
+	# Plan 0036, step 2 (R8): on a computer the passes of the start build the town.
+	if town and GameState.web_start() and town.start_pending(point):
+		parts.append("the houses near the start")
 	return ", ".join(parts)
 
 

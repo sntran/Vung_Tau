@@ -1,0 +1,17 @@
+{
+	"note": "Plan 0036, PT-99 (playtests/town_ride.gd): the ride through the town in parts. A part starts at the first point of \"over\" and goes over the others on the roads for vehicles, by the shortest way with no one-way road in the wrong direction. A point is [the name of the road, x, z]: the point of that road nearest to (x, z) (game coordinates). \"hem\": the way goes only through hẻm. The ride stops after \"most_m\" m. The parts leave out about 4 km of Đường 2 Tháng 9 and Đường 3 Tháng 2: wide roads with few houses.",
+	"parts": [
+		{"id": "bai_truoc_ba_cu", "most_m": 1250, "over": [["Quang Trung", 100, 60], ["Ba Cu", 426, -761]]},
+		{"id": "ba_cu_le_hong_phong", "most_m": 1250, "over": [["Ba Cu", 426, -761], ["Lê Hồng Phong", 1324, -1145]]},
+		{"id": "truong_cong_dinh", "most_m": 1250, "over": [["Lê Hồng Phong", 1324, -1145], ["Nguyễn An Ninh", 1737, -2421]]},
+		{"id": "nguyen_an_ninh_binh_gia", "most_m": 1250, "over": [["Nguyễn An Ninh", 1737, -2421], ["Bình Giã", 2092, -1304]]},
+		{"id": "binh_gia_2_thang_9", "most_m": 1250, "over": [["Bình Giã", 2092, -1304], ["Nguyễn Hữu Cảnh", 3100, -3600]]},
+		{"id": "nguyen_huu_canh", "most_m": 1250, "over": [["Nguyễn Hữu Cảnh", 2900, -3400], ["Nguyễn Hữu Cảnh", 4300, -4900]]},
+		{"id": "nguyen_an_ninh_thuy_van", "most_m": 1250, "over": [["Đường 3 Tháng 2", 2750, -1950], ["Thùy Vân", 3000, -800]]},
+		{"id": "thuy_van", "most_m": 1250, "over": [["Thùy Vân", 3000, -800], ["Thùy Vân", 2100, 400]]},
+		{"id": "thuy_van_ha_long", "most_m": 1250, "over": [["Thùy Vân", 2100, 400], ["Hạ Long", 1500, 1650]]},
+		{"id": "ha_long_south", "most_m": 1250, "over": [["Hạ Long", 1500, 1650], ["Hạ Long", 500, 2100]]},
+		{"id": "ha_long_bai_truoc", "most_m": 1250, "over": [["Hạ Long", -200, 900], ["Quang Trung", 100, 60]]},
+		{"id": "hem", "hem": true, "most_m": 600, "over": [["Hẻm 167 Ba Cu", 713, -947], ["Hẻm 30 Nguyễn Kim", 877, -1246]]}
+	]
+}

@@ -450,7 +450,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                 "grids of each second and each fourth sample lower, so that no ground is over the asphalt: "
                 "[column, row, centimeters] for each chunk.", "strides": coarse}, None)
     # Plan 0009, phase 2 (R6): the boxes of the buildings of 2019, on the final ground.
-    town_numbers = write_town(grid, streets.buildings, streets.raster_count, out, area, roads, streets.cut)
+    town_numbers = write_town(grid, streets.buildings, streets.raster_count, out, area, roads, streets.cut,
+                              jetty_ways(grid, config.landmarks, found_by_id, out, jetty_access(roads)))
     water_numbers = inland_water.write(out / "inland_water.json", inland, water_config)
     # Report 0009, Q14: the land around the play area on the horizon.
     mainland_numbers = None
@@ -552,6 +553,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     if house_numbers is not None:
         log(f"houses: {house_numbers['houses']} on {house_numbers['streets']} streets "
             f"({house_numbers['check']} of Q12, status Check), {house_numbers['replaced']} boxes of the town replaced")
+    if town_numbers is not None:
+        write_fronts(grid, out)
     write_json(out / "blocks.json", {"blocks": [
         dict(id=i, buildings=b["buildings"], has_buildings=b["buildings"] > 0, landuse=b["landuse"],
              area_m2=round(b["polygon"].area, 1), **blocks_module.polygon_to_game(b["polygon"]))
@@ -1014,14 +1017,33 @@ def street_cut_of(roads: list, street_ways: set, table: dict):
     return town.StreetCut([line for line, _half in parts], [half for _line, half in parts])
 
 
+# The ways that are no road surface: a path of earth, stairs, and a square.
+NO_SURFACE = {"path", "track", "steps", "pedestrian", "cycleway"}
+# The deck of a jetty over the highest tide (known_places.gd, JETTY_OVER_TIDE),
+# how far its way goes on the land (Showcase.JETTY_BEHIND), and the free place on each side of it (m).
+JETTY_OVER_TIDE_M = 0.6
+JETTY_LAND_M = 10.0
+JETTY_SIDE_M = 0.6
+
+
+def all_roads_cut_of(roads: list, ways=()):
+    """Plan 0036, R9: the cut of each road, each hẻm, and each way of jetty_ways() (town.StreetCut)."""
+    from geodata import town
+    parts = [asphalt_line(r) for r in roads if r.type not in NO_SURFACE and r.points is not None and len(r.points) >= 2]
+    parts += list(ways)
+    return town.StreetCut([line for line, _half in parts], [half for _line, half in parts], town.ROAD_INTO_M, town.ROAD_LEAST_SHARE) \
+        if parts else None
+
+
 def street_outlines(buildings: list, roads: list, street_ways: set, street_cut, replaced: set) -> list:
     """The outlines of the buildings near the streets of the traffic, as the
     boxes of the town have them (map coordinates), without the boxes that a
-    house of World replaces."""
+    house of World replaces. The other roads and the hẻm also cut a box (plan
+    0036, R9): a sidewalk was narrow at a corner of a building that was not there."""
     from geodata import town
     from shapely.strtree import STRtree
     tree = STRtree([shapely.LineString(r.points).buffer(r.width / 2.0 + 4.0) for r in roads if r.id in street_ways])
-    road_cut = road_cut_of(roads)
+    road_cut, all_roads_cut = road_cut_of(roads), all_roads_cut_of(roads)
     result = []
     for b in buildings:
         if len(b["outline"]) < 3 or not b.get("height") or town.box_id(b) in replaced:
@@ -1031,6 +1053,7 @@ def street_outlines(buildings: list, roads: list, street_ways: set, street_cut, 
             continue
         polygon = town.outline_of(b["outline"], road_cut if str(b["id"]).startswith("raster-") else None)
         polygon = street_cut.cut(polygon) if polygon is not None else None
+        polygon = all_roads_cut.cut(polygon) if polygon is not None else None
         if polygon is not None:
             result.append(polygon)
     return result
@@ -1073,7 +1096,48 @@ def buildings_on_land(buildings: list, on_water) -> list:
     return dry
 
 
-def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, roads=None, street_cut=None) -> dict | None:
+def jetty_access(roads: list):
+    """The road "jetty_access" of the stand-ins of data/showcase/bai_truoc.json, or None."""
+    way = load_json(ROOT / "data" / "showcase" / "bai_truoc.json").get("stand_ins", {}).get("jetty_access")
+    return next((r for r in roads if r.id == way and r.points is not None), None)
+
+
+def jetty_ways(grid, landmarks_config, found_by_id: dict, out: Path, access=None) -> list:
+    """Plan 0036, R9: the way over each jetty to the land: [(the line in map
+    coordinates, the half of its width)]. At Cầu Đá the solid wall of a building
+    stood on the deck, and I could not walk on (PT-62). The game goes on along the
+    line of the jetty to the first ground at the height of the deck
+    (KnownPlaces._jetty()); this way goes JETTY_LAND_M more, and from there to the
+    nearest point of "access" (the road of the path of the port), as
+    Showcase._jetty_passage() does for the houses of the showcase (PT-74)."""
+    tide_path = out / "tide.json"
+    if not tide_path.exists():
+        return []
+    day_one = datetime.date.fromisoformat(load_json(ROOT / "data" / "calendar.json")["day_one"])
+    deck = seafloor.tide_range(load_json(tide_path), day_one)[1] + JETTY_OVER_TIDE_M
+    result = []
+    for entry in landmarks_config:
+        place, record = entry.get("place") or {}, found_by_id.get(entry["id"]) or {}
+        line = [np.array(p, dtype=float) for p in record.get("line", [])]
+        if place.get("kind") != "jetty" or len(line) < 2:
+            continue
+        if float(grid.sample(*line[-1])) > float(grid.sample(*line[0])):
+            line.reverse()
+        along = (line[0] - line[1]) / np.linalg.norm(line[0] - line[1])
+        reach = next((k * 0.5 for k in range(1, 301) if float(grid.sample(*(line[0] + along * k * 0.5))) >= deck), None)
+        if reach is not None:
+            line.insert(0, line[0] + along * (reach + JETTY_LAND_M))
+        width = float(place.get("sizes", {}).get("top_width", {}).get("value", 4.0))
+        result.append((shapely.LineString([(x, -z) for x, z in line]), width / 2.0 + JETTY_SIDE_M))
+        if access is not None:
+            start = (line[0][0], -line[0][1])
+            near = min(access.points, key=lambda p: math.dist(p, start))
+            if math.dist(near, start) > 0.5:
+                result.append((shapely.LineString([start, near]), width / 2.0 + JETTY_SIDE_M))
+    return result
+
+
+def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, roads=None, street_cut=None, ways=()) -> dict | None:
     """Plan 0009, phase 2 (R6, R10): data/geo/build/town/ (geodata/town.py) from
     buildings_of_2019(). None when there are none. The boxes stay out of the
     asphalt of the streets of the traffic (street_cut: report 0035, D-0035-05)."""
@@ -1082,10 +1146,13 @@ def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, 
     from geodata import town
     palette = load_json(ROOT / "data" / "world" / "palette.json")
     chunks, tall, numbers = town.make(buildings, lambda x, z: grid.sample(x, z), palette, float(area["chunk_size_m"]),
-                                      road_cut_of(roads) if roads else None, street_cut)
+                                      road_cut_of(roads) if roads else None, street_cut, all_roads_cut_of(roads, ways) if roads else None)
     if street_cut is not None:
         log(f"town: {numbers['on_streets']['cut']} boxes cut at the streets of the traffic, and "
             f"{numbers['on_streets']['gone']} with too little area left are out")
+    if "on_roads" in numbers:
+        log(f"town: {numbers['on_roads']['cut']} more boxes cut at the other roads and the hẻm, and "
+            f"{len(numbers['on_roads']['gone'])} that are more than half on a road are out")
     numbers["raster"] = raster_count
     numbers["written"] = town.write(out / "town", chunks, float(area["chunk_size_m"]), tall, numbers["far_color"],
                                     numbers["foot_shade"])
@@ -1094,6 +1161,18 @@ def write_town(grid, buildings: list, raster_count: int, out: Path, area: dict, 
     log(f"town: {numbers['written']} boxes in {numbers['chunks']} chunks ({numbers['tall']} tall), far color {numbers['far_color']}, roofs {numbers['roofs']}, "
         f"{numbers['hidden_walls']} of {numbers['walls']} walls hidden by a neighbor")
     return numbers
+
+
+def write_fronts(grid, out: Path) -> None:
+    """Plan 0036, step 1 (R1, R4): the fronts of the town (geodata/fronts.py).
+    tools/geo/fronts.py does the same with no new build of the ground."""
+    from geodata import fronts
+    numbers = fronts.write(out / "town", lambda x, z: grid.sample(x, z), load_json(out / "roads.json")["roads"],
+                           load_json(ROOT / "data/city/places.json")["places"], load_json(ROOT / "data/world/palette.json"),
+                           load_json(ROOT / "data/world/town_signs.json"))
+    write_keep_import(out / "town" / "lots.png")
+    log(f"town: {numbers['with_front']} of {numbers['buildings']} buildings have a front ({100 * numbers['share']:.1f} %), "
+        f"{numbers['lots']} lots, {numbers['signs']} signs")
 
 
 def level_places(grid, landmarks_config, found_by_id) -> None:

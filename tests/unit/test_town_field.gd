@@ -102,3 +102,31 @@ func test_on_low_the_range_is_longer_when_the_camera_is_high() -> void:
 	assert_eq(TownField.range_end, 3500.0, "the range of Medium does not change")
 	TownField.set_preset("high")
 	TownField.range_end = before
+
+
+func test_on_the_web_the_houses_near_the_start_come_before_i_can_move() -> void:
+	# Plan 0036, step 1: the start waits for the chunks nearer than START_NEAR_M and for their first draw.
+	var world: VungTau = autofree(VungTau.new())
+	world.data = GeoData.open()
+	var field := TownField.new()
+	add_child_autofree(field)
+	field.set_process(false)
+	field.set_physics_process(false)
+	assert_true(field.setup(world), "the boxes of the town are in the data")
+	var start := Vector3(1737.0, 0.0, -2421.0)
+	var pending := field.pending_near(start, TownField.START_NEAR_M)
+	assert_between(pending, 1, 4, "100 m from a point are at most four chunks")
+	assert_true(field.start_pending(start))
+	var made := 0
+	while field.build_near(start):
+		made += 1
+		assert_lte(made, pending, "it makes each chunk one time")
+		if made > pending:
+			return
+	assert_eq(made, pending)
+	assert_eq(field.pending_near(start, TownField.START_NEAR_M), 0)
+	assert_eq(field.made_chunks(), pending)
+	assert_true(field.start_pending(start), "it waits for the first draw of the walls")
+	field._start_drawn = Engine.get_frames_drawn()
+	assert_true(field.start_pending(start), "the frame with the walls did not draw yet")
+	# The engine counts no drawn frame with no window: PT-87 run 4 and PT-85 test the rest.

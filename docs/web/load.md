@@ -960,7 +960,7 @@ The goal (at most 20 % later) holds in each pair. Before audit 5, `data` had 283
 
 CI on `main` was green first (Test 51441591817, 18 of 18 jobs). Then I deployed `main` to the Worker, `https://vung-tau.fifo.workers.dev`, and ran `node tools/web/check.js https://vung-tau.fifo.workers.dev OUT --pt85` one time, and the page `bai_truoc_ride` two more times.
 
-**What is worse than before.** On Bãi Trước, one frame just after "can move" takes 1 244 ms to 1 394 ms (587 ms on `8b647e8c`, 671 ms on `6089e144`). The pack `models` is still in download in that frame, so the pack is not the cause. With `traffic=off` the same frame takes 452 ms, and with the traffic 1 554 ms: the first frames of the traffic are the cause (D-0035-19, open).
+**What is worse than before.** On Bãi Trước, one frame just after "can move" takes 1 244 ms to 1 394 ms (587 ms on `8b647e8c`, 671 ms on `6089e144`). The pack `models` is still in download in that frame, so the pack is not the cause. With `traffic=off` the same frame takes 452 ms, and with the traffic 1 554 ms: the first frames of the traffic are the cause (D-0035-19, corrected in step 1 of plan 0036: see the next section).
 
 | Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -975,3 +975,34 @@ CI on `main` was green first (Test 51441591817, 18 of 18 jobs). Then I deployed 
 - **"Can move" on Ba Cu** comes at 43.1 s with the traffic and 42.5 s with no traffic (78.4 s and 84.2 s on `8b647e8c`).
 - **The houses in front of a rider.** On Ba Cu, each place in the view that had only its boxes was at least 160 m away.
 - **R16** passes: at most 921 MB. **The console** has no script error. **R18** fails on the pack `models` on the four pages, as in all the measures since plan 0032; the pack `people` passes on all pages.
+
+## Plan 0036, step 1: the build of `feat/0036-whole-town` at `bfaf80639de6` (the fronts of the whole town). No old Godot process (2026-12-24)
+
+**What is worse than before.** "Can move" on Ba Cu comes 3.2 s later than on `main` (four pairs: 30.0 s → 33.2 s). One frame of the ride on Ba Cu had 317 043 triangles.
+
+**"Can move" on Ba Cu, `look=old` against the new look**, a new browser for each start, 1280 × 720. One start can differ from the next by 8 s, so one or five pairs are not sufficient: the first five pairs gave +3.5 %.
+
+| Where | Pairs: `look=old` / new, in s | Mean | Change |
+|---|---|---|---|
+| The preview, build `ec3305f7` | 26.9 / 30.6, 32.5 / 33.4, 33.0 / 35.3, 33.3 / 29.3, 27.7 / 30.1 | 30.7 → 31.7 | +3.5 % |
+| The preview, build `bfaf8063` | 35.8 / 39.3, 31.0 / 36.7, 30.4 / 37.9, 30.6 / 32.9 | 32.0 → 36.7 | +14.9 % |
+| A server on this computer, build `bfaf8063` | 26.7 / 30.7, 29.1 / 31.4, 32.6 / 35.2, 32.5 / 33.9, 34.5 / 36.0, 29.1 / 33.2, 27.4 / 36.7, 31.5 / 34.0 | 30.4 → 33.9 | +11.4 % |
+| All 17 pairs | | 30.9 → 33.9 | **+9.9 %** (limit 10 %) |
+| Step 2 (the next step), a server on this computer | 31.3 / 33.8, 29.7 / 28.9, 28.6 / 27.6, 26.5 / 28.7, 23.8 / 29.7, 24.3 / 25.8 | 27.4 → 29.1 | +6.3 % |
+
+Where the time goes, from counters in a build for this measure: the old houses of the 12 streets (`DataLots`) take 1.0 s of the scripts and link 18 more programs (0.7 s to 1.0 s). The new houses take 0.06 s of the scripts, and the two looks have them.
+
+**Other starts.** Nguyễn An Ninh, six pairs: 23.9 s → 24.5 s (+2.5 %), the longest frame after "can move" 928 ms to 1 000 ms. Bãi Trước: 26.4 s to 31.3 s, the longest frame 880 ms to 1 027 ms (1 244 ms to 1 394 ms on `main`).
+
+**PT-85** (`check.js URL OUT --pt85`), one time:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 39.7 s | 53.7 s | 301 m | 262 ms / 837 ms | 203, 48.1 s, 926 ms, 21 | 1.9 % | **816 ms** / **649 ms** (512 ms) | 747 MB (2 183 MB) | 424, 286 176 | FAIL (R18) |
+| `hem` | 38.4 s | 48.1 s | – | 267 ms / 1 000 ms | – | – | **947 ms** / 380 ms (517 ms) | 932 MB (2 077 MB) | 439, 284 045 | FAIL (R18) |
+| `ba_cu_traffic` | 38.2 s | 51.2 s | 308 m | 296 ms / 813 ms | 221, 57.8 s, 2 143 ms, 60 | 3.7 % | **814 ms** / **582 ms** (546 ms) | 750 MB (2 106 MB) | 557, 317 043 | FAIL (R18) |
+| `ba_cu_no_traffic` | 39.7 s | 50.8 s | 308 m | 266 ms / 874 ms | 191, 48.3 s, 11 ms, 0 | 0 % | **867 ms** / **686 ms** (516 ms) | 921 MB (2 243 MB) | 537, 286 201 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 3.4 against 3.8 without it (89 %; the check asks for 90 %). A second ride on the server of this computer had 92 %, and the build before had 3.7 against 4.0.
+- **The triangles.** I put the parts of each count in the console and rode again two times: at most 292 259 with the traffic (8 781 of the traffic, 2 638 of the new parts) and 284 722 without it. The new parts have at most 15 168 in a frame. The rest at that place is the old houses of Ba Cu. Step 2 has at most 253 533 on the same ride.
+- **R16** and **D11** pass. **The console** has no script error.

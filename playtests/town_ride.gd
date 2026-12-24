@@ -1,0 +1,244 @@
+extends RefCounted
+# PT-99 town_ride (plan 0036): I ride a scooter through the whole town, in the
+# parts of data/geo/town_ride.json: Bãi Trước, Ba Cu, Lê Hồng Phong, Nguyễn An
+# Ninh, Bình Giã, Nguyễn Hữu Cảnh, Thùy Vân, Hạ Long, Bãi Trước, and one part
+# through six hẻm. This file has the center; town_ride_north and town_ride_south
+# have the other parts (the time of one CI job).
+# The rider looks at the vehicles ahead as in PT-98. A bump into a vehicle is in
+# the record, and it is not a failure here: PT-91 and PT-98 test that.
+# Checks: the scooter comes to the end of each part; no bump into a building or
+# another thing on my lane; each EACH_M m at most 600 draw calls and 300 000
+# triangles (Low), and at most 1 plain wall in 50 of the walls that face me
+# within WALL_M m; the houses take at most 4 ms in a frame. The record has the
+# memory at each place. A picture at each PICTURE_M m.
+# A step of the ground on a road is in the record too. When the scooter cannot go
+# over it, the test puts the rider OVER_M m farther: step 3 of the plan corrects
+# the ground, and then a step is a failure.
+# sizes: 1280x720
+# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=bai_truoc_ba_cu
+# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=ba_cu_le_hong_phong
+# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=truong_cong_dinh
+# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=hem
+
+const TrafficRide := preload("res://playtests/traffic_ride.gd")
+const BaiTruocRide := preload("res://playtests/traffic_ride_bai_truoc.gd")
+const FILE := "res://data/geo/town_ride.json"
+const LIMITS := {"draw_calls": 600, "triangles": 300000}
+const RIDE_KMH := 38.0
+## In a hẻm: slower, and this far to the right of the middle (m).
+const HEM_KMH := 18.0
+const HEM_SIDE := 0.4
+## The ride goes at this time scale: a part takes less than 2 minutes of real time.
+const TIME_SCALE := 2.0
+const EACH_M := 100.0
+const PICTURE_M := 500.0
+const WALL_M := 60.0
+const PLAIN_OF := 50
+## The most time of the houses in a frame (µs). The first frames after a start are
+## not in it: the loading screen is on.
+const HOUSES_US := 4000
+## A vehicle this near at a bump: the bump was into it (m).
+const VEHICLE_M := 2.6
+## The scooter stands this long at a step of the ground (s of game time), and the
+## rider goes on this far behind it (m).
+const STANDS_S := 1.5
+const OVER_M := 8.0
+## The types of the roads for vehicles, and the extra weight of a small road.
+const TYPES := ["primary", "secondary", "tertiary", "unclassified", "residential", "service", "living_street", "alley"]
+const HEM_WEIGHT := 3.0
+
+
+func run(d: PlaytestDriver) -> void:
+	var w := d.world()
+	if not d.expect(w != null, "the Vũng Tàu world starts"):
+		return
+	await d.wait_ground(120.0)
+	await d.wait_showcase()
+	d.hold_clock()
+	if not d.expect(d.state().riding, "the game starts on the scooter of the start (--ride)"):
+		return
+	var part := {}
+	for one: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(FILE)).parts:
+		if one.id == GameState.arg_value("part"):
+			part = one
+	if not d.expect(not part.is_empty(), "the part is in %s" % FILE):
+		return
+	var hem := bool(part.get("hem", false))
+	var route := route_of(w, part.over, hem)
+	var end := minf(PlaytestDriver.route_length(route) - 6.0, float(part.most_m))
+	if not d.expect(end > 200.0, "a way of more than 200 m: %.0f m" % end):
+		return
+	w.town.prepare_at(route[0], TownField.range_end)
+	var next := PlaytestDriver.route_point(route, 6.0)
+	await d.start_at(route[0], rad_to_deg(atan2(-(next - route[0]).x, -(next - route[0]).z)))
+	await d.wait_ground(120.0)
+	await d.wait_seconds(1.0)
+	var player: Player = d.main().player
+	var record := {"places": [], "next": 0.0, "bumps": [], "vehicle_bumps": [], "ground": [], "plain": 0, "walls": 0, "where": [], "most_us": 0,
+			"drop_at": Vector3.INF, "stands_from": INF, "over": []}
+	var on_bump := func() -> void:
+		var near := INF
+		var me := player.ride_middle()
+		if w.traffic != null:
+			for v: Dictionary in w.traffic.vehicles():
+				near = minf(near, Vector2(v.pos.x - me.x, v.pos.z - me.z).length())
+		# A step or a hole of the ground stops the scooter too: the record has it, for step 3 of the plan (the ground).
+		var ground := "a drop ahead" in player.hit_note or "(the ground)" in player.hit_note
+		if ground:
+			record.drop_at = me
+		(record.vehicle_bumps if near < VEHICLE_M else record.ground if ground else record.bumps).append("(%.1f, %.1f): %s" % [me.x, me.z, player.hit_note])
+	player.bumped.connect(on_bump)
+	var watch := func() -> void:
+		record.most_us = maxi(record.most_us, houses_us(w.town.fronts, player.get_viewport().get_camera_3d()))
+		if PlaytestDriver.route_distance(route, player.ride_middle()) >= record.next:
+			record.next += EACH_M
+			_measure(w, player, record)
+	var most := func() -> float:
+		return BaiTruocRide._most_speed(w, player, route) if w.traffic != null else INF
+	d.set_time_scale(TIME_SCALE)
+	var at := 0.0
+	var ok := true
+	while ok and at < end - 1.0:
+		at = minf(at + PICTURE_M, end)
+		var shot := "%s_%04d" % [part.id, roundi(at)]
+		var kmh := HEM_KMH if hem else RIDE_KMH
+		var stands := func() -> bool: return _stands_at_a_step(player, record)
+		ok = await d.ride_along(route, at, kmh, watch, at >= end, 170.0, stands, shot, false, most)
+		var here := PlaytestDriver.route_distance(route, player.ride_middle())
+		if ok and here < at - 1.0:
+			# The scooter stands at a step of the ground: the rider goes on behind it.
+			record.over.append("%s at %.0f m" % [player.ride_middle(), here])
+			var behind := minf(here + OVER_M, end - 1.0)
+			var goes_to := PlaytestDriver.route_point(route, behind + 6.0) - PlaytestDriver.route_point(route, behind)
+			await d.start_at(PlaytestDriver.route_point(route, behind), rad_to_deg(atan2(-goes_to.x, -goes_to.z)))
+			at = behind
+			record.stands_from = INF
+		elif ok:
+			d.expect_not_flat(shot)
+	d.set_time_scale(1.0)
+	player.bumped.disconnect(on_bump)
+	d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end])
+	d.expect(record.bumps.is_empty(), "%s: no bump into a building or another thing on my lane: %s" % [part.id, record.bumps])
+	for place: Dictionary in record.places:
+		d.expect(place.draw_calls <= LIMITS.draw_calls, "%s at (%.0f, %.0f): at most %d draw calls: %d" % [part.id, place.x, place.z, LIMITS.draw_calls, place.draw_calls])
+		d.expect(place.triangles <= LIMITS.triangles, "%s at (%.0f, %.0f): at most %d triangles: %d" % [part.id, place.x, place.z, LIMITS.triangles, place.triangles])
+	d.expect(record.plain * PLAIN_OF <= record.walls, "%s: at most 1 plain wall in %d within %.0f m: %d of %d, for example %s" % [
+			part.id, PLAIN_OF, WALL_M, record.plain, record.walls, record.where.slice(0, 5)])
+	d.expect(record.most_us <= HOUSES_US, "%s: the houses take at most %.1f ms in a frame: %.2f ms" % [part.id, HOUSES_US / 1000.0, record.most_us / 1000.0])
+	_print(part.id, record, end)
+
+
+## True when the scooter stands for STANDS_S at a step or a hole of the ground.
+static func _stands_at_a_step(player: Player, record: Dictionary) -> bool:
+	var now: float = Playtest.frame_s
+	if player.ride_speed_kmh() > 3.0 or player.ride_middle().distance_to(record.drop_at) > 2.0:
+		record.stands_from = INF
+	elif record.stands_from == INF:
+		record.stands_from = now
+	return now - record.stands_from > STANDS_S
+
+
+## The time (µs) of the houses in this frame. A time over the budget counts only when the same
+## work takes it three times: another program can stop the game in the middle of the work.
+static func houses_us(fronts: TownFronts, camera: Camera3D) -> int:
+	var us := fronts.last_us
+	for i in 2:
+		if us <= HOUSES_US:
+			break
+		us = mini(us, fronts.again(camera))
+	# One frame counts one time.
+	fronts.last_us = 0
+	return us
+
+
+## The numbers of one place of the ride.
+static func _measure(w: VungTau, player: Player, record: Dictionary) -> void:
+	var me := player.ride_middle()
+	var walls := w.town.walls_that_face(Vector2(me.x, me.z), WALL_M)
+	record.plain += walls.plain
+	record.walls += walls.fronts + walls.sides
+	record.where.append_array(walls.where)
+	record.places.append({"x": me.x, "z": me.z,
+			"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			"triangles": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			"heap_mb": OS.get_static_memory_usage() / 1048576.0,
+			"video_mb": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
+			"parts": w.town.fronts.instances, "chunks": w.town.made_chunks(), "walls": walls})
+
+
+static func _print(id: String, record: Dictionary, end: float) -> void:
+	var most := {"draw_calls": 0, "triangles": 0, "heap_mb": 0.0, "video_mb": 0.0}
+	for place: Dictionary in record.places:
+		for name: String in most:
+			most[name] = maxf(most[name], place[name])
+		print("town_ride: %s (%.0f, %.0f) draw calls %d triangles %d heap %.0f MB video %.0f MB parts %d chunks %d walls %d plain %d" % [
+				id, place.x, place.z, place.draw_calls, place.triangles, place.heap_mb, place.video_mb, place.parts, place.chunks,
+				place.walls.fronts + place.walls.sides, place.walls.plain])
+	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s, over %d %s" % [
+			id, end, most.draw_calls, most.triangles, most.heap_mb, most.video_mb, record.plain, record.walls, record.most_us / 1000.0,
+			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground, record.over.size(), record.over])
+
+
+## The way of a part on the right side of the roads: the shortest way on the roads
+## for vehicles over the points, or with "hem" only on the hẻm.
+static func route_of(w: VungTau, over: Array, hem: bool) -> PackedVector3Array:
+	var graph := AStar3D.new()
+	var ids := {}
+	var sides := {}
+	for road: Dictionary in w.data.roads:
+		if not TYPES.has(road.type) or (hem and not road.hem):
+			continue
+		var points: Array = road.points
+		var before := -1
+		for p: Array in points:
+			var key := Vector2i(roundi(p[0] * 10.0), roundi(p[2] * 10.0))
+			if not ids.has(key):
+				ids[key] = ids.size()
+				graph.add_point(ids[key], Vector3(p[0], p[1], p[2]), HEM_WEIGHT if road.hem else 1.0)
+			var id: int = ids[key]
+			if before >= 0 and before != id:
+				graph.connect_points(before, id, not road.oneway)
+				sides[Vector2i(before, id)] = _curb(road, "right") / 2.0
+				sides[Vector2i(id, before)] = _curb(road, "left") / 2.0
+			before = id
+	var way := PackedInt64Array()
+	for i in range(1, over.size()):
+		var some := graph.get_id_path(_nearest_of(w, ids, over[i - 1]), _nearest_of(w, ids, over[i]))
+		way.append_array(some if way.is_empty() else some.slice(1))
+	# To the right side: at each point, along the middle direction of the two roads. Before a
+	# narrow road I go to its lane already: a turn does not go over the corner of the sidewalk.
+	var lane := PackedFloat32Array()
+	for i in way.size():
+		lane.append(sides.get(Vector2i(way[maxi(i - 1, 0)], way[maxi(i, 1)]), 0.0))
+	var out := PackedVector3Array()
+	for i in way.size():
+		var from := graph.get_point_position(way[maxi(i - 1, 0)])
+		var to := graph.get_point_position(way[mini(i + 1, way.size() - 1)])
+		var side := lane[i]
+		for k in range(maxi(i - 2, 0), mini(i + 3, way.size())):
+			side = minf(side, lane[k])
+		var along := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+		out.append(graph.get_point_position(way[i]) + along.cross(Vector3.UP) * (HEM_SIDE if hem else side))
+	return out
+
+
+## From the line of a road to the curb on one side of the way (m), as
+## curb() of tools/city/road_shapes.py.
+static func _curb(road: Dictionary, side: String) -> float:
+	var has_walk: bool = float(road.width) >= RoadBuilder.MIN_SIDEWALK_ROAD and str(road.sidewalk) in ["both", side]
+	return float(road.width) / 2.0 - (RoadBuilder.SIDEWALK_WIDTH if has_walk else 0.0)
+
+
+static func _nearest_of(w: VungTau, ids: Dictionary, point: Array) -> int:
+	var best := INF
+	var id := -1
+	for road: Dictionary in w.data.roads:
+		if road.name != point[0]:
+			continue
+		for p: Array in road.points:
+			var far := Vector2(p[0] - float(point[1]), p[2] - float(point[2])).length_squared()
+			var key := Vector2i(roundi(p[0] * 10.0), roundi(p[2] * 10.0))
+			if far < best and ids.has(key):
+				best = far
+				id = ids[key]
+	return id
