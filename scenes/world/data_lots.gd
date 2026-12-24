@@ -67,7 +67,7 @@ var _drawn := false
 ## [[piece, sidewalk]], box: of their lines, tool: SurfaceTool or null, distance:
 ## from the last look}.
 var _walk_tiles: Dictionary = {}
-var _walk_material: StandardMaterial3D
+var _walk_material: ShaderMaterial
 
 
 ## True when the world shows the houses of the data: always, but not with --look=old.
@@ -98,12 +98,20 @@ func setup(w: VungTau) -> bool:
 			_walk_tiles[key].entries.append([piece, sidewalk])
 			for p in line:
 				_walk_tiles[key].box = (_walk_tiles[key].box as Rect2).expand(p)
-	_walk_material = StandardMaterial3D.new()
-	_walk_material.vertex_color_use_as_albedo = true
-	_walk_material.vertex_color_is_srgb = true
-	_walk_material.roughness = 0.95
+	_walk_material = walk_material()
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
+
+
+static func walk_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/trial_walk.gdshader")
+	material.set_shader_parameter("slabs", load("res://assets/textures/look/walk_slabs/diffuse.jpg"))
+	material.set_shader_parameter("plaster", load("res://assets/textures/look/plaster/diffuse.jpg"))
+	var noise := HouseMaterials.noise_textures()
+	material.set_shader_parameter("noise_smooth", noise[0])
+	material.set_shader_parameter("noise_detail", noise[1])
+	return material
 
 
 ## The chunks of the ground with the lines of the streets.

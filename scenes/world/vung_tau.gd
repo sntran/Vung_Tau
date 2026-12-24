@@ -862,8 +862,27 @@ func update_time(minutes: int, day: int) -> void:
 	var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color = colors[0]
 	sky_material.sky_horizon_color = colors[1]
-	sky_material.ground_horizon_color = colors[1].darkened(0.2)
-	sky_material.ground_bottom_color = colors[0].darkened(0.6)
+	# The trial: the shade takes the blue of the sky from over it and the warm
+	# light of the street from under it, and the sun is stronger than the shade.
+	sky_material.ground_horizon_color = colors[1].lerp(Color("#C9A77C"), 0.8 * high)
+	sky_material.ground_bottom_color = colors[0].darkened(0.6).lerp(Color("#A88658"), 0.85 * high)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_color = Color("#CDBFAE").lerp(NIGHT_AMBIENT, 1.0 - twilight)
+	environment.ambient_light_sky_contribution = 0.24
+	environment.ambient_light_energy = lerpf(0.4, 0.66, twilight)
+	sun.light_energy = 2.1 * sun_up
+	sun.light_color = Color("#FFA45C").lerp(Color("#FFE3B8"), high)
+	environment.fog_density = 0.0011
+	environment.fog_light_color = Color("#E9D9BE").lerp(colors[1], 0.45)
+	environment.fog_light_energy = twilight
+	environment.fog_sun_scatter = 0.25
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.35
+	environment.glow_bloom = 0.04
+	environment.glow_hdr_threshold = 0.95
+	environment.adjustment_contrast = 1.04
+	environment.adjustment_saturation = 1.06
+	environment.adjustment_color_correction = null
 
 
 ## The plants follow the season of the game date (R12a): the hill grass, the
@@ -1937,7 +1956,7 @@ func _make_environment() -> void:
 	add_child(world_environment)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.shadow_enabled = false
+	sun.shadow_enabled = true
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
 	add_child(sun)
 	moon = DirectionalLight3D.new()
@@ -2037,6 +2056,8 @@ func _make_materials() -> void:
 				material.albedo_color = Color("#E8E6DC")
 				material.roughness = 0.7
 		_road_materials[kind] = material
+		if kind == "sidewalk":
+			_road_materials[kind] = DataLots.walk_material()
 	var rock_ridge: Dictionary = data.world.get("hon_ba_ridge", {})
 	_ground_material.set_shader_parameter("pool_level", float(rock_ridge.get("top_m", -100.0)) - 0.12)
 

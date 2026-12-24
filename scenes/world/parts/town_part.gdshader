@@ -91,7 +91,7 @@ void fragment() {
 		ALBEDO = s.own + s.paint * paint + s.accent * lot_accent + s.trim * lot_trim;
 		float lit = look == LOOK_ROOM ? (s.light > 0.9 ? open_now : 1.0) : step(hash2(vec2(seed, floor_number + floor(UV.x * 3.0) * 7.0)), 0.5);
 		EMISSION = (s.light * lit * night * (look == LOOK_ROOM ? 1.6 * ALBEDO + vec3(0.12, 0.09, 0.05) : vec3(0.75, 0.55, 0.28)))
-				+ (look == LOOK_ROOM ? ALBEDO * 0.25 : vec3(0.0));
+				+ (look == LOOK_ROOM ? ALBEDO * 0.6 : vec3(0.0));
 		// The sun does not come into a room.
 		ALBEDO *= look == LOOK_ROOM ? 0.55 : 1.0;
 		ROUGHNESS = s.roughness;

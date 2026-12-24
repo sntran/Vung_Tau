@@ -164,6 +164,7 @@ uniform vec3 paving_color_b : source_color = vec3(0.56, 0.55, 0.53);
 uniform float paving_tile = 0.4;
 // The texture of the paving (plan 0026, R12: the set walk_slabs), its side (m), and its tint.
 uniform sampler2D paving_texture : source_color, filter_linear_mipmap, repeat_enable;
+#include "res://shaders/trial_pavement.gdshaderinc"
 uniform bool paving_textured = false;
 uniform float paving_size = 1.8;
 uniform vec3 paving_tint : source_color = vec3(1.0);
@@ -329,6 +330,12 @@ void fragment() {
 	concrete *= mix(1.0, mix(0.94, 1.05, hash2(floor(slab_uv))), slab_near);
 	float slab_joint = smoothstep(slab_m * 0.5 - 0.035, slab_m * 0.5 - 0.015, max(in_slab.x, in_slab.y));
 	concrete *= 1.0 - 0.4 * slab_joint * slab_near;
+	float pave_far = smoothstep(22.0, 70.0, camera_distance);
+	float pave_wide = value_noise(world_position.xz * 0.35) * 0.6 + value_noise(world_position.xz * 1.1) * 0.4;
+	float pave_fine = value_noise(world_position.xz * 2.7) * 0.6 + value_noise(world_position.xz * 6.0) * 0.4;
+	float pave_slab = dot(texture(paving_texture, world_position.xz / 2.4).rgb, vec3(0.3, 0.55, 0.15)) / 0.19;
+	concrete = pavement(world_position.xz, pave_slab, pave_wide, pave_fine, pave_far);
+	color = mix(color, mix(vec3(luminance(color)) * vec3(1.05, 0.95, 0.75), color, 0.45), town);
 	color = mix(color, concrete, paved);
 	// The grass of the medians, with low plants in patches.
 	float green = smoothstep(0.3, 0.6, town_mask.g);

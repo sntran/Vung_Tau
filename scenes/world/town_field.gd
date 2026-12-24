@@ -697,7 +697,7 @@ func _add_mesh(key: Vector2i, part: Dictionary, end: float, prefix: String) -> M
 	node.visibility_range_end_margin = MARGIN * 0.5
 	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	# A far level casts no shadow (R10).
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(node)
 	return node
 

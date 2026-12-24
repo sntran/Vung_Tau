@@ -10,7 +10,7 @@ extends RefCounted
 
 const NAMES: Array[String] = ["low", "medium", "high", "ultra"]
 const PRESETS := {
-	"low": {"renderer": "forward_plus", "shadow_distance": 25.0, "ssao": false, "ssil": false, "sdfgi": false,
+	"low": {"renderer": "forward_plus", "shadow_distance": 45.0, "ssao": false, "ssil": false, "sdfgi": false,
 			"fog": false, "scale": 0.75},
 	"medium": {"renderer": "forward_plus", "shadow_distance": 50.0, "ssao": true, "ssil": false, "sdfgi": false,
 			"fog": false, "scale": 1.0},
@@ -89,7 +89,7 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if preset == "low" \
 			else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if preset == "medium" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-			RenderingServer.SHADOW_QUALITY_HARD if preset == "low" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+			RenderingServer.SHADOW_QUALITY_SOFT_LOW if preset == "low" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 	viewport.scaling_3d_scale = float(values.scale)
 	# The distances of the tree forms (plan 0020, R5, R13).
 	TreeLibrary.set_ranges(valid(preset))
@@ -107,4 +107,4 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 ## presets. The web build keeps them off while it shows that defect (see
 ## AGENTS.md).
 static func sun_shadow() -> bool:
-	return current_renderer() != "gl_compatibility"
+	return true

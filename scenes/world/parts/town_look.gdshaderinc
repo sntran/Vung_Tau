@@ -99,21 +99,42 @@ float letters(int number, vec2 at, vec2 dx, vec2 dy) {
 	return textureGrad(signs, (cell + clamp(at, 0.01, 0.99)) * scale, dx * scale, dy * scale).r;
 }
 
-// Old paint: small changes of tone, streaks under the top, and dirt at the foot
-// ("over" is the height over the ground, "under" the distance to the top, in m).
+uniform sampler2D plaster : source_color, filter_linear_mipmap, repeat_enable;
+
+// Old paint on old plaster: "over" is the height over the ground, "under" the
+// distance to the top (m).
 vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float seed) {
 	vec2 s = w + vec2(seed * 17.3, seed * 5.7);
-	float tone = smooth_noise(s * 0.6);
-	paint *= 1.0 + (tone - 0.5) * 0.16;
+	vec3 rough = texture(plaster, s * 0.36).rgb;
+	float grain = dot(rough, vec3(0.299, 0.587, 0.114)) / 0.26;
+	float wide = smooth_noise(s * 0.3 + 1.7);
+	float tone = smooth_noise(s * 0.9);
+	float fine = detail_noise(s * 2.2);
+	// The sun takes the color away, more near the top.
 	float lum = dot(paint, vec3(0.299, 0.587, 0.114));
-	paint = mix(paint, vec3(lum) * 0.95, age * 0.3);
-	float streak = smoothstep(0.42, 0.78, detail_noise(vec2(s.x * 1.1, s.y * 0.06)));
-	float rain = clamp(1.0 - under / 2.6, 0.0, 1.0) * streak * (0.15 + age);
-	paint *= 1.0 - rain * 0.4;
-	float blot = smoothstep(0.56, 0.8, smooth_noise(s * 0.33 + 3.1)) * age;
-	paint *= 1.0 - blot * 0.25;
-	float foot = 1.0 - smoothstep(0.1, 0.6 + tone * 0.6, over);
-	return mix(paint, paint * vec3(0.58, 0.56, 0.5), foot * (0.3 + 0.5 * age));
+	vec3 c = mix(paint, vec3(lum) * vec3(1.04, 1.0, 0.92), 0.05 + age * 0.14);
+	c *= 0.93 + (tone - 0.5) * 0.3 + (wide - 0.5) * 0.2;
+	c *= mix(1.0, grain, 0.42) * 0.84;
+	// Paint that came off: the grey plaster under it, with a light edge.
+	float peel = wide * 0.6 + fine * 0.4 + (1.0 - smoothstep(0.0, 1.6, over)) * 0.16 + age * 0.1;
+	float off = smoothstep(0.79, 0.81, peel);
+	float edge = smoothstep(0.77, 0.79, peel) * (1.0 - off);
+	c = mix(c, c * 1.18 + 0.03, edge * 0.7);
+	c = mix(c, vec3(0.34, 0.325, 0.295) * grain, off * 0.9);
+	// Black mould that runs down from the top and from each ledge.
+	float run = detail_noise(vec2(s.x * 2.6, s.y * 0.1));
+	float run_fine = detail_noise(vec2(s.x * 7.0, s.y * 0.25 + 4.0));
+	float from_top = exp(-max(under, 0.0) * (0.75 - age * 0.3));
+	float mould = from_top * smoothstep(0.34, 0.72, run * 0.65 + run_fine * 0.35) * (0.16 + 0.5 * age);
+	c = mix(c, vec3(0.12, 0.118, 0.1), clamp(mould, 0.0, 0.7));
+	float long_run = smoothstep(0.62, 0.8, run) * smoothstep(0.4, 0.7, wide) * age;
+	c *= 1.0 - 0.32 * long_run;
+	// Damp and moss at the foot, and the splash of the street.
+	float foot = 1.0 - smoothstep(0.05, 0.55 + tone * 0.9, over);
+	c = mix(c, c * vec3(0.5, 0.5, 0.43), foot * (0.45 + 0.4 * age));
+	float moss = foot * smoothstep(0.52, 0.7, fine) * (0.3 + 0.5 * age);
+	c = mix(c, vec3(0.075, 0.105, 0.04), moss * 0.6);
+	return c;
 }
 
 // What a surface shows: a color of its own, and the parts of it that take the

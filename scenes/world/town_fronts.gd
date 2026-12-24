@@ -229,7 +229,7 @@ func _apply_range() -> void:
 	_applied_range = near_end
 	_material.set_shader_parameter("part_end", near_end)
 	_material.set_shader_parameter("extra_end", near_end * EXTRA_SHARE)
-	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if near_end <= float(RANGES.low) \
+	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near_end <= float(RANGES.low) \
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for node in _nodes:
 		node.cast_shadow = shadow
