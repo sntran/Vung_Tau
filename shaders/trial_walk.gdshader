@@ -10,13 +10,13 @@ void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; facing = NORMAL; }
 void fragment() {
 	float wide = texture(noise_smooth, at.xz * 0.09).r;
 	float fine = texture(noise_detail, at.xz * 0.21).r;
-	float far = smoothstep(22.0, 70.0, length(VERTEX));
-	if (facing.y > 0.5) {
-		float slab = dot(texture(slabs, at.xz / 2.4).rgb, vec3(0.3, 0.55, 0.15)) / 0.19;
-		ALBEDO = pavement(at.xz, slab, wide, fine, far);
+	bool curb = COLOR.r > 0.72 && COLOR.r < 0.9;
+	if (facing.y > 0.5 && !curb) {
+		ALBEDO = pavers(at.xz, wide, fine, length(VERTEX));
 	} else {
-		float grain = dot(texture(plaster, vec2(at.x + at.z, at.y) * 0.5).rgb, vec3(0.33)) / 0.27;
-		ALBEDO = vec3(0.33, 0.32, 0.29) * grain * (0.75 + 0.5 * wide);
+		// The curb: pale concrete with black marks of the tires.
+		float grain = dot(texture(plaster, vec2(at.x + at.z, at.y + at.x * 0.3) * 0.5).rgb, vec3(0.33)) / 0.27;
+		ALBEDO = vec3(0.36, 0.35, 0.32) * mix(1.0, grain, 0.6) * (0.72 + 0.5 * wide);
 	}
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.2;

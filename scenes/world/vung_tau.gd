@@ -83,6 +83,8 @@ const MARKER_STACK := 16.0
 const TEXTURE_ROOT := "res://assets/textures/ground/"
 ## The tint of the asphalt texture: the roads of the photos of Bãi Trước (S3, S4,
 ## 2014) are dark grey, about #3c3d3f in the sun (report 0026, D-0026-18).
+## The numbers of the trial of the look (playtests/look_trial.gd changes them).
+static var trial := {}
 const ASPHALT_TINT := Color(0.68, 0.68, 0.71)
 ## The gain of the asphalt texture for the concrete of the hẻm and the footways (plan 0036,
 ## R10): from its mean #5A5A55 to the light grey #85837E, a little lighter than the paved
@@ -862,26 +864,33 @@ func update_time(minutes: int, day: int) -> void:
 	var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color = colors[0]
 	sky_material.sky_horizon_color = colors[1]
-	# The trial: the shade takes the blue of the sky from over it and the warm
-	# light of the street from under it, and the sun is stronger than the shade.
-	sky_material.ground_horizon_color = colors[1].lerp(Color("#C9A77C"), 0.8 * high)
-	sky_material.ground_bottom_color = colors[0].darkened(0.6).lerp(Color("#A88658"), 0.85 * high)
+	# The trial: the numbers come from eight photos of Trương Công Định on a
+	# January day at 14:00 (docs/reference/mapillary/). The sun is almost white, the
+	# shade is dark and takes the blue of the sky, and the air near me is clear.
+	var t := trial
+	var sun_day := Color(str(t.get("sun_color", "#FFF0DA")))
+	sky_material.sky_top_color = colors[0].lerp(Color(str(t.get("sky_top", "#3F86D6"))), 0.85 * high)
+	sky_material.sky_horizon_color = colors[1].lerp(Color(str(t.get("sky_low", "#A9D2F2"))), 0.85 * high)
+	sky_material.ground_horizon_color = colors[1].lerp(Color(str(t.get("bounce", "#A79C8C"))), high)
+	sky_material.ground_bottom_color = colors[0].darkened(0.6).lerp(Color(str(t.get("bounce", "#A79C8C"))).darkened(0.25), high)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_color = Color("#CDBFAE").lerp(NIGHT_AMBIENT, 1.0 - twilight)
-	environment.ambient_light_sky_contribution = 0.24
-	environment.ambient_light_energy = lerpf(0.4, 0.66, twilight)
-	sun.light_energy = 2.1 * sun_up
-	sun.light_color = Color("#FFA45C").lerp(Color("#FFE3B8"), high)
-	environment.fog_density = 0.0011
-	environment.fog_light_color = Color("#E9D9BE").lerp(colors[1], 0.45)
+	environment.ambient_light_color = Color(str(t.get("shade", "#B4BECB"))).lerp(NIGHT_AMBIENT, 1.0 - twilight)
+	environment.ambient_light_sky_contribution = float(t.get("sky_part", 0.35))
+	environment.ambient_light_energy = lerpf(0.4, float(t.get("ambient", 0.4)), twilight)
+	sun.light_energy = float(t.get("sun", 1.9)) * sun_up
+	sun.light_color = Color("#FFA45C").lerp(sun_day, high)
+	environment.tonemap_mode = int(t.get("tone", Environment.TONE_MAPPER_FILMIC)) as Environment.ToneMapper
+	environment.tonemap_exposure = float(t.get("exposure", 1.0)) * lerpf(1.5, 1.0, high)
+	environment.fog_density = float(t.get("fog", 0.00025))
+	environment.fog_light_color = Color("#CFE0EC").lerp(colors[1], 0.4)
 	environment.fog_light_energy = twilight
-	environment.fog_sun_scatter = 0.25
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.35
-	environment.glow_bloom = 0.04
-	environment.glow_hdr_threshold = 0.95
-	environment.adjustment_contrast = 1.04
-	environment.adjustment_saturation = 1.06
+	environment.fog_sun_scatter = 0.1
+	environment.glow_enabled = float(t.get("glow", 0.15)) > 0.0
+	environment.glow_intensity = float(t.get("glow", 0.15))
+	environment.glow_bloom = 0.0
+	environment.glow_hdr_threshold = 1.0
+	environment.adjustment_contrast = float(t.get("contrast", 1.06))
+	environment.adjustment_saturation = float(t.get("saturation", 1.12))
 	environment.adjustment_color_correction = null
 
 
@@ -2058,6 +2067,14 @@ func _make_materials() -> void:
 		_road_materials[kind] = material
 		if kind == "sidewalk":
 			_road_materials[kind] = DataLots.walk_material()
+		if kind == "asphalt":
+			var road := ShaderMaterial.new()
+			road.shader = load("res://shaders/trial_asphalt.gdshader")
+			road.set_shader_parameter("grain", _texture_or_color("asphalt", "asphalt"))
+			var noise := HouseMaterials.noise_textures()
+			road.set_shader_parameter("noise_smooth", noise[0])
+			road.set_shader_parameter("noise_detail", noise[1])
+			_road_materials[kind] = road
 	var rock_ridge: Dictionary = data.world.get("hon_ba_ridge", {})
 	_ground_material.set_shader_parameter("pool_level", float(rock_ridge.get("top_m", -100.0)) - 0.12)
 

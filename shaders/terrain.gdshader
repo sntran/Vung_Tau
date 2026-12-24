@@ -330,11 +330,10 @@ void fragment() {
 	concrete *= mix(1.0, mix(0.94, 1.05, hash2(floor(slab_uv))), slab_near);
 	float slab_joint = smoothstep(slab_m * 0.5 - 0.035, slab_m * 0.5 - 0.015, max(in_slab.x, in_slab.y));
 	concrete *= 1.0 - 0.4 * slab_joint * slab_near;
-	float pave_far = smoothstep(22.0, 70.0, camera_distance);
 	float pave_wide = value_noise(world_position.xz * 0.35) * 0.6 + value_noise(world_position.xz * 1.1) * 0.4;
 	float pave_fine = value_noise(world_position.xz * 2.7) * 0.6 + value_noise(world_position.xz * 6.0) * 0.4;
 	float pave_slab = dot(texture(paving_texture, world_position.xz / 2.4).rgb, vec3(0.3, 0.55, 0.15)) / 0.19;
-	concrete = pavement(world_position.xz, pave_slab, pave_wide, pave_fine, pave_far);
+	concrete = forecourt(world_position.xz, pave_slab, pave_wide, pave_fine, camera_distance);
 	color = mix(color, mix(vec3(luminance(color)) * vec3(1.05, 0.95, 0.75), color, 0.45), town);
 	color = mix(color, concrete, paved);
 	// The grass of the medians, with low plants in patches.

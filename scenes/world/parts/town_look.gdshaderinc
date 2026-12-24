@@ -112,9 +112,10 @@ vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float see
 	float fine = detail_noise(s * 2.2);
 	// The sun takes the color away, more near the top.
 	float lum = dot(paint, vec3(0.299, 0.587, 0.114));
-	vec3 c = mix(paint, vec3(lum) * vec3(1.04, 1.0, 0.92), 0.05 + age * 0.14);
+	vec3 strong = max(mix(vec3(lum), paint, 1.35), vec3(0.0));
+	vec3 c = mix(strong, vec3(lum) * vec3(1.04, 1.0, 0.92), age * 0.12);
 	c *= 0.93 + (tone - 0.5) * 0.3 + (wide - 0.5) * 0.2;
-	c *= mix(1.0, grain, 0.42) * 0.84;
+	c *= mix(1.0, grain, 0.32) * 0.86;
 	// Paint that came off: the grey plaster under it, with a light edge.
 	float peel = wide * 0.6 + fine * 0.4 + (1.0 - smoothstep(0.0, 1.6, over)) * 0.16 + age * 0.1;
 	float off = smoothstep(0.79, 0.81, peel);

@@ -20,19 +20,41 @@ vec4 leaves(vec2 p, float many) {
 	return r;
 }
 
-// slab: the light of the slab texture (mean 1), wide and fine: noise from 0 to 1.
-vec3 pavement(vec2 xz, float slab, float wide, float fine, float far) {
-	vec2 p = mat2(vec2(0.986, 0.165), vec2(-0.165, 0.986)) * xz;
+// The sidewalk: small red pavers that the sun and the dust made pale
+// (photos of Trương Công Định and Ba Cu).
+vec3 pavers(vec2 xz, float wide, float fine, float far) {
+	vec2 p = mat2(vec2(0.857, 0.515), vec2(-0.515, 0.857)) * xz;
+	vec2 q = p / vec2(0.2, 0.1);
+	q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 cell = floor(q);
+	vec2 f = abs(fract(q) - 0.5);
+	float near = 1.0 - smoothstep(6.0, 16.0, far);
+	float joint = max(smoothstep(0.455, 0.485, f.x), smoothstep(0.41, 0.46, f.y));
+	vec3 c = mix(vec3(0.335, 0.165, 0.118), vec3(0.29, 0.17, 0.13), pave_hash(cell + 3.0));
+	c *= mix(1.0, 0.78 + 0.44 * pave_hash(cell), near);
+	c = mix(c, vec3(0.17, 0.125, 0.095), joint * near * 0.7);
+	c = mix(c, vec3(0.33, 0.27, 0.215), 0.18 + 0.4 * smoothstep(0.4, 0.75, wide));
+	c *= 0.82 + 0.3 * wide;
+	c = mix(c, c * 0.62, smoothstep(0.58, 0.78, fine * 0.65 + wide * 0.35));
+	vec4 leaf = leaves(xz, 0.02 + 0.14 * smoothstep(0.5, 0.8, wide));
+	return mix(c, leaf.rgb, leaf.a * (1.0 - smoothstep(18.0, 40.0, far)));
+}
+
+// The ground in front of the houses: old concrete that each house made itself.
+vec3 forecourt(vec2 xz, float slab, float wide, float fine, float far) {
+	vec2 p = mat2(vec2(0.857, 0.515), vec2(-0.515, 0.857)) * xz;
 	vec2 tile = floor(p / 0.4);
 	vec2 f = abs(fract(p / 0.4) - 0.5);
-	float joint = smoothstep(0.472, 0.49, max(f.x, f.y)) * (1.0 - far);
-	float red = step(abs(mod(tile.x + tile.y, 4.0) - 1.0), 0.1);
-	vec3 c = mix(vec3(0.225, 0.208, 0.18), vec3(0.21, 0.135, 0.103), red * 0.6 * (1.0 - far)) * mix(slab, 1.0, 0.35);
-	c *= mix(0.9 + 0.2 * pave_hash(tile), 1.0, far);
-	c *= mix(1.0, 0.62, joint);
-	c = mix(c, vec3(0.07, 0.09, 0.04), joint * smoothstep(0.5, 0.7, fine) * 0.8);
-	c *= 0.74 + 0.5 * wide;
-	c = mix(c, c * 0.6, smoothstep(0.55, 0.75, fine * 0.6 + wide * 0.4));
-	vec4 leaf = leaves(xz, 0.03 + 0.16 * smoothstep(0.5, 0.8, wide));
-	return mix(c, leaf.rgb, leaf.a * (1.0 - far));
+	float near = 1.0 - smoothstep(12.0, 30.0, far);
+	float house = pave_hash(floor(p / vec2(9.6, 14.0)) + 5.0);
+	float joint = smoothstep(0.47, 0.488, max(f.x, f.y)) * near;
+	vec3 c = house < 0.45 ? vec3(0.235, 0.228, 0.21) : (house < 0.72 ? vec3(0.27, 0.215, 0.165) : vec3(0.2, 0.2, 0.195));
+	c *= mix(1.0, slab, 0.3);
+	if (house >= 0.45) {
+		c *= mix(1.0, 0.9 + 0.2 * pave_hash(tile), near) * mix(1.0, 0.68, joint);
+	}
+	c *= 0.8 + 0.38 * wide;
+	c = mix(c, c * 0.6, smoothstep(0.55, 0.76, fine * 0.6 + wide * 0.4));
+	vec4 leaf = leaves(xz, 0.02 + 0.12 * smoothstep(0.5, 0.8, wide));
+	return mix(c, leaf.rgb, leaf.a * (1.0 - smoothstep(18.0, 40.0, far)));
 }
