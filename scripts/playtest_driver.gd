@@ -1318,11 +1318,11 @@ func fly_to(eye: Vector3, look_at: Vector3) -> void:
 	var yaw := rad_to_deg(atan2(-to.x, -to.z))
 	var pitch := rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
 	player.place(eye - Vector3(0, Player.EYE_HEIGHT, 0), yaw, pitch)
-	# I cannot go there in one step in the game. The houses of the data build in
-	# steps of 4 ms in a frame, and on High in CI a frame takes 1 s or more: after
-	# 90 s, 17 builds were left (CI run 51133435050, parked_motorbikes).
+	# I cannot go there in one step in the game. The sidewalks build in steps of
+	# 4 ms in a frame, and on High in CI a frame takes 1 s or more (CI run
+	# 51133435050, parked_motorbikes).
 	if world() != null and world().data_lots != null:
-		world().data_lots.build_near(eye.x, eye.z)
+		world().data_lots.build_all()
 	await wait_frames(2)
 
 

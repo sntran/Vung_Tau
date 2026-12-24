@@ -50,7 +50,7 @@ const TRAFFIC_QUERY = '?start=ba_cu&ride&look=data&time=17:00';
 // D11: the traffic takes at most one frame in ten.
 const TRAFFIC_MOST_SHARE = 0.1;
 // Report 0035, D-0035-13: on the ride, each street in front of the player has
-// its houses, not only its boxes, to at least this distance (m).
+// the parts of its houses, not only their painted fronts, to at least this distance (m).
 const HOUSES_M = 40;
 const RIDE_LIMIT_S = 600;
 // Plan 0031, D18 and R18 (changed 2026-11-27): the longest frame while a pack
@@ -242,7 +242,7 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     r.houses = await page.evaluate(() => window.vungTau.houses).catch(() => undefined);
     if (pageOptions.traffic && r.houses) {
       expect(r.houses.distance >= HOUSES_M, `the houses in front of me are there to at least ${HOUSES_M} m in the ride: ` +
-        (r.houses.block ? `${r.houses.block} had only its boxes at ${r.houses.distance} m, from (${r.houses.at})` : 'each place had its houses'));
+        (r.houses.block ? `${r.houses.block} had only its painted fronts at ${r.houses.distance} m, from (${r.houses.at})` : 'each place had its parts'));
     }
     // Plan 0032, D11: the time of the traffic on the main thread after "can move".
     r.traffic = await page.evaluate(() => window.vungTau.traffic).catch(() => undefined);

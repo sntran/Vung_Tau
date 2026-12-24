@@ -1006,3 +1006,24 @@ Where the time goes, from counters in a build for this measure: the old houses o
 - **The frames each second with the traffic** are 3.4 against 3.8 without it (89 %; the check asks for 90 %). A second ride on the server of this computer had 92 %, and the build before had 3.7 against 4.0.
 - **The triangles.** I put the parts of each count in the console and rode again two times: at most 292 259 with the traffic (8 781 of the traffic, 2 638 of the new parts) and 284 722 without it. The new parts have at most 15 168 in a frame. The rest at that place is the old houses of Ba Cu. Step 2 has at most 253 533 on the same ride.
 - **R16** and **D11** pass. **The console** has no script error.
+
+## Plan 0036, step 2: the 12 streets of the old center with the shared parts. No old Godot process (2026-12-24)
+
+This build came from a server on this computer (no download over the network), 1280 × 720, a new browser for each start.
+
+| Start | Pairs: `look=old` / new, in s | Mean | Change |
+|---|---|---|---|
+| Ba Cu | 31.3 / 33.8, 29.7 / 28.9, 28.6 / 27.6, 26.5 / 28.7, 23.8 / 29.7, 24.3 / 25.8 | 27.4 → 29.1 | **+6.3 %** (limit 10 %) |
+| Nguyễn An Ninh | 18.8 / 19.4, 18.9 / 19.3 | 18.9 → 19.4 | +2.7 % |
+
+**PT-85**, one time:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 41.0 s | 53.2 s | 301 m | 242 ms / 803 ms | 225, 50.9 s, 965 ms, 21 | 1.9 % | **782 ms** / **635 ms** (492 ms) | 923 MB (2 174 MB) | 424, 288 412 | FAIL (R18) |
+| `hem` | 40.1 s | 49.2 s | – | 231 ms / 989 ms | – | – | **933 ms** / 409 ms (481 ms) | 918 MB (2 024 MB) | 438, 283 770 | FAIL (R18) |
+| `ba_cu_traffic` | 42.0 s | 51.3 s | 306 m | 276 ms / 818 ms | 196, 49.8 s, 1 925 ms, 60 | 3.9 % | **824 ms** / 501 ms (526 ms) | 747 MB (1 974 MB) | 433, 253 533 | FAIL (R18) |
+| `ba_cu_no_traffic` | 41.5 s | 50.3 s | 306 m | 247 ms / 881 ms | 193, 46.5 s, 12 ms, 0 | 0 % | **885 ms** / **543 ms** (497 ms) | 920 MB (2 102 MB) | 409, 250 827 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 3.6 against 4.1 without it (88 %; the check asks for 90 %). The traffic takes 9.8 ms of a frame on the main thread, as before, and about 20 ms in the software graphics of this computer. The rest of the frame is shorter now.
+- **R16** and **D11** pass. **The console** has no script error.

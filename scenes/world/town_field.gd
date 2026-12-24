@@ -33,6 +33,9 @@ const TALL_RANGE := 6000.0
 const TALL_TILE := 4
 const MAX_TASKS := 2
 const MAX_APPLY_PER_FRAME := 2
+## With a slow draw: a chunk more for each TASK_FRAME_MS of the last frame, MOST_TASKS at most.
+const MOST_TASKS := 8
+const TASK_FRAME_MS := 60.0
 ## The part of an outline that other parts of the world cover when the box is
 ## left out (report 0009, D-0009-13).
 const KEEP_OUT_SHARE := 0.3
@@ -97,6 +100,7 @@ var tall_meshes := 0
 ## The time (µs) of all the builds of chunks in the tasks, and of the longest one.
 var build_us := 0
 var most_build_us := 0
+var _frame_usec := 0
 var _keep_out_ready := false
 ## The keep-out areas are read, also when those of the showcase are not there yet.
 var _keep_out_read := false
@@ -104,6 +108,8 @@ var _keep_out_read := false
 ## houses near the start came (-1: not yet), and the small box that draws the walls one time.
 var _start_drawn := -1
 var _start_box: MeshInstance3D
+## True when the houses of the lots stand in the place of the boxes under them.
+var _with_lots := false
 var _showcase_area := PackedVector2Array()
 var _showcase_box := Rect2()
 var _focus := Vector3.ZERO
@@ -132,6 +138,7 @@ static func _set_range_for_height(y: float) -> void:
 
 func setup(w: VungTau) -> bool:
 	world = w
+	_with_lots = w.data_lots != null
 	if w.showcase:
 		_showcase_area = w.showcase.outline
 		if not _showcase_area.is_empty():
@@ -152,12 +159,12 @@ func setup(w: VungTau) -> bool:
 	var tall: Variant = JSON.parse_string(GeoData.read_text(tall_path)) if GeoData.has_file(tall_path) else null
 	if tall is Dictionary:
 		# One mesh for each square of TALL_TILE x TALL_TILE chunks (fewer draw calls).
-		for entry: Array in tall.get("chunks", []):
-			var chunk := Vector2i(int(entry[0]), int(entry[1]))
+		for entry: Dictionary in tall.get("chunks", []):
+			var chunk := Vector2i(int(entry.x), int(entry.z))
 			var tile := Vector2i(floori(float(chunk.x) / TALL_TILE), floori(float(chunk.y) / TALL_TILE))
 			if not _tall.has(tile):
 				_tall[tile] = {"records": [], "chunks": []}
-			(_tall[tile].records as Array).append_array(entry[2])
+			(_tall[tile].records as Array).append_array(records_of(entry, _with_lots))
 			(_tall[tile].chunks as Array).append(chunk)
 	_material = _make_material(index)
 	fronts = TownFronts.new()
@@ -281,8 +288,16 @@ func _process(delta: float) -> void:
 		_start_box = null
 	if _tall_made.size() < _tall.size():
 		_make_tall()
-	_start_tasks()
-	_apply_done()
+	var now := Time.get_ticks_usec()
+	var at_once := chunks_at_once((now - _frame_usec) / 1000.0, GameState.web_start())
+	_frame_usec = now
+	if GameState.web_start():
+		_start_tasks()
+		_apply_done()
+	else:
+		# The done chunks first: they make room for new tasks in the same frame.
+		_apply_done(at_once)
+		_start_tasks(at_once)
 	_free_wait -= delta
 	if _free_wait <= 0.0:
 		_free_wait = FREE_EVERY_S
@@ -489,7 +504,15 @@ func build_start() -> int:
 	return started + ready.size()
 
 
-func _start_tasks() -> void:
+## The chunks that the town builds at the same time, by the time of the last frame.
+## Report 0036: with 2 chunks and frames of 500 ms (CI), a view from Núi Lớn waited
+## 49 s for its 60 chunks. At 60 frames each second it stays at MAX_TASKS. The tasks of
+## the web build ("web") run on the main thread: always MAX_TASKS.
+static func chunks_at_once(frame_ms: float, web: bool) -> int:
+	return MAX_TASKS if web else clampi(int(frame_ms / TASK_FRAME_MS), MAX_TASKS, MOST_TASKS)
+
+
+func _start_tasks(at_once := MAX_TASKS) -> void:
 	# Each task must be waited for once (WorkerThreadPool): the done tasks now.
 	var running: Array[int] = []
 	for id in _task_ids:
@@ -498,7 +521,7 @@ func _start_tasks() -> void:
 		else:
 			running.append(id)
 	_task_ids = running
-	while _tasks < MAX_TASKS:
+	while _tasks < at_once:
 		var best := Vector2i.ZERO
 		var best_distance := INF
 		for key: Vector2i in counts:
@@ -535,10 +558,10 @@ func _task(key: Vector2i, keep_out: Dictionary) -> void:
 	_mutex.unlock()
 
 
-func _apply_done() -> void:
+func _apply_done(at_most := MAX_APPLY_PER_FRAME) -> void:
 	_mutex.lock()
-	var ready := _done.slice(0, MAX_APPLY_PER_FRAME)
-	_done = _done.slice(MAX_APPLY_PER_FRAME)
+	var ready := _done.slice(0, at_most)
+	_done = _done.slice(at_most)
 	_mutex.unlock()
 	for result: Dictionary in ready:
 		_tasks -= 1
@@ -692,9 +715,6 @@ func _read_keep_out() -> void:
 	# Plan 0009, phase 3: the lots of the houses of World.
 	if world.houses:
 		for ring in world.houses.footprints:
-			rings.append(ring)
-	if world.data_lots:
-		for ring in world.data_lots.footprints:
 			rings.append(ring)
 	if world.showcase and world.showcase.is_built():
 		for entry: Dictionary in world.showcase.models:
@@ -940,7 +960,24 @@ func _clear(eye: Vector3, target: Vector3, tag: int, step := 1.0) -> bool:
 func _build(key: Vector2i, keep_out: Dictionary) -> Dictionary:
 	var path := world.data.root.path_join(FOLDER).path_join("%d_%d.json" % [key.x, key.y])
 	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
-	return _make(key, parsed.get("buildings", []) if parsed is Dictionary else [], keep_out)
+	return _make(key, records_of(parsed, _with_lots) if parsed is Dictionary else [], keep_out)
+
+
+## Plan 0036, step 2 (R7): the records of a chunk that the game shows. With the lots
+## of the streets of the old center (DataLots), the boxes under them ("replaced") are
+## out, and the houses on the lots ("lots", tools/geo/geodata/town_lots.py) are in.
+static func records_of(chunk: Dictionary, with_lots: bool) -> Array:
+	var all: Array = chunk.get("buildings", [])
+	if not with_lots or not chunk.has("lots"):
+		return all
+	var gone := {}
+	for i: float in chunk.replaced:
+		gone[int(i)] = true
+	var out: Array = []
+	for i in all.size():
+		if not gone.has(i):
+			out.append(all[i])
+	return out + (chunk.lots as Array)
 
 
 ## The mesh arrays of the boxes of these records of a chunk. cell_m: a larger cell (the tall boxes).

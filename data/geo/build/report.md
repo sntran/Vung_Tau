@@ -127,15 +127,15 @@ None.
 ## Trees (R12a)
 
 - araucaria: 6
-- bang: 1886
-- casuarina: 3118
+- bang: 1891
+- casuarina: 3135
 - coconut: 757
-- flame: 1576
+- flame: 1572
 - frangipani: 746
 - rain_tree: 271
-- shade: 3446
-- tall_shade: 169
-- From: bai_truoc_road 76, bai_truoc_road_snapped 9, coast_roads 3479, coast_roads_snapped 304, grove 37, kept_off_walks 10, named_roads 452, named_roads_snapped 175, no_data_in_showcase 151, osm 385, park_bai_truoc 302, park_bai_truoc_snapped 63, parks 1394, parks_snapped 1394, street 5850, street_snapped 5850.
+- shade: 3440
+- tall_shade: 164
+- From: bai_truoc_road 76, bai_truoc_road_snapped 9, coast_roads 3479, coast_roads_snapped 304, grove 37, kept_off_walks 10, named_roads 460, named_roads_snapped 178, no_data_in_showcase 151, osm 385, park_bai_truoc 302, park_bai_truoc_snapped 63, parks 1394, parks_snapped 1394, street 5849, street_snapped 5849.
 
 ## Land cover and trees (report 0005, D-0005-09; plan 0020, D8)
 
@@ -167,11 +167,11 @@ The street and park trees and the canopy map (report 0020, D-0020-03): on the ro
 | Quang Trung (Bãi Trước) | 76 | 12 % | 88 % |
 | Thùy Vân, Hạ Long, Trần Phú | 3479 | 9 % | 70 % |
 | grove | 37 | 0 % | 27 % |
-| Trần Hưng Đạo, Ba Cu | 452 | 39 % | 24 % |
+| Trần Hưng Đạo, Ba Cu | 460 | 39 % | 24 % |
 | The trees of OSM | 385 | 0 % | 36 % |
 | The park of Bãi Trước | 302 | 21 % | 19 % |
 | The other parks | 1394 | 100 % | 0 % |
-| The other main roads | 5850 | 100 % | 0 % |
+| The other main roads | 5849 | 100 % | 0 % |
 
 ## Town anchors (R6a)
 

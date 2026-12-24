@@ -1,8 +1,6 @@
 // The looks of the surfaces of the houses (plan 0004, R7, R8, R9, R10c). The
-// shader of one material (plaster, tiles, metal_roof, tile_roof) uses one of
-// them, with the values of the house in instance uniforms. The shader of the
-// merged houses (house_merged) uses all of them, with the values in the
-// vertices (report 0035, D-0035-13).
+// shader of each material (plaster, tiles, metal_roof, tile_roof) uses one of
+// them, with the values of the house in instance uniforms.
 
 uniform sampler2D noise_smooth : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_detail : filter_linear_mipmap, repeat_enable;

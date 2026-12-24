@@ -77,21 +77,6 @@ var solid: StaticBody3D
 var parts: HouseParts
 ## The meshes by material key, for the play tests and the look review.
 var meshes: Dictionary = {}
-## Report 0032, D-0032-02: the houses of the data (DataLots). Without
-## own_occluder the house has no occluder: its side of the street has one for
-## all its houses (occluder_box()). With merged the main meshes of the house
-## are in the merged meshes of its side: the build makes only the other nodes
-## (the solid body, the shutter, the sign, the lamps).
-var own_occluder := true
-var merged := false
-## With only_shapes the build makes no node: the house gives its main shapes
-## (shapes) and the values of its materials (shape_values) to HouseMerge, and its
-## small parts to "parts" (report 0035, D-0035-13). It needs no place in the tree.
-var only_shapes := false
-## material key -> MeshBatch.Shapes, only with only_shapes.
-var shapes: Dictionary = {}
-## material key -> {the name of the instance uniform: its value}.
-var shape_values: Dictionary = {}
 ## The axis-aligned boxes of the main parts in the local space, for PT-31:
 ## {name: AABB}.
 var part_boxes: Dictionary = {}
@@ -142,7 +127,6 @@ func build() -> void:
 		return
 	_built = true
 	_rng.seed = seed
-	_batch.skip = merged
 	if parts == null:
 		parts = HouseParts.new()
 		parts.name = "Parts"
@@ -153,8 +137,7 @@ func build() -> void:
 	if trim_color.a == 0.0:
 		trim_color = paint.darkened(0.12) if style == "old" else paint.lightened(0.1)
 	_recess = _rng.randf_range(0.15, 0.25)
-	if not only_shapes:
-		solid = Greybox.solid_body(self)
+	solid = Greybox.solid_body(self)
 	_plan_shape()
 	_plan_windows()
 	_build_body()
@@ -173,15 +156,10 @@ func build() -> void:
 	_build_roof()
 	_build_side_walls()
 	_build_clutter()
-	if only_shapes:
-		shapes = _batch.take()
-		shape_values = _instance_values(shapes.keys())
-		return
 	if sign_text != "":
 		_build_sign()
 	meshes = _batch.commit(self, HouseMaterials.all(), "House")
-	if own_occluder:
-		_build_occluder()
+	_build_occluder()
 	_set_instance_values()
 	if _own_parts:
 		parts.commit()
@@ -264,7 +242,7 @@ func _box(key: String, size: Vector3, center: Vector3, color := Color.WHITE, par
 
 ## A box that the player cannot walk through.
 func _solid_box(size: Vector3, center: Vector3) -> CollisionShape3D:
-	return null if only_shapes else Greybox.solid_shape(solid, size, center)
+	return Greybox.solid_shape(solid, size, center)
 
 
 # --- The body and the front wall --------------------------------------------------
@@ -347,8 +325,7 @@ func _build_shop() -> void:
 	else:
 		_box(key, Vector3(width, 0.4, FRONT), Vector3(0, OPENING_HEIGHT + 0.2, -FRONT / 2.0))
 	_build_ground_piers(WALL, OPENING_HEIGHT)
-	if not only_shapes:
-		_build_interior(w)
+	_build_interior(w)
 	# The rolled shutter box is inside the top of the opening, behind the
 	# front, so that the sign in front of the wall does not touch it.
 	_box(HouseMaterials.METAL, Vector3(w, ROLL_HEIGHT, 0.3), Vector3(0, OPENING_HEIGHT - ROLL_HEIGHT / 2.0, -FRONT - 0.15),
@@ -438,9 +415,8 @@ func _build_gate() -> void:
 	_box(HouseMaterials.METAL, Vector3(opening, 0.04, 0.06), Vector3(0, 0.04, gate_z), iron)
 	# Behind the gate: the dark front room with a scooter shape.
 	_box(HouseMaterials.DETAIL, Vector3(opening, gate_height, 0.04), Vector3(0, gate_height / 2.0, -FRONT - 0.6), Color("#3A3632"))
-	if not only_shapes:
-		_glow_nodes.append(Greybox.lamp(self, Vector3(0.18, 0.18, 0.12), Vector3(opening / 2.0 - 0.2, 2.6, 0.08),
-				Color("#FFE7A0"), "GateLamp"))
+	_glow_nodes.append(Greybox.lamp(self, Vector3(0.18, 0.18, 0.12), Vector3(opening / 2.0 - 0.2, 2.6, 0.08),
+			Color("#FFE7A0"), "GateLamp"))
 
 
 ## A ceiling fan of World under the ceiling of the front room (plan 0023, R9c).
@@ -491,8 +467,6 @@ func _build_awning(opening: float) -> void:
 func _build_step() -> void:
 	var key := HouseMaterials.TILES
 	_box(key, Vector3(width, STEP_HEIGHT, STEP_DEPTH), Vector3(0, STEP_HEIGHT / 2.0, STEP_DEPTH / 2.0), Color.WHITE, "step")
-	if only_shapes:
-		return
 	# The step is a floor: the player walks on it, and a tap on it walks there.
 	var body := StaticBody3D.new()
 	body.name = "Step"
@@ -930,29 +904,19 @@ func _vertical_sign() -> void:
 
 ## A box occluder inside the house (R13): the house hides what is behind it,
 ## so the renderer does not draw it.
+## The web engine has no occlusion culling (plan 0009, R16: an occluder there
+## writes an error in the console).
 func _build_occluder() -> void:
-	var box := occluder_box()
-	if box.size == Vector3.ZERO:
+	if not ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false):
 		return
+	var height := wall_height()
 	var occluder := OccluderInstance3D.new()
 	occluder.name = "Occluder"
 	var shape := BoxOccluder3D.new()
-	shape.size = box.size
+	shape.size = Vector3(width - 0.3, height - 0.4, _body_depth - FRONT - 0.6)
 	occluder.occluder = shape
-	occluder.position = box.get_center()
+	occluder.position = Vector3(0, height / 2.0 + 0.1, -FRONT - (_body_depth - FRONT) / 2.0)
 	add_child(occluder)
-
-
-## The box of the occluder of the main house in the space of the house, or an
-## AABB with no size when the engine has no occlusion culling. The web engine
-## has none (plan 0009, R16: an occluder there writes an error in the console).
-func occluder_box() -> AABB:
-	if not ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false):
-		return AABB()
-	var height := wall_height()
-	var size := Vector3(width - 0.3, height - 0.4, _body_depth - FRONT - 0.6)
-	var center := Vector3(0, height / 2.0 + 0.1, -FRONT - (_body_depth - FRONT) / 2.0)
-	return AABB(center - size / 2.0, size)
 
 
 # --- Values of the materials -----------------------------------------------------------------

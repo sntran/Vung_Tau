@@ -79,7 +79,7 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 	var at := PlaytestDriver.route_point(lane, from)
 	var next := PlaytestDriver.route_point(lane, from + 10.0)
 	await d.start_at(at, rad_to_deg(atan2(-(next - at).x, -(next - at).z)))
-	w.data_lots.build_near(at.x, at.z)
+	w.data_lots.build_all()
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
 		return
 	await d.wait_seconds(5.0)
@@ -263,7 +263,7 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 	var foot := at + right * (width / 2.0 + CURB_M)
 	var other := at - right * (width / 2.0 + CURB_M)
 	await d.start_at(foot, rad_to_deg(atan2(right.x, right.z)))
-	w.data_lots.build_near(foot.x, foot.z)
+	w.data_lots.build_all()
 	if not await d.wait_until(func() -> bool: return w.traffic.view.built, 30.0, "the models of the traffic"):
 		return
 	await d.wait_seconds(5.0)

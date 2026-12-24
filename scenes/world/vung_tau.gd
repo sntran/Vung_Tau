@@ -196,7 +196,7 @@ const START_FRAME_MS := 100.0
 ## Plan 0031, D19: the start of the web build takes the time of the last frame
 ## for its work (all the time of each frame, D12), at most this (ms). On the web
 ## of the workspace a frame took about 1.4 s, and 100 ms of work in each frame
-## made the start mostly frames. A computer keeps START_FRAME_MS: in CI the
+## made the start mostly frames. Before "can move", a computer keeps START_FRAME_MS: in CI the
 ## first frames of a run with no shader cache took 28 s to 37 s more with the
 ## time of the last frame (report 0031, round 4, run 492).
 const START_FRAME_MAX_MS := 1000.0
@@ -304,7 +304,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 		if not data_lots.setup(self):
 			data_lots.queue_free()
 			data_lots = null
-		StartProfile.mark("setup(): the houses of the data")
+		StartProfile.mark("setup(): the lots of the data")
 	if data_lots:
 		street_poles = StreetPoles.new()
 		street_poles.name = "StreetPoles"
@@ -468,11 +468,11 @@ func prepare_at(point: Vector3, radius := 64.0, with_showcase := true, town_radi
 	if town:
 		town.prepare_at(point, minf(town_radius, TownField.range_end))
 	_profile("prepare_at(): the town")
-	# Report 0032, D-0032-02: the houses of the data near the point, at once,
-	# after the start (the jump of a play test). At the start they build after
-	# the first frame, and "can move" waits for the near ones.
+	# Report 0032, D-0032-02: the sidewalks of the old center, at once, after the
+	# start (the jump of a play test). At the start they build after the first
+	# frame, and "can move" waits for the near ones.
 	if data_lots and _profiled:
-		data_lots.build_near(point.x, point.z)
+		data_lots.build_all()
 	_profiled = true
 
 
@@ -705,8 +705,8 @@ func is_settled() -> bool:
 		return false
 	if places and places.pending_stairs() > 0:
 		return false
-	# Report 0032, D-0032-02: the houses of the data build after the first
-	# frame, and the poles and the wires show after it.
+	# Report 0032, D-0032-02: the sidewalks of the old center build after the
+	# first frame, and the poles and the wires show after it.
 	if data_lots and data_lots.pending() > 0:
 		return false
 	if street_poles and street_poles.pending() > 0:
@@ -746,7 +746,7 @@ func unsettled_reason() -> String:
 	if places and places.pending_stairs() > 0:
 		parts.append("%d stairs of the known places" % places.pending_stairs())
 	if data_lots and data_lots.pending() > 0:
-		parts.append("%d builds of the houses of the data" % data_lots.pending())
+		parts.append("%d tiles of the sidewalks" % data_lots.pending())
 	if street_poles and street_poles.pending() > 0:
 		parts.append("the poles and the wires of the streets")
 	return ", ".join(parts)
@@ -1035,7 +1035,8 @@ func _build_start() -> void:
 ## of the work before and its draw), START_FRAME_MS at least and
 ## START_FRAME_MAX_MS at most. On a computer: START_FRAME_MS, as before. With a
 ## limit of the frame rate the engine sleeps for the rest of each frame: the
-## start takes that time too (80 % of a frame at least).
+## start takes that time too (80 % of a frame at least). The caller gives
+## takes_draw_time() for "web".
 static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> float:
 	var budget := clampf(last_frame_ms, START_FRAME_MS, START_FRAME_MAX_MS) if web else START_FRAME_MS
 	if max_fps > 0:
@@ -1043,7 +1044,30 @@ static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> 
 	return budget
 
 
-## The time of the houses of the data in a frame of the start (ms): the part of
+## True when the work of the start takes as long as the draw of the last frame: on
+## the web, and on a computer for the rest after "can move" (report 0036: in CI a
+## frame took 700 ms, so 100 ms of work in each frame made the rest take 32 s).
+## With a draw of less than START_FRAME_MS nothing changes.
+static func takes_draw_time(web: bool, before_can_move: bool) -> bool:
+	return web or not before_can_move
+
+
+## True when a pass of the start can build a step of the showcase: before "can move",
+## or when the ground is ready. A step can hold a frame for some seconds in CI, and the
+## chunks of the town near the showcase come after its last step (report 0036).
+static func showcase_may_build(before_can_move: bool, ground_ready: bool) -> bool:
+	return before_can_move or ground_ready
+
+
+## The time of the showcase in one pass of the start (ms). On a computer: one step or
+## SHOWCASE_FRAME_MS, so that the next pass comes in the same frame. With all the time
+## that is left ("left_ms"), a frame had one pass only, with one far tile and one patch
+## (report 0036). The passes of the web build have no far tiles: all the time, as before.
+static func showcase_pass_ms(left_ms: float, web: bool) -> float:
+	return left_ms if web else minf(left_ms, SHOWCASE_FRAME_MS)
+
+
+## The time of the sidewalks and the poles in a frame of the start (ms): the part of
 ## start_budget_ms() that the passes left ("left_ms"), START_FRAME_MS at least.
 ## With 100 ms in each frame of 600 ms, the start of the web build on Ba Cu was
 ## mostly frames (report 0035, audit 4). A computer: START_FRAME_MS, as before.
@@ -1051,7 +1075,7 @@ static func lots_budget_ms(left_ms: float, web: bool) -> float:
 	return maxf(left_ms, START_FRAME_MS) if web else START_FRAME_MS
 
 
-## The time that the houses of the data have in this frame (ms).
+## The time that the sidewalks and the poles have in this frame (ms).
 func lots_time_ms() -> float:
 	return lots_budget_ms(_start_end_msec - Time.get_ticks_msec(), GameState.web_start())
 
@@ -1065,7 +1089,7 @@ static func stairs_budget_ms(web: bool) -> float:
 
 ## True while the world builds with the passes of the start: before "can move"
 ## ("starting"), and on a computer until the world is settled one time. The
-## houses of the data take lots_time_ms() of a frame then (report 0032, D-0032-02).
+## sidewalks and the poles take lots_time_ms() of a frame then (report 0032, D-0032-02).
 func builds_start() -> bool:
 	return starting or rest_in_start_passes(GameState.web_start(), _settled_once)
 
@@ -1083,7 +1107,7 @@ func _build_start_passes() -> void:
 	var now := Time.get_ticks_usec()
 	var last_frame_ms := (now - _start_frame_usec) / 1000.0 if _start_frame_usec >= 0 else 0.0
 	var web := GameState.web_start()
-	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, web)
+	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, takes_draw_time(web, starting))
 	var end := Time.get_ticks_msec() + budget
 	_start_end_msec = end
 	while true:
@@ -1109,8 +1133,9 @@ func _build_start_passes() -> void:
 			# Plan 0036, step 2 (R8): the houses near the start, the nearest first.
 			_work += 1
 		var left := end - Time.get_ticks_msec()
-		if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0 and left > 0:
-			showcase.build_some(left)
+		if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0 and left > 0 \
+				and showcase_may_build(starting, starting or is_settled()):
+			showcase.build_some(showcase_pass_ms(left, web))
 		var moved := _work != before or (showcase != null and showcase.steps_left() != steps)
 		if Time.get_ticks_msec() >= end:
 			return
@@ -1191,9 +1216,9 @@ func start_waits_for(point: Vector3) -> String:
 		parts.append("the stairs of the known places")
 	if showcase_pending(point):
 		parts.append("the showcase")
-	# Report 0035, D-0035-13: only the houses that the player sees near the start.
+	# Report 0035, D-0035-13: only the sidewalks that the player sees near the start.
 	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.SEEN_RANGE) > 0:
-		parts.append("the houses of the data")
+		parts.append("the sidewalks")
 	if street_poles and street_poles.pending() > 0:
 		parts.append("the poles and the wires of the streets")
 	# Plan 0036, step 2 (R8): on a computer the passes of the start build the town.

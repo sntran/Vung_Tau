@@ -130,6 +130,54 @@ What I corrected on the web in this step:
 
 PT-85 passes but for two checks. R18 (the longest frame while the pack `models` loads) fails as in all measures since plan 0032. The frames each second with the traffic are 89 % and 92 % of the frames without it in two rides (the check asks for 90 %).
 
+## 2. Step 2: one system (R7, R8)
+
+**What is worse than before.** The ride of PT-99 from Bãi Trước to Ba Cu has more triangles: 286 234 (269 510 after step 1, the limit is 300 000). On the web, the frames each second on Ba Cu with the traffic are 88 % of the frames without it (89 % and 92 % in step 1; the check of PT-85 asks for 90 %). The hanging plants and the water tanks of the houses on these 12 streets are different now: the shared parts choose them.
+
+**What changed.** The 12 streets of `lots.json` are lots of the town now, as each other street. Their 1 383 lots keep their place, height, color, and sign. They replace 831 boxes of the map, and 340 rests of boxes stay behind them. `DataLots` does not build houses at run time any more: it lost 810 lines, and the tool that joined the houses into one mesh is gone.
+
+| What | Before | After |
+|---|---|---|
+| Ride of PT-69 on Low, most triangles (300 000) | 287 420 | 240 645 |
+| PT-99, Bãi Trước to Ba Cu, most triangles (300 000) | 269 510 | 286 234 |
+| PT-99, Bãi Trước to Ba Cu, most draw calls (600) | 440 | 410 |
+| PT-99, Bãi Trước to Ba Cu, heap | 588 MB | 565 MB |
+| PT-99, Bãi Trước to Ba Cu, houses in a frame (4 ms) | 3.46 ms | 2.81 ms |
+| Buildings with a front | 99.7 % | 99.7 % (47 254 of 47 399) |
+
+**The same places before and after.**
+
+![Lê Lợi at Ba Cu, Ba Cu, Lê Lai, Nguyễn Văn Trỗi](0036/step2_streets.jpg)
+![Lê Lợi: the street, the houses at 8 m, from above, and a walk](0036/step2_le_loi.jpg)
+
+I looked at each picture. The plain gray, brown, and green walls on Lê Lợi and Ba Cu are gone. The shops are open and have shelves, the towers have windows, and the houses far away have floors and doors. What I still see: bare soil at the houses on the corners of Lê Lợi and Nguyễn Văn Trỗi (step 3).
+
+**Tests.** 400 unit tests of the game and 370 tests of the tools pass. PT-69, PT-90, PT-91, PT-92, PT-94, and PT-99 pass in the parts that ride through the old center.
+
+**One failure in CI**, and its correction. The run 51504032054 (on `c646ee13`) was green the first time. In its second attempt it had one failure, and the run 51525330180 of step 3 (job 159238584578) had the same one:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159226078735 (part 4) | PT-33 `geo_views`, run 1 | "The ground is ready" took more than 30 s after the first frame. The same wait took 2 s to 19 s on `main`: the test had luck there. In each frame, the showcase of Bãi Trước took all the time that was left for the start, so the far ground got one tile in a frame. When the showcase was ready first, 11 more chunks of the town came | On a computer, the showcase takes one step and then the next pass comes in the same frame (`VungTau.showcase_pass_ms()`). After "can move", the ground comes before the showcase, and the work may take as long as the draw of the last frame. The wait is 2.2 s to 2.6 s in seven runs of seven (17 s before) |
+| (no failure yet) | The same test, the view from Núi Lớn | After step 1, the town builds only the chunks in its range, one in a frame. With frames of 500 ms the view waited 49 s; the limit is 60 s | The town takes the done chunks first, and builds more at the same time when the draw is slow (`TownField.chunks_at_once()`): 23 s before, 9 s now. At 60 frames each second it stays at 2 |
+
+No limit and no wait of a test changed. The web build keeps its way in each of these parts.
+
+**The web (R8)** (this build from a server on this computer; the tables are in `docs/web/load.md`). D-0035-13, the slow start on Ba Cu, is closed: the start is in the limit.
+
+| What | Step 1 | Step 2 | Limit |
+|---|---|---|---|
+| Ba Cu, "can move" against `look=old` | +9.9 % (17 pairs) | **+6.3 %** (6 pairs: 27.4 s → 29.1 s) | 10 % |
+| Nguyễn An Ninh, the same | +2.5 % (6 pairs) | +2.7 % (2 pairs) | |
+| Ba Cu, the ride with the traffic: most triangles | 317 043 | **253 533** | |
+| The same: most draw calls | 557 | 433 | |
+| The heaps at the end of the ride (PT-85), the most | 932 MB | 923 MB | 1 000 MB |
+| The traffic on Ba Cu (D11) | 3.7 % | 3.9 % | 10 % |
+
+PT-85 passes but for two checks: R18, as in all measures since plan 0032, and the frames each second with the traffic (3.6 against 4.1 without it: 88 %, the check asks for 90 %). The street without the traffic is faster now, and the traffic costs the same time: thus its part is larger.
+
+![The web build: Ba Cu at the start and after 300 m, Bãi Trước, Hẻm 2 Hải Đăng](0036/step2_web.jpg)
+
 ## To correct later
 
 The places where I chose alive in place of exact:
