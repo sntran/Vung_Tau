@@ -211,6 +211,18 @@ On the ride from Ba Cu to Lê Hồng Phong, I hit two vehicles at 38 km/h. PT-99
 
 **Tests.** 405 unit tests of the game and 387 tests of the tools pass.
 
+**The web** (this build from a server on this computer; the tables are in `docs/web/load.md`).
+
+| What | Step 2 | Step 3 | Limit |
+|---|---|---|---|
+| Ba Cu, "can move" against `look=old` | +6.3 % (6 pairs) | **−1.9 %** (6 pairs: 32.0 s → 31.4 s) | 10 % |
+| Nguyễn An Ninh, the same | +2.7 % (2 pairs) | +4.3 % (2 pairs) | |
+| Ba Cu, the ride with the traffic: most triangles | 253 533 | 253 215 | |
+| The heaps at the end of the ride (PT-85), the most | 923 MB | 935 MB | 1 000 MB |
+| The traffic on Ba Cu (D11) | 3.9 % | 3.6 % to 4.1 % (3 rides) | 10 % |
+
+PT-85 passes but for R18, as in all measures since plan 0032 (789 ms to 983 ms; step 1 had 814 ms to 947 ms). The frames each second with the traffic are 106 %, 92 %, and 87 % of the frames without it in three pairs, a mean of 95 %: the check asks for 90 % in each pair, and one pair fails.
+
 ## To correct later
 
 The places where I chose alive in place of exact:

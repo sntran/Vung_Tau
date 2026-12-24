@@ -1027,3 +1027,24 @@ This build came from a server on this computer (no download over the network), 1
 
 - **The frames each second with the traffic** are 3.6 against 4.1 without it (88 %; the check asks for 90 %). The traffic takes 9.8 ms of a frame on the main thread, as before, and about 20 ms in the software graphics of this computer. The rest of the frame is shorter now.
 - **R16** and **D11** pass. **The console** has no script error.
+
+## Plan 0036, step 3: the paved ground, and the level of the ground at the houses (2026-12-24)
+
+This build came from a server on this computer (no download over the network), 1280 × 720, a new browser for each start.
+
+| Start | Pairs: `look=old` / new, in s | Mean | Change |
+|---|---|---|---|
+| Ba Cu | 28.1 / 27.5, 31.4 / 31.0, 33.3 / 33.8, 34.9 / 32.5, 34.0 / 32.7, 30.4 / 31.0 | 32.0 → 31.4 | **−1.9 %** (limit 10 %) |
+| Nguyễn An Ninh | 22.2 / 22.6, 21.5 / 23.0 | 21.9 → 22.8 | +4.3 % |
+
+**PT-85**, one time all pages, and the two rides on Ba Cu two more times:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 43.0 s | 56.6 s | 303 m | 227 ms / 844 ms | 217, 46.7 s, 905 ms, 21 | 1.9 % | **856 ms** / 446 ms (477 ms) | 750 MB (2 194 MB) | 417, 286 807 | FAIL (R18) |
+| `hem` | 40.9 s | 50.3 s | – | 244 ms / 996 ms | – | – | **938 ms** / 388 ms (494 ms) | 935 MB (2 084 MB) | 439, 283 717 | FAIL (R18) |
+| `ba_cu_traffic` | 40.7 s | 49.5 s | 308 m | 248 ms / 769 ms | 217, 53.2 s, 1 900 ms, 60 | 3.6 % | **789 ms** / 464 ms (498 ms) | 751 MB (1 994 MB) | 444, 253 215 | FAIL (R18) |
+| `ba_cu_no_traffic` | 42.4 s | 51.7 s | 306 m | 264 ms / 974 ms | 185, 47.0 s, 14 ms, 0 | 0 % | **983 ms** / 496 ms (514 ms) | 923 MB (2 113 MB) | 422, 254 985 | FAIL (R18) |
+
+- **The frames each second with the traffic**, against the ride without it, in three pairs: 106 %, 92 %, and 87 % (the median frames 248, 291, and 267 ms with it, 264, 267, and 232 ms without it). The mean is 95 %. One pair has a spread of about 10 %, and the check asks for 90 % in each pair: one pair cannot show a small change.
+- **R16** and **D11** pass (3.6 %, 4.1 %, and 3.7 %). **The console** has no script error.
