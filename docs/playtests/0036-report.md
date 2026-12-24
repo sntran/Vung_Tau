@@ -126,7 +126,7 @@ PT-85 passes but for two checks. R18 (the longest frame while the pack `models` 
 
 ## 2. Step 2: one system (R7, R8)
 
-**What is worse than before.** The ride of PT-99 from Bãi Trước to Ba Cu has more triangles: 286 234 (269 510 after step 1, the limit is 300 000). The hanging plants and the water tanks of the houses on these 12 streets are different now: the shared parts choose them.
+**What is worse than before.** The ride of PT-99 from Bãi Trước to Ba Cu has more triangles: 286 234 (269 510 after step 1, the limit is 300 000). On the web, the frames each second on Ba Cu with the traffic are 88 % of the frames without it (89 % and 92 % in step 1; the check of PT-85 asks for 90 %). The hanging plants and the water tanks of the houses on these 12 streets are different now: the shared parts choose them.
 
 **What changed.** The 12 streets of `lots.json` are lots of the town now, as each other street. Their 1 383 lots keep their place, height, color, and sign. They replace 831 boxes of the map, and 340 rests of boxes stay behind them. `DataLots` does not build houses at run time any more: it lost 810 lines, and the tool that joined the houses into one mesh is gone.
 
@@ -146,9 +146,22 @@ PT-85 passes but for two checks. R18 (the longest frame while the pack `models` 
 
 I looked at each picture. The plain gray, brown, and green walls on Lê Lợi and Ba Cu are gone. The shops are open and have shelves, the towers have windows, and the houses far away have floors and doors. What I still see: bare soil at the houses on the corners of Lê Lợi and Nguyễn Văn Trỗi (step 3).
 
-**Tests.** 397 unit tests of the game and 370 tests of the tools pass. PT-69, PT-90, PT-91, PT-92, PT-94, and PT-99 pass in the parts that ride through the old center.
+**Tests.** 400 unit tests of the game and 370 tests of the tools pass. PT-69, PT-90, PT-91, PT-92, PT-94, and PT-99 pass in the parts that ride through the old center.
 
-**The web (R8).** I measure it after the deploy of this step.
+**The web (R8)** (this build from a server on this computer; the tables are in `docs/web/load.md`). D-0035-13, the slow start on Ba Cu, is closed: the start is in the limit.
+
+| What | Step 1 | Step 2 | Limit |
+|---|---|---|---|
+| Ba Cu, "can move" against `look=old` | +9.9 % (17 pairs) | **+6.3 %** (6 pairs: 27.4 s → 29.1 s) | 10 % |
+| Nguyễn An Ninh, the same | +2.5 % (6 pairs) | +2.7 % (2 pairs) | |
+| Ba Cu, the ride with the traffic: most triangles | 317 043 | **253 533** | |
+| The same: most draw calls | 557 | 433 | |
+| The heaps at the end of the ride (PT-85), the most | 932 MB | 923 MB | 1 000 MB |
+| The traffic on Ba Cu (D11) | 3.7 % | 3.9 % | 10 % |
+
+PT-85 passes but for two checks: R18, as in all measures since plan 0032, and the frames each second with the traffic (3.6 against 4.1 without it: 88 %, the check asks for 90 %). The street without the traffic is faster now, and the traffic costs the same time: thus its part is larger.
+
+![The web build: Ba Cu at the start and after 300 m, Bãi Trước, Hẻm 2 Hải Đăng](0036/step2_web.jpg)
 
 ## To correct later
 
