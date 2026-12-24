@@ -876,13 +876,13 @@ func update_time(minutes: int, day: int) -> void:
 	sky_material.ground_horizon_color = colors[1].lerp(Color(str(t.get("bounce", "#A79C8C"))), high)
 	sky_material.ground_bottom_color = colors[0].darkened(0.6).lerp(Color(str(t.get("bounce", "#A79C8C"))).darkened(0.25), high)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_color = Color(str(t.get("shade", "#B4BECB"))).lerp(NIGHT_AMBIENT, 1.0 - twilight)
-	environment.ambient_light_sky_contribution = float(t.get("sky_part", 0.35))
-	environment.ambient_light_energy = lerpf(0.4, float(t.get("ambient", 0.4)), twilight)
-	sun.light_energy = float(t.get("sun", 1.9)) * sun_up
+	environment.ambient_light_color = Color(str(t.get("shade", "#C6C5C2"))).lerp(NIGHT_AMBIENT, 1.0 - twilight)
+	environment.ambient_light_sky_contribution = float(t.get("sky_part", 0.17))
+	environment.ambient_light_energy = lerpf(0.4, float(t.get("ambient", 1.3)), twilight)
+	sun.light_energy = float(t.get("sun", 2.15)) * sun_up
 	sun.light_color = Color("#FFA45C").lerp(sun_day, high)
-	environment.tonemap_mode = int(t.get("tone", Environment.TONE_MAPPER_FILMIC)) as Environment.ToneMapper
-	environment.tonemap_exposure = float(t.get("exposure", 1.0)) * lerpf(1.5, 1.0, high)
+	environment.tonemap_mode = int(t.get("tone", Environment.TONE_MAPPER_AGX)) as Environment.ToneMapper
+	environment.tonemap_exposure = float(t.get("exposure", 1.35)) * lerpf(1.5, 1.0, high)
 	environment.fog_density = float(t.get("fog", 0.00025))
 	environment.fog_light_color = Color("#CFE0EC").lerp(colors[1], 0.4)
 	environment.fog_light_energy = twilight
@@ -891,8 +891,8 @@ func update_time(minutes: int, day: int) -> void:
 	environment.glow_intensity = float(t.get("glow", 0.15))
 	environment.glow_bloom = 0.0
 	environment.glow_hdr_threshold = 1.0
-	environment.adjustment_contrast = float(t.get("contrast", 1.06))
-	environment.adjustment_saturation = float(t.get("saturation", 1.12))
+	environment.adjustment_contrast = float(t.get("contrast", 1.09))
+	environment.adjustment_saturation = float(t.get("saturation", 1.2))
 	environment.adjustment_color_correction = null
 
 
@@ -2064,7 +2064,7 @@ func _make_materials() -> void:
 				# #C9B9A6 gave a dark brown band (#544839) along the streets.
 				material.albedo_color = DataLots.SIDEWALK_COLOR
 			"lines":
-				material.albedo_color = Color("#E8E6DC")
+				material.albedo_color = Color("#CFCBBE")
 				material.roughness = 0.7
 		_road_materials[kind] = material
 		if kind == "sidewalk":

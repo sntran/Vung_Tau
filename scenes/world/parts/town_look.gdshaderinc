@@ -115,7 +115,7 @@ vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float see
 	vec3 strong = max(mix(vec3(lum), paint, 1.35), vec3(0.0));
 	vec3 c = mix(strong, vec3(lum) * vec3(1.04, 1.0, 0.92), age * 0.12);
 	c *= 0.93 + (tone - 0.5) * 0.3 + (wide - 0.5) * 0.2;
-	c *= mix(1.0, grain, 0.32) * 0.86;
+	c *= mix(1.0, grain, 0.32) * 0.74;
 	// Paint that came off: the grey plaster under it, with a light edge.
 	float peel = wide * 0.6 + fine * 0.4 + (1.0 - smoothstep(0.0, 1.6, over)) * 0.16 + age * 0.1;
 	float off = smoothstep(0.79, 0.81, peel);

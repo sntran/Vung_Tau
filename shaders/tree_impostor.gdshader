@@ -79,6 +79,6 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(tree_basis * n, 0.0)).xyz);
 	ALBEDO = color;
 	ROUGHNESS = 0.75;
-	SPECULAR = 0.3;
+	SPECULAR = 0.05;
 	BACKLIGHT = data.b > 0.25 ? color * 0.6 : vec3(0.0);
 }

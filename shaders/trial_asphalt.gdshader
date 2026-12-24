@@ -5,7 +5,7 @@ render_mode cull_disabled;
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_smooth : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_detail : filter_linear_mipmap, repeat_enable;
-uniform vec3 tone = vec3(0.150, 0.151, 0.150);
+uniform vec3 tone = vec3(0.176, 0.182, 0.186);
 varying vec3 at;
 float hash2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -22,8 +22,8 @@ void fragment() {
 	vec2 cell = floor(g);
 	vec2 f = abs(fract(g) - 0.5);
 	float patch_ = step(hash2(cell), 0.05) * (1.0 - smoothstep(0.38, 0.4, f.x)) * (1.0 - smoothstep(0.34, 0.37, f.y));
-	c = mix(c, tone * 0.72, patch_ * 0.8);
-	c = mix(c, vec3(0.24, 0.225, 0.2), 0.22 * smoothstep(0.5, 0.75, dust));
+	c = mix(c, tone * 0.68, patch_ * 0.8);
+	c = mix(c, vec3(0.25, 0.245, 0.235), 0.2 * smoothstep(0.5, 0.75, dust));
 	ALBEDO = c;
 	ROUGHNESS = 0.88;
 	SPECULAR = 0.3;

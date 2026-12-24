@@ -367,9 +367,12 @@ static func _dense(line: PackedVector3Array, step: float) -> PackedVector3Array:
 
 static func _lines(strip: _Strip, line: PackedVector3Array, half: float, oneway: bool) -> void:
 	# The edge lines, and a dashed center line on a road with two directions.
-	var edge := half - 0.3
-	strip.ribbon(line, -edge - LINE_WIDTH / 2.0, -edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
-	strip.ribbon(line, edge - LINE_WIDTH / 2.0, edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
+	# The trial: a street of the town has no edge line (the photos of Trương Công
+	# Định and Ba Cu). Hạ Long has one (the photo of 2018).
+	if half > 8.5:
+		var edge := half - 0.3
+		strip.ribbon(line, -edge - LINE_WIDTH / 2.0, -edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
+		strip.ribbon(line, edge - LINE_WIDTH / 2.0, edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
 	if not oneway:
 		strip.ribbon(line, -LINE_WIDTH / 2.0, LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006, DASH)
 

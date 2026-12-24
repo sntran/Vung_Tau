@@ -128,5 +128,9 @@ vec3 tree_leaf_albedo(float leaf_random, float kind, float shade, float tree_ran
 	}
 	// A little change from leaf to leaf.
 	float vary = 0.88 + 0.24 * fract(r * 13.7);
+	// The trial: the green of the leaves in the photos.
+	if (kind > 0.25 && kind < 0.75) {
+		color *= vec3(0.93, 1.0, 0.95);
+	}
 	return color * vary * shade;
 }

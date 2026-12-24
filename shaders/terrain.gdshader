@@ -321,6 +321,13 @@ void fragment() {
 	color = mix(color, mix(lawn_color, dry_grass_color, dryness * 0.5) * grass_detail, weeds * 0.8 * town * (1.0 - mask.r) * (1.0 - smoothstep(roof_near, roof_far, camera_distance)));
 	vec2 town_mask = texture(paved_mask, world_position.xz / paved_side).rg * (1.0 - smoothstep(roof_near, roof_far, camera_distance));
 	float paved = town_mask.r;
+	// The trial: the gutter of pale concrete between the asphalt and the pavers.
+	vec2 g_uv = world_position.xz / paved_side;
+	float g_m = 2.6 / paved_side;
+	float gutter = max(max(texture(paved_mask, g_uv + vec2(g_m, 0.0)).r, texture(paved_mask, g_uv - vec2(g_m, 0.0)).r),
+			max(texture(paved_mask, g_uv + vec2(0.0, g_m)).r, texture(paved_mask, g_uv - vec2(0.0, g_m)).r));
+	gutter = smoothstep(0.35, 0.6, gutter) * (1.0 - smoothstep(60.0, 120.0, camera_distance));
+	color = mix(color, vec3(0.34, 0.33, 0.30) * (0.72 + 0.5 * value_noise(world_position.xz * 0.8)), gutter);
 	paved = smoothstep(0.3, 0.6, paved + (value_noise(world_position.xz * 1.9) - 0.5) * 0.25 * step(0.02, paved));
 	float stains = value_noise(world_position.xz * 0.45 + vec2(3.0, 9.0)) * 0.6 + value_noise(world_position.xz * 2.7) * 0.4;
 	vec3 concrete = paved_color * clamp(luminance(texture(town_texture, uv).rgb) * 7.7, 0.88, 1.1) * mix(0.86, 1.06, stains);

@@ -30,10 +30,10 @@ vec3 pavers(vec2 xz, float wide, float fine, float far) {
 	vec2 f = abs(fract(q) - 0.5);
 	float near = 1.0 - smoothstep(6.0, 16.0, far);
 	float joint = max(smoothstep(0.455, 0.485, f.x), smoothstep(0.41, 0.46, f.y));
-	vec3 c = mix(vec3(0.335, 0.165, 0.118), vec3(0.29, 0.17, 0.13), pave_hash(cell + 3.0));
+	vec3 c = mix(vec3(0.305, 0.168, 0.135), vec3(0.265, 0.17, 0.142), pave_hash(cell + 3.0));
 	c *= mix(1.0, 0.78 + 0.44 * pave_hash(cell), near);
 	c = mix(c, vec3(0.17, 0.125, 0.095), joint * near * 0.7);
-	c = mix(c, vec3(0.33, 0.27, 0.215), 0.18 + 0.4 * smoothstep(0.4, 0.75, wide));
+	c = mix(c, vec3(0.31, 0.262, 0.222), 0.32 + 0.36 * smoothstep(0.35, 0.75, wide));
 	c *= 0.82 + 0.3 * wide;
 	c = mix(c, c * 0.62, smoothstep(0.58, 0.78, fine * 0.65 + wide * 0.35));
 	vec4 leaf = leaves(xz, 0.02 + 0.14 * smoothstep(0.5, 0.8, wide));
