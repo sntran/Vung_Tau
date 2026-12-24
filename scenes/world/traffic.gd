@@ -177,6 +177,10 @@ const BODY_TURNS: Array[float] = [1.0, 0.7, 0.4, 0.2, 0.0]
 ## D-0035-05: the least part of its step that a vehicle keeps when its box goes
 ## around the corner of a block (_body_on_road()).
 const TURN_LEAST := 0.3
+## Plan 0036 (R11): the gap between a box and the wall of a house in a turn (m; _off_corners()).
+const CORNER_GAP := 0.2
+## Near a house, the box turns at most this far in one step (radians).
+const CORNER_TURN := PI / 6.0
 ## PT-91: a body that is not in use waits here, far under the world. The
 ## layer of a body changes at once, but the physics gets the new place of a
 ## body one physics frame later. A body that the traffic used again was for
@@ -273,9 +277,12 @@ const BRAKING := 4.0
 ## that stands less than BACK_M m from me for BACK_S s (it goes less than BACK_STILL_M m),
 ## with me at rest, turns around (_turn_back()): it has no room to pass, or its box is
 ## between me and the corner of a house. Its box turns by BACK_DEG in a second, at the
-## speed BACK_SPEED (m/s).
+## speed BACK_SPEED (m/s). A vehicle that stands in the line behind it, to BACK_LINE_M
+## from me, turns around too. A vehicle that leaves does not wait for the others in the
+## line: they waited for each other for ever (CI run 51568192921).
 const BACK_HALF := 1.5
 const BACK_M := 6.0
+const BACK_LINE_M := 25.0
 const BACK_STILL_M := 1.0
 const BACK_S := 4.0
 const BACK_DEG := 120.0
@@ -364,6 +371,7 @@ class _Vehicle:
 	var stands := 0.0
 	var stands_at := Vector2.INF
 	var turns_back := false
+	var leaves := false
 	## PT-91: the highest speed to go around me (PASS_SPEED, INF: none). Not
 	## in stop_speed: a vehicle that goes around me does not wait.
 	var pass_speed := INF
@@ -874,11 +882,13 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, s)
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
+	if v.brake or v.slow:
+		pos = _off_corners(v, b, pos)
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
 		pos = _turn_beside_my_way(v, b, pos, s)
-		pos = _off_my_body(v, b, pos)
+		pos = _off_my_body(v, b, pos, frame[1])
 	v.at = pos
 	v.vel = b.vel
 	var edge := v.edge
@@ -908,8 +918,10 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	if v.turns_back:
 		var turn := v.h_now.angle_to(v.vel) if v.vel.length_squared() > 0.09 else 0.0
 		var most := deg_to_rad(BACK_DEG) * TownSim.TICK_MS / 1000.0
-		v.h_now = v.h_now.rotated(clampf(turn, -most, most))
-		if v.vel.length_squared() > 0.09 and absf(turn) <= most and absf(v.place) <= half:
+		var heading := _turned_back(v, pos, turn, most)
+		var turned := heading != v.h_now or turn == 0.0
+		v.h_now = heading
+		if turned and v.vel.length_squared() > 0.09 and absf(turn) <= most and absf(v.place) <= half:
 			v.turns_back = false
 			v.limit = _max_speed(v)
 			b.set_option("rules", _rules(v))
@@ -972,6 +984,43 @@ func _body_on_road(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: floa
 	b.vel -= out * maxf(0.0, b.vel.dot(out))
 	b.pos = pos + least
 	return b.pos
+
+
+## Plan 0036 (R11): in a turn, the box of a vehicle can go over the curb (_body_on_road()).
+## Where a house stands at the corner, the box goes to the side until the wall of the house
+## is CORNER_GAP out of it, or it stops before the wall (PT-90, CI run 51568192921: a box
+## was 0.2 m in a house). In my probe with twelve times the vehicles of the alleys, 31 of a
+## million boxes were in a house before, at most 0.2 m2 of them, and 2 now (0.02 m2).
+func _off_corners(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
+	var corners := routes.corners_near(pos)
+	if corners.is_empty():
+		return pos
+	var heading := v.held
+	if heading == Vector2.ZERO:
+		heading = b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now
+	# The view shows the box between two steps: a large turn in one step puts it into the wall there.
+	var turn := v.h_now.angle_to(heading)
+	if absf(turn) > CORNER_TURN:
+		heading = v.h_now.rotated(clampf(turn, -CORNER_TURN, CORNER_TURN))
+		v.held = heading
+	var side := Vector2(-heading.y, heading.x)
+	for corner in corners:
+		var across := (corner - pos).dot(side)
+		var along := (corner - pos).dot(heading)
+		var deep := BODY_SIZE.x / 2.0 + CORNER_GAP - absf(across)
+		var end := BODY_SIZE.z / 2.0 + CORNER_GAP - absf(along)
+		if deep <= 0.0 or end <= 0.0:
+			continue
+		var away := -side if across > 0.0 else side
+		if end < deep:
+			# A wall in front of it (or behind it).
+			deep = end
+			away = -heading if along > 0.0 else heading
+		pos += away * deep
+		b.vel -= away * minf(0.0, b.vel.dot(away))
+		b.pos = pos
+		v.held = heading
+	return pos
 
 
 ## PT-92 (CI of plan 0033, 2026-12-14): a vehicle that a curb holds almost
@@ -1236,19 +1285,21 @@ func _along_past_ends(edge: int, pos: Vector2, s: float) -> float:
 ## gap of 0.15 m, a vehicle that stopped at that gap with its box at an angle
 ## to my lane was still a touch in the check of PT-91 (it puts the box of a
 ## vehicle at rest along +Z). The result: its place.
-func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
+func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2, way: Vector2) -> Vector2:
 	var near := VEHICLE_REACH + RIDING_REACH + 1.0
 	if pos.distance_squared_to(_step_player) > near * near:
 		return pos
-	var reach := 0.0
-	var radius := Player.RADIUS
-	if _step_riding:
-		radius = Player.RIDE_RADIUS
-		if _step_forward == Vector2.ZERO:
-			radius = RIDING_REACH
-		else:
-			reach = Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
-	var keep := VEHICLE_RADIUS + _step_radius + PASS_GAP - BODY_SIZE.x / 2.0 - radius - BODY_GAP_MARGIN
+	if v.turns_back and v.at != Vector2.INF and (v.at - _step_player).dot(way) > 0.0:
+		# It turns around beside me: its rider pushes it back along the road until its
+		# box has room to turn. The rules of the boid keep it at its place there.
+		b.vel = way * BACK_SPEED
+		b.pos = v.at + b.vel * TownSim.TICK_MS / 1000.0
+		v.held = v.h_now
+		return b.pos
+	var body := _my_body()
+	var reach := body.x
+	var radius := body.y
+	var keep := _gap_to_keep(radius)
 	var heading := v.held if v.held != Vector2.ZERO else (b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now)
 	var now := float(gap_to_box(pos, heading, _step_player, _step_forward, reach, radius)[0])
 	if now >= keep:
@@ -1274,6 +1325,34 @@ func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			b.vel = Vector2.ZERO
 	b.pos = pos
 	return pos
+
+
+## My body for gap_to_box(): (its reach along my way, the radius around that line).
+func _my_body() -> Vector2:
+	if not _step_riding:
+		return Vector2(0.0, Player.RADIUS)
+	if _step_forward == Vector2.ZERO:
+		return Vector2(0.0, RIDING_REACH)
+	return Vector2(Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS, Player.RIDE_RADIUS)
+
+
+## The gap that a box keeps to my body of this radius (m).
+func _gap_to_keep(radius: float) -> float:
+	return VEHICLE_RADIUS + _step_radius + PASS_GAP - BODY_SIZE.x / 2.0 - radius - BODY_GAP_MARGIN
+
+
+## The heading of a vehicle that turns around, one step later: at most "most" (rad)
+## nearer to its velocity. It stays when the end of the box would come too near to me.
+func _turned_back(v: _Vehicle, pos: Vector2, turn: float, most: float) -> Vector2:
+	var heading := v.h_now.rotated(clampf(turn, -most, most))
+	var near := VEHICLE_REACH + RIDING_REACH + 1.0
+	if _step_player == Vector2.INF or pos.distance_squared_to(_step_player) > near * near:
+		return heading
+	var body := _my_body()
+	var gap := float(gap_to_box(pos, heading, _step_player, _step_forward, body.x, body.y)[0])
+	if gap >= _gap_to_keep(body.y) or gap >= float(gap_to_box(pos, v.h_now, _step_player, _step_forward, body.x, body.y)[0]):
+		return heading
+	return v.h_now
 
 
 ## The least gap between a body (the points of the line from "me" - "along"
@@ -1371,6 +1450,7 @@ func _turn_back(v: _Vehicle, pos: Vector2) -> void:
 	v.turned = false
 	v.slow = false
 	v.turns_back = true
+	v.leaves = true
 	v.pass_line = INF
 	v.pass_speed = INF
 	v.stop_speed = INF
@@ -1520,8 +1600,7 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 		var far := look if other[2] == PLAYER_ID else LOOK
 		if at.distance_squared_to(pos) > far * far or other[2] == v.id:
 			continue
-		if v.turns_back and other[2] != PLAYER_ID:
-			# Two vehicles that turn around do not wait for each other.
+		if v.leaves and other[2] != PLAYER_ID:
 			continue
 		var s_at := routes.along_near(v.edge, at, s, far + STEP_REACH)
 		var ahead := s_at - s
@@ -1563,12 +1642,15 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 	v.pass_speed = passing
 	_set_limit(v)
 	_set_pass_line(v, pass_line if stop == INF else INF)
+	if v.leaves and pos.distance_to(player) > BACK_LINE_M:
+		v.leaves = false
 	if _player_vel.length() > 0.5 or pos.distance_to(v.stands_at) > BACK_STILL_M or half > BACK_HALF:
 		v.stands = 0.0
 		v.stands_at = pos
-	elif pos.distance_to(player) < BACK_M:
+	elif pos.distance_to(player) < BACK_LINE_M:
 		v.stands += delta
-		if v.stands >= BACK_S:
+		# A vehicle that leaves does not turn toward me again.
+		if v.stands >= BACK_S and (not v.leaves or (pos - player).dot(routes.frame_at(v.edge, pos, s)[1]) < 0.0):
 			_turn_back(v, pos)
 	if me_ahead < HORN_RANGE:
 		v.wait += delta

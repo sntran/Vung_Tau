@@ -100,6 +100,13 @@ const SEGMENTS := 4096
 const FINE := 10.0
 const FINE_REACH := 3.0
 var _fine_cells := {}
+## The points on the walls of the houses that stand at the edge of the asphalt near a
+## junction, in each cell of CORNER_CELL that is at most CORNER_REACH from them
+## (corners_near()). A tile brings its points from the text of the file.
+const CORNER_CELL := 3.0
+const CORNER_REACH := 1.2
+var _corners := {}
+var _corner_texts := {}
 
 
 ## The routes of the file, or null when the file is not there.
@@ -153,6 +160,10 @@ static func from_columns(data: Dictionary) -> TrafficRoutes:
 	for key: String in data.tiles:
 		var parts := key.split("_")
 		r._tiles[Vector2i(int(parts[0]), int(parts[1]))] = data.tiles[key]
+	var corners: Dictionary = data.get("corners", {})
+	for key: String in corners:
+		var parts := key.split("_")
+		r._corner_texts[Vector2i(int(parts[0]), int(parts[1]))] = corners[key]
 	r._marked.resize(r.names.size())
 	return r
 
@@ -213,6 +224,24 @@ static func from_record(record: Dictionary) -> TrafficRoutes:
 	r._marked.resize(r.names.size())
 	r._make_tiles()
 	return r
+
+
+func add_corners(points: PackedVector2Array) -> void:
+	var reach := Vector2(CORNER_REACH, CORNER_REACH)
+	for p in points:
+		var lo := ((p - reach) / CORNER_CELL).floor()
+		var hi := ((p + reach) / CORNER_CELL).floor()
+		for x in range(int(lo.x), int(hi.x) + 1):
+			for z in range(int(lo.y), int(hi.y) + 1):
+				var key := Vector2i(x, z)
+				var some: PackedVector2Array = _corners.get(key, PackedVector2Array())
+				some.append(p)
+				_corners[key] = some
+
+
+## All the points on the walls of the houses at most CORNER_REACH from the point, and some that are farther.
+func corners_near(p: Vector2) -> PackedVector2Array:
+	return _corners.get(Vector2i(floori(p.x / CORNER_CELL), floori(p.y / CORNER_CELL)), PackedVector2Array())
 
 
 ## The lanes of each tile: those with their half of the road and CELL / 2 m round it in the tile.
@@ -284,6 +313,9 @@ func _make_tile(tile: Vector2i) -> void:
 		_add_samples(e, tile)
 		_add_segments(e, first_cell, last_cell)
 	_exits[tile] = exits
+	if _corner_texts.has(tile):
+		add_corners(_raw(_corner_texts[tile]).to_vector2_array())
+		_corner_texts.erase(tile)
 
 
 ## The lanes in a tile and near it.

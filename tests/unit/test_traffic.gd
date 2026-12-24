@@ -22,10 +22,10 @@ func _ba_cu() -> Vector3:
 	return Vector3(at.x, routes.height_at(best, routes.length(best) / 2.0), at.y)
 
 
-func _traffic(minute: float, level := "town", r: TrafficRoutes = null, table: Dictionary = {}) -> Traffic:
+func _traffic(minute: float, level := "town", r: TrafficRoutes = null, table: Dictionary = {}, seed_value := 7) -> Traffic:
 	var t := Traffic.new()
 	add_child_autofree(t)
-	assert_true(t.setup(r if r != null else routes, table if not table.is_empty() else Content.traffic, {"seed": 7, "view": false}))
+	assert_true(t.setup(r if r != null else routes, table if not table.is_empty() else Content.traffic, {"seed": seed_value, "view": false}))
 	t.minute = minute
 	t.level = level
 	t.preset = "low"
@@ -37,6 +37,8 @@ func _run(t: Traffic, eye: Vector3, seconds: float, each: Callable = Callable())
 	for f in frames:
 		t.update(eye, Vector3.FORWARD, DT)
 		if each.is_valid():
+			# The thread of the simulation and a test use the same cells of the lanes.
+			t.sim.finish()
 			each.call(f)
 
 
@@ -310,6 +312,35 @@ func test_the_body_of_a_vehicle_stays_on_the_road_in_an_alley() -> void:
 	t.close()
 
 
+## Plan 0036, R11 (PT-90, CI run 51568192921): at the corner of Bà Triệu and Hẻm 87
+## Ba Cu, the houses stand 0.25 m from the asphalt. With no rule for the houses, a box
+## went 0.35 m into one of them. Twelve times the vehicles of the alleys at 17:00.
+func test_a_vehicle_that_turns_does_not_go_into_the_house_at_the_corner() -> void:
+	var table: Dictionary = Content.traffic.duplicate(true)
+	for level: String in table.levels:
+		table.levels[level].alley = 25.0
+	var t := _traffic(17.0 * 60.0, "town", null, table, 17)
+	t.preset = "high"
+	var eye := Vector3(496.0, 1.6, -916.0)
+	var c := {"near": 0, "deep": 0.0, "where": ""}
+	_run(t, eye, 80.0, func(f: int) -> void:
+		if f % 3 != 0:
+			return
+		for v: Dictionary in t.vehicles():
+			var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+			var side := Vector2(-v.heading.y, v.heading.x)
+			for p in routes.corners_near(at):
+				c.near += 1
+				var deep := minf(Traffic.BODY_SIZE.x / 2.0 - absf((p - at).dot(side)), Traffic.BODY_SIZE.z / 2.0 - absf((p - at).dot(v.heading)))
+				if deep > c.deep:
+					c.deep = deep
+					c.where = "%s at %s along %s" % [v.name, at, v.heading])
+	gut.p("%d points of walls near a vehicle, the deepest %.2f m %s" % [c.near, c.deep, c.where])
+	assert_gt(c.near, 1000, "vehicles turn at the houses")
+	assert_lt(c.deep, 0.1, "no box goes into a house: %s" % c.where)
+	t.close()
+
+
 ## Report 0035, D-0035-05 (PT-90, D-0032-04): on the 12 m of Ba Cu I see the
 ## street to 250 m, and reach() is 180 m there. A vehicle came 168 m from my eye
 ## and went 195 m from it, in my view.
@@ -432,7 +463,15 @@ func test_a_vehicle_that_cannot_pass_stops_behind_my_scooter() -> void:
 ## front of me and stood there until I went away. When I waited for it, we stood for
 ## ever (15 to 25 rides in 100 through the hẻm of PT-99). Now it turns around after
 ## Traffic.BACK_S and goes away on the other lane, and it does not touch me.
+## CI run 51568192921: a vehicle that turned around waited for the others in the line,
+## and turned again (16.3 s). With me nearer to the side, a vehicle that stood beside me
+## did not turn at all: its box had no room, and its speed was zero (16 s).
 func test_in_an_alley_with_no_room_a_vehicle_that_waits_for_me_turns_around() -> void:
+	_turns_around(7, -0.1)
+	_turns_around(3, -0.5)
+
+
+func _turns_around(seed_value: int, side: float) -> void:
 	var record := {"nodes": [{"pos": [-300.0, 0.0], "exit": true}, {"pos": [300.0, 0.0], "exit": true}], "edges": []}
 	for forward: bool in [true, false]:
 		var z := 0.875 if forward else -0.875
@@ -442,8 +481,8 @@ func test_in_an_alley_with_no_room_a_vehicle_that_waits_for_me_turns_around() ->
 	assert_eq(lanes.back_of(0), 1, "the other lane of the alley")
 	var table := _busy_table()
 	table.levels.busy = {"alley": 20.0}
-	var t := _traffic(600.0, "town", lanes, table)
-	var me := Vector3(0.0, 0.0, -0.1)
+	var t := _traffic(600.0, "town", lanes, table, seed_value)
+	var me := Vector3(0.0, 0.0, side)
 	t.set_player(me, Vector3.ZERO, true, Vector3.RIGHT)
 	# The vehicle -> how long it stands in front of me (s), the lane where I saw it first.
 	var stands := {}
@@ -453,13 +492,14 @@ func test_in_an_alley_with_no_room_a_vehicle_that_waits_for_me_turns_around() ->
 	_run(t, me, 60.0, func(_f: int) -> void:
 		for v: Dictionary in t.vehicles():
 			var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
-			if at.length() > Traffic.BACK_M:
-				continue
-			for k in range(-2, 3):
-				c.gap = minf(c.gap, _box_gap(Vector2(me.x + 0.3 * k, me.z), at, v.heading))
 			if heading.has(v.id) and t._cars[v.id].turns_back:
 				c.turn = maxf(c.turn, absf((heading[v.id] as Vector2).angle_to(v.heading)))
 			heading[v.id] = v.heading
+			if at.length() > Traffic.BACK_M:
+				stands.erase(v.id)
+				continue
+			for k in range(-2, 3):
+				c.gap = minf(c.gap, _box_gap(Vector2(me.x + 0.3 * k, me.z), at, v.heading))
 			if not first.has(v.id):
 				first[v.id] = v.edge
 			elif first[v.id] != v.edge:

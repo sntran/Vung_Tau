@@ -33,6 +33,9 @@ The output is in game coordinates: x, the height, z (z = -map y). packed()
 puts the graph into columns of numbers for the file (data/geo/build/routes.json):
 the graph of the whole town has about 16 000 lanes, and the game reads the
 columns with no loop over the numbers. unpacked() gives the records back.
+write_corners() then adds "corners": the corners and the walls (a point each
+WALL_STEP_M) of the houses that stand at the edge of the asphalt near a junction.
+A vehicle keeps its box off them in a turn.
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .config import write_json
 from .roads import MIN_SIDEWALK_ROAD_M, SIDEWALK_WIDTH_M, asphalt_side, sidewalks_of
 
 # A point of a lane is out when the line without it is at most this far away, on
@@ -377,6 +381,11 @@ EDGE_COLUMNS = [("from", "i4"), ("to", "i4"), ("road", "i8"), ("kind", "i4"), ("
 # The steps of the numbers of the file (m): small steps make the file small.
 POINT_STEP_M = 1.0 / 32.0
 HEIGHT_STEP_M = 1.0 / 64.0
+# A corner of a house at most this far out of the asphalt, and at most this far from a node, is
+# in the way of a vehicle that turns there (m).
+CORNER_OUT_M = 0.8
+CORNER_NODE_M = 9.0
+WALL_STEP_M = 0.5
 HEM, ONEWAY = 1, 2
 EXIT, JUNCTION = 1, 2
 
@@ -466,6 +475,56 @@ def unpacked(data: dict) -> dict:
                    "next": [[int(o), number(x)] for o, x in
                             zip(after[next_first[i]:next_first[i + 1]], chances[next_first[i]:next_first[i + 1]])]}
                   for i in range(edges["count"])]}
+
+
+def corners(record: dict, points: np.ndarray) -> np.ndarray:
+    """The points (game x, z) of the walls of the houses that are in the way of a turn."""
+    from scipy.spatial import cKDTree
+    from shapely import STRtree, linestrings, points as as_points
+    nodes = np.array([n["pos"] for n in record["nodes"]])
+    points = np.unique(np.asarray(points, dtype=float).reshape(-1, 2), axis=0)
+    if not len(points) or not len(nodes):
+        return np.zeros((0, 2))
+    points = points[cKDTree(nodes).query(points)[0] <= CORNER_NODE_M]
+    half = np.array([e["half"] for e in record["edges"]])
+    lanes = STRtree([linestrings([[p[0], p[2]] for p in e["points"]]) for e in record["edges"]])
+    at, lane = lanes.query(as_points(points), predicate="dwithin", distance=float(half.max()) + CORNER_OUT_M)
+    away = np.array([lanes.geometries[k].distance(g) for k, g in zip(lane, as_points(points)[at])]) - half[lane]
+    return points[np.unique(at[away <= CORNER_OUT_M])]
+
+
+def wall_points(ring: list[float]) -> np.ndarray:
+    """The corners of an outline [x, z, x, z, ...], and points on its walls each WALL_STEP_M or less."""
+    corner = np.array(ring, dtype=float).reshape(-1, 2)
+    after = np.roll(corner, -1, axis=0)
+    parts = np.maximum(1, np.ceil(np.linalg.norm(after - corner, axis=1) / WALL_STEP_M)).astype(int)
+    return np.vstack([a + (b - a) * (np.arange(n) / n)[:, None] for a, b, n in zip(corner, after, parts)])
+
+
+def write_corners(build: Path) -> int:
+    """Writes "corners" in the file of the graph, from the outlines of the houses in the tiles
+    of the town (build/town/). The number of them."""
+    path = build / "routes.json"
+    if not path.exists():
+        return 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    graph = unpacked(data)
+    from scipy.spatial import cKDTree
+    nodes = cKDTree(np.array([n["pos"] for n in graph["nodes"]]).reshape(-1, 2))
+    points = [np.zeros((0, 2))]
+    for tile in sorted((build / "town").glob("*_*.json")):
+        record = json.loads(tile.read_text(encoding="utf-8"))
+        for row in record.get("buildings", []) + record.get("lots", []):
+            ring = np.array(row[6], dtype=float).reshape(-1, 2)
+            middle = (ring.min(axis=0) + ring.max(axis=0)) / 2.0
+            if nodes.query(middle)[0] <= CORNER_NODE_M + np.linalg.norm(ring.max(axis=0) - middle):
+                points.append(wall_points(row[6]))
+    found = np.round(corners(graph, np.vstack(points)), 2)
+    tile_of = np.floor(found / TILE_M).astype(int)
+    data["corners"] = {f"{x}_{z}": _text(found[(tile_of == (x, z)).all(axis=1)], "f4")
+                       for x, z in sorted({(int(t[0]), int(t[1])) for t in tile_of})}
+    write_json(path, data, None)
+    return len(found)
 
 
 def read(path: Path) -> dict:

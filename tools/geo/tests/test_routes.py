@@ -327,3 +327,38 @@ def test_a_line_keeps_only_the_points_that_it_needs():
     heights = np.array([0.0, 0.0, 0.0, 1.0, 5.0])
     # The point at x 10 is on the line; at x 20 the road turns, and at x 30 its slope changes.
     assert routes.simple(points, heights).tolist() == [0, 2, 3, 4]
+
+
+def test_the_walls_at_a_junction_are_in_the_graph(tmp_path):
+    """Plan 0036, R11 (PT-90, CI run 51568192921): the vehicles know the walls at the edge of the asphalt."""
+    record = routes.make(CONFIG, _cross())
+    (tmp_path / "routes.json").write_text(json.dumps(routes.packed(record)), encoding="utf-8")
+    node = next(n["pos"] for n in record["nodes"] if n["junction"])
+    half = max(e["half"] for e in record["edges"] if any(abs(p[0] - node[0]) + abs(p[2] - node[1]) < 8.0 for p in e["points"]))
+    away = 2.0 * half + 0.3
+    near, far = node[0] + away, node[1] + away
+    house = [near, far, near + 4.0, far, near + 4.0, far + 6.0, near, far + 6.0]
+    other = [near + 40.0, far + 40.0, near + 44.0, far + 40.0, near + 44.0, far + 46.0, near + 40.0, far + 46.0]
+    (tmp_path / "town").mkdir()
+    rows = [["a", 0.0, 5.0, 0, "", "", house], ["b", 0.0, 5.0, 0, "", "", other]]
+    (tmp_path / "town" / "0_0.json").write_text(json.dumps({"buildings": rows}), encoding="utf-8")
+    assert routes.write_corners(tmp_path) > 0
+    found = _walls(tmp_path / "routes.json")
+    assert np.hypot(*(found - [near, far]).T).min() < 0.02, "the corner of the house at the junction"
+    assert np.hypot(*(found - [near + 40.0, far + 40.0]).T).min() > 30.0, "no wall far from the junction"
+
+
+def _walls(path):
+    texts = json.loads(path.read_text(encoding="utf-8"))["corners"]
+    return np.vstack([routes._numbers(t, "f4").reshape(-1, 2) for t in texts.values()])
+
+
+def test_the_walls_of_the_town_are_the_walls_of_its_houses(tmp_path):
+    """The walls in the graph come from the houses of the tiles: tools/geo/fronts.py ran after the last change."""
+    build = REPO / "data" / "geo" / "build"
+    walls = _walls(build / "routes.json")
+    assert len(walls) > 10_000
+    (tmp_path / "routes.json").write_bytes((build / "routes.json").read_bytes())
+    (tmp_path / "town").symlink_to(build / "town")
+    assert routes.write_corners(tmp_path) == len(walls)
+    assert np.array_equal(_walls(tmp_path / "routes.json"), walls)
