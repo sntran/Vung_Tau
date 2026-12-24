@@ -211,6 +211,12 @@ On the ride from Ba Cu to Lê Hồng Phong, I hit two vehicles at 38 km/h. PT-99
 
 **Tests.** 405 unit tests of the game and 387 tests of the tools pass.
 
+**One failure in CI** (run 51515638445, on `79b1e441`), and its correction:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159207179644 (part 4) | PT-33 `geo_views`, run 2, the view up the Hải Đăng road at 12:00 | The mean value of the land was 0.398. The range of D-0005-09 is 0.40 to 0.55. The road is 21 cm higher there (its steps are even now), so some points of the crest are on dark crowns. The value was 0.403 before: the land was always at the dark end | The ground of the hills near the eye has more light (`hill_light` in `terrain.gdshader`), as under the thin crowns of the dry season. The value is 0.407. The limit and the view did not change |
+
 **The web** (this build from a server on this computer; the tables are in `docs/web/load.md`).
 
 | What | Step 2 | Step 3 | Limit |
