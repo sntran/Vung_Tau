@@ -92,3 +92,24 @@ func test_the_shapes_of_people_and_scooters_are_simple() -> void:
 func test_the_middle_of_the_frames() -> void:
 	assert_eq(SunShade.middle(PackedFloat32Array()), 0.0)
 	assert_eq(SunShade.middle(PackedFloat32Array([900.0, 10.0, 20.0])), 20.0)
+
+
+## The search for the people near the eye runs three times in each second. It took 110 ms:
+## it asked each building of World if it is a person, and wrote its full plan as text.
+func test_the_search_for_people_does_not_look_at_the_buildings() -> void:
+	var kinds := {}
+	for id: String in WorldModel.ids():
+		var blueprint: Variant = WorldModel.order(id).order.get("blueprint")
+		var person: bool = blueprint is String and blueprint == "person"
+		if not kinds.has(person):
+			kinds[person] = id
+	for person: bool in kinds:
+		var model := WorldModel.make(kinds[person])
+		autofree(model)
+		assert_eq(model.is_in_group(WorldModel.PEOPLE), person, kinds[person])
+	var building: WorldModel = autofree(WorldModel.new())
+	building.id = "tuong_bai_tam"
+	var start := Time.get_ticks_usec()
+	for i in 200:
+		building.is_person()
+	assert_lt((Time.get_ticks_usec() - start) / 1000.0, 10.0, "200 questions (ms); they took 100 ms")

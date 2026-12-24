@@ -32,6 +32,8 @@ const RANGES := {
 ## The width of the fade between two levels, in meters.
 const FADE := 1.5
 const GROUP := &"world_models"
+## The models of people are in this group too (SunShade looks at them three times in a second).
+const PEOPLE := &"world_people"
 
 ## The ranges now (Quality.apply() sets them with set_ranges()).
 static var ranges := Vector3(15.0, 40.0, 150.0)
@@ -86,9 +88,11 @@ static func order(model_id: String) -> Dictionary:
 	return _orders.get(model_id, {})
 
 
-## True for a person of World (the blueprint of its order).
+## True for a person of World (the blueprint of its order). The blueprint of a building
+## is a large table: str() of it took 0.5 ms for each model.
 func is_person() -> bool:
-	return str((order(id).get("order", {}) as Dictionary).get("blueprint", "")) == "person"
+	var blueprint: Variant = (order(id).get("order", {}) as Dictionary).get("blueprint")
+	return blueprint is String and blueprint == "person"
 
 
 ## The ids of data/world/orders.json, in their order.
@@ -235,6 +239,8 @@ func _build(some_levels: Array[String]) -> bool:
 		if not _add_level(level):
 			return false
 	add_to_group(GROUP)
+	if is_person():
+		add_to_group(PEOPLE)
 	apply_ranges()
 	return true
 

@@ -421,10 +421,8 @@ static func _area(ring: PackedVector2Array) -> float:
 ## The people near the eye: the models with a skeleton (WorldModel) that show.
 func _find_people(eye: Vector3) -> void:
 	var near: Array = []
-	for node: Node in get_tree().get_nodes_in_group(WorldModel.GROUP):
+	for node: Node in get_tree().get_nodes_in_group(WorldModel.PEOPLE):
 		var model := node as WorldModel
-		if model == null or not model.is_person():
-			continue
 		var d := eye.distance_to(model.global_position)
 		if d < PEOPLE_M:
 			near.append([d, model])
