@@ -59,6 +59,21 @@ func test_the_traffic_keeps_the_budget_of_low() -> void:
 	assert_eq(cost.shadow_casters, 0, "on Low the traffic casts no shadow (a patch in its place)")
 
 
+## Plan 0037, R2: only the vehicles near the eye cast the shade of the sun on Low, each with four boxes.
+func test_the_near_vehicles_cast_the_shade_of_the_sun() -> void:
+	var before := SunShade.mode
+	SunShade.mode = "off"
+	view.show_vehicles(_line(40), Vector3.ZERO, "low")
+	assert_eq(view.cost().shade_triangles, 0, "no shade: no shapes")
+	SunShade.mode = "on"
+	var near := _line(40).filter(func(v: Dictionary) -> bool: return (v.at as Transform3D).origin.length() < SunShade.PEOPLE_M).size()
+	view.show_vehicles(_line(40), Vector3.ZERO, "low")
+	SunShade.mode = before
+	assert_gt(near, 0)
+	assert_eq(view.cost().shade_triangles, near * 48, "four boxes for each near vehicle with its rider")
+	assert_eq(view.cost().shadow_casters, 0, "the vehicles do not cast with their own meshes")
+
+
 func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level_low() -> void:
 	# D11, PT-69: on Low the vehicles with meshes have the level "low" of
 	# tools/world/low_level.py (report 0035, D-0035-12).

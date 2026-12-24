@@ -16,7 +16,7 @@ func _state() -> Dictionary:
 		"yaw": 35.5, "pitch": -12.0,
 		"settings": {"look_sensitivity": 1.5, "invert_y": true, "gyro": false, "fov": 80.0, "tap_walk": false,
 				"subtitles": "both", "subtitle_size": 1.25, "subtitle_box": 0.5,
-				"quality": "high", "mouse_sensitivity": 1.5, "fullscreen": true, "traffic": "some"},
+				"quality": "high", "mouse_sensitivity": 1.5, "fullscreen": true, "traffic": "some", "sun_shade": "off"},
 		"met": ["batu"], "phrases": [{"vi": "Dạ, chưa ạ.", "en": "Not yet."}],
 		"messages": [{"id": "welcome", "text": "Chào con!", "day": 1, "minutes": 360}], "unread": 1,
 	}

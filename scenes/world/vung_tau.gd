@@ -71,7 +71,7 @@ const FOREST_LOWEST := 2.0
 const FOREST_COVER := 0.5
 ## The calm water around Bãi Trước: little foam (report 0005, D-0005-07).
 const CALM_BAY_RADIUS := 1200.0
-const NIGHT_AMBIENT := Color("#2B3754")
+const NIGHT_AMBIENT := Color("#373C4F")
 const TWILIGHT_AMBIENT := Color("#C8A48E")
 ## The ambient light of the day: a warm grey (the warm and sunny look of
 ## data/look/grading.json). With the blue #BCD0E2, the trees in the shade were
@@ -798,6 +798,8 @@ func update_time(minutes: int, day: int) -> void:
 		_apply_season(day)
 	if town:
 		town.update_time(minutes)
+	if street_poles:
+		street_poles.update_time(minutes)
 	if roadworks:
 		roadworks.update_time(minutes)
 	if traffic:

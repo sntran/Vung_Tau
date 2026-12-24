@@ -28,7 +28,8 @@ Where the poles stand:
   the photos.
 - The steel lamps of LAMP_STREETS and of the roads of LAMP_TYPES are on the other
   side, every LAMP_SPACING_M, half a step after the poles. On the other streets,
-  every second pole has a lamp on an arm. The streets of LAMPS_ONLY, along the sea,
+  every second pole has a lamp on an arm. Where the photos show some of the lamps of
+  a part, the poles of each gap of more than DARK_M get lamps too. The streets of LAMPS_ONLY, along the sea,
   have no poles: their wires are in the ground.
 - No pole stands on the asphalt of a road, in the opening of another street, within TREE_GAP_M of a
   street tree (data/geo/build/trees.json), or within HOUSE_GAP_M of a building: it
@@ -71,6 +72,8 @@ LAMP_STREETS = ["Lê Lợi", "Ba Cu", "Trần Hưng Đạo", "Thống Nhất"]
 LAMP_SPACING_M = 32.0
 LAMP_TYPES = ("primary", "secondary")
 LAMPS_ONLY = ["Thùy Vân", "Hạ Long", "Quang Trung"]
+# Where the photos show no lamp for more than this along a street (m), the poles there get lamps.
+DARK_M = 44.0
 # The types of the roads for vehicles.
 TYPES = ("primary", "secondary", "tertiary", "unclassified", "residential", "living_street")
 # A pole stands this much out from the curb (m), and only where the sidewalk is
@@ -314,6 +317,15 @@ def to_game(features: list[dict]) -> list[dict]:
     return out
 
 
+def light_gaps(poles: list[dict]) -> None:
+    """A power pole gets a lamp where the street has no lamp for more than DARK_M / 2 to its two sides."""
+    lit = [p["s"] for p in poles if p["kind"] != "power"]
+    for p in sorted((p for p in poles if p["kind"] == "power"), key=lambda p: p["s"]):
+        if all(abs(p["s"] - s) > DARK_M / 2.0 for s in lit):
+            p["kind"] = "power_lamp"
+            lit.append(p["s"])
+
+
 def poles_of_part(part: dict, around: Around, photos: list[dict], photo_tree: STRtree, streets: road_shapes.Roads) -> dict:
     line: LineString = part["line"]
     # The farthest curb from the line of the lots, and the sidewalk.
@@ -401,6 +413,7 @@ def poles_of_part(part: dict, around: Around, photos: list[dict], photo_tree: ST
         for k, p in enumerate(p for p in poles if p["kind"] == "power"):
             if k % 2 == 1:
                 p["kind"] = "power_lamp"
+    light_gaps(poles)
     # The wires: from power pole to power pole along each side.
     wires = []
     power = []

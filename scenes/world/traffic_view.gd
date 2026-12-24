@@ -77,7 +77,7 @@ var failed := false
 var _kinds: Array[Dictionary] = []
 var _riders: Array[Dictionary] = []
 var _patch: _Part
-## Plan 0037, R2: on Low, two boxes for each vehicle near the eye cast its shade (SunShade).
+## Plan 0037, R2: on Low, four boxes for each vehicle near the eye cast its shade (SunShade).
 var _shape: _Part
 var _parts: Array[_Part] = []
 ## The parts of _parts that drew one time (draw_new()).
@@ -486,20 +486,26 @@ func counts() -> Dictionary:
 
 
 ## The cost of the last frame: "draw_calls" (each surface of each MultiMesh
-## that shows, and again for its shadow), "triangles", and "shadow_casters".
+## that shows, and again for its shadow), "triangles", "shadow_casters", and
+## "shade_triangles" (the simple shapes that only cast the shade of the sun, plan
+## 0037, R2: they have the budget of the shade, not the budget of the traffic).
 func cost() -> Dictionary:
 	var calls := 0
 	var triangles := 0
 	var casters := 0
+	var shade := 0
 	for part in _parts:
 		if part.count == 0:
+			continue
+		if part.group == "shape":
+			shade += part.triangles * part.count
 			continue
 		calls += part.surfaces
 		triangles += part.triangles * part.count
 		if part.node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			casters += 1
 			calls += part.surfaces
-	return {"draw_calls": calls, "triangles": triangles, "shadow_casters": casters}
+	return {"draw_calls": calls, "triangles": triangles, "shadow_casters": casters, "shade_triangles": shade}
 
 
 ## The indices of the vehicles with meshes in the last frame, in their order.

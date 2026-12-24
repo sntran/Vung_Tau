@@ -1,5 +1,5 @@
 {
-	"note": "Plan 0026, R13: the beauty pass of the Vũng Tàu world, for each hour of the day (January). scripts/look/grading.gd gives the values between two hours, and VungTau.update_time() applies them after the light of the sun and the sky. exposure multiplies the exposure of the light code; saturation and contrast are the color adjustment; sun_warmth mixes the sun color to sun_color (the golden hour: warm, not orange); sky_mix mixes the top and the horizon of the sky to sky_top and sky_horizon; ambient_mix mixes the ambient light to ambient_color (the shade of the golden hour takes the blue of the sky: on the presets with no SDFGI, the warm ambient light of the twilight made the whole frame orange); glow is the bloom; haze is the fog density with haze_color. The part of a renderer (mobile: Low on a phone and the Mobile renderer of the workspace; forward_plus: the computer presets) adds its values to the values of the hour, and the values of its own hours (a value that an hour does not give is 0; out of its hours, 0). The golden hour of January is 16:30 to 17:45 (sunset at about 17:50). All values are builder values from the photos of section 3; I approve them with the shots of PT-72. sea_mix mixes the colors of the sea (shaders/water.gdshader: deep_color and shallow_color) to sea_deep and sea_shallow: the water of Vũng Tàu is a grey blue, not cyan and not green (report 0026, D-0026-06; in the photos of docs/reference/photos the water has a hue of 193 to 208 degrees: #5c90a9 and #7cafd6 on sunny days, #b1bfc5 in haze). sea_roughness and sea_specular are the gloss of the water with the part sea_mix: a glossy water (0.06 and 0.6) is the color of the sky at a low angle. The look of the day is warm and sunny (I chose it from two looks, 2026-12-04): a saturation of 1.12 in the morning and the afternoon and 1.08 at noon, a little more contrast, and less haze (3e-05). tint is the part of the color tint of the frame: each channel goes from tint_shadows (black) to tint_highlights (white), so the white of the frame is a warm white. It is 0.4 from 6:30 to 17:45 and 0 at night.",
+	"note": "Plan 0026, R13: the beauty pass of the Vũng Tàu world, for each hour of the day (January). scripts/look/grading.gd gives the values between two hours, and VungTau.update_time() applies them after the light of the sun and the sky. exposure multiplies the exposure of the light code; saturation and contrast are the color adjustment; sun_warmth mixes the sun color to sun_color (the golden hour: warm, not orange); sky_mix mixes the top and the horizon of the sky to sky_top and sky_horizon; ambient_mix mixes the ambient light to ambient_color (the shade of the golden hour takes the blue of the sky: on the presets with no SDFGI, the warm ambient light of the twilight made the whole frame orange); glow is the bloom; haze is the fog density with haze_color. The part of a renderer (mobile: Low on a phone and the Mobile renderer of the workspace; forward_plus: the computer presets) adds its values to the values of the hour, and the values of its own hours (a value that an hour does not give is 0; out of its hours, 0). The golden hour of January is 16:30 to 17:45 (sunset at about 17:50). All values are builder values from the photos of section 3; I approve them with the shots of PT-72. sea_mix mixes the colors of the sea (shaders/water.gdshader: deep_color and shallow_color) to sea_deep and sea_shallow: the water of Vũng Tàu is a grey blue, not cyan and not green (report 0026, D-0026-06; in the photos of docs/reference/photos the water has a hue of 193 to 208 degrees: #5c90a9 and #7cafd6 on sunny days, #b1bfc5 in haze). sea_roughness and sea_specular are the gloss of the water with the part sea_mix: a glossy water (0.06 and 0.6) is the color of the sky at a low angle. Plan 0037, R3 (from the photos of Trương Công Định, Ba Cu, and Hạ Long, 2026-12-24): a strong sun that is almost white, a dark and cool shade, a blue sky, and almost no haze near me. sun is the energy of the sun, and sun_day is its color at noon. ambient is the energy of the light in the shade, and shade_day is its color in the day. sky_light is the part of this light that comes from the sky, so an under side is darker than a top side. day_mix mixes the sky and the haze to day_sky_top, day_sky_horizon, and day_haze. day_bounce is the color of the light that comes back from the ground. tint is the part of the color tint of the frame: each channel goes from tint_shadows (black) to tint_highlights (white), so the white of the frame is a warm white. It is 0.4 from 6:30 to 17:45 and 0 at night.",
 	"hours": [
 		{
 			"hour": 0.0,
@@ -15,7 +15,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.2,
-			"ambient": 0.35,
+			"ambient": 1.7,
 			"sky_light": 0,
 			"day_mix": 0
 		},
@@ -33,7 +33,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.2,
-			"ambient": 0.4,
+			"ambient": 1.5,
 			"sky_light": 0,
 			"day_mix": 0
 		},
@@ -51,7 +51,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.7,
-			"ambient": 0.9,
+			"ambient": 1.3,
 			"sky_light": 0.1,
 			"day_mix": 0.2
 		},
@@ -159,7 +159,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.6,
-			"ambient": 0.9,
+			"ambient": 1.2,
 			"sky_light": 0.1,
 			"day_mix": 0
 		},
@@ -177,7 +177,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.2,
-			"ambient": 0.6,
+			"ambient": 1.3,
 			"sky_light": 0.05,
 			"day_mix": 0
 		},
@@ -195,7 +195,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.2,
-			"ambient": 0.35,
+			"ambient": 1.7,
 			"sky_light": 0,
 			"day_mix": 0
 		},
@@ -213,7 +213,7 @@
 			"far_saturation": 0.0,
 			"tint": 0.0,
 			"sun": 1.2,
-			"ambient": 0.35,
+			"ambient": 1.7,
 			"sky_light": 0,
 			"day_mix": 0
 		}

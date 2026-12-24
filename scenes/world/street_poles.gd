@@ -66,6 +66,13 @@ const CONCRETE := Color("#8E897F")
 const ARM_COLOR := Color("#5B5A57")
 const STEEL := Color("#8D9297")
 const LAMP_COLOR := Color("#E4E6E2")
+## Plan 0037, R3: the light of a lamp on the road at night. Half of its length and
+## of its width for each meter of the height of the lamp, its height over the road
+## (the sidewalk is 0.15 m higher), and its range (m).
+const POOL_LENGTH := 1.5
+const POOL_WIDTH := 0.85
+const POOL_LIFT := 0.19
+const POOL_RANGE := 150.0
 const BOX_COLOR := Color("#8E9599")
 const WIRE_COLOR := Color("#161616")
 
@@ -95,6 +102,9 @@ var _wire_points := PackedVector3Array()
 var _wire_offsets := PackedVector3Array()
 var _solid_material: StandardMaterial3D
 var _wire_material: ShaderMaterial
+var _light_material: ShaderMaterial
+## True when the lamps are on (update_time()).
+var _lamps_on := false
 ## True when the tiles near the start are in the tree.
 var _shown := false
 
@@ -107,6 +117,9 @@ class Parts:
 	## For the wires: the half width toward the side of each vertex (3 numbers
 	## for each vertex, CUSTOM0 of the wire shader).
 	var offsets := PackedFloat32Array()
+	## For the light of the lamps: the place in the pool, and x = 1 for the lamp.
+	var uvs := PackedVector2Array()
+	var uvs2 := PackedVector2Array()
 
 
 func setup(w: VungTau) -> bool:
@@ -128,6 +141,9 @@ func setup(w: VungTau) -> bool:
 	_wire_material = ShaderMaterial.new()
 	_wire_material.shader = load("res://shaders/street_wire.gdshader")
 	_wire_material.set_shader_parameter("color", WIRE_COLOR)
+	_light_material = ShaderMaterial.new()
+	_light_material.shader = load("res://shaders/lamp_light.gdshader")
+	_light_material.set_shader_parameter("far_m", POOL_RANGE)
 	set_process(false)
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
@@ -175,9 +191,9 @@ func _process(delta: float) -> void:
 		if _job.is_empty():
 			if _todo.is_empty():
 				break
-			_job = {"key": _todo.pop_back(), "at": 0, "solid": Parts.new(), "wire": Parts.new()}
+			_job = {"key": _todo.pop_back(), "at": 0, "solid": Parts.new(), "wire": Parts.new(), "light": Parts.new()}
 		if _step():
-			_built[_job.key] = _commit(_job.key, _job.solid, _job.wire)
+			_built[_job.key] = _commit(_job.key, _job.solid, _job.wire, _job.light)
 			_job = {}
 	if not starts:
 		slowest_us = maxi(slowest_us, Time.get_ticks_usec() - since)
@@ -228,6 +244,13 @@ func apply_ranges() -> void:
 		(node as MeshInstance3D).visibility_range_end = wire_range(WorldModel.preset)
 
 
+## The light of the lamps shows only at night.
+func update_time(minutes: int) -> void:
+	_lamps_on = DayLight.lamps_on(minutes)
+	for node: Node in find_children("Light_*", "MeshInstance3D", false, false):
+		(node as MeshInstance3D).visible = _lamps_on
+
+
 ## 1 until the poles and the wires near the start show (after the first frame), or
 ## when a tile near the camera has no meshes yet, else 0.
 func pending() -> int:
@@ -275,8 +298,11 @@ func _step() -> bool:
 		var p := pole(i)
 		if p.kind == "lamp":
 			_add_lamp(p.base, p.along, p.side)
+			_add_light(p.base, p.along, -p.out, LAMP_ARM, LAMP_HEIGHT + 0.25)
 		else:
 			_add_power_pole(p.base, p.along, p.side, p.kind == "power_lamp", hash(i))
+			if p.kind == "power_lamp":
+				_add_light(p.base, p.along, -p.out, 1.4 - POLE_BASE * 0.6, POLE_LAMP_HEIGHT + 0.55)
 		return false
 	at -= part[1]
 	if at < part[3]:
@@ -341,6 +367,34 @@ func _lamp_arm(form: Parts, from: Vector3, toward: Vector3, length: float) -> vo
 	var head := points[4] + toward * 0.25 - Vector3.UP * 0.02
 	var side := toward.cross(Vector3.UP).normalized()
 	_box(form, head, toward * 0.32, Vector3.UP * 0.06, side * 0.13, LAMP_COLOR)
+
+
+## The light of a lamp at "height" over the base, "reach" from the pole toward the
+## road: a flat pool of 2 x 4 parts that follows the ground, and the face of the lamp.
+func _add_light(base: Vector3, along: Vector3, toward: Vector3, reach: float, height: float) -> void:
+	var light: Parts = _job.light
+	var middle := base + toward * (reach + 0.25)
+	var points: Array[Vector3] = []
+	var places: Array[Vector2] = []
+	for i in 5:
+		for j in 3:
+			var uv := Vector2(float(i) * 0.5 - 1.0, float(j) - 1.0)
+			var at := middle + along * (uv.x * height * POOL_LENGTH) + toward * (uv.y * height * POOL_WIDTH)
+			at.y = (_world.ground_height(at.x, at.z) if _world else base.y) + POOL_LIFT
+			points.append(at - _origin(_job.key))
+			places.append(uv)
+	for i in 4:
+		for j in 2:
+			var a := i * 3 + j
+			for k: int in [a, a + 1, a + 4, a, a + 4, a + 3]:
+				light.vertices.append(points[k])
+				light.uvs.append(places[k])
+				light.uvs2.append(Vector2.ZERO)
+	var head := middle + Vector3.UP * (height - 0.09) - _origin(_job.key)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		light.vertices.append(head + toward * (corner.x * 0.3) + along * (corner.y * 0.12))
+		light.uvs.append(Vector2.ZERO)
+		light.uvs2.append(Vector2.ONE)
 
 
 # --- The wires --------------------------------------------------------------------
@@ -470,8 +524,8 @@ func _triangle(arrays: Parts, a: Vector3, b: Vector3, c: Vector3, n: Vector3, co
 		arrays.colors.append(color)
 
 
-## The two meshes of a tile, in the tree.
-func _commit(key: Vector2i, solid: Parts, wire: Parts) -> Array:
+## The meshes of a tile, in the tree: the poles, the wires, and the light of the lamps.
+func _commit(key: Vector2i, solid: Parts, wire: Parts, light: Parts) -> Array:
 	var nodes := []
 	for arrays: Parts in [solid, wire]:
 		if arrays.vertices.is_empty():
@@ -500,4 +554,25 @@ func _commit(key: Vector2i, solid: Parts, wire: Parts) -> Array:
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		nodes.append(node)
+	if not light.vertices.is_empty():
+		nodes.append(_commit_light(key, light))
 	return nodes
+
+
+func _commit_light(key: Vector2i, light: Parts) -> MeshInstance3D:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = light.vertices
+	arrays[Mesh.ARRAY_TEX_UV] = light.uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = light.uvs2
+	var node := MeshInstance3D.new()
+	node.name = "Light_%d_%d" % [key.x, key.y]
+	node.mesh = ArrayMesh.new()
+	(node.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	node.material_override = _light_material
+	node.position = _origin(key)
+	node.visible = _lamps_on
+	node.visibility_range_end = POOL_RANGE + TILE
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
