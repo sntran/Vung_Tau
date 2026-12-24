@@ -53,8 +53,10 @@ const RANGES := {"low": Vector3(5.0, 6.0, 150.0)}
 ## On Low, a new person comes only when the last frame had ROOM_LEAST triangles less than
 ## Traffic.LOW_TRIANGLES. With less than ROOM_KEPT left, the farthest person goes, where I
 ## do not see it or past COME_SEEN. A person far away is 1 500 triangles: the ride of PT-85
-## near Bãi Trước had 286 807 with no people, and 304 018 with eleven.
-const ROOM_LEAST := 20000
+## near Bãi Trước had 286 807 with no people, and 304 018 with eleven. ROOM_LEAST is more
+## than all the people of Low take, with one near me (26 000): the hẻm of PT-85 gets
+## 20 000 more triangles in the first seconds after the start.
+const ROOM_LEAST := 30000
 const ROOM_KEPT := 8000
 
 static var preset := "low"

@@ -243,6 +243,12 @@ func has_new_parts() -> bool:
 ## a shader at its first use: with all the parts in the first frame with vehicles, that
 ## frame took 1.2 s to 1.5 s at Bãi Trước. Now a frame has at most one new kind of material.
 func draw_new(at: Vector3) -> void:
+	# In the build, show_vehicles() does not run: the parts of the last frame go here.
+	for part in _used:
+		part.count = 0
+		part.node.visible = false
+		part.on = false
+	_used = []
 	var box := AABB(at - Vector3.ONE, Vector3.ONE * 2.0)
 	var new_kinds := 0
 	while _drawn < _parts.size():

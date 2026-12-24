@@ -193,3 +193,24 @@ func test_each_part_draws_one_time_before_the_first_vehicle() -> void:
 	assert_eq(drawn, view._parts.size(), "each part draws one time")
 	assert_eq(frames, view._drawn_kinds.size(), "a frame has one new kind of material")
 	gut.p("%d parts, %d kinds of material" % [drawn, frames])
+
+
+func test_while_the_view_is_in_its_build_a_new_part_draws_in_one_frame_only() -> void:
+	# Plan 0036, step 4: show_vehicles() hides the parts only after the build. The parts of the
+	# frames before stayed, and the hẻm of PT-85 had 12 000 triangles more for 5 s.
+	var other := TrafficView.new()
+	add_child_autofree(other)
+	other.begin(TrafficView.VEHICLES, TrafficView.RIDERS, 20, "low")
+	var before: Array = []
+	var frames := 0
+	while (not other.built or other.has_new_parts()) and frames < 1000:
+		if not other.built:
+			other.build_step()
+		other.draw_new(Vector3(0, 1, 0))
+		var shown := other._parts.filter(func(part: Variant) -> bool: return part.node.visible)
+		for part: Variant in before:
+			assert_false(shown.has(part), "a part of the frame before")
+		before = shown
+		frames += 1
+	assert_gt(frames, 3)
+	assert_eq(other._drawn, other._parts.size())
