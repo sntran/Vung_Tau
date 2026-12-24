@@ -1,6 +1,6 @@
 # Geodata report
 
-Made by `tools/geo/build.py` on 2026-12-23.
+Made by `tools/geo/build.py` on 2026-12-24.
 
 ## Extents
 
@@ -54,13 +54,13 @@ Total road length: 689.3 km. Roads with a width tag: 6 of 4115. Hẻm: 2364.
 
 ### The ground on the asphalt (report 0009, D-0009-29)
 
-The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a point each 0.25 m. 7292 samples of the ground went down, the most by 1.63 m.
+The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a point each 0.25 m. 677 samples of the ground went down, the most by 1.49 m.
 
 | Grid of the ground | Ground over the asphalt before | After |
 |---|---|---|
-| 2 m | 1801 m², at most 1.49 m | 0 m², at most 0.00 m |
-| 4 m | 4864 m², at most 1.89 m | 0 m², at most 0.00 m |
-| 8 m | 42128 m², at most 3.63 m | 0 m², at most 0.00 m |
+| 2 m | 244 m², at most 0.73 m | 0 m², at most 0.00 m |
+| 4 m | 2150 m², at most 0.78 m | 0 m², at most 0.00 m |
+| 8 m | 29070 m², at most 2.10 m | 0 m², at most 0.00 m |
 
 ## Blocks and buildings
 
@@ -77,7 +77,7 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Bãi Dâu | yes | way/895756059 | -1377.16, -2753.98 | 1.41 | 3 candidates, 435.3 m from the hint |
 | Mũi Nghinh Phong | yes | node/2435353682 | 1076.55, 2561.69 | 2.8 | 1 candidates, 85.4 m from the hint |
 | Núi Lớn | yes | node/2452682527 | -649.2, -1712.32 | 233.7 | 1 candidates, 188.9 m from the hint |
-| Núi Nhỏ | yes | node/-1 | 374.1, 1035.7 | 175.01 | 1 candidates, 0.0 m from the hint |
+| Núi Nhỏ | yes | node/-1 | 374.1, 1035.7 | 174.33 | 1 candidates, 0.0 m from the hint |
 | Tượng Chúa Kitô Vua | yes | way/235008112 | 1159.87, 1893.39 | 137.97 | 1 candidates, 83.3 m from the hint |
 | Hải đăng Vũng Tàu | yes | way/229301316 | 402.21, 1056.5 | 173.42 | 1 candidates, 21.8 m from the hint |
 | Bạch Dinh | yes | way/220753354 | -596.69, -776.93 | 26.71 | 1 candidates, 259.6 m from the hint |
@@ -85,12 +85,12 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Miếu Hòn Bà | yes | way/221906193 | 1677.76, 2174.06 | 10.02 | 8 candidates, 8.4 m from the hint |
 | Chùa Tam Bảo | yes | way/792193852 | -749.18, -1275.61 | 99.84 | 1 candidates, 5.1 m from the hint |
 | Vi Ba | yes | way/35923559 | -722.46, -1106.78 | 70.87 | 5 candidates, 299.0 m from the hint |
-| Hải Đăng | yes | way/35923584 | 332.79, 1014.55 | 162.08 | 3 candidates, 125.2 m from the hint |
+| Hải Đăng | yes | way/35923584 | 332.79, 1014.55 | 162.09 | 3 candidates, 125.2 m from the hint |
 | Bến xe Vũng Tàu | yes | way/220891652 | 1418.58, -757.78 | 5.09 | 2 candidates, 7.3 m from the hint |
 | Chợ Vũng Tàu | yes | way/215166910 | 1299.74, -509.85 | 8.33 | 1 candidates, 785.3 m from the hint |
-| Chợ Xóm Lưới | yes | node/2649575440 | 224.65, 242.56 | 6.47 | 1 candidates, 3.1 m from the hint |
+| Chợ Xóm Lưới | yes | node/2649575440 | 224.65, 242.56 | 6.48 | 1 candidates, 3.1 m from the hint |
 | Chợ Phường 1 | yes | way/259528309 | 159.09, -708.46 | 7.34 | 1 candidates, 5.2 m from the hint |
-| Vòng xoay Đài tưởng niệm Liệt sĩ | yes | way/975192902 | 1953.62, -562.5 | 8.6 | 8 candidates, 811.8 m from the hint |
+| Vòng xoay Đài tưởng niệm Liệt sĩ | yes | way/975192902 | 1953.62, -562.5 | 8.57 | 8 candidates, 811.8 m from the hint |
 | Ngã Năm | yes | node/3144051066 | 1178.71, -1254.11 | 6.34 | 1 candidates, 5.8 m from the hint |
 | Cầu Đá cổ | yes | way/286293879 | -502.58, 448.48 | -4.0 | 1 candidates, 133.4 m from the hint |
 | Nhà thờ Vũng Tàu | yes | way/791795169 | 362.37, -272.07 | 9.0 | 1 candidates, 13.7 m from the hint |
@@ -147,7 +147,7 @@ None.
 
 | Hill | Area (km²) | Tree cover | Bushes | Grass | Bare | Trees | WorldCover classes |
 |---|---|---|---|---|---|---|---|
-| Núi Lớn | 2.28 | 74 % | 7 % | 8 % | 0 % | 15762 | tree cover 89 %, built-up 10 %, grassland 1 %, bare or sparse 0 %, water 0 % |
+| Núi Lớn | 2.28 | 74 % | 7 % | 8 % | 0 % | 15761 | tree cover 89 %, built-up 10 %, grassland 1 %, bare or sparse 0 %, water 0 % |
 | Núi Nhỏ | 0.88 | 78 % | 8 % | 6 % | 0 % | 6706 | tree cover 94 %, built-up 5 %, grassland 1 %, bare or sparse 0 % |
 
 The hills: the land within 1.1 km of the top of Núi Lớn and 0.7 km of the top of Núi Nhỏ, higher than 20 m.

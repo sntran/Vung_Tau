@@ -135,3 +135,26 @@ def test_a_way_for_people_that_crosses_a_street_does_not_stop_its_sidewalk():
     points, heights = [[0.0, -20.0], [0.0, 20.0]], [0.0, 0.0]
     assert road_ground.junction_bands([street, _road(2, points, heights, width=3.0, kind="footway")]) == []
     assert len(road_ground.junction_bands([street, _road(2, points, heights, width=3.0)])) == 2
+
+
+def test_the_whole_town_in_tiles_is_the_same_as_in_one_step(monkeypatch):
+    """Plan 0036, R10: clear_town() does the work of clear_streets() for all the roads, in tiles."""
+    monkeypatch.setattr(road_ground, "TILE_M", 32.0)
+    grid, roads = _junction()
+    whole, _ = _junction()
+    numbers = road_ground.clear_town(grid, roads)
+    road_ground.clear_streets(whole, roads, {1, 2}, 32)
+    assert numbers["before"] > 100 and numbers["after"] == 0
+    points = road_ground.street_points(roads, {1, 2})
+    assert road_ground.over(grid.heights, grid, points, 1).max() <= 0.0
+    # At the edge of a tile the shares of the samples are not the same, but no sample goes much lower.
+    assert np.abs(grid.heights - whole.heights).max() < 0.15
+
+
+def test_the_parts_of_a_road_in_a_box():
+    points = [[x, 0.0] for x in range(-50, 51, 10)]
+    line = _road(1, points, [float(x) for x, _y in points])
+    parts = road_ground._parts_in(line, (-12.0, -5.0, 12.0, 5.0))
+    assert [p[0] for p in parts[0].points] == [-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0]
+    assert parts[0].heights == [-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0]
+    assert road_ground._parts_in(line, (-12.0, 5.0, 12.0, 9.0)) == []

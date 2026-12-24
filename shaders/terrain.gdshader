@@ -67,6 +67,20 @@ uniform float roof_far_even = 0.8;
 // sets it), the far town has the mean color of the boxes, so that no line shows.
 uniform vec3 town_box_color : source_color = vec3(0.5);
 uniform float town_box_range = 1.0e9;
+// The light through the crowns on the ground of the hills near the eye.
+uniform float hill_light = 0.32;
+// The paved ground of the town near the camera (plan 0036, step 3, R10; red),
+// and the grass of the medians (green): the
+// part of each square meter, in a texture that repeats each paved_side m
+// (scenes/world/town_ground.gd). TownField sets it.
+uniform sampler2D paved_mask : filter_linear, repeat_enable, hint_default_black;
+uniform float paved_side = 1024.0;
+// The concrete in front of the houses and of the hẻm (RoadBuilder has the same).
+uniform vec3 paved_color : source_color = vec3(0.565, 0.55, 0.52);
+// The joints of the concrete: a slab each slab_m, along the streets of the old
+// center (Ba Cu). From far, they go away.
+uniform float slab_m = 2.4;
+uniform vec2 slab_along = vec2(0.839, -0.544);
 // The air between the eye and the far land (report 0026, D-0026-15): from
 // far_haze_range.x to .y m, far_haze of the color of the land goes to
 // far_haze_color (the far forest of the photo of S1 is a pale blue green). The
@@ -296,6 +310,31 @@ void fragment() {
 	bush_color *= mix(0.75, 1.1, smoothstep(0.5, 0.8, blobs));
 	float bush_strength = mix(0.8, 1.0, smoothstep(30.0, 90.0, camera_distance));
 	color = mix(color, bush_color, bush * hill_ground * bush_strength * (1.0 - mask.r));
+	// Near the eye, the light through the crowns makes the ground of the hills lighter
+	// (D-0005-09: on the Hải Đăng road the land was at the dark end of its range).
+	color *= 1.0 + hill_light * hill_ground * (1.0 - smoothstep(60.0, 200.0, camera_distance));
+	// The paved ground in front of the houses: concrete with stains. Its edge to
+	// the soil of an empty lot is not a straight line.
+	// The soil of an empty lot and of a yard has grass in patches.
+	float weeds = smoothstep(0.42, 0.62, value_noise(world_position.xz * 0.31 + vec2(7.0, 2.0)) * 0.65 + value_noise(world_position.xz * 1.7) * 0.35);
+	color = mix(color, mix(lawn_color, dry_grass_color, dryness * 0.5) * grass_detail, weeds * 0.8 * town * (1.0 - mask.r) * (1.0 - smoothstep(roof_near, roof_far, camera_distance)));
+	vec2 town_mask = texture(paved_mask, world_position.xz / paved_side).rg * (1.0 - smoothstep(roof_near, roof_far, camera_distance));
+	float paved = town_mask.r;
+	paved = smoothstep(0.3, 0.6, paved + (value_noise(world_position.xz * 1.9) - 0.5) * 0.25 * step(0.02, paved));
+	float stains = value_noise(world_position.xz * 0.45 + vec2(3.0, 9.0)) * 0.6 + value_noise(world_position.xz * 2.7) * 0.4;
+	vec3 concrete = paved_color * clamp(luminance(texture(town_texture, uv).rgb) * 7.7, 0.88, 1.1) * mix(0.86, 1.06, stains);
+	vec2 slab_uv = vec2(dot(world_position.xz, slab_along), dot(world_position.xz, vec2(-slab_along.y, slab_along.x))) / slab_m;
+	vec2 in_slab = abs(fract(slab_uv) - 0.5) * slab_m;
+	float slab_near = 1.0 - smoothstep(14.0, 40.0, camera_distance);
+	concrete *= mix(1.0, mix(0.94, 1.05, hash2(floor(slab_uv))), slab_near);
+	float slab_joint = smoothstep(slab_m * 0.5 - 0.035, slab_m * 0.5 - 0.015, max(in_slab.x, in_slab.y));
+	concrete *= 1.0 - 0.4 * slab_joint * slab_near;
+	color = mix(color, concrete, paved);
+	// The grass of the medians, with low plants in patches.
+	float green = smoothstep(0.3, 0.6, town_mask.g);
+	float low_plants = smoothstep(0.5, 0.66, value_noise(world_position.xz * 1.1 + vec2(5.0, 1.0)) * 0.6 + value_noise(world_position.xz * 4.3) * 0.4);
+	vec3 median = mix(lawn_color * grass_detail * 1.15, bush_dark * mix(0.9, 1.7, value_noise(world_position.xz * 9.0)), low_plants * 0.8);
+	color = mix(color, median, green);
 	color = mix(color, texture(sand_texture, uv).rgb * 1.15, mask.r);
 	float rock = smoothstep(rock_normal_y + 0.04, rock_normal_y - 0.04, normalize(world_normal).y);
 	// Where the cover map has trees or bushes, they grow on the steep ground too:

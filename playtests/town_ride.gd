@@ -11,9 +11,9 @@ extends RefCounted
 # triangles (Low), and at most 1 plain wall in 50 of the walls that face me
 # within WALL_M m; the houses take at most 4 ms in a frame. The record has the
 # memory at each place. A picture at each PICTURE_M m.
-# A step of the ground on a road is in the record too. When the scooter cannot go
-# over it, the test puts the rider OVER_M m farther: step 3 of the plan corrects
-# the ground, and then a step is a failure.
+# No step or hole of the ground on a road stops the scooter (step 3 of the plan).
+# When there is one, the test puts the rider OVER_M m farther, so the record has
+# each step of the part and not only the first one.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=bai_truoc_ba_cu
 # phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=ba_cu_le_hong_phong
@@ -32,6 +32,11 @@ const HEM_SIDE := 0.4
 const TIME_SCALE := 2.0
 const EACH_M := 100.0
 const PICTURE_M := 500.0
+## A picture is where the route bends less than this (rad) in this many meters before
+## and after it, at most so many meters farther.
+const STRAIGHT_RAD := 0.05
+const STRAIGHT_M := 12.0
+const STRAIGHT_WITHIN_M := 80.0
 const WALL_M := 60.0
 const PLAIN_OF := 50
 ## The most time of the houses in a frame (µs). The first frames after a start are
@@ -82,8 +87,9 @@ func run(d: PlaytestDriver) -> void:
 		if w.traffic != null:
 			for v: Dictionary in w.traffic.vehicles():
 				near = minf(near, Vector2(v.pos.x - me.x, v.pos.z - me.z).length())
-		# A step or a hole of the ground stops the scooter too: the record has it, for step 3 of the plan (the ground).
-		var ground := "a drop ahead" in player.hit_note or "(the ground)" in player.hit_note
+		# A step or a hole of the ground stops the scooter too.
+		# The wall of a house is in TownSolid: that is a bump into a building.
+		var ground := ("a drop ahead" in player.hit_note or "(the ground)" in player.hit_note) and not "TownSolid" in player.hit_note
 		if ground:
 			record.drop_at = me
 		(record.vehicle_bumps if near < VEHICLE_M else record.ground if ground else record.bumps).append("(%.1f, %.1f): %s" % [me.x, me.z, player.hit_note])
@@ -99,7 +105,7 @@ func run(d: PlaytestDriver) -> void:
 	var at := 0.0
 	var ok := true
 	while ok and at < end - 1.0:
-		at = minf(at + PICTURE_M, end)
+		at = straight_at(route, minf(at + PICTURE_M, end), end)
 		var shot := "%s_%04d" % [part.id, roundi(at)]
 		var kmh := HEM_KMH if hem else RIDE_KMH
 		var stands := func() -> bool: return _stands_at_a_step(player, record)
@@ -119,6 +125,7 @@ func run(d: PlaytestDriver) -> void:
 	player.bumped.disconnect(on_bump)
 	d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end])
 	d.expect(record.bumps.is_empty(), "%s: no bump into a building or another thing on my lane: %s" % [part.id, record.bumps])
+	d.expect(record.ground.is_empty() and record.over.is_empty(), "%s: no step and no hole of the ground: %s %s" % [part.id, record.ground, record.over])
 	for place: Dictionary in record.places:
 		d.expect(place.draw_calls <= LIMITS.draw_calls, "%s at (%.0f, %.0f): at most %d draw calls: %d" % [part.id, place.x, place.z, LIMITS.draw_calls, place.draw_calls])
 		d.expect(place.triangles <= LIMITS.triangles, "%s at (%.0f, %.0f): at most %d triangles: %d" % [part.id, place.x, place.z, LIMITS.triangles, place.triangles])
@@ -181,6 +188,19 @@ static func _print(id: String, record: Dictionary, end: float) -> void:
 
 ## The way of a part on the right side of the roads: the shortest way on the roads
 ## for vehicles over the points, or with "hem" only on the hẻm.
+## The first place from here on where the route is straight, for a picture: the thumb
+## holds the stick while the driver makes it, and in a turn the scooter goes on into the house.
+static func straight_at(route: PackedVector3Array, from: float, end: float) -> float:
+	var at := from
+	while at < end and at < from + STRAIGHT_WITHIN_M:
+		var before := PlaytestDriver.route_point(route, at) - PlaytestDriver.route_point(route, maxf(at - STRAIGHT_M, 0.0))
+		var after := PlaytestDriver.route_point(route, minf(at + STRAIGHT_M, end)) - PlaytestDriver.route_point(route, at)
+		if before.length() < 0.5 or after.length() < 0.5 or before.angle_to(after) < STRAIGHT_RAD:
+			return at
+		at += 2.0
+	return minf(at, end)
+
+
 static func route_of(w: VungTau, over: Array, hem: bool) -> PackedVector3Array:
 	var graph := AStar3D.new()
 	var ids := {}
