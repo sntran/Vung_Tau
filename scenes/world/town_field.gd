@@ -84,7 +84,7 @@ var fronts: TownFronts
 var ground: TownGround
 ## Plan 0036, R12: the parked motorbikes at the shops.
 var scooters: TownScooters
-## Plan 0036, R12: the people who walk on the streets.
+## Plan 0036, R12: the people who walk on the streets. Null with --look=old, as the motorbikes.
 var people: TownPeople
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
@@ -174,14 +174,15 @@ func setup(w: VungTau) -> bool:
 	add_child(fronts)
 	fronts.setup(w, lots)
 	ground = TownGround.new()
-	scooters = TownScooters.new()
-	scooters.name = "ParkedMotorbikes"
-	add_child(scooters)
-	scooters.setup(w, fronts)
-	people = TownPeople.new()
-	people.name = "People"
-	add_child(people)
-	people.setup(w, fronts, scooters)
+	if _with_lots:
+		scooters = TownScooters.new()
+		scooters.name = "ParkedMotorbikes"
+		add_child(scooters)
+		scooters.setup(w, fronts)
+		people = TownPeople.new()
+		people.name = "People"
+		add_child(people)
+		people.setup(w, fronts, scooters)
 	_set_ground()
 	return true
 
@@ -214,8 +215,9 @@ func update_time(minutes: int) -> void:
 	_material.set_shader_parameter("night", on)
 	_material.set_shader_parameter("open_now", 1.0 if open else 0.0)
 	fronts.update_time(on, open)
-	scooters.refresh()
-	people.update_time(minutes)
+	if _with_lots:
+		scooters.refresh()
+		people.update_time(minutes)
 
 
 ## The far town of the ground shader: the mean color of the boxes past their range.
