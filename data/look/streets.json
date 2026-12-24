@@ -1,0 +1,14 @@
+{
+	"note": "Plan 0037, R6 and R7: the look of the streets. scripts/geo/road_builder.gd reads it.",
+	"brick": {
+		"streets": ["Ba Cu", "Trương Công Định", "Lê Lợi"],
+		"source": "The photos of Ba Cu (2025-06-22) and Trương Công Định (2025-01-05) in docs/reference/mapillary/. Lê Lợi: my decision (plan 0037, Q1). The other streets have old concrete: no photo of 2017 to 2021 shows their sidewalk."
+	},
+	"edge_lines": {
+		"streets": ["Hạ Long", "Quang Trung", "Thùy Vân", "Trần Phú"],
+		"source": "The photo of Hạ Long of 2018-07-29 has a white line along the curb. The photos of Trương Công Định and Ba Cu have none. A wide road with one direction has one too."
+	},
+	"center": {
+		"note": "The line between two directions is yellow in the photos of Ba Cu and Trương Công Định. The lanes of one direction have white dashes (the photos of Quang Trung and Hạ Long of 2018)."
+	}
+}

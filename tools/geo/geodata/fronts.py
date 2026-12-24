@@ -133,13 +133,14 @@ def pick(pairs, value: float) -> str:
 
 def paints(palette: dict) -> list[dict]:
     """The paints of a lot in the order of their numbers: the muted walls, the
-    bold walls, the villa wall, the towers, and the bare plaster. HousePalette.town_paints()
-    of the game gives the same list."""
+    bold walls, the villa wall, the towers, the bare plaster, and the strong walls of
+    the shops of two streets. HousePalette.town_paints() of the game gives the same list."""
     out = [{"color": w["color"], "weight": float(w["weight"]), "group": "muted"} for w in palette["walls"]]
     out += [{"color": w["color"], "stripe": w.get("stripe"), "weight": 1.0, "group": "bold"} for w in palette["bold_walls"]]
     out.append({"color": palette["villa_wall"]["color"], "weight": 1.0, "group": "villa"})
     out += [{"color": w["color"], "weight": float(w["weight"]), "group": "tower"} for w in palette["towers"]["colors"]]
     out.append({"color": palette["unpainted"]["color"], "weight": 1.0, "group": "bare"})
+    out += [{"color": w["color"], "weight": 1.0, "group": "strong"} for w in palette.get("strong_walls", {}).get("colors", [])]
     return out
 
 
@@ -330,6 +331,18 @@ def fronts_of(walls: Walls, roads: Roads) -> dict:
     return out
 
 
+def strong_streets(roads: list, palette: dict):
+    """The surface of the streets whose shops have strong colors (plan 0037, R8), or None."""
+    names = palette.get("strong_walls", {}).get("streets", [])
+    some = [LineString([(p[0], p[-1]) for p in road["points"]]).buffer(float(road["width"]) / 2.0 + 0.5)
+            for road in roads if road.get("name") in names and len(road["points"]) > 1]
+    if not some:
+        return None
+    whole = shapely.union_all(some)
+    shapely.prepare(whole)
+    return whole
+
+
 def places_of(walls: Walls, fronts: dict, places: list, signs: dict) -> dict:
     """(building, wall) -> [(place along the wall in m, id of the sign)] for the
     places with a kind: each one goes to the nearest front of the nearest building."""
@@ -437,11 +450,12 @@ class Chooser:
         return order
 
     def lot(self, seed: str, at, normal, kind: str, rank: int, gap: float, roof: str, sign: str | None, like: dict | None,
-            corner: bool, middle: bool, width: float, deep: float, tower: bool = False) -> dict:
+            corner: bool, middle: bool, width: float, deep: float, tower: bool = False, strong: float = 0.0) -> dict:
         """One lot. "like": the lot whose paint and parts it takes (a building
         of one owner, or the second front of a house). "corner": this wall is not
         the main front. "tower": a building of town.TALL_M or more has a paint of
-        the towers of the photos (report 0009, D-0009-24)."""
+        the towers of the photos (report 0009, D-0009-24). "strong": the share of the
+        fronts of this street with a strong color (plan 0037, R8)."""
         near = self.near(at, normal)
         taken = {self.paints[r["paint"]]["color"] for r in near}
         row = {"flags": FLAG_ON}
@@ -456,6 +470,8 @@ class Chooser:
                 group = "muted"
             elif unit(seed + "b") < BOLD[rank] and kind != "office":
                 group = "bold"
+            if unit(seed + "s") < strong:
+                group = "strong"
             row["paint"] = self.paint(group, seed, taken)
             row["upper"] = self.other(UPPERS_OF[kind], seed + "u", {r["upper"] for r in near}, UPPERS)
             row["roof"] = self.other(ROOFS_OF[roof] if kind in ("tube", "low", "villa") else
@@ -464,6 +480,9 @@ class Chooser:
             row["accent"] = int(unit(seed + "a") * 15.99) | (int(unit(seed + "g") * 15.99) << 4)
             # 0 is new. An old house is more often in a hẻm.
             row["flags"] |= min(AGE_BITS, int(unit(seed + "o") ** (1.4 if rank >= RANK_NAME else 0.8) * 8))
+            if group == "strong":
+                # A shop with a strong color has new paint.
+                row["flags"] = row["flags"] & ~AGE_BITS | row["flags"] & 3
             if unit(seed + "t") < 0.45:
                 row["flags"] |= FLAG_WHITE
         number = 0
@@ -599,13 +618,15 @@ LOW_ROOF_RISE_M = (0.8, 1.5)
 
 
 def make(records: list, sample, roads: list, places: list, palette: dict, signs: dict, given: dict | None = None,
-         chooser: Chooser | None = None, only: set | None = None, paved: list | None = None) -> tuple[Chooser, dict]:
+         chooser: Chooser | None = None, only: set | None = None, paved: list | None = None,
+         yards: list | None = None) -> tuple[Chooser, dict]:
     """Adds the COLUMNS to each record (in place) and gives the choices of the
     lots and the numbers for the report. sample(x, z) gives the height of the
     ground at game points (arrays). given: the id of the object of a record ->
     its lot of lots.json (town_lots.make()). With "only", only the records with
     these ids of their objects get the COLUMNS; the others are only there. The list
-    paved takes the ground in front of each front (paving.strips())."""
+    paved takes the ground in front of each front (paving.strips()), and the list
+    yards the ground of each house (paving.yards())."""
     given = given or {}
     for r in records:
         if only is None or id(r) in only:
@@ -614,6 +635,10 @@ def make(records: list, sample, roads: list, places: list, palette: dict, signs:
     fronts = fronts_of(walls, Roads(roads))
     if paved is not None:
         paved.extend(paving.strips(walls, fronts))
+    if yards is not None:
+        yards.extend(paving.yards(walls, fronts, lots_of))
+    strong = strong_streets(roads, palette)
+    strong_share = float(palette["strong_walls"]["share"]) if strong is not None else 0.0
     in_places = places_of(walls, fronts, places, signs)
     ground_a = np.asarray(sample(walls.a[:, 0] + walls.normal[:, 0] * 0.3, walls.a[:, 1] + walls.normal[:, 1] * 0.3))
     ground_b = np.asarray(sample(walls.b[:, 0] + walls.normal[:, 0] * 0.3, walls.b[:, 1] + walls.normal[:, 1] * 0.3))
@@ -673,6 +698,8 @@ def make(records: list, sample, roads: list, places: list, palette: dict, signs:
             numbers["corners"] += int(corner)
             first = len(chooser.rows)
             of_wall = in_places.get((i, wall), [])
+            before_wall = (walls.a[wall] + walls.b[wall]) / 2.0 + walls.normal[wall] * (gap + 1.5)
+            share = strong_share if strong is not None and rank >= RANK_NAME and strong.contains(shapely.Point(before_wall)) else 0.0
             by_lot: dict = {}
             for at, sign in of_wall:
                 k = min(n - 1, int(at / length * n))
@@ -690,7 +717,7 @@ def make(records: list, sample, roads: list, places: list, palette: dict, signs:
                     row = chooser.street_lot(name, at, normal, lot, gap, like, order > 0, middle, deep)
                 else:
                     row = chooser.lot(name, at, normal, kind, rank, gap, roof, by_lot.get(k), like, corner and k not in by_lot,
-                                      middle, length / n, deep, r[2] - r[1] >= town.TALL_M)
+                                      middle, length / n, deep, r[2] - r[1] >= town.TALL_M, share)
                 if main is None:
                     main = row
                 widths.append(length / n)
@@ -728,14 +755,15 @@ def write(folder: Path, sample, roads: list, places: list, palette: dict, signs:
         given, of_lots = town_lots.make(files, streets, sample, palette, [p["color"] for p in paints(palette)], lot_paints or {})
     islands: list = []
     paved: list = []
+    yards: list = []
     beds = paving.surfaces(roads)
     if known is not None:
         record = stand_ins.make(known[0], files, roads, known[1], sample)
         (folder.parent / "stand_ins.json").write_text(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
         islands = stand_ins.islands(record, beds)
         paved += stand_ins.paved(record)
-    chooser, numbers = make(town_lots.shown(files), sample, roads, places, palette, signs, given, paved=paved)
-    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads) + islands, beds)
+    chooser, numbers = make(town_lots.shown(files), sample, roads, places, palette, signs, given, paved=paved, yards=yards)
+    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads) + islands, beds, tuple(yards))
     if streets or known is not None:
         # The boxes under the lots show with --look=old.
         gone = {id(group["buildings"][i]) for data in files.values() for group in town_lots.groups_of(data) for i in group.get("replaced", [])}

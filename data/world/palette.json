@@ -114,6 +114,17 @@
 			"source": "builder, check"
 		}
 	],
+	"strong_walls": {
+		"note": "Plan 0037, R8: the strong colors of the shops on two streets, about one front in five. Status: Check.",
+		"source": "The photos of Trương Công Định of 2025-01-05 (docs/reference/mapillary/sheet_park_truong_cong_dinh_nga_nam_1.jpg) and of Ba Cu.",
+		"share": 0.2,
+		"streets": ["Trương Công Định", "Ba Cu"],
+		"colors": [
+			{"color": "#E2A21C", "name": "strong yellow"},
+			{"color": "#B3282B", "name": "red"},
+			{"color": "#1D4A85", "name": "deep blue"}
+		]
+	},
 	"villa_wall": {
 		"color": "#D3CFB4",
 		"name": "cream villa wall",

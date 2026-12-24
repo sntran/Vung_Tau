@@ -37,8 +37,8 @@ const WALK_TILE := 256.0
 const SIDEWALK_RANGE := 450.0
 ## The top of the sidewalk over the ground (m).
 const SIDEWALK_HEIGHT := 0.16
-const SIDEWALK_COLOR := Color("#958D80")
-const CURB_COLOR := Color("#C9C6BD")
+## The gutter of a street whose road has no sidewalk of its own (RoadBuilder), over the ground (m).
+const GUTTER_HEIGHT := 0.05
 ## The step along the street of the sidewalk (m).
 const SIDEWALK_STEP := 2.0
 ## A sidewalk keeps its top this far over the ground (m), else it goes along the
@@ -67,7 +67,6 @@ var _drawn := false
 ## [[piece, sidewalk]], box: of their lines, tool: SurfaceTool or null, distance:
 ## from the last look}.
 var _walk_tiles: Dictionary = {}
-var _walk_material: StandardMaterial3D
 
 
 ## True when the world shows the houses of the data: always, but not with --look=old.
@@ -98,10 +97,6 @@ func setup(w: VungTau) -> bool:
 			_walk_tiles[key].entries.append([piece, sidewalk])
 			for p in line:
 				_walk_tiles[key].box = (_walk_tiles[key].box as Rect2).expand(p)
-	_walk_material = StandardMaterial3D.new()
-	_walk_material.vertex_color_use_as_albedo = true
-	_walk_material.vertex_color_is_srgb = true
-	_walk_material.roughness = 0.95
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
 
@@ -142,7 +137,10 @@ func _read_piece(street: Dictionary) -> Dictionary:
 		_add_lookup(lots.size(), ring)
 		footprints.append(ring)
 		lots.append(lot)
-	return {"id": str(street.id), "name": str(street.get("name", "")), "line": line, "ways": own_ways(street),
+	var ways := own_ways(street)
+	var walks := _world.data.roads.any(func(road: Dictionary) -> bool:
+		return ways.has(int(road.id)) and str(road.get("sidewalk", "")) != "" and float(road.width) >= RoadBuilder.MIN_SIDEWALK_ROAD)
+	return {"id": str(street.id), "name": str(street.get("name", "")), "line": line, "ways": ways, "walks": walks,
 			"chunks": chunks_of([street], _world.data)}
 
 
@@ -220,13 +218,26 @@ static func _box_distance(box: Rect2, point: Vector2) -> float:
 ## to the front line of the houses, SIDEWALK_HEIGHT over the ground, with a curb
 ## face. The strip stops at the asphalt of the other roads, with a curb there
 ## too (report 0035, D-0035-08). Only a look: the player walks over it on the
-## ground (the curb is low).
-func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary) -> void:
+## ground (the curb is low). With "gutter", a strip of pale concrete lies on the
+## asphalt along the curb: on a street whose road has no sidewalk of RoadBuilder.
+func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary,
+		street: String, gutter: bool) -> void:
 	var steps := sidewalk_steps(line, sidewalk, _roads, own)
 	var tops := sidewalk_tops(steps, _world.ground_height)
+	# The texture is in meters: x from the curb, y along the street (shaders/street.gdshader).
+	var way := -1.0 if str(sidewalk.side) == "left" else 1.0
+	var along := 0.0
+	tool.set_color(Color(1.0 if RoadBuilder.looks().brick.has(street) else 0.0, 0.0, 0.0))
 	for i in steps.size():
 		var step: Dictionary = steps[i]
 		var quads: Array = tops[i]
+		var corners: PackedVector2Array = step.corners
+		var length := corners[0].distance_to(corners[1])
+		var forward := (corners[1] - corners[0]) / maxf(length, 0.001)
+		var start := along if way > 0.0 else along + length
+		along += length
+		var place := func(p: Vector2) -> Vector2:
+			return Vector2(absf((p - corners[0]).cross(forward)), start + way * (p - corners[0]).dot(forward))
 		for piece: PackedVector2Array in step.pieces:
 			for quad: Array[Vector3] in quads:
 				var points: Array[Vector3] = []
@@ -234,7 +245,7 @@ func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, lin
 					points.append(_on_quads(p, [quad]))
 				for k in range(1, points.size() - 1):
 					for p: Vector3 in [points[0], points[k], points[k + 1]]:
-						tool.set_color(SIDEWALK_COLOR)
+						tool.set_uv(place.call(Vector2(p.x, p.z)))
 						tool.add_vertex(p - center)
 		for curb: Array in step.curbs:
 			var a := _on_quads(curb[0], quads)
@@ -242,8 +253,23 @@ func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, lin
 			var a_low := _on_ground(curb[0], -0.05)
 			var b_low := _on_ground(curb[1], -0.05)
 			for p: Vector3 in [a_low, b_low, b, a_low, b, a]:
-				tool.set_color(CURB_COLOR)
+				tool.set_uv(Vector2(0.0, (place.call(Vector2(p.x, p.z)) as Vector2).y))
 				tool.add_vertex(p - center)
+		if not gutter:
+			continue
+		var middle := (corners[0] + corners[1] + corners[2] + corners[3]) / 4.0
+		for edge: Array in step.gutters:
+			var a: Vector2 = edge[0]
+			var b: Vector2 = edge[1]
+			var out := (b - a).normalized().orthogonal() * RoadBuilder.GUTTER
+			if out.dot(a - middle) < 0.0:
+				out = -out
+			var far := Vector2(-RoadBuilder.GUTTER, 0.0)
+			var from := Vector2(0.0, (place.call(a) as Vector2).y)
+			var to := Vector2(0.0, (place.call(b) as Vector2).y)
+			for corner: Array in [[a, from], [a + out, from + far], [b + out, to + far], [a, from], [b + out, to + far], [b, to]]:
+				tool.set_uv(corner[1])
+				tool.add_vertex(_on_ground(corner[0], GUTTER_HEIGHT) - center)
 
 
 func _on_ground(p: Vector2, over: float) -> Vector3:
@@ -341,7 +367,8 @@ static func _on_quads(p: Vector2, quads: Array) -> Vector3:
 
 ## The sidewalk of one side of a piece in steps of SIDEWALK_STEP: [{corners:
 ## the two points at the road and the two at the front, pieces: the convex parts
-## out of the asphalt of the roads, curbs: [[from, to], ...]}]. All in game x, z,
+## out of the asphalt of the roads, curbs: [[from, to], ...], gutters: the curbs
+## that are at asphalt}]. All in game x, z,
 ## with a positive area. "roads" is null for the strip with no cut, and "own" has
 ## the ids of the ways of the street. The curb of the sidewalk is [[s, m], ...]:
 ## the distance from the line at s (m along the line), straight between two
@@ -387,11 +414,13 @@ static func sidewalk_steps(line: PackedVector2Array, sidewalk: Dictionary, roads
 		if i == rows.size() - 2:
 			lines.append(rows[i + 1])
 		var curbs: Array = []
+		var gutters: Array = []
 		for piece in pieces:
-			curbs.append_array(RoadCut.shared_edges(piece, others))
-			for each: Array in lines:
+			gutters.append_array(RoadCut.shared_edges(piece, others))
+			gutters.append_array(RoadCut.edges_on(piece, lines[0][0], lines[0][1]))
+			for each: Array in lines.slice(1):
 				curbs.append_array(RoadCut.edges_on(piece, each[0], each[1]))
-		result.append({"corners": corners, "pieces": pieces, "curbs": curbs})
+		result.append({"corners": corners, "pieces": pieces, "curbs": gutters + curbs, "gutters": gutters})
 	return result
 
 
@@ -406,13 +435,13 @@ func _step_sidewalks(key: Vector2i) -> void:
 		var entry: Array = tile.entries.pop_back()
 		var piece: Dictionary = entry[0]
 		_roads.add_chunks(_world.data, piece.chunks)
-		_add_sidewalk(tile.tool, _tile_center(key), entry[1], piece.line, piece.ways)
+		_add_sidewalk(tile.tool, _tile_center(key), entry[1], piece.line, piece.ways, piece.name, not piece.walks)
 		return
 	(tile.tool as SurfaceTool).generate_normals()
 	var node := MeshInstance3D.new()
 	node.name = "Sidewalks_%d_%d" % [key.x, key.y]
 	node.mesh = (tile.tool as SurfaceTool).commit()
-	node.material_override = _walk_material
+	node.material_override = _world._road_materials.sidewalk
 	node.position = _tile_center(key)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = SIDEWALK_RANGE

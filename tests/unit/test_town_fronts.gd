@@ -85,9 +85,9 @@ func test_the_far_picture_is_of_the_parts_of_now() -> void:
 
 
 func test_the_paints_of_the_shader_are_the_paints_of_the_tool() -> void:
-	# paints() of the tool: the muted walls, the bold walls, the villa, the towers, and the bare plaster.
+	# paints() of the tool: the muted walls, the bold walls, the villa, the towers, the bare plaster, and the strong walls.
 	var d := HousePalette.data()
-	assert_eq(HousePalette.town_paints().size(), d.walls.size() + d.bold_walls.size() + 1 + d.towers.colors.size() + 1)
+	assert_eq(HousePalette.town_paints().size(), d.walls.size() + d.bold_walls.size() + 1 + d.towers.colors.size() + 1 + d.strong_walls.colors.size())
 	assert_true(HousePalette.town_paints().size() <= 32, "the array of the shader has 32 places")
 	assert_eq(HousePalette.town_accents().size(), 16)
 	assert_eq(HousePalette.town_signs()[0].size(), 16)

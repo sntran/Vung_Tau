@@ -1,0 +1,70 @@
+extends GutTest
+## Plan 0037, step 2 (R6, R7): the meshes of a street: the gutter, the brick, and the lines.
+
+
+func _build(road: Dictionary) -> Dictionary:
+	var whole := {"id": 1, "type": "secondary", "name": "", "width": 16.0, "hem": false, "sidewalk": "both", "oneway": false,
+			"points": [[0.0, 0.0, 0.0], [40.0, 0.0, 0.0]]}
+	whole.merge(road, true)
+	var data := GeoData.new()
+	data.chunk_size = 256.0
+	data.roads = [whole]
+	data.road_parts = {Vector2i.ZERO: [[0, 0, 1]]}
+	return RoadBuilder.build(data, Vector2i.ZERO, Vector3.ZERO)
+
+
+## The texture of the sidewalk mesh is in meters from the curb: [the least, the most].
+static func _from_curb(arrays: Array) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+		out = Vector2(minf(out.x, uv.x), maxf(out.y, uv.x))
+	return out
+
+
+## The offsets of the lines from the middle of the street (m).
+static func _offsets(arrays: Array) -> Array:
+	var out := {}
+	for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		out[snappedf(absf(v.z), 0.1)] = true
+	var list := out.keys()
+	list.sort()
+	return list
+
+
+func test_a_sidewalk_has_a_gutter_and_a_curb() -> void:
+	var walk: Array = _build({}).sidewalk
+	assert_almost_eq(_from_curb(walk), Vector2(-RoadBuilder.GUTTER, RoadBuilder.SIDEWALK_WIDTH), Vector2(0.01, 0.01))
+	var vertices: PackedVector3Array = walk[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = walk[Mesh.ARRAY_TEX_UV]
+	for i in vertices.size():
+		if uvs[i].x < 0.0:
+			assert_almost_eq(vertices[i].y, RoadBuilder.LIFT, 0.02, "the gutter is on the road")
+			assert_lt(absf(vertices[i].z), 6.0, "the gutter is on the side of the road")
+
+
+func test_three_streets_have_red_brick() -> void:
+	for name: String in ["Ba Cu", "Trương Công Định", "Lê Lợi"]:
+		assert_eq((_build({"name": name}).sidewalk[Mesh.ARRAY_COLOR] as PackedColorArray)[0].r, 1.0, name)
+	assert_eq((_build({"name": "Lê Hồng Phong"}).sidewalk[Mesh.ARRAY_COLOR] as PackedColorArray)[0].r, 0.0)
+
+
+func test_a_small_road_has_no_lines_along_its_edges() -> void:
+	assert_eq(_offsets(_build({"name": "Ba Cu"}).lines), [0.1], "only the line in the middle")
+	assert_gt(_offsets(_build({"name": "Hạ Long"}).lines).back(), 5.0, "the photo of Hạ Long has a line along the curb")
+	assert_gt(_offsets(_build({"oneway": true}).lines).back(), 5.0, "a wide road with one direction")
+
+
+func test_the_line_between_two_directions_is_yellow() -> void:
+	assert_eq((_build({}).lines[Mesh.ARRAY_COLOR] as PackedColorArray)[0], RoadBuilder.YELLOW)
+	assert_eq((_build({"oneway": true}).lines[Mesh.ARRAY_COLOR] as PackedColorArray)[0], RoadBuilder.WHITE)
+
+
+func test_the_streets_of_the_looks_are_streets_of_the_map() -> void:
+	var data := GeoData.open()
+	var names := {}
+	for road: Dictionary in data.roads:
+		names[str(road.get("name", ""))] = true
+	for kind: String in RoadBuilder.looks():
+		assert_gt(RoadBuilder.looks()[kind].size(), 0)
+		for name: String in RoadBuilder.looks()[kind]:
+			assert_true(names.has(name), name)

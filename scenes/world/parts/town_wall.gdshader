@@ -76,7 +76,8 @@ void fragment() {
 			wall = mix(wall, vec3(0.86, 0.84, 0.78), lines(y / 0.9, 0.5));
 		}
 		if (far < 260.0) {
-			wall = old_paint(wall, vec2(in_cell.x * wide, y), y + 0.6, wall_size.y - UV.y, mod(b.a, 8.0) / 7.0, seed);
+			// The same places as in town_part.gdshader: no line shows where the near parts end.
+			wall = old_paint(wall, vec2((in_cell.x - 0.5) * wide, y), y, (1.0 - in_cell.y) * high, mod(b.a, 8.0) / 7.0, seed);
 		} else {
 			wall *= 0.94;
 		}

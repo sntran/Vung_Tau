@@ -1105,16 +1105,18 @@
 	"materials": {
 		"note": "R12: the colors of the parts that take a texture set of data/look/textures.json (shaders/showcase_surface.gdshader). tint multiplies the texture; tones makes the dark and the light of the texture two colors; mean is the color from far. The other colors stay flat. Builder values from the photos of section 3 and the photo from a drone of 2021: I approve them with the shots of PT-72.",
 		"#b9a68d": {
-			"texture": "sidewalk_tiles",
+			"texture": "plaster",
 			"tones": [
-				"#8f8d88",
-				"#dcdad4"
+				"#6f6c69",
+				"#c0ae9f"
 			],
-			"tone_range": [
-				0.04,
-				0.11
+			"slabs": [
+				0.6,
+				0.3,
+				1.0,
+				0.5
 			],
-			"note": "The sidewalks and the walk of Hạ Long: grey and white tiles in a checker pattern."
+			"note": "The sidewalks and the walk of Hạ Long: pale stone with a pink tone and rows of dark grey slabs (plan 0037, R7: the photos of Mapillary 1927330624091805 and 237652318154334 of 2018). Slabs: the length and the width of a dark slab, and their distance along and across the walk (m). The photo from a drone of 2021 shows the same pattern from far as grey and white."
 		},
 		"#c9c6bd": {
 			"texture": "granite",
