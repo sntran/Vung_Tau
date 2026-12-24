@@ -31,7 +31,7 @@ from geodata import visibility, blocks as blocks_module  # noqa: E402
 from geodata import anchors as anchors_module  # noqa: E402
 from geodata import clearings, coast, homestay, landcover, landmarks, mapdraw, osm, roads as roads_module, terrain  # noqa: E402
 from geodata import roadworks as roadworks_module, routes as routes_module, sea as sea_module, seafloor  # noqa: E402
-from geodata import narrow_walks, road_ground, road_steps, street_lines, town_lots, trees as trees_module  # noqa: E402
+from geodata import narrow_walks, road_ground, road_steps, roadside, street_lines, town_lots, trees as trees_module  # noqa: E402
 from geodata import bareearth, groundreport, inland_water, mainland, showcase as showcase_module  # noqa: E402
 from geodata.config import BUILD, GEO, RAW, ROOT, Config, load_json, write_json  # noqa: E402
 from geodata.projection import Projection, map_to_game  # noqa: E402
@@ -290,6 +290,13 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     step_numbers = road_steps.make(grid, level, in_showcase, log)
     terrain.limit_road_sides(grid, level)
     log(f"steps on the roads: {step_numbers}")
+    # Plan 0036, step 3 (R10): the ground from a street to its houses has the level of the street.
+    roadside_numbers = roadside.make(
+        grid, road_steps.surface(grid, level),
+        terrain.rasterize(grid, [shapely.LineString(r.points).buffer(max(r.width / 2.0, 1.0)) for r in level]),
+        building_mask | terrain.rasterize(grid, [shapely.Polygon([(float(x), -float(z)) for x, z in b["outline"]])
+                                                 for b in streets.buildings if len(b["outline"]) >= 3]), in_showcase)
+    log(f"the ground beside the streets: {roadside_numbers}")
     for road in roads:
         road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
     # Report 0009, D-0009-16: the water of the land, flat at its level; a road keeps its ground.

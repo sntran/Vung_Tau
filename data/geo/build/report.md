@@ -1,6 +1,6 @@
 # Geodata report
 
-Made by `tools/geo/build.py` on 2026-12-23.
+Made by `tools/geo/build.py` on 2026-12-24.
 
 ## Extents
 
@@ -59,8 +59,8 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Grid of the ground | Ground over the asphalt before | After |
 |---|---|---|
 | 2 m | 244 m², at most 0.73 m | 0 m², at most 0.00 m |
-| 4 m | 3321 m², at most 0.78 m | 0 m², at most 0.00 m |
-| 8 m | 40344 m², at most 2.10 m | 0 m², at most 0.00 m |
+| 4 m | 2150 m², at most 0.78 m | 0 m², at most 0.00 m |
+| 8 m | 29070 m², at most 2.10 m | 0 m², at most 0.00 m |
 
 ## Blocks and buildings
 
@@ -88,7 +88,7 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Hải Đăng | yes | way/35923584 | 332.79, 1014.55 | 162.09 | 3 candidates, 125.2 m from the hint |
 | Bến xe Vũng Tàu | yes | way/220891652 | 1418.58, -757.78 | 5.09 | 2 candidates, 7.3 m from the hint |
 | Chợ Vũng Tàu | yes | way/215166910 | 1299.74, -509.85 | 8.33 | 1 candidates, 785.3 m from the hint |
-| Chợ Xóm Lưới | yes | node/2649575440 | 224.65, 242.56 | 6.47 | 1 candidates, 3.1 m from the hint |
+| Chợ Xóm Lưới | yes | node/2649575440 | 224.65, 242.56 | 6.48 | 1 candidates, 3.1 m from the hint |
 | Chợ Phường 1 | yes | way/259528309 | 159.09, -708.46 | 7.34 | 1 candidates, 5.2 m from the hint |
 | Vòng xoay Đài tưởng niệm Liệt sĩ | yes | way/975192902 | 1953.62, -562.5 | 8.57 | 8 candidates, 811.8 m from the hint |
 | Ngã Năm | yes | node/3144051066 | 1178.71, -1254.11 | 6.34 | 1 candidates, 5.8 m from the hint |
@@ -147,7 +147,7 @@ None.
 
 | Hill | Area (km²) | Tree cover | Bushes | Grass | Bare | Trees | WorldCover classes |
 |---|---|---|---|---|---|---|---|
-| Núi Lớn | 2.28 | 74 % | 7 % | 8 % | 0 % | 15762 | tree cover 89 %, built-up 10 %, grassland 1 %, bare or sparse 0 %, water 0 % |
+| Núi Lớn | 2.28 | 74 % | 7 % | 8 % | 0 % | 15761 | tree cover 89 %, built-up 10 %, grassland 1 %, bare or sparse 0 %, water 0 % |
 | Núi Nhỏ | 0.88 | 78 % | 8 % | 6 % | 0 % | 6706 | tree cover 94 %, built-up 5 %, grassland 1 %, bare or sparse 0 % |
 
 The hills: the land within 1.1 km of the top of Núi Lớn and 0.7 km of the top of Núi Nhỏ, higher than 20 m.

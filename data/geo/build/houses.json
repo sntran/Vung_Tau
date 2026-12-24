@@ -1487,7 +1487,7 @@
 				1.0,
 				0.75
 			],
-			"height": 16.85,
+			"height": 17.15,
 			"source": "box",
 			"status": "Source",
 			"replaces": [
@@ -1532,7 +1532,7 @@
 				1.0,
 				0.75
 			],
-			"height": 16.85,
+			"height": 17.15,
 			"source": "box",
 			"status": "Source",
 			"replaces": [
@@ -1577,7 +1577,7 @@
 				1.0,
 				0.75
 			],
-			"height": 16.85,
+			"height": 17.15,
 			"source": "box",
 			"status": "Source",
 			"replaces": [
@@ -1622,7 +1622,7 @@
 				1.0,
 				0.75
 			],
-			"height": 16.85,
+			"height": 17.15,
 			"source": "box",
 			"status": "Source",
 			"replaces": [
@@ -1646,7 +1646,7 @@
 					182.99
 				]
 			],
-			"base": 7.19
+			"base": 7.2
 		},
 		{
 			"id": "truong_cong_dinh_1-right-6789be2e-076-4",
@@ -1667,7 +1667,7 @@
 				1.0,
 				0.75
 			],
-			"height": 16.85,
+			"height": 17.15,
 			"source": "box",
 			"status": "Source",
 			"replaces": [
@@ -1781,7 +1781,7 @@
 					178.83
 				]
 			],
-			"base": 6.83
+			"base": 6.84
 		},
 		{
 			"id": "truong_cong_dinh_1-right-541e58c8-4ea-2",
@@ -2930,7 +2930,7 @@
 				"961330396024587",
 				"559950136977533"
 			],
-			"base": 7.16
+			"base": 7.17
 		},
 		{
 			"id": "truong_cong_dinh_1-right-q12-2240",
