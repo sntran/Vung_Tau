@@ -196,7 +196,7 @@ const START_FRAME_MS := 100.0
 ## Plan 0031, D19: the start of the web build takes the time of the last frame
 ## for its work (all the time of each frame, D12), at most this (ms). On the web
 ## of the workspace a frame took about 1.4 s, and 100 ms of work in each frame
-## made the start mostly frames. A computer keeps START_FRAME_MS: in CI the
+## made the start mostly frames. Before "can move", a computer keeps START_FRAME_MS: in CI the
 ## first frames of a run with no shader cache took 28 s to 37 s more with the
 ## time of the last frame (report 0031, round 4, run 492).
 const START_FRAME_MAX_MS := 1000.0
@@ -1035,12 +1035,36 @@ func _build_start() -> void:
 ## of the work before and its draw), START_FRAME_MS at least and
 ## START_FRAME_MAX_MS at most. On a computer: START_FRAME_MS, as before. With a
 ## limit of the frame rate the engine sleeps for the rest of each frame: the
-## start takes that time too (80 % of a frame at least).
+## start takes that time too (80 % of a frame at least). The caller gives
+## takes_draw_time() for "web".
 static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> float:
 	var budget := clampf(last_frame_ms, START_FRAME_MS, START_FRAME_MAX_MS) if web else START_FRAME_MS
 	if max_fps > 0:
 		budget = maxf(budget, 0.8 * 1000.0 / max_fps)
 	return budget
+
+
+## True when the work of the start takes as long as the draw of the last frame: on
+## the web, and on a computer for the rest after "can move" (report 0036: in CI a
+## frame took 700 ms, so 100 ms of work in each frame made the rest take 32 s).
+## With a draw of less than START_FRAME_MS nothing changes.
+static func takes_draw_time(web: bool, before_can_move: bool) -> bool:
+	return web or not before_can_move
+
+
+## True when a pass of the start can build a step of the showcase: before "can move",
+## or when the ground is ready. A step can hold a frame for some seconds in CI, and the
+## chunks of the town near the showcase come after its last step (report 0036).
+static func showcase_may_build(before_can_move: bool, ground_ready: bool) -> bool:
+	return before_can_move or ground_ready
+
+
+## The time of the showcase in one pass of the start (ms). On a computer: one step or
+## SHOWCASE_FRAME_MS, so that the next pass comes in the same frame. With all the time
+## that is left ("left_ms"), a frame had one pass only, with one far tile and one patch
+## (report 0036). The passes of the web build have no far tiles: all the time, as before.
+static func showcase_pass_ms(left_ms: float, web: bool) -> float:
+	return left_ms if web else minf(left_ms, SHOWCASE_FRAME_MS)
 
 
 ## The time of the sidewalks and the poles in a frame of the start (ms): the part of
@@ -1083,7 +1107,7 @@ func _build_start_passes() -> void:
 	var now := Time.get_ticks_usec()
 	var last_frame_ms := (now - _start_frame_usec) / 1000.0 if _start_frame_usec >= 0 else 0.0
 	var web := GameState.web_start()
-	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, web)
+	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, takes_draw_time(web, starting))
 	var end := Time.get_ticks_msec() + budget
 	_start_end_msec = end
 	while true:
@@ -1109,8 +1133,9 @@ func _build_start_passes() -> void:
 			# Plan 0036, step 2 (R8): the houses near the start, the nearest first.
 			_work += 1
 		var left := end - Time.get_ticks_msec()
-		if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0 and left > 0:
-			showcase.build_some(left)
+		if _showcase_wanted(_focus) and Engine.get_frames_drawn() > 0 and _tasks == 0 and left > 0 \
+				and showcase_may_build(starting, starting or is_settled()):
+			showcase.build_some(showcase_pass_ms(left, web))
 		var moved := _work != before or (showcase != null and showcase.steps_left() != steps)
 		if Time.get_ticks_msec() >= end:
 			return

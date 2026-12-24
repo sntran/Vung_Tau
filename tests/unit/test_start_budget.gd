@@ -58,3 +58,29 @@ func test_a_computer_builds_the_rest_with_the_passes_of_the_start() -> void:
 	assert_true(VungTau.rest_in_start_passes(false, false))
 	assert_false(VungTau.rest_in_start_passes(false, true))
 	assert_false(VungTau.rest_in_start_passes(true, false))
+
+
+func test_the_rest_after_can_move_takes_the_time_of_the_draw_on_a_slow_computer() -> void:
+	# Report 0036: PT-33 in CI. With 100 ms of work in each frame of 700 ms, the rest
+	# of the start took 32 s after the first frame.
+	assert_false(VungTau.takes_draw_time(false, true), "a computer before \"can move\": 100 ms, as before")
+	assert_true(VungTau.takes_draw_time(false, false), "a computer after \"can move\"")
+	assert_true(VungTau.takes_draw_time(true, true), "the web, as before")
+	assert_almost_eq(VungTau.start_budget_ms(640.0, 0, VungTau.takes_draw_time(false, false)), 640.0, 0.001)
+	assert_almost_eq(VungTau.start_budget_ms(16.0, 0, VungTau.takes_draw_time(false, false)), VungTau.START_FRAME_MS, 0.001,
+			"with a fast draw nothing changes")
+
+
+func test_the_showcase_waits_for_the_ground_after_can_move() -> void:
+	# Report 0036: PT-33 in CI. A step of the showcase of Bãi Trước held a frame for
+	# 3 s to 9 s while the ground was not ready, and then 11 more chunks of the town came.
+	assert_true(VungTau.showcase_may_build(true, false), "before \"can move\", the showcase near the start is a part of it")
+	assert_false(VungTau.showcase_may_build(false, false), "after it, the ground comes first")
+	assert_true(VungTau.showcase_may_build(false, true), "and then the showcase")
+
+
+func test_the_showcase_leaves_time_for_more_passes_in_a_frame() -> void:
+	# Report 0036: the showcase took all the time that was left, so the ground got one far tile in a frame.
+	assert_almost_eq(VungTau.showcase_pass_ms(95.0, false), VungTau.SHOWCASE_FRAME_MS, 0.001, "a computer")
+	assert_almost_eq(VungTau.showcase_pass_ms(3.0, false), 3.0, 0.001, "a computer at the end of the frame")
+	assert_almost_eq(VungTau.showcase_pass_ms(95.0, true), 95.0, 0.001, "the web, as before")

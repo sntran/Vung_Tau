@@ -154,6 +154,15 @@ I looked at each picture. The plain gray, brown, and green walls on Lê Lợi an
 
 **Tests.** 400 unit tests of the game and 370 tests of the tools pass. PT-69, PT-90, PT-91, PT-92, PT-94, and PT-99 pass in the parts that ride through the old center.
 
+**One failure in CI**, and its correction. The run 51504032054 (on `c646ee13`) was green the first time. In its second attempt it had one failure, and the run 51525330180 of step 3 (job 159238584578) had the same one:
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159226078735 (part 4) | PT-33 `geo_views`, run 1 | "The ground is ready" took more than 30 s after the first frame. The same wait took 2 s to 19 s on `main`: the test had luck there. In each frame, the showcase of Bãi Trước took all the time that was left for the start, so the far ground got one tile in a frame. When the showcase was ready first, 11 more chunks of the town came | On a computer, the showcase takes one step and then the next pass comes in the same frame (`VungTau.showcase_pass_ms()`). After "can move", the ground comes before the showcase, and the work may take as long as the draw of the last frame. The wait is 2.2 s to 2.6 s in seven runs of seven (17 s before) |
+| (no failure yet) | The same test, the view from Núi Lớn | After step 1, the town builds only the chunks in its range, one in a frame. With frames of 500 ms the view waited 49 s; the limit is 60 s | The town takes the done chunks first, and builds more at the same time when the draw is slow (`TownField.chunks_at_once()`): 23 s before, 9 s now. At 60 frames each second it stays at 2 |
+
+No limit and no wait of a test changed. The web build keeps its way in each of these parts.
+
 **The web (R8)** (this build from a server on this computer; the tables are in `docs/web/load.md`). D-0035-13, the slow start on Ba Cu, is closed: the start is in the limit.
 
 | What | Step 1 | Step 2 | Limit |

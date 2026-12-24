@@ -33,6 +33,9 @@ const TALL_RANGE := 6000.0
 const TALL_TILE := 4
 const MAX_TASKS := 2
 const MAX_APPLY_PER_FRAME := 2
+## With a slow draw: a chunk more for each TASK_FRAME_MS of the last frame, MOST_TASKS at most.
+const MOST_TASKS := 8
+const TASK_FRAME_MS := 60.0
 ## The part of an outline that other parts of the world cover when the box is
 ## left out (report 0009, D-0009-13).
 const KEEP_OUT_SHARE := 0.3
@@ -97,6 +100,7 @@ var tall_meshes := 0
 ## The time (µs) of all the builds of chunks in the tasks, and of the longest one.
 var build_us := 0
 var most_build_us := 0
+var _frame_usec := 0
 var _keep_out_ready := false
 ## The keep-out areas are read, also when those of the showcase are not there yet.
 var _keep_out_read := false
@@ -284,8 +288,16 @@ func _process(delta: float) -> void:
 		_start_box = null
 	if _tall_made.size() < _tall.size():
 		_make_tall()
-	_start_tasks()
-	_apply_done()
+	var now := Time.get_ticks_usec()
+	var at_once := chunks_at_once((now - _frame_usec) / 1000.0, GameState.web_start())
+	_frame_usec = now
+	if GameState.web_start():
+		_start_tasks()
+		_apply_done()
+	else:
+		# The done chunks first: they make room for new tasks in the same frame.
+		_apply_done(at_once)
+		_start_tasks(at_once)
 	_free_wait -= delta
 	if _free_wait <= 0.0:
 		_free_wait = FREE_EVERY_S
@@ -492,7 +504,15 @@ func build_start() -> int:
 	return started + ready.size()
 
 
-func _start_tasks() -> void:
+## The chunks that the town builds at the same time, by the time of the last frame.
+## Report 0036: with 2 chunks and frames of 500 ms (CI), a view from Núi Lớn waited
+## 49 s for its 60 chunks. At 60 frames each second it stays at MAX_TASKS. The tasks of
+## the web build ("web") run on the main thread: always MAX_TASKS.
+static func chunks_at_once(frame_ms: float, web: bool) -> int:
+	return MAX_TASKS if web else clampi(int(frame_ms / TASK_FRAME_MS), MAX_TASKS, MOST_TASKS)
+
+
+func _start_tasks(at_once := MAX_TASKS) -> void:
 	# Each task must be waited for once (WorkerThreadPool): the done tasks now.
 	var running: Array[int] = []
 	for id in _task_ids:
@@ -501,7 +521,7 @@ func _start_tasks() -> void:
 		else:
 			running.append(id)
 	_task_ids = running
-	while _tasks < MAX_TASKS:
+	while _tasks < at_once:
 		var best := Vector2i.ZERO
 		var best_distance := INF
 		for key: Vector2i in counts:
@@ -538,10 +558,10 @@ func _task(key: Vector2i, keep_out: Dictionary) -> void:
 	_mutex.unlock()
 
 
-func _apply_done() -> void:
+func _apply_done(at_most := MAX_APPLY_PER_FRAME) -> void:
 	_mutex.lock()
-	var ready := _done.slice(0, MAX_APPLY_PER_FRAME)
-	_done = _done.slice(MAX_APPLY_PER_FRAME)
+	var ready := _done.slice(0, at_most)
+	_done = _done.slice(at_most)
 	_mutex.unlock()
 	for result: Dictionary in ready:
 		_tasks -= 1

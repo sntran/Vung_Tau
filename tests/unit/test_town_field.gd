@@ -130,3 +130,11 @@ func test_on_the_web_the_houses_near_the_start_come_before_i_can_move() -> void:
 	field._start_drawn = Engine.get_frames_drawn()
 	assert_true(field.start_pending(start), "the frame with the walls did not draw yet")
 	# The engine counts no drawn frame with no window: PT-87 run 4 and PT-85 test the rest.
+
+
+func test_a_slow_draw_builds_more_chunks_in_a_frame() -> void:
+	# Report 0036: PT-33 in CI. One chunk in a frame of 500 ms: 49 s for a view.
+	assert_eq(TownField.chunks_at_once(16.0, false), TownField.MAX_TASKS, "at 60 frames each second")
+	assert_eq(TownField.chunks_at_once(300.0, false), 5, "a frame of 300 ms")
+	assert_eq(TownField.chunks_at_once(5000.0, false), TownField.MOST_TASKS, "a frame of 5 s")
+	assert_eq(TownField.chunks_at_once(5000.0, true), TownField.MAX_TASKS, "the web, as before")
