@@ -101,3 +101,24 @@ def test_a_wide_terrace_and_a_large_rock_stay():
     top = grid.heights[60, 40]
     roadside.level_heaps(grid, on_road, built)
     assert grid.heights[60, 40] == top
+
+
+def test_the_ground_beside_the_stairs_stays():
+    """PT-61: the rule of the heaps filled the hollow beside the stairs of the statue by 1.85 m, and the stairs went into the ground."""
+    grid, on_road, _asphalt, built, _away = ground(lambda r, c, a: 10.0 + r * 0.02)
+    grid.x0, grid.z0, grid.shape = 0.0, 0.0, grid.heights.shape
+    rows, cols = np.mgrid[0:81, 0:81]
+    built &= np.abs(cols - 25) > 5
+    grid.heights -= (1.8 * np.maximum(1.0 - np.hypot(rows - 52, cols - 25) / 4.0, 0.0)).astype(np.float32)
+    before = grid.heights.copy()
+    # A flight of stairs passes the hollow at 4 m; a footway is no flight of stairs.
+    points = np.array([[42.0, -104.0], [42.0, -120.0]])
+    stairs = types.SimpleNamespace(type="steps", points=points)
+    path = types.SimpleNamespace(type="footway", points=points)
+    assert not roadside.beside_stairs(grid, [path]).any()
+    keep = roadside.beside_stairs(grid, [stairs, path])
+    assert keep[52, 25] and not keep[52, 60]
+    roadside.level_heaps(grid, on_road, built, keep)
+    assert (grid.heights[keep] == before[keep]).all()
+    roadside.level_heaps(grid, on_road, built)
+    assert grid.heights[52, 25] - before[52, 25] > 1.0

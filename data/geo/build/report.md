@@ -59,8 +59,8 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Grid of the ground | Ground over the asphalt before | After |
 |---|---|---|
 | 2 m | 244 m², at most 0.73 m | 0 m², at most 0.00 m |
-| 4 m | 2162 m², at most 0.78 m | 0 m², at most 0.00 m |
-| 8 m | 29304 m², at most 2.10 m | 0 m², at most 0.00 m |
+| 4 m | 2165 m², at most 0.78 m | 0 m², at most 0.00 m |
+| 8 m | 29312 m², at most 2.10 m | 0 m², at most 0.00 m |
 
 ## Blocks and buildings
 
@@ -78,11 +78,11 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Mũi Nghinh Phong | yes | node/2435353682 | 1076.55, 2561.69 | 2.8 | 1 candidates, 85.4 m from the hint |
 | Núi Lớn | yes | node/2452682527 | -649.2, -1712.32 | 233.7 | 1 candidates, 188.9 m from the hint |
 | Núi Nhỏ | yes | node/-1 | 374.1, 1035.7 | 174.33 | 1 candidates, 0.0 m from the hint |
-| Tượng Chúa Kitô Vua | yes | way/235008112 | 1159.87, 1893.39 | 137.55 | 1 candidates, 83.3 m from the hint |
+| Tượng Chúa Kitô Vua | yes | way/235008112 | 1159.87, 1893.39 | 137.97 | 1 candidates, 83.3 m from the hint |
 | Hải đăng Vũng Tàu | yes | way/229301316 | 402.21, 1056.5 | 173.42 | 1 candidates, 21.8 m from the hint |
 | Bạch Dinh | yes | way/220753354 | -596.69, -776.93 | 26.71 | 1 candidates, 259.6 m from the hint |
-| Tượng Đức Mẹ Bãi Dâu | yes | way/790529433 | -1290.64, -3064.05 | 57.23 | 2 candidates, 7.3 m from the hint |
-| Miếu Hòn Bà | yes | way/221906193 | 1677.76, 2174.06 | 8.05 | 8 candidates, 8.4 m from the hint |
+| Tượng Đức Mẹ Bãi Dâu | yes | way/790529433 | -1290.64, -3064.05 | 57.27 | 2 candidates, 7.3 m from the hint |
+| Miếu Hòn Bà | yes | way/221906193 | 1677.76, 2174.06 | 10.02 | 8 candidates, 8.4 m from the hint |
 | Chùa Tam Bảo | yes | way/792193852 | -749.18, -1275.61 | 99.84 | 1 candidates, 5.1 m from the hint |
 | Vi Ba | yes | way/35923559 | -722.46, -1106.78 | 70.87 | 5 candidates, 299.0 m from the hint |
 | Hải Đăng | yes | way/35923584 | 332.79, 1014.55 | 162.09 | 3 candidates, 125.2 m from the hint |

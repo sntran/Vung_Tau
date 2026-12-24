@@ -3179,7 +3179,7 @@
 			"metal": 25942,
 			"tiles": 2073
 		},
-		"hidden_walls": 7458,
+		"hidden_walls": 7457,
 		"walls": 229533,
 		"chunks": 633,
 		"tall": 176,
@@ -3902,15 +3902,15 @@
 		"buildings": 47389,
 		"with_front": 47244,
 		"fronts": 88629,
-		"corners": 24245,
+		"corners": 24244,
 		"raised": 3,
 		"lots": 188316,
 		"kinds": {
-			"tube": 30856,
+			"tube": 30857,
 			"low": 9167,
 			"villa": 5121,
 			"hotel": 832,
-			"office": 676,
+			"office": 675,
 			"school": 383,
 			"warehouse": 354
 		},

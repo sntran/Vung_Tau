@@ -17,6 +17,8 @@ const SHELL_END := 1400.0
 const SIGN_END := 150.0
 const BUILD_AT := SHELL_END + 60.0
 const STEP_US := 2000
+## At the start of the game, only the places this near are built before the first frame (m).
+const START_M := 250.0
 const FONT := "res://assets/fonts/BeVietnamPro-SemiBold.ttf"
 const GLASS_DARK := Color("#39464E")
 const WOOD := Color("#5A3B28")

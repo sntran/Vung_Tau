@@ -294,12 +294,14 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     on_road = road_steps.surface(grid, level)
     built = building_mask | terrain.rasterize(grid, [shapely.Polygon([(float(x), -float(z)) for x, z in b["outline"]])
                                                      for b in streets.buildings if len(b["outline"]) >= 3])
-    log(f"the heaps between the houses: {roadside.level_heaps(grid, on_road, built, in_showcase)}")
+    stairs_ground = roadside.beside_stairs(grid, roads)
+    log("the heaps between the houses: "
+        f"{roadside.level_heaps(grid, on_road, built, stairs_ground if in_showcase is None else in_showcase | stairs_ground)}")
     asphalt = terrain.rasterize(grid, [shapely.LineString(r.points).buffer(max(r.width / 2.0, 1.0)) for r in level])
     roadside_numbers = roadside.make(grid, on_road, asphalt, built, in_showcase)
     log(f"the ground beside the streets: {roadside_numbers}")
     # This one works in the showcase too: the heaps of the pictures of step 4 are beside its houses.
-    log(f"the heaps behind that: {roadside.level_heaps(grid, on_road, built, None, asphalt)}")
+    log(f"the heaps behind that: {roadside.level_heaps(grid, on_road, built, stairs_ground, asphalt)}")
     for road in roads:
         road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
     # Report 0009, D-0009-16: the water of the land, flat at its level; a road keeps its ground.
@@ -444,7 +446,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     floors = level_world_places(grid, ROOT / "data" / "world" / "places", roads, walk_cells)
     if floors is not None:
         # Plan 0036, step 5: the ground round these floors had humps of up to 1 m of concrete.
-        keep = bases | floors | (ndimage.distance_transform_edt(~floors) * grid.step > FLOOR_HEAPS_M)
+        keep = bases | floors | stairs_ground | (ndimage.distance_transform_edt(~floors) * grid.step > FLOOR_HEAPS_M)
         if walk_cells is not None:
             keep |= walk_cells
         log(f"the heaps round the models of World: {roadside.level_heaps(grid, on_road, built, keep, asphalt)}")

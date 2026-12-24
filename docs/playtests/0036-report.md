@@ -361,7 +361,7 @@ What I corrected on the web in this step:
 **What changed.**
 
 - **Nine known places have a stand-in (R14).** They are chợ Vũng Tàu, chợ phường 1, chợ Xóm Lưới, nhà thờ Vũng Tàu, tượng Trần Hưng Đạo, ngã năm, vòng xoay lớn, bến xe, and chùa Tam Bảo. The outline and the height of a building come from its box of 2019. The other sizes and all the colors are estimates. I copied no photo. A sign shows the kind of the place ("CHỢ", "BẾN XE"), not its name.
-- **The heaps of the concrete near the houses are smaller.** Section 4 has this defect. In the whole town, 154 places had a heap or a hollow in the concrete near a house. Now 42 places have one, all of them on a hill or far from a house. Near Bãi Trước and on Ba Cu there is none.
+- **The heaps of the concrete near the houses are smaller.** Section 4 has this defect. In the whole town, 154 places had a heap or a hollow in the concrete near a house. Now 49 places have one, all of them on a hill, beside a flight of stairs, or far from a house. Near Bãi Trước and on Ba Cu there is none.
 
 **The three causes of the heaps.**
 
@@ -415,7 +415,7 @@ I looked at each picture. No house is on a road, no house has bare soil at its f
 
 **PT-102**, the new test of the known places, passes at the nine places. A view has at most 378 draw calls and 252 684 triangles (the gate of chợ phường 1).
 
-**Tests.** 435 unit tests of the game and 413 tests of the tools pass. These play tests pass too on this map: PT-33 (run 1), PT-69 (`town_budget` run 1 and `old_center_streets` run 1), PT-101 @@PT101@@, `showcase_steps`, `showcase_places`, `showcase_budget`, and `showcase_walk` (run 1 of each), and `town_pictures`. CI runs all the parts.
+**Tests.** 435 unit tests of the game and 414 tests of the tools pass. These play tests pass too on this map: PT-33 (run 1), PT-69 (`town_budget` run 1 and `old_center_streets` run 1), PT-101 (all 3 runs), `showcase_steps`, `showcase_places`, `showcase_budget`, and `showcase_walk` (run 1 of each), and `town_pictures`. CI runs all the parts.
 
 **The web** (this build from a server on this computer; the tables are in `docs/web/load.md`).
 
@@ -433,6 +433,15 @@ PT-85 passes but for R18, as in all measures since plan 0032.
 
 **D-0036-01, open: one frame of 2.3 s to 2.6 s.** Two of five rides on Ba Cu had one such frame, one with the build of step 4 and one with the build of step 5. The other rides had at most 0.96 s. I do not know the cause. Plan 0037 starts with the web (R1), and I look for the cause there.
 
+**Two failures in CI** (Test 51649086225, first attempt, on `0f60c9f9`), and their corrections. All the other jobs were green, and Export 51649086279 too.
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159650257799 (part 7) | PT-61 `statue_stairs`, run 5 | On the stairs of the statue of Christ, a tap at 251 m did not move me: it hit the ground beside the stairs. I came to 299 m of the route on step 4. The rule of the heaps also changed the hill at these stairs: up to 2.1 m lower and 1.9 m higher, because small buildings stand there | `level_heaps()` keeps the ground within 16 m of each flight of stairs (`roadside.beside_stairs()`), with a test. I built the map again, and all 12 runs pass |
+| 159650257802 (part 3) | PT-95 `data_memory`, run 3 | The first frame with the houses of the data came 26 % later than with the houses of before (25.7 s against 20.4 s; the limit is 15 %) | The start built all nine known places before the first frame, also those 4 km away. Now it builds only the places within 250 m, and the others come after it |
+
+I am not sure of the cause of the second failure. On this computer, the nine places took only 0.15 s, and the first frame of the same build changes from 22 s to 31 s from one start to the next. After the correction, the mean of four pairs is 28.5 s with the houses of the data and 29.0 s with the houses of before. I did not change the limit.
+
 ## To correct later
 
 The places where I chose alive in place of exact:
@@ -445,4 +454,4 @@ The places where I chose alive in place of exact:
 - The houses on the slope at the end of Thùy Vân stand on soil and grass, not on concrete.
 - The nine stand-ins: the height of the roof edge, the tower, the statue, the stalls, and all the colors are estimates. The statue has the shape of a person from far away, with no face.
 - The trees in front of the monument of vòng xoay lớn and of the sign of chợ phường 1 hide them from the street.
-- 42 places at the hills, or far from the houses, still have a small heap in the concrete.
+- 49 places at the hills, beside flights of stairs, or far from the houses, still have a small heap in the concrete.

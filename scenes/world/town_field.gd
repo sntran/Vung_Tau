@@ -262,7 +262,8 @@ func prepare_at(point: Vector3, radius: float) -> void:
 			_show(_build(key, _keep_out))
 	_make_tall()
 	if stand_ins:
-		stand_ins.prepare_at(point, radius)
+		# The start waits only for the places near me: the others come after the first frame (PT-95).
+		stand_ins.prepare_at(point, minf(radius, StandIns.START_M) if world.starting else radius)
 
 
 ## Makes the boxes of the tall buildings that can be made (on the main

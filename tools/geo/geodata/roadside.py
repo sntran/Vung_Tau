@@ -52,6 +52,25 @@ HEAP_M = 0.2
 HEAP_HOUSE_M = 24.0
 # A hump of this height (m) is a rock or a bank: it changes less, and not at all from the second value.
 HEAP_ROCK_M = (2.4, 4.0)
+# The ground this near to a flight of stairs (m) keeps its humps and its hollows: the stairs of the statue are on a hill.
+STAIRS_M = 16.0
+
+
+def beside_stairs(grid, roads) -> np.ndarray:
+    """The cells of the ground within STAIRS_M of a way of the type "steps" (level_heaps() keeps them)."""
+    on_stairs = np.zeros(grid.heights.shape, dtype=bool)
+    for road in roads:
+        if road.type != "steps" or road.points is None:
+            continue
+        for a, b in zip(road.points[:-1], road.points[1:]):
+            t = np.linspace(0.0, 1.0, int(np.hypot(*(b - a)) / (grid.step / 2.0)) + 2)
+            cols = np.round((a[0] + (b[0] - a[0]) * t - grid.x0) / grid.step).astype(int)
+            rows = np.round((-(a[1] + (b[1] - a[1]) * t) - grid.z0) / grid.step).astype(int)
+            inside = (rows >= 0) & (rows < on_stairs.shape[0]) & (cols >= 0) & (cols < on_stairs.shape[1])
+            on_stairs[rows[inside], cols[inside]] = True
+    if not on_stairs.any():
+        return on_stairs
+    return ndimage.distance_transform_edt(~on_stairs) * grid.step <= STAIRS_M
 
 
 def level_heaps(grid, on_road: np.ndarray, built: np.ndarray, keep: np.ndarray | None = None, asphalt: np.ndarray | None = None) -> dict:
