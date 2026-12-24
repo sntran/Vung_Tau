@@ -123,3 +123,9 @@ They hold after each step. If one does not hold, make the ranges or the parts sm
 - **Q1.** Which streets and places do I correct first? I answer after my first ride.
 
 ## Builder notes
+
+The numbers and the pictures of each step are in `docs/playtests/0036-report.md`.
+
+- **Step 1 (2026-12-24).** The near parts keep their tint in `CUSTOM0`, not in the color of the vertex: the renderer of the web showed them black and green. The web waits for the houses within 100 m before I can move. The start on Ba Cu was at its limit (+9.9 % of 10 %).
+- **Step 2 (2026-12-24).** The lots of `lots.json` are lots of the town. `DataLots` has no houses any more. The start on Ba Cu is +6.3 %.
+- **Step 3 (2026-12-24).** R9 was ready in step 1, because the fronts need the cut outlines. The paved ground is a picture in each chunk file. I added some things that R10 does not name: the steps of the ground on the roads are even, and no ground is over the asphalt of any road. PT-99 found them: a scooter stopped there. A third thing came from the pictures: the ground at the houses was up to 1.2 m over the street, and the sidewalk of Ba Cu had hollows. The build gives this ground the level of the street now (`roadside.py`).
