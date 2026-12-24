@@ -50,6 +50,12 @@ const ASIDE_M := 0.32
 const BUDGET_US := Vector2i(1200, 8000)
 const BUDGET_PART := 0.04
 const RANGES := {"low": Vector3(5.0, 6.0, 150.0)}
+## On Low, a new person comes only when the last frame had ROOM_LEAST triangles less than
+## Traffic.LOW_TRIANGLES. With less than ROOM_KEPT left, the farthest person goes, where I
+## do not see it or past COME_SEEN. A person far away is 1 500 triangles: the ride of PT-85
+## near Bãi Trước had 286 807 with no people, and 304 018 with eleven.
+const ROOM_LEAST := 20000
+const ROOM_KEPT := 8000
 
 static var preset := "low"
 
@@ -62,6 +68,9 @@ var scooters: TownScooters
 var last_us := 0
 var slowest_us := 0
 var ways_made := 0
+## The triangles of the last frame (all the frame). A unit test gives its own.
+var frame_triangles := func() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 ## Gives the vehicles near a place, [the place, the velocity] each (Traffic.near()).
 var vehicles := Callable()
 
@@ -143,6 +152,11 @@ func _come_and_go(camera: Camera3D) -> void:
 			standers += 1
 		else:
 			walkers += 1
+	var room := _room()
+	if room < ROOM_KEPT:
+		_free_farthest(camera)
+	if room < ROOM_LEAST:
+		return
 	if walkers < most("walkers"):
 		if not _busy:
 			_busy = true
@@ -150,6 +164,26 @@ func _come_and_go(camera: Camera3D) -> void:
 			_busy = false
 	elif standers < most("standers"):
 		_add_stander(camera)
+
+
+## The triangles that the last frame left of the budget of Low; on the other presets there is room.
+func _room() -> int:
+	return Traffic.LOW_TRIANGLES - int(frame_triangles.call()) if preset == "low" else ROOM_LEAST
+
+
+## The farthest person goes, when I do not see it, or when it is past COME_SEEN.
+func _free_farthest(camera: Camera3D) -> void:
+	var eye := camera.global_position
+	var farthest := -1
+	var most_far := 0.0
+	for i in people.size():
+		var place: Vector3 = (people[i].model as Node3D).position
+		var far := Vector2(eye.x, eye.z).distance_to(Vector2(place.x, place.z))
+		if far > most_far and (far > COME_SEEN or not _is_seen(camera, place)):
+			farthest = i
+			most_far = far
+	if farthest >= 0:
+		_free_person(farthest)
 
 
 func _free_person(i: int) -> void:

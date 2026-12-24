@@ -211,6 +211,39 @@ func test_the_time_of_a_frame() -> void:
 	_people.people.clear()
 
 
+## On Low the people take only what the frame leaves of the triangles.
+func test_on_low_nobody_comes_in_a_frame_with_no_room() -> void:
+	TownPeople.preset = "low"
+	_people.update_time(8 * 60)
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.position = Vector3(PLACES[0].x, 1.6, PLACES[0].y)
+	var now := [Traffic.LOW_TRIANGLES - TownPeople.ROOM_LEAST + 1]
+	var before := _people.frame_triangles
+	_people.frame_triangles = func() -> int: return now[0]
+	for i in 20:
+		await _people._come_and_go(camera)
+	assert_eq(_people.people.size(), 0, "no room")
+	now[0] = Traffic.LOW_TRIANGLES - TownPeople.ROOM_LEAST
+	for i in 200:
+		await _people._come_and_go(camera)
+		if _people.people.size() >= 4:
+			break
+		await wait_physics_frames(1)
+	assert_eq(_people.people.size(), 4, "room")
+	var eye := Vector2(camera.position.x, camera.position.z)
+	var far := func() -> Array:
+		return _people.people.map(func(p: Dictionary) -> float: return eye.distance_to(Vector2(p.model.position.x, p.model.position.z)))
+	var farthest: float = far.call().max()
+	now[0] = Traffic.LOW_TRIANGLES - TownPeople.ROOM_KEPT + 1
+	await _people._come_and_go(camera)
+	assert_eq(_people.people.size(), 3, "one goes")
+	assert_lt(float(far.call().max()), farthest, "the farthest")
+	_people.frame_triangles = before
+	while not _people.people.is_empty():
+		_people._free_person(0)
+
+
 func test_the_hours_of_the_people() -> void:
 	TownPeople.preset = "low"
 	_people.update_time(8 * 60)
