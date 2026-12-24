@@ -55,6 +55,7 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0035 | [The game takes World plan 0022](0035-world-plan-0022.md) | Done (2026-12-20). In `main` since 2026-12-20: the merge `014939e7` of `feat/0035-world-plan-0022`, after my look at the pictures of R4 (report 0035, audit 1). Approved (2026-12-19): the lock to World `82a4a77` (the colors of the clothes, `mix world.set`, one file for each photo of a set) |
 | 0036 | [The whole town has streets](0036-whole-town.md) | Approved (2026-12-23) |
 | 0037 | [The look of the streets, and more vehicles](0037-the-look-and-the-vehicles.md) | Draft (2026-12-24) |
+| 0038 | [How people use the street](0038-how-people-use-the-street.md) | Draft (2026-12-24) |
 
 ## Proposed order of the next plans
 

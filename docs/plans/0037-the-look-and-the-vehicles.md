@@ -101,7 +101,11 @@ The traffic has three two-wheelers and nothing else. The photos of two streets s
 
 *Photos: DriveWithHoang and sg_front_1, Mapillary, CC BY-SA 4.0 (the sheets `sheet_park_truong_cong_dinh_nga_nam_1` and `sheet_town_bus_le_hong_phong_1`; the links are in `CREDITS.md`).*
 
-These photos are from 2025. I know first-hand that the small truck and the xích lô were very common before that.
+These photos are from 2025. I know first-hand that the small truck and the xích lô were very common before that. I also remember the xe ba gác and the xe lam, and the large loads that all of them carried.
+
+By 2019 there were fewer three-wheelers. The province stopped the xe ba gác years before, and paid support for 2 269 of them in Vũng Tàu City, but some still carried fish in 2016. The xe lam went away step by step after a rule of 2004 on the age of vehicles, and old ones became decoration at cafés (section 10).
+
+The xích lô wait in the shade of a large tree, near a junction, on a popular street. I looked for such places on 18 popular streets: a curb 10 m to 35 m from a junction, under a crown of 5 m or more on the tree map of 2019. There are 239 of them, at least 40 m apart on the same street. Lê Lợi has 26, Lý Thường Kiệt 17, Trần Hưng Đạo 15, and Ba Cu 14.
 
 ## 4. Decisions
 
@@ -118,7 +122,8 @@ These photos are from 2025. I know first-hand that the small truck and the xích
 | D9 | No vehicle has a brand, a logo, or a real company name. The shape is the type, not the copy of one model. | AGENTS.md, section 4. |
 | D10 | This game makes the vehicles with the tools of World (`docs/world-models.md`). The builder does not change World. | World has a car, a van, and a bicycle to start from. It has no small truck and no xích lô. |
 | D11 | A wide vehicle has its own size and its own rules. It keeps its lane and it does not go between the others. | One box size for all vehicles (`BODY_SIZE`) is correct for scooters only. |
-| D12 | Each step goes into `main` when CI is green two times on its head, and then to the web. The builder does not wait for my look between the steps. | We correct it later. |
+| D12 | The town keeps some of the time that I remember. The xe ba gác and the xe lam are there in 2019, but they are rare. One number in `data/traffic.json` (`old_town`) makes them more or less common: 1 is the town of 2019, and 5 is the older town that I remember. | It is a memory, not a museum. I can change the number after I see it. |
+| D13 | Each step goes into `main` when CI is green two times on its head, and then to the web. The builder does not wait for my look between the steps. | We correct it later. |
 
 ## 5. Requirements
 
@@ -161,7 +166,9 @@ Do them in this order. Each step is one merge.
   | Vehicle | What it is | Where | Speed | Status |
   |---|---|---|---|---|
   | Xe tải nhỏ (mini truck) | A cab over the front wheels, a short flat bed with low sides, some with a rack or a cover. White, or blue. 3.24 × 1.40 × 1.75 m, wheelbase 1.84 m. Some carry goods: crates, water bottles, furniture, plants. | All streets of 5 m or more, and each hẻm of 3.5 m or more | 20 to 35 km/h | Confirmed that it is common. Size: Source |
-  | Xích lô | The driver sits high at the back and pedals. One or two guests sit in front, under a roof that folds. | Bãi Trước, Bãi Sau, the hotels, and the markets | 8 to 12 km/h | Confirmed that it is common. Size and colors: Check |
+  | Xích lô | The driver sits high at the back and pedals. In front there are one or two guests under a roof that folds, or goods (R20). | All streets, more on the popular ones, on the coast, and near the markets | 8 to 12 km/h | Confirmed that it is common, with guests and with goods. Size and colors: Check |
+  | Xe ba gác | A motorbike in front, and a flat cargo bed on two wheels behind it. The driver sits in the open. Almost always with goods. | Near the markets and the fishing ports, and each hẻm of 3 m or more. More in the morning. | 15 to 25 km/h | Confirmed that it was there. Rare in 2019 (D12). Size, about 3.0 × 1.2 m: Check |
+  | Xe lam | A small three-wheeler with a round cab for the driver and a box with a roof behind it. The box is open at the back, with two benches, or with goods. Faded green, blue, or grey. 2.92 × 1.38 × 1.67 m, wheelbase 1.97 m. | Between the markets, from 04:30 to 08:00. One stands at a café as a decoration. | 15 to 30 km/h | Confirmed that it was there. Very rare in 2019 (D12). Size: Source. The box: Check |
   | Car | A sedan, a small hatchback, and a 7-seat car. White, silver, black, grey, red. | Streets of 5 m or more | 25 to 40 km/h | Source (photos) |
   | Taxi | The sedan and the 7-seat car with a roof sign "TAXI". White, or white and green. No company name. | As the car, more on the coast and at bến xe | 25 to 40 km/h | Check: the colors |
   | 16-seat van | High roof, white, or black. The sides have no name. | Streets of 7 m or more | 25 to 40 km/h | Source (photos) |
@@ -169,7 +176,7 @@ Do them in this order. Each step is one merge.
   | Tourist car | A long open car with 3 or 4 rows of seats and a roof. | Hạ Long, Thùy Vân, and Quang Trung only | 15 to 25 km/h | Source. The look: Check |
 
 - **R13.** Two people ride on some of the scooters: an adult behind the rider, or a child. This is about one scooter in four (status Check).
-- **R14.** `data/traffic.json` gives the share of each vehicle for each kind of road, and other shares for the coast. The first values for a main street: two-wheelers 82 %, cars and taxis 8 %, mini trucks 4 %, bicycles 3 %, vans 2 %, xích lô 1 %. On the coast, 3 % are xích lô and 1 % are tourist cars, and they take the place of two-wheelers. All of them have the status Check. The most vehicles of each preset stay the same.
+- **R14.** `data/traffic.json` gives the share of each vehicle for each kind of road, and other shares for the coast. The first values for a main street: two-wheelers 82 %, cars and taxis 8 %, mini trucks 4 %, bicycles 3 %, vans 2 %, xích lô 1 %. On the coast, 3 % are xích lô and 1 % are tourist cars. Near the markets, 2 % are xe ba gác. They take the place of two-wheelers. In all the town, at most two xe lam drive at the same time, with `old_town` at 1. All of them have the status Check. The most vehicles of each preset stay the same.
 - **R15.** Each kind of vehicle has its own box, its own turn, and its own line from the curb. A wide vehicle:
   - uses only a road where it fits, with 0.5 m of free room on each side;
   - never has a wheel on a sidewalk, also at a corner, and never turns around in the street;
@@ -177,13 +184,18 @@ Do them in this order. Each step is one merge.
   - stops behind me, and sounds a car horn by the rules of PT-91.
 
   Scooters go around a slow or a wide vehicle. I can ride behind one and pass it.
-- **R16.** At most 2 500 triangles for a car, a truck, or a van near me on Low, and 3 000 for a xích lô with its people. Far away, each one is a card. The wheels turn, and the feet of the driver of a xích lô move with the pedals. The windows are dark, and a driver shows behind the front window when I am near.
+- **R16.** At most 2 500 triangles for a car, a truck, or a van near me on Low, and 3 000 for a three-wheeler with its people. A load has at most 800. Far away, each one is a card. The wheels turn, and the feet of the driver of a xích lô move with the pedals. The windows are dark, and a driver shows behind the front window when I am near.
 
 **Step 5: things that stand still**
 
 - **R17.** Cars, mini trucks, and vans stand along the curb of the streets of 8 m or more: on a main street one each 25 m to 40 m, and fewer on the others. They do not stand at a corner, in front of a hẻm, a gate, or a crossing. The traffic and I have room to pass.
-- **R18.** Three to six xích lô wait in a row at Bãi Sau, and two or three at Bãi Trước, from 06:00. Some drivers sit in their own seat and rest.
+- **R18.** Xích lô wait at the curb in the shade of a large tree, near a junction, on the popular streets. Choose 40 to 60 of the 239 places of 3d, with one to three xích lô at each. Three to six also wait in a row at Bãi Sau, from 06:00. A driver sleeps in his own front seat, or talks with another driver, or looks for a guest. When the sun moves, the row stands on the side with shade. A tree of R10 must stand there: if it does not, take another place.
 - **R19.** A quán cóc, as in the trial, stands at 30 to 50 corners and shady places: an umbrella, low plastic stools, iced tea, and coffee. Some have guests at the correct hours. It never blocks the way. The names on the signs are the kind, not a real name.
+
+**Step 6: the loads**
+
+- **R20.** The xích lô, the xe ba gác, the xe lam, and the mini truck carry large loads. Make a set of shared loads, and put them together in different ways: a wardrobe, a mattress, a refrigerator, long pipes, sacks of rice, crates of bottles, gas bottles, baskets of fish with ice, bundles of vegetables, foam boxes, plastic chairs in a high stack, and cages with chickens. Rubber straps or ropes hold them.
+- **R21.** About one xích lô in three carries goods, and near a market two in three. Almost each xe ba gác carries goods. Some loads are higher than the driver, or 1 m longer than the vehicle. The box of the vehicle (R15) has the size of its load, so that nobody goes through it. A vehicle with a large load goes slower.
 
 ## 6. Budgets
 
@@ -204,8 +216,8 @@ The builder checks that these numbers are free, and takes the next ones if not.
 
 - **PT-102 `street_look`.** Eight places, each with a photo: Trương Công Định, Ba Cu, Lê Lợi, Lê Hồng Phong, Thùy Vân, Hạ Long, a hẻm, and Bãi Trước. It takes a picture at 14:00 and measures R5. It takes pictures at the other hours of R3, and puts the photo and the game side by side on one sheet. It also takes each picture with `shade=off`.
 - **PT-103 `street_trees`.** I walk 200 m on each of six streets of the table in 3b. I do not bump into a tree in the middle of the sidewalk, and the numbers of R10 hold.
-- **PT-104 `wide_vehicles`.** I ride behind a mini truck and pass it. I pass a xích lô. I meet a van on a street of 7 m. I stand in front of a car, and it stops. I cross the street on foot. No box touches me, a house, a sidewalk, or another vehicle in 10 minutes of the clock, at three junctions.
-- **PT-105 `parked_and_waiting`.** I ride past 20 parked cars and past the row of xích lô at Bãi Sau, and I walk to a quán cóc. Nothing blocks me.
+- **PT-104 `wide_vehicles`.** I ride behind a mini truck and pass it. I pass a xích lô, and a xe ba gác with long pipes. I meet a van on a street of 7 m. I stand in front of a car, and it stops. I cross the street on foot. No box touches me, a house, a sidewalk, or another vehicle in 10 minutes of the clock, at three junctions.
+- **PT-105 `parked_and_waiting`.** I ride past 20 parked cars and past the row of xích lô at Bãi Sau, and I walk to a quán cóc. Nothing blocks me. At six of the places of R18, at 09:00 and at 15:00, the xích lô stand in the shade.
 - PT-90, PT-91, PT-92, PT-94, PT-98, PT-99, and PT-101 pass with the new vehicles.
 
 ## 8. Acceptance
@@ -223,9 +235,9 @@ My approval of this plan is also my approval of the values of section 5 with the
 |---|---|---|
 | Q1 | What did the sidewalk of Lê Lợi look like in 2019? The red brick comes from photos of Ba Cu and Trương Công Định of 2025. | Red brick |
 | Q2 | What color were the lines in the middle of the road in 2019? A photo of Hạ Long of 2018-07-29 shows white. The photos of 2025 show yellow. | White |
-| Q3 | Where did the xích lô wait and ride in 2019? Did they also carry goods from the markets? What color were they? | The places of R12 and R18, guests only, dark green and red |
-| Q4 | Did the xe ba gác (a motorbike with a cargo bed) still ride in 2019? The province stopped them years before. A report of 2016 says that some still ran near the fishing ports of Phước Tỉnh and Long Hải. | Not in the game |
-| Q5 | Which other vehicle do I miss? | None |
+| Q3 | What color were the xích lô? | Dark green and red |
+
+My answers of 2026-12-24 are in the plan: where the xích lô wait and that they carry goods (3d, R18, R21), the xe ba gác, and the xe lam (R12, D12). How people use the street is plan 0038.
 
 ## 10. Sources
 
@@ -233,4 +245,5 @@ My approval of this plan is also my approval of the values of section 5 with the
 - Xích lô: [Sài Gòn Giải Phóng, 2017-10-19](https://www.sggp.org.vn/xich-lo-du-lich-post453591.html) tells of the drivers at Bãi Sau, from about 06:00 until late in the evening, with more guests at weekends and on holidays.
 - Tourist car: [Pháp Luật TP.HCM](https://plo.vn/tuyt-coi-doanh-nghiep-chua-duoc-phep-thi-diem-van-dua-xe-cho-khach-du-lich-o-vung-tau-post785138.html) says that the pilot in Vũng Tàu started in 2016.
 - Xe ba gác: [RFA, 2016-06-18](https://www.rfa.org/vietnamese/in_depth/vav061816-06182016101630.html).
+- Xe lam: the end after 2004 is in [VietNamNet](https://vietnamnet.vn/nho-xe-lam-sai-gon-xua-114183.html), and the decoration at cafés is in [VietNamNet](https://vietnamnet.vn/xe-30-cay-vang-thoi-di-vang-hoi-sinh-gia-tram-trieu-502251.html). The size is the one of the Lambro 550 of [1965](https://thelambro.com/information/Lambro450_550.html). Later ones are up to 3.48 m long.
 - The trial: the branch `spike/0037-light-and-worn-walls`. Its views are in `playtests/look_trial.gd`, and the measures of 3c are in `playtests/shadow_cost.gd`.
