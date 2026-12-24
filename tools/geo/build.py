@@ -563,7 +563,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     paved = paved_paths(roads, parks)
     write_json(out / "roads.json", {"roads": [road_record(r, r.id in paved) for r in roads]}, None)
     if route_record is not None:
-        write_json(out / "routes.json", route_record, None)
+        write_json(out / "routes.json", routes_module.packed(route_record), None)
         log(f"routes: {len(route_record['edges'])} lanes, {len(route_record['nodes'])} nodes, "
             f"{sum(n['exit'] for n in route_record['nodes'])} exits")
     # Plan 0009, phase 3: the houses of World on the streets of data/geo/streets.json.

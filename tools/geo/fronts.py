@@ -18,7 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from geodata import fronts, pngio, terrain  # noqa: E402
+from geodata import fronts, pngio, routes, terrain  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "data" / "geo" / "build"
@@ -46,12 +46,15 @@ def read(path: Path):
 
 def write(build: Path = BUILD, sample=None) -> dict:
     """The fronts of all the town, with the lots of the last lots.json (they do
-    not move with the ground or with the streets)."""
+    not move with the ground or with the streets), and the corners of the houses
+    at the junctions for the traffic (routes.write_corners())."""
     sample = sample or ground(build).sample
     lots = build / "lots.json"
-    return fronts.write(build / "town", sample, read(build / "roads.json")["roads"], read(ROOT / "data/city/places.json")["places"],
-                        read(ROOT / "data/world/palette.json"), read(ROOT / "data/world/town_signs.json"),
-                        read(lots)["streets"] if lots.exists() else None, read(ROOT / "data/city/lot_paints.json")["paints"])
+    numbers = fronts.write(build / "town", sample, read(build / "roads.json")["roads"], read(ROOT / "data/city/places.json")["places"],
+                           read(ROOT / "data/world/palette.json"), read(ROOT / "data/world/town_signs.json"),
+                           read(lots)["streets"] if lots.exists() else None, read(ROOT / "data/city/lot_paints.json")["paints"])
+    numbers["corners_at_junctions"] = routes.write_corners(build)
+    return numbers
 
 
 if __name__ == "__main__":

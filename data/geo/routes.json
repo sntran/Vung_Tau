@@ -1,5 +1,5 @@
 {
-  "note": "Plan 0032, D6 and R4: the streets of the traffic and the chances of a turn. tools/geo/build.py makes data/geo/build/routes.json from this file (geodata/routes.py). The box of each group is in game x, z: x from, x to, z from, z to. The first group has the streets and the box of tools/city/lots.py (STREETS and AREA). The weights have the status Check (plan 0032, Q1).",
+  "note": "Plan 0032, D6 and R4: the streets of the traffic and the chances of a turn. tools/geo/build.py makes data/geo/build/routes.json from this file (geodata/routes.py). The box of each group is in game x, z: x from, x to, z from, z to. Plan 0036, step 4 (R11): with whole_town, the graph has all the roads of kinds; the groups are the streets with their asphalt from curb to curb and with houses of the data, and the kinds in not_beside_streets are not side roads of these streets. The first group has the streets and the box of tools/city/lots.py (STREETS and AREA). The weights have the status Check (plan 0032, Q1).",
   "status": "Check",
   "groups": [
     {
@@ -15,7 +15,9 @@
     }
   ],
   "kinds": {"primary": 4.0, "secondary": 3.0, "tertiary": 2.0, "unclassified": 1.0, "residential": 1.0,
-            "living_street": 0.5, "alley": 0.5},
+            "living_street": 0.5, "alley": 0.5, "service": 0.3},
+  "whole_town": true,
+  "not_beside_streets": ["service"],
   "hem": 0.5,
   "side_m": 80.0,
   "connect_m": 200.0,

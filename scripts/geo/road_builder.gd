@@ -309,6 +309,39 @@ static func on_another_road(q: Vector2, others: Array) -> bool:
 	return _on_another(q, others, -1)
 
 
+## The straight parts of the roads for vehicles in a chunk: [one end, the other end (game
+## x, z, the middle of the carriageway), half the carriageway and "more" m, half the
+## carriageway, true with a sidewalk on its left, on its right].
+static func carriageway_parts(data: GeoData, key: Vector2i, more := 0.0) -> Array:
+	var out: Array = []
+	for part: Array in data.road_parts.get(key, []):
+		var road: Dictionary = data.roads[part[0]]
+		if str(road.type) in RoadCut.FOOT_TYPES:
+			continue
+		var line := carriageway_line(road)
+		var half := carriageway_half(road)
+		var full := float(road.width) / 2.0
+		for i in range(part[1], part[2]):
+			out.append([line[i], line[i + 1], half + more, half, curb(road, -1.0) < full, curb(road, 1.0) < full])
+	return out
+
+
+## The height of the sidewalk over the ground at a point (game x, z): 0 where these
+## roads (carriageway_parts()) have no sidewalk (m).
+static func walk_lift(p: Vector2, parts: Array) -> float:
+	var out := 0.0
+	for part: Array in parts:
+		var q := Geometry2D.get_closest_point_to_segment(p, part[0], part[1])
+		var far := q.distance_to(p)
+		if far < float(part[3]):
+			return LIFT
+		if far <= float(part[3]) + SIDEWALK_WIDTH:
+			var way: Vector2 = part[1] - part[0]
+			if bool(part[5] if (p - q).dot(Vector2(-way.y, way.x)) > 0.0 else part[4]):
+				out = LIFT + CURB
+	return out
+
+
 static func _corners(line: PackedVector3Array) -> PackedVector3Array:
 	if line.size() <= 2:
 		return line

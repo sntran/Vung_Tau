@@ -376,6 +376,8 @@ func setup(folder := GeoData.ROOT) -> bool:
 	if not town.setup(self):
 		town.queue_free()
 		town = null
+	elif town.people != null and traffic != null:
+		town.people.vehicles = traffic.near
 	StartProfile.mark("setup(): the town")
 	inland_water = InlandWater.new()
 	inland_water.name = "InlandWater"
@@ -931,7 +933,7 @@ func _make_traffic() -> void:
 ## many lines). The corner of a house between two looks counts as open: then a
 ## vehicle stays, or comes at another place.
 func _line_is_open(eye: Vector3, at: Vector3) -> bool:
-	return not data_lots.on_line(Vector2(eye.x, eye.z), Vector2(at.x, at.z), SIGHT_STEP) \
+	return (data_lots == null or not data_lots.on_line(Vector2(eye.x, eye.z), Vector2(at.x, at.z), SIGHT_STEP)) \
 			and (town == null or town.clear_line(eye, at, SIGHT_STEP))
 
 
@@ -1223,7 +1225,7 @@ func start_waits_for(point: Vector3) -> String:
 	# Report 0035, D-0035-13: only the sidewalks that the player sees near the start.
 	if data_lots and data_lots.pending_near(Vector2(point.x, point.z), DataLots.SEEN_RANGE) > 0:
 		parts.append("the sidewalks")
-	if street_poles and street_poles.pending() > 0:
+	if street_poles and not street_poles.is_shown():
 		parts.append("the poles and the wires of the streets")
 	# Plan 0036, step 2 (R8): on a computer the passes of the start build the town.
 	if town and GameState.web_start() and town.start_pending(point):

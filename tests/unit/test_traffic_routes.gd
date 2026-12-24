@@ -201,7 +201,7 @@ func test_join_makes_no_turn_back_in_the_lines_of_the_game() -> void:
 							back.append("%d to %d, spread %.1f, from %.1f: %.0f°, %.1f m back at (%.1f, %.1f)" % [e, n, spread, from, turn, -go.dot(come), line[k].x, line[k].y])
 							break
 	assert_gt(lines, 1000)
-	assert_eq(back.size(), 0, "%d lines turn back, as %s" % [back.size(), back.slice(0, 4)])
+	assert_eq(back.size(), 0, "%d lines turn back, as %s" % [back.size(), back.slice(0, 8)])
 
 
 func test_a_point_off_the_road_goes_to_the_nearest_point_of_the_road() -> void:
@@ -236,10 +236,11 @@ func test_the_point_of_the_road_is_the_same_with_the_small_cells() -> void:
 		# From the lane to 40 m off it, the most near the curb.
 		var side := rng.randf_range(-1.5, 1.5) * r.half_of(e) if i % 4 > 0 else rng.randf_range(-40.0, 40.0)
 		var p := r.point_at(e, s) + Vector2(-d.y, d.x) * side
+		var found := r.road_point(p)
 		var all := r._road_point_of(p, r._segment_cells.get(Vector2i(floori(p.x / TrafficRoutes.CELL), floori(p.y / TrafficRoutes.CELL)), PackedInt32Array()))
 		off += int(all != p)
-		if r.road_point(p) != all:
-			other.append([p, r.road_point(p), all])
+		if found != all:
+			other.append([p, found, all])
 		if r.in_band(e, p, s) and all != p:
 			wrong_band.append(p)
 	assert_gt(off, 500, "points off the roads")
@@ -295,3 +296,26 @@ func test_the_routes_of_the_game_are_there() -> void:
 			total += c
 		assert_almost_eq(total, 1.0, 0.001, "lane %d" % e)
 	assert_gt(ba_cu, 10)
+
+
+## Plan 0036, step 4 (R11): the cells of the search come one tile at a time, before I
+## come there, and they give what a graph with all its cells gives.
+func test_the_tiles_of_the_graph_come_one_at_a_time() -> void:
+	var r := TrafficRoutes.load_file()
+	assert_gt(r.count, 10000, "all the roads of the town")
+	var center := Vector2(400.0, -600.0)
+	var tiles := 0
+	while r.warm(center, 300.0):
+		tiles += 1
+	assert_between(tiles, 4, 16)
+	var made := r._made.size()
+	var near := r.samples_in(center, 0.0, 250.0)
+	assert_eq(r._made.size(), made, "samples_in() has nothing to do after warm()")
+	var other := TrafficRoutes.load_file()
+	other._need(Vector2(-2000.0, -3000.0), Vector2(3000.0, 2000.0))
+	var all := other.samples_in(center, 0.0, 250.0)
+	assert_gt(near.size(), 100)
+	assert_eq(near.size(), all.size())
+	var length := func(samples: Array) -> float: return samples.reduce(func(sum: float, x: Array) -> float: return sum + float(x[0]) * 0.001 + float(x[1]), 0.0)
+	assert_almost_eq(length.call(near), length.call(all), 0.5, "the same places")
+	assert_eq(r.exits_in(center, 0.0, 250.0).size(), other.exits_in(center, 0.0, 250.0).size())

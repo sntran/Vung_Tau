@@ -62,8 +62,8 @@ static func _ground(mesh: Array, count: int, step: float, p: Vector2) -> float:
 ## The segments of the streets of the traffic near a place: [from, to, half].
 func _streets_near(place: Vector2) -> Array:
 	var ways := {}
-	for e: Dictionary in JSON.parse_string(GeoData.read_text(ROOT.path_join("routes.json"))).edges:
-		ways[int(e.road)] = true
+	for way: float in JSON.parse_string(GeoData.read_text(ROOT.path_join("routes.json"))).streets:
+		ways[int(way)] = true
 	var result: Array = []
 	for road: Dictionary in _data.roads:
 		if not ways.has(int(road.id)):

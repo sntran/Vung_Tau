@@ -317,7 +317,9 @@ func _cross(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: flo
 	await d.screenshot("crossed")
 	d.step("I crossed %.0f m in %.1f s; %d vehicles came within %.0f m of me; the least gap %.2f m, %d frames with a touch %s" % [
 			width + 2.0 * CURB_M, seconds, near.size(), NEAR_M, touch.least, touch.count, touch.where])
-	d.expect(ok, "I cross Ba Cu on foot")
+	var end := player.global_position
+	d.expect(ok, "I cross Ba Cu on foot: I stand %.2f m from the end, %.2f m to its right and %.2f m past it" % [
+			Vector2(end.x - other.x, end.z - other.z).length(), (end - other).dot(along), (other - end).dot(right)])
 	d.expect(near.size() >= 1, "I cross in the traffic: vehicles come within %.0f m of me: %d" % [NEAR_M, near.size()])
 	d.expect(touch.count == 0, "no vehicle touches me when I cross on foot: the least gap %.2f m %s" % [touch.least, touch.where])
 	d.step("R9: %d frames with a vehicle within %.0f m of my ear, %d of them with no engine that plays; at most %d engines at one time; the captions %s" % [
