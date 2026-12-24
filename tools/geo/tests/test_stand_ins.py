@@ -100,6 +100,13 @@ def test_the_islands_have_grass_and_the_yard_of_the_buses_has_none(places):
         assert _ground_at("paved", coach[0], coach[1]) == 255
 
 
+def test_no_bare_soil_at_the_halls(places):
+    for place in places.values():
+        for hall in place.get("halls", []):
+            x, z, dx, dz, _length = hall["front"]
+            assert all(_ground_at("paved", x + dx * m, z + dz * m) == 255 for m in (1.0, 2.0, 3.0)), place["id"]
+
+
 def test_the_build_has_the_paved_ground_of_the_town():
     numbers = json.loads((BUILD / "town" / "index.json").read_text(encoding="utf-8"))["fronts"]["paved"]
     assert numbers["chunks"] > 600 and numbers["hectares"] > 1000.0

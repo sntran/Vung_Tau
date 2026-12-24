@@ -1,5 +1,5 @@
 {
-	"note": "Plan 0036, R14: simple stand-ins for the known places that have the status Check in data/geo/landmarks.json and no model of World. The place, the outline, and the height of a building come from its box of 2019 (\"boxes\") or from OpenStreetMap. The other sizes and all the colors are estimates: \"To correct later\". No photo was copied. A sign shows the kind of the place, not its name. tools/geo/geodata/stand_ins.py makes data/geo/build/stand_ins.json, and scenes/world/stand_ins.gd builds the shapes.",
+	"note": "Plan 0036, R14: simple stand-ins for the known places that have the status Check in data/geo/landmarks.json and no model of World. The place, the outline, and the height of a building come from its box of 2019 (\"boxes\") or from OpenStreetMap. The other sizes and all the colors are estimates: \"To correct later\". No photo was copied. A sign shows the kind of the place, not its name. \"away\" has the boxes that only go away: in the yard of the bus station, a low roof that looked like a row of shops. tools/geo/geodata/stand_ins.py makes data/geo/build/stand_ins.json, and scenes/world/stand_ins.gd builds the shapes.",
 	"status": "Check",
 	"places": [
 		{
@@ -68,6 +68,7 @@
 			"id": "ben_xe",
 			"kind": "station",
 			"boxes": ["1a955a06-494", "d2a7f507-9de"],
+			"away": ["a7d14e45-d9a"],
 			"front_at": [1418.6, -757.8],
 			"sign": "BẾN XE",
 			"coaches": 8,

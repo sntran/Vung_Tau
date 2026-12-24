@@ -728,13 +728,14 @@ def write(folder: Path, sample, roads: list, places: list, palette: dict, signs:
         given, of_lots = town_lots.make(files, streets, sample, palette, [p["color"] for p in paints(palette)], lot_paints or {})
     islands: list = []
     paved: list = []
+    beds = paving.surfaces(roads)
     if known is not None:
         record = stand_ins.make(known[0], files, roads, known[1], sample)
         (folder.parent / "stand_ins.json").write_text(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-        islands = stand_ins.islands(record)
-        paved += stand_ins.yards(record)
+        islands = stand_ins.islands(record, beds)
+        paved += stand_ins.paved(record)
     chooser, numbers = make(town_lots.shown(files), sample, roads, places, palette, signs, given, paved=paved)
-    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads) + islands, paving.surfaces(roads))
+    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads) + islands, beds)
     if streets or known is not None:
         # The boxes under the lots show with --look=old.
         gone = {id(group["buildings"][i]) for data in files.values() for group in town_lots.groups_of(data) for i in group.get("replaced", [])}
