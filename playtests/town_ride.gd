@@ -11,9 +11,9 @@ extends RefCounted
 # triangles (Low), and at most 1 plain wall in 50 of the walls that face me
 # within WALL_M m; the houses take at most 4 ms in a frame. The record has the
 # memory at each place. A picture at each PICTURE_M m.
-# A step of the ground on a road is in the record too. When the scooter cannot go
-# over it, the test puts the rider OVER_M m farther: step 3 of the plan corrects
-# the ground, and then a step is a failure.
+# No step or hole of the ground on a road stops the scooter (step 3 of the plan).
+# When there is one, the test puts the rider OVER_M m farther, so the record has
+# each step of the part and not only the first one.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=bai_truoc_ba_cu
 # phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --ride --part=ba_cu_le_hong_phong
@@ -82,7 +82,7 @@ func run(d: PlaytestDriver) -> void:
 		if w.traffic != null:
 			for v: Dictionary in w.traffic.vehicles():
 				near = minf(near, Vector2(v.pos.x - me.x, v.pos.z - me.z).length())
-		# A step or a hole of the ground stops the scooter too: the record has it, for step 3 of the plan (the ground).
+		# A step or a hole of the ground stops the scooter too.
 		var ground := "a drop ahead" in player.hit_note or "(the ground)" in player.hit_note
 		if ground:
 			record.drop_at = me
@@ -119,6 +119,7 @@ func run(d: PlaytestDriver) -> void:
 	player.bumped.disconnect(on_bump)
 	d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end])
 	d.expect(record.bumps.is_empty(), "%s: no bump into a building or another thing on my lane: %s" % [part.id, record.bumps])
+	d.expect(record.ground.is_empty() and record.over.is_empty(), "%s: no step and no hole of the ground: %s %s" % [part.id, record.ground, record.over])
 	for place: Dictionary in record.places:
 		d.expect(place.draw_calls <= LIMITS.draw_calls, "%s at (%.0f, %.0f): at most %d draw calls: %d" % [part.id, place.x, place.z, LIMITS.draw_calls, place.draw_calls])
 		d.expect(place.triangles <= LIMITS.triangles, "%s at (%.0f, %.0f): at most %d triangles: %d" % [part.id, place.x, place.z, LIMITS.triangles, place.triangles])
