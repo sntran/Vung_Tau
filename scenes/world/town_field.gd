@@ -91,6 +91,10 @@ var scooters: TownScooters
 var people: TownPeople
 ## The stand-ins of the known places with no model (plan 0036, step 5).
 var stand_ins: StandIns
+## True until the first frame of the game shows: then the known places build.
+var _places_wait := false
+## True after the first _prepare_places() (the start of the game).
+var _prepared := false
 ## The parts that draw their own buildings ([outline, its box, its middle]) on
 ## a grid (keep_out_grid()).
 var _keep_out: Dictionary = {}
@@ -262,8 +266,19 @@ func prepare_at(point: Vector3, radius: float) -> void:
 			_show(_build(key, _keep_out))
 	_make_tall()
 	if stand_ins:
-		# The start waits only for the places near me: the others come after the first frame (PT-95).
-		stand_ins.prepare_at(point, minf(radius, StandIns.START_M) if world.starting else radius)
+		_prepare_places(point, radius)
+
+
+## PT-95: the known places come after the first frame of the game, as the poles of
+## the streets. Their shader and their signs made eight more pipelines in it (1.4 s).
+## After the start, a jump of a play test builds them at once.
+func _prepare_places(point: Vector3, radius: float) -> void:
+	if _prepared:
+		stand_ins.prepare_at(point, radius)
+		return
+	_prepared = true
+	_places_wait = true
+	RenderingServer.frame_post_draw.connect(func() -> void: _places_wait = false, CONNECT_ONE_SHOT)
 
 
 ## Makes the boxes of the tall buildings that can be made (on the main
@@ -319,7 +334,7 @@ func _process(delta: float) -> void:
 		_start_box = null
 	if _tall_made.size() < _tall.size():
 		_make_tall()
-	if stand_ins:
+	if stand_ins and not _places_wait:
 		stand_ins.update(_focus)
 	var now := Time.get_ticks_usec()
 	var at_once := chunks_at_once((now - _frame_usec) / 1000.0, GameState.web_start())

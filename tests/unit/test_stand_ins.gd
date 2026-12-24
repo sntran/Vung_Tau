@@ -42,3 +42,20 @@ func test_a_stand_in_is_solid_and_has_few_draw_calls() -> void:
 		assert_between(meshes.size(), 1, 3, "%s: the meshes" % id)
 		assert_gt(node.get_node("Solid").get_child_count(), 0, "%s is solid" % id)
 		assert_true(node.get_node("Solid").is_in_group(Player.WALLS_GROUP))
+
+
+## PT-95: the known places build after the first frame, so their shader does not make it later.
+func test_the_start_of_the_game_does_not_build_the_known_places() -> void:
+	var places: StandIns = add_child_autofree(StandIns.new())
+	places.setup(GeoData.open(), func(_x: float, _z: float) -> float: return 0.0)
+	var town: TownField = autofree(TownField.new())
+	town.stand_ins = places
+	var all := places.waiting.size()
+	var at := Vector3(places.waiting[0].at[0], 0.0, places.waiting[0].at[1])
+	town._prepare_places(at, INF)
+	assert_eq(places.waiting.size(), all, "the start builds no place")
+	assert_true(town._places_wait, "the first frame did not show")
+	RenderingServer.frame_post_draw.emit()
+	assert_false(town._places_wait, "after the first frame the places build")
+	town._prepare_places(at, INF)
+	assert_eq(places.waiting.size(), 0, "a jump builds them at once")

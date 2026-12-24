@@ -415,7 +415,7 @@ I looked at each picture. No house is on a road, no house has bare soil at its f
 
 **PT-102**, the new test of the known places, passes at the nine places. A view has at most 378 draw calls and 252 684 triangles (the gate of chợ phường 1).
 
-**Tests.** 435 unit tests of the game and 414 tests of the tools pass. These play tests pass too on this map: PT-33 (run 1), PT-69 (`town_budget` run 1 and `old_center_streets` run 1), PT-101 (all 3 runs), `showcase_steps`, `showcase_places`, `showcase_budget`, and `showcase_walk` (run 1 of each), and `town_pictures`. CI runs all the parts.
+**Tests.** 436 unit tests of the game and 414 tests of the tools pass. These play tests pass too on this map: PT-33 (run 1), PT-69 (`town_budget` run 1 and `old_center_streets` run 1), PT-101 (all 3 runs), `showcase_steps`, `showcase_places`, `showcase_budget`, and `showcase_walk` (run 1 of each), and `town_pictures`. CI runs all the parts.
 
 **The web** (this build from a server on this computer; the tables are in `docs/web/load.md`).
 
@@ -433,14 +433,16 @@ PT-85 passes but for R18, as in all measures since plan 0032.
 
 **D-0036-01, open: one frame of 2.3 s to 2.6 s.** Two of five rides on Ba Cu had one such frame, one with the build of step 4 and one with the build of step 5. The other rides had at most 0.96 s. I do not know the cause. Plan 0037 starts with the web (R1), and I look for the cause there.
 
-**Two failures in CI** (Test 51649086225, first attempt, on `0f60c9f9`), and their corrections. All the other jobs were green, and Export 51649086279 too.
+**Three failures in CI, with two causes, and their corrections.** All the other jobs of these runs that ended were green.
 
-| Job | Test | What was wrong | Correction |
+| Run and commit | Job | Test | Value |
 |---|---|---|---|
-| 159650257799 (part 7) | PT-61 `statue_stairs`, run 5 | On the stairs of the statue of Christ, a tap at 251 m did not move me: it hit the ground beside the stairs. I came to 299 m of the route on step 4. The rule of the heaps also changed the hill at these stairs: up to 2.1 m lower and 1.9 m higher, because small buildings stand there | `level_heaps()` keeps the ground within 16 m of each flight of stairs (`roadside.beside_stairs()`), with a test. I built the map again, and all 12 runs pass |
-| 159650257802 (part 3) | PT-95 `data_memory`, run 3 | The first frame with the houses of the data came 26 % later than with the houses of before (25.7 s against 20.4 s; the limit is 15 %) | The start built all nine known places before the first frame, also those 4 km away. Now it builds only the places within 250 m, and the others come after it |
+| Test 51649086225, `0f60c9f9` | 159650257799 (part 7) | PT-61 `statue_stairs`, run 5 | A tap at 251 m of the stairs did not move me |
+| The same | 159650257802 (part 3) | PT-95 `data_memory`, run 3 | The first frame came 26 % later than with the houses of before (25.7 s, 20.4 s; the limit is 15 %) |
+| Test 51667894608, `801bf287` | 159712750331 (part 3) | PT-95 `data_memory`, run 3 | 18 % later (15.8 s, 13.3 s) |
 
-I am not sure of the cause of the second failure. On this computer, the nine places took only 0.15 s, and the first frame of the same build changes from 22 s to 31 s from one start to the next. After the correction, the mean of four pairs is 28.5 s with the houses of the data and 29.0 s with the houses of before. I did not change the limit.
+- **The stairs of the statue of Christ.** The rule of the heaps also changed the hill at these stairs: up to 2.1 m lower and 1.9 m higher, because small buildings stand there. My tap hit the ground beside the stairs. `level_heaps()` now keeps the ground within 16 m of each flight of stairs (`roadside.beside_stairs()`), with a test. I built the map again, and all 12 runs pass.
+- **The first frame.** My first correction (only the places within 250 m at the start) was wrong: it did nothing. The profile of the start then showed the cause. The shader and the signs of the known places gave eight more pipelines to the first frame (88 in place of 80), about 1.4 s. The known places now build after the first frame, as the poles of the streets, with a test. The first frame has 80 pipelines again, the same as in step 4. I did not change the limit.
 
 ## To correct later
 

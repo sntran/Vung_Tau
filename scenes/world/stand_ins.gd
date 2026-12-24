@@ -17,8 +17,6 @@ const SHELL_END := 1400.0
 const SIGN_END := 150.0
 const BUILD_AT := SHELL_END + 60.0
 const STEP_US := 2000
-## At the start of the game, only the places this near are built before the first frame (m).
-const START_M := 250.0
 const FONT := "res://assets/fonts/BeVietnamPro-SemiBold.ttf"
 const GLASS_DARK := Color("#39464E")
 const WOOD := Color("#5A3B28")
@@ -112,7 +110,7 @@ func update(focus: Vector3) -> void:
 	slowest_us = maxi(slowest_us, Time.get_ticks_usec() - _step_start)
 
 
-## Builds each place that is nearer than this at once (the start of the game, and the tests).
+## Builds each place that is nearer than this at once (a jump of a play test, and the tests).
 func prepare_at(focus: Vector3, radius := INF) -> void:
 	_at_once = true
 	if busy:
