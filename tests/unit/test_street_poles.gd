@@ -98,3 +98,8 @@ func test_the_tiles_come_and_go_with_the_camera() -> void:
 	poles._eye += Vector2(StreetPoles.POLE_RANGE + StreetPoles.KEEP_M + 2.0 * StreetPoles.TILE, 0.0)
 	poles._look_for_tiles()
 	assert_false(poles._built.has(key), "a tile far from the camera goes")
+
+
+func test_a_slow_frame_gives_the_poles_more_time() -> void:
+	assert_almost_eq(StreetPoles.step_ms(0.016), StreetPoles.STEP_MS, 0.001, "at 60 frames each second")
+	assert_almost_eq(StreetPoles.step_ms(0.24), 12.0, 0.001, "a frame of 240 ms")

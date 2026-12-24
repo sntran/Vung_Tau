@@ -15,7 +15,7 @@ extends Node3D
 ## of the way.
 ##
 ## Plan 0036, step 4 (R13): the file has about 13 000 poles. A tile gets its meshes
-## when the camera is less than POLE_RANGE + NEAR_M from it, in steps of STEP_MS in
+## when the camera is less than POLE_RANGE + NEAR_M from it, in steps of step_ms() in
 ## a frame, the nearest tile first. It loses them KEEP_M farther.
 
 const FILE := "street_poles.json"
@@ -156,8 +156,8 @@ func _after_first_draw() -> void:
 
 ## Report 0035, D-0035-13: the poles build after the first frame, in the time that
 ## the sidewalks of DataLots have too while the world builds its start, and then in
-## STEP_MS in a frame.
-func _process(_delta: float) -> void:
+## step_ms() in a frame.
+func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -170,7 +170,7 @@ func _process(_delta: float) -> void:
 		_shown = true
 		return
 	var starts := _world.builds_start()
-	var end := since + int(1000.0 * (_world.lots_time_ms() if starts else STEP_MS))
+	var end := since + int(1000.0 * (_world.lots_time_ms() if starts else step_ms(delta)))
 	while Time.get_ticks_usec() < end:
 		if _job.is_empty():
 			if _todo.is_empty():
@@ -182,6 +182,13 @@ func _process(_delta: float) -> void:
 	if not starts:
 		slowest_us = maxi(slowest_us, Time.get_ticks_usec() - since)
 	_shown = _shown or (_job.is_empty() and _todo.all(func(key: Vector2i) -> bool: return _distance(key) > START_M))
+
+
+## The time of the poles in a frame after the start (ms). As in DataLots: on a slow
+## computer a frame is long, and there the build takes STEP_SHARE of the frame before.
+## With STEP_MS alone, a jump to another street waited 27 frames for its poles (PT-69).
+static func step_ms(frame_s: float) -> float:
+	return maxf(STEP_MS, frame_s * 1000.0 * DataLots.STEP_SHARE)
 
 
 ## The distance from the camera to a tile (m).
