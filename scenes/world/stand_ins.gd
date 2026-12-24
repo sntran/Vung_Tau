@@ -728,7 +728,8 @@ func _station(record: Dictionary, hall: Dictionary, with_sign: bool) -> void:
 			_near.box(HouseMaterials.DETAIL, Vector3(2.4, 0.08, 0.45), _at(p, y + 0.45) - basis.z * 1.8, Color("#2E6BA6"), basis)
 			_near.box(HouseMaterials.DETAIL, Vector3(2.2, 0.4, 0.08), _at(p, y + 0.22) - basis.z * 1.8, Color("#8C9094"), basis)
 	_shell.box(HouseMaterials.PLASTER, Vector3(12.0, 1.9, 0.35), _at(front, top + 0.95), _color(record, "band"), basis)
-	_sign(str(record.sign), _at(front, top + 0.95) + basis.z * 0.2, basis, 1.3)
+	# The accents of "BẾN XE" stay on the board of 1.9 m.
+	_sign(str(record.sign), _at(front, top + 0.95) + basis.z * 0.2, basis, 1.0)
 
 
 func _coaches(record: Dictionary) -> void:

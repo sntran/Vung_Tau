@@ -20,7 +20,7 @@ const VIEWS := {
 	"tuong_tran_hung_dao": [["front", Vector2(346, 126), 1.7, Vector2(361, 141.5), 6.0], ["high", Vector2(335, 128), 9.0, Vector2(361, 141.5), 5.0]],
 	"nga_nam": [["street", Vector2(1203, -1240), 1.7, Vector2(1177, -1245), 3.0], ["high", Vector2(1225, -1225), 20.0, Vector2(1177, -1245), 1.0]],
 	"vong_xoay_lon": [["street", Vector2(1964, -575), 1.7, Vector2(2049, -598), 8.0], ["high", Vector2(1990, -540), 35.0, Vector2(2049, -598), 5.0]],
-	"ben_xe": [["yard", Vector2(1436, -716), 1.7, Vector2(1408, -728), 3.5], ["high", Vector2(1450, -790), 22.0, Vector2(1410, -735), 2.0]],
+	"ben_xe": [["yard", Vector2(1430, -746), 1.7, Vector2(1408.4, -729.9), 3.5], ["high", Vector2(1450, -790), 22.0, Vector2(1410, -735), 2.0]],
 	"chua_tam_bao": [["front", Vector2(-768, -1256), 1.7, Vector2(-752, -1272), 5.0], ["high", Vector2(-785, -1250), 14.0, Vector2(-749, -1276), 5.0]],
 }
 
