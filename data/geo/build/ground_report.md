@@ -106,7 +106,7 @@ The mean height of the land in a circle of the place (m): Copernicus over EGM200
 |---|---:|---:|---:|---:|
 | The beach of Bãi Trước | 4.47 | 3.31 | 2.87 | -1.59 |
 | The hall with the orange roof | 7.65 | 6.49 | 6.05 | -1.60 |
-| Cao ốc Sen Biển | 13.01 | 11.85 | 11.55 | -1.46 |
+| Cao ốc Sen Biển | 13.01 | 11.85 | 11.54 | -1.46 |
 | The Grand Hotel | 8.09 | 6.93 | 5.60 | -2.49 |
 
 ## Bãi Trước and Núi Nhỏ, each model

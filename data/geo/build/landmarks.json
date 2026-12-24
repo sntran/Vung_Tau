@@ -1697,7 +1697,7 @@
 				1893.39
 			],
 			"candidates": 1,
-			"height": 137.97,
+			"height": 137.55,
 			"outline": [
 				[
 					1155.85,
@@ -1754,7 +1754,7 @@
 			],
 			"area_m2": 45.8,
 			"distance_to_hint_m": 83.3,
-			"base_height": 135.6
+			"base_height": 135.71
 		},
 		{
 			"id": "hai_dang",
@@ -1922,7 +1922,7 @@
 			],
 			"area_m2": 520.8,
 			"distance_to_hint_m": 259.6,
-			"base_height": 21.22
+			"base_height": 21.58
 		},
 		{
 			"id": "duc_me_bai_dau",
@@ -1939,7 +1939,7 @@
 				-3064.05
 			],
 			"candidates": 2,
-			"height": 57.27,
+			"height": 57.23,
 			"outline": [
 				[
 					-1294.51,
@@ -1964,7 +1964,7 @@
 			],
 			"area_m2": 32.7,
 			"distance_to_hint_m": 7.3,
-			"base_height": 55.52
+			"base_height": 55.67
 		},
 		{
 			"id": "mieu_hon_ba",
@@ -1981,7 +1981,7 @@
 				2174.06
 			],
 			"candidates": 8,
-			"height": 10.02,
+			"height": 8.05,
 			"outline": [
 				[
 					1666.73,
