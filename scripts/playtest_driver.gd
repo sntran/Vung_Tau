@@ -755,6 +755,9 @@ func stick_straight(point: Vector3) -> bool:
 	return await _stick_straight(point)
 
 
+const STEP_FRAMES := 6.0
+
+
 func _stick_straight(point: Vector3) -> bool:
 	for attempt in 3:
 		var pos: Vector3 = state().player
@@ -762,7 +765,13 @@ func _stick_straight(point: Vector3) -> bool:
 		if flat.length() < 0.4:
 			return true
 		await look_at_point(Vector3(point.x, pos.y + Player.EYE_HEIGHT, point.z), 1.5)
-		await hold_stick(Vector2(0, -1), flat.length() / Player.WALK_SPEED)
+		# The stick moves the player for two frames more than the time. A short walk at a
+		# low frame rate went past the point (PT-91, CI run 51568192921, frames of 0.28 s):
+		# it has a slower stick, so that it takes STEP_FRAMES frames.
+		var seconds := flat.length() / Player.WALK_SPEED
+		var frame_time := Engine.time_scale / maxf(Engine.get_frames_per_second(), 1.0)
+		var stick := clampf(seconds / (STEP_FRAMES * frame_time), 0.15, 1.0)
+		await hold_stick(Vector2(0, -stick), seconds / stick)
 		await wait_idle()
 	var end: Vector3 = state().player
 	return Vector2(point.x - end.x, point.z - end.z).length() < 0.6

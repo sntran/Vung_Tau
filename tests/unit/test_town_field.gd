@@ -113,6 +113,9 @@ func test_on_the_web_the_houses_near_the_start_come_before_i_can_move() -> void:
 	field.set_process(false)
 	field.set_physics_process(false)
 	assert_true(field.setup(world), "the boxes of the town are in the data")
+	assert_null(field.people, "with no houses of the data (--look=old) the town has no people of its own")
+	assert_null(field.scooters, "and no parked motorbikes")
+	field.update_time(600)
 	var start := Vector3(1737.0, 0.0, -2421.0)
 	var pending := field.pending_near(start, TownField.START_NEAR_M)
 	assert_between(pending, 1, 4, "100 m from a point are at most four chunks")
@@ -138,3 +141,10 @@ func test_a_slow_draw_builds_more_chunks_in_a_frame() -> void:
 	assert_eq(TownField.chunks_at_once(300.0, false), 5, "a frame of 300 ms")
 	assert_eq(TownField.chunks_at_once(5000.0, false), TownField.MOST_TASKS, "a frame of 5 s")
 	assert_eq(TownField.chunks_at_once(5000.0, true), TownField.MAX_TASKS, "the web, as before")
+
+
+func test_the_sight_line_works_with_the_old_look() -> void:
+	# Plan 0036, step 4 (PT-69): with --look=old the world has no lots, and no error comes.
+	var world: VungTau = autofree(VungTau.new())
+	assert_null(world.data_lots)
+	assert_true(world._line_is_open(Vector3(0.0, 2.0, 0.0), Vector3(20.0, 2.0, 0.0)))

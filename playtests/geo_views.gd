@@ -61,6 +61,7 @@ const LAND_RADIUS_M := 1500.0
 ## Report 0020, D-0020-01: things nearer than NEAR_M to the camera (for
 ## example a tree crown at the eye) cover NEAR_SHARE of a view or less.
 const NEAR_M := 3.0
+const OFF_POLE_M := 5.0
 const NEAR_SHARE := 0.05
 ## The views from the tops (re-check of 2026-11-05): nothing nearer than 8 m
 ## covers more than NEAR_SHARE of the frame.
@@ -108,7 +109,13 @@ func run(d: PlaytestDriver) -> void:
 		if view.name == "nui_nho_north" and (time == "1200" or time == "june"):
 			await _check_canopy(d, w, time)
 		if time == "1200" and view.name in LAND_VIEWS:
+			# The check reads the color of the land: a pole or a wire in front of it is
+			# not land (plan 0036, R13).
+			w.street_poles.visible = false
+			await d.wait_frames(3)
 			_check_land(d, w, view.name)
+			w.street_poles.visible = true
+			await d.wait_frames(3)
 		if time == "1200" and view.name == "bai_sau_from_road":
 			_check_scrub(d, w, view.eye)
 		if time == "1200" and view.name == "nghinh_phong_south":
@@ -486,6 +493,7 @@ static func views(w: VungTau) -> Array[Dictionary]:
 	if d_ok(back):
 		var beach := Vector3(back.position[0], 0.0, back.position[1])
 		var road := _nearest_road_point(w, beach)
+		road = _off_poles(w, road)
 		road.y = w.ground_height(road.x, road.z) + Player.EYE_HEIGHT
 		result.append({"name": "bai_sau_from_road", "eye": road, "target": beach + Vector3(0, 1.0, 0)})
 	return result
@@ -526,6 +534,21 @@ static func _over_trees(w: VungTau, eye: Vector3) -> Vector3:
 			trees = maxf(trees, w.canopy_height_at(eye.x + i * 4.0, eye.z + j * 4.0))
 	eye.y = maxf(eye.y, w.ground_height(eye.x, eye.z) + trees + 1.0)
 	return eye
+
+
+## The eye at least OFF_POLE_M from the nearest pole: a pole at the eye fills the view.
+## At the side of the view, the depth of a pole is less than its distance.
+static func _off_poles(w: VungTau, eye: Vector3) -> Vector3:
+	var at := Vector2(eye.x, eye.z)
+	for k in 3:
+		var nearest := Vector2.INF
+		for pole in w.street_poles.poles_near(at, OFF_POLE_M):
+			if pole.distance_to(at) < nearest.distance_to(at):
+				nearest = pole
+		if nearest == Vector2.INF:
+			break
+		at = nearest + (at - nearest).normalized() * (OFF_POLE_M + 0.1)
+	return Vector3(at.x, eye.y, at.y)
 
 
 ## The nearest point of a main road to the point.

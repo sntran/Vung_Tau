@@ -108,25 +108,26 @@ void fragment() {
 		paint = mix(paint, BARE, first_count.w);
 		float over = UV.y - wall_size.w;
 		color = far < 260.0 ? old_paint(paint, vec2(UV.x + seed, over), over, wall_size.y - UV.y, 0.55 + 0.45 * first_count.w, seed) : paint * 0.88;
-		// Some small windows and holes for the air.
+		// Small windows and holes for the air in most of the cells: a long side wall
+		// at a hẻm or at an empty lot is a part of the street too (step 4).
 		float high = (wall_size.y - wall_size.w) / wall_size.z;
-		float cells = max(floor(wall_size.x / SIDE_M), 1.0);
+		float cells = max(floor(wall_size.x / SIDE_M + 0.5), 1.0);
 		float wide = wall_size.x / cells;
 		vec2 cell = vec2(floor(UV.x / wide), clamp(floor(over / high), 0.0, wall_size.z - 1.0));
 		float h = hash2(cell + vec2(seed * 1.7, seed * 0.3));
-		// One window at least, in the top floor (TownWalls.has_window()).
-		if (cell.y > wall_size.z - 1.5 && cell.x == floor(hash1(seed + 0.5) * cells * 0.999)) {
+		// One window at least in each floor (TownWalls.has_window()).
+		if (cell.x == floor(hash1(seed + cell.y * 7.0 + 0.5) * cells * 0.999)) {
 			h *= 0.4;
 		}
 		bool whole = wall_size.w + cell.y * high > first_count.z - 0.2;
-		if (h < 0.45 && whole && wide > 1.7) {
+		if (h < 0.75 && whole && wide > 1.7) {
 			vec2 in_cell = vec2((UV.x / wide - cell.x - 0.5) * (wide / SIDE_M) + 0.5, over / high - cell.y);
 			vec2 scale = vec2(1.0 / SIDE_M, -1.0 / high);
-			vec3 at = vec3(clamp(in_cell.x, 0.004, 0.996), clamp(1.0 - in_cell.y, 0.004, 0.996), float(SIDE_LAYER + (h < 0.26 ? 0 : 1)));
+			vec3 at = vec3(clamp(in_cell.x, 0.004, 0.996), clamp(1.0 - in_cell.y, 0.004, 0.996), float(SIDE_LAYER + (h < 0.5 ? 0 : 1)));
 			vec4 own = textureGrad(fronts, at, dx * scale, dy * scale);
 			vec3 more = textureGrad(fronts_more, at, dx * scale, dy * scale).rgb;
 			color = own.rgb + own.a * color + more.b * color * 0.8;
-			glow = more.g * night * step(h, 0.12) * vec3(0.7, 0.5, 0.26);
+			glow = more.g * night * step(h, 0.2) * vec3(0.7, 0.5, 0.26);
 		}
 	} else if (far < 400.0) {
 		// A roof: old water and dust.

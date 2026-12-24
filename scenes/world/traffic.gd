@@ -41,6 +41,9 @@ signal honked(at: Vector3)
 const RADIUS := 250.0
 ## A vehicle goes when it is farther than this (m), with reach() at RADIUS.
 const LEAVE := 265.0
+## Plan 0036 (R11): the lanes this far past RADIUS get their cells before I come
+## there, one tile of the graph in a frame (TrafficRoutes.warm()).
+const WARM := 150.0
 ## D4, PT-90: reach() is never less than this (m): past SPAWN_MIN, so that a
 ## vehicle comes and goes where I cannot see it.
 const REACH_MIN := 150.0
@@ -174,6 +177,10 @@ const BODY_TURNS: Array[float] = [1.0, 0.7, 0.4, 0.2, 0.0]
 ## D-0035-05: the least part of its step that a vehicle keeps when its box goes
 ## around the corner of a block (_body_on_road()).
 const TURN_LEAST := 0.3
+## Plan 0036 (R11): the gap between a box and the wall of a house in a turn (m; _off_corners()).
+const CORNER_GAP := 0.2
+## Near a house, the box turns at most this far in one step (radians).
+const CORNER_TURN := PI / 6.0
 ## PT-91: a body that is not in use waits here, far under the world. The
 ## layer of a body changes at once, but the physics gets the new place of a
 ## body one physics frame later. A body that the traffic used again was for
@@ -266,6 +273,20 @@ const GO_ACCEL := 2.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
+## Plan 0036 (R11): on a narrow road (a half of BACK_HALF m or less: a hẻm), a vehicle
+## that stands less than BACK_M m from me for BACK_S s (it goes less than BACK_STILL_M m),
+## with me at rest, turns around (_turn_back()): it has no room to pass, or its box is
+## between me and the corner of a house. Its box turns by BACK_DEG in a second, at the
+## speed BACK_SPEED (m/s). A vehicle that stands in the line behind it, to BACK_LINE_M
+## from me, turns around too. A vehicle that leaves does not wait for the others in the
+## line: they waited for each other for ever (CI run 51568192921).
+const BACK_HALF := 1.5
+const BACK_M := 6.0
+const BACK_LINE_M := 25.0
+const BACK_STILL_M := 1.0
+const BACK_S := 4.0
+const BACK_DEG := 120.0
+const BACK_SPEED := 1.0
 ## D-0035-05: a vehicle in my band that turns across my line goes to its side
 ## by this (m/s^2) (_out_of_my_band()): the force of a boid is 6 m/s^2, and a
 ## part of it slows the vehicle down for the turn.
@@ -345,6 +366,12 @@ class _Vehicle:
 	var vel_show := Vector2.ZERO
 	var wait := 0.0
 	var honked := false
+	## How long it stands near me on a narrow road (s), its place then, and true
+	## while it turns around (_turn_back()).
+	var stands := 0.0
+	var stands_at := Vector2.INF
+	var turns_back := false
+	var leaves := false
 	## PT-91: the highest speed to go around me (PASS_SPEED, INF: none). Not
 	## in stop_speed: a vehicle that goes around me does not wait.
 	var pass_speed := INF
@@ -428,11 +455,10 @@ var _ids: Array = []
 var _values := PackedFloat64Array()
 var _next_id := 0
 var _eye := Vector3.INF
+## The numbers of each class of lanes (_refresh_density()): the vehicles on each
+## meter, and the vehicles each second.
 var _density := PackedFloat32Array()
-## The vehicles each second on each lane at this minute, with the switch.
 var _flow := PackedFloat32Array()
-## The lanes that start at an exit.
-var _exit_lanes := PackedInt32Array()
 var _density_key := ""
 var _ring: Array = []
 var _ring_weights := PackedFloat32Array()
@@ -490,14 +516,11 @@ var _heard: Array = []
 ## "view" (false: no TrafficView, for a unit test), "sounds" (false: no
 ## TrafficSounds), and "web".
 func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
-	if r == null or r.edges.is_empty():
+	if r == null or r.count == 0:
 		return false
 	routes = r
 	table = numbers
-	_exit_lanes.clear()
-	for e in routes.edges.size():
-		if routes.nodes[routes.edges[e].from].exit:
-			_exit_lanes.append(e)
+	routes.mark_names(table.get("coast", {}).get("streets", []))
 	rng.seed = int(options.get("seed", 0))
 	web = bool(options.get("web", OS.has_feature("web")))
 	sim = TownSim.with_boids(rng.randi())
@@ -531,7 +554,7 @@ func demand(eye: Vector3, radius := RADIUS) -> float:
 	_refresh_density()
 	var total := 0.0
 	for sample: Array in routes.samples_in(Vector2(eye.x, eye.z), 0.0, radius):
-		total += _density[int(sample[0])] * TrafficRoutes.SAMPLE_M
+		total += density_of(int(sample[0])) * TrafficRoutes.SAMPLE_M
 	return total
 
 
@@ -599,6 +622,7 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	var look := Vector2(forward.x, forward.z).normalized()
 	_upkeep(eye, look, delta)
 	c = _cost("upkeep", c)
+	routes.warm(center, RADIUS + WARM)
 	if jumped:
 		_look_along_lanes(eye, look)
 	_refresh_ring(center)
@@ -659,6 +683,20 @@ func vehicles() -> Array:
 	return out
 
 
+## The vehicles nearer than "radius" to "at": [the place (Vector2), the velocity (Vector2)]
+## each. It has no search for the lane, as vehicles(): the people of the town ask for it
+## while they wait at a road.
+func near(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for v: _Vehicle in _cars.values():
+		if v.render == Vector3.INF:
+			continue
+		var place := Vector2(v.render.x, v.render.z)
+		if place.distance_squared_to(at) < radius * radius:
+			out.append([place, v.vel_show])
+	return out
+
+
 ## The solid bodies now (D9).
 func bodies() -> int:
 	return _body_count
@@ -713,7 +751,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 		v.vel = Vector2(_values[i + 2], _values[i + 3])
 		v.vel_show = v.vel
 		var is_past := pos.distance_squared_to(center) > leave_sq
-		if v.gone or (is_past and not _stays(v, eye, look_to)):
+		if (v.gone and not _ends_in_sight(v, eye, look_to)) or (is_past and not _stays(v, eye, look_to)):
 			_remove(v)
 			continue
 		past += 1 if is_past else 0
@@ -753,6 +791,21 @@ func _stays(v: _Vehicle, eye: Vector3, look: Vector2) -> bool:
 	return true
 
 
+## Plan 0036 (R11): in the graph of the whole town, a vehicle goes out at the end of
+## a dead end, where I can stand. True when I see it there: it then stands at that
+## place, as at its house, and goes when I do not see it.
+func _ends_in_sight(v: _Vehicle, eye: Vector3, look: Vector2) -> bool:
+	if not sees.is_valid() or v.render == Vector3.INF:
+		return false
+	if clock < v.seen_until or _looks <= 0:
+		return true
+	_looks -= 1
+	if not _in_sight(eye, look, v.render, v.h_show):
+		return false
+	v.seen_until = clock + SIGHT_S
+	return true
+
+
 ## D-0035-05: true when I see a vehicle at a place along a heading: it is in
 ## front of my eye (VIEW_HALF_DEG), nearer than the end of the cards, and
 ## nothing is on the line to its middle or to one of its ends (sees).
@@ -772,7 +825,16 @@ func _in_sight(eye: Vector3, look: Vector2, at: Vector3, heading: Vector2) -> bo
 ## thread steps.
 func _after_step(id: Variant, b: BoidsBoid) -> void:
 	var v: _Vehicle = _cars.get(id)
-	if v != null and not v.gone:
+	if v == null:
+		return
+	if v.gone:
+		# It stands at the end of its lane while I see it (_ends_in_sight()).
+		b.pos = v.at
+		b.vel = Vector2.ZERO
+		v.vel = Vector2.ZERO
+		v.y_last = v.y_now
+		v.h_last = v.h_now
+	else:
 		_stepped(v, b)
 
 
@@ -820,11 +882,13 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, s)
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
+	if v.brake or v.slow:
+		pos = _off_corners(v, b, pos)
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
 		pos = _turn_beside_my_way(v, b, pos, s)
-		pos = _off_my_body(v, b, pos)
+		pos = _off_my_body(v, b, pos, frame[1])
 	v.at = pos
 	v.vel = b.vel
 	var edge := v.edge
@@ -851,7 +915,18 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, v.s)
 	v.y_now = frame[3]
 	v.place = frame[2]
-	if v.held != Vector2.ZERO:
+	if v.turns_back:
+		var turn := v.h_now.angle_to(v.vel) if v.vel.length_squared() > 0.09 else 0.0
+		var most := deg_to_rad(BACK_DEG) * TownSim.TICK_MS / 1000.0
+		var heading := _turned_back(v, pos, turn, most)
+		var turned := heading != v.h_now or turn == 0.0
+		v.h_now = heading
+		if turned and v.vel.length_squared() > 0.09 and absf(turn) <= most and absf(v.place) <= half:
+			v.turns_back = false
+			v.limit = _max_speed(v)
+			b.set_option("rules", _rules(v))
+			b.set_option("max_speed", v.limit)
+	elif v.held != Vector2.ZERO:
 		v.h_now = v.held
 	elif v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
@@ -909,6 +984,43 @@ func _body_on_road(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: floa
 	b.vel -= out * maxf(0.0, b.vel.dot(out))
 	b.pos = pos + least
 	return b.pos
+
+
+## Plan 0036 (R11): in a turn, the box of a vehicle can go over the curb (_body_on_road()).
+## Where a house stands at the corner, the box goes to the side until the wall of the house
+## is CORNER_GAP out of it, or it stops before the wall (PT-90, CI run 51568192921: a box
+## was 0.2 m in a house). In my probe with twelve times the vehicles of the alleys, 31 of a
+## million boxes were in a house before, at most 0.2 m2 of them, and 2 now (0.02 m2).
+func _off_corners(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
+	var corners := routes.corners_near(pos)
+	if corners.is_empty():
+		return pos
+	var heading := v.held
+	if heading == Vector2.ZERO:
+		heading = b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now
+	# The view shows the box between two steps: a large turn in one step puts it into the wall there.
+	var turn := v.h_now.angle_to(heading)
+	if absf(turn) > CORNER_TURN:
+		heading = v.h_now.rotated(clampf(turn, -CORNER_TURN, CORNER_TURN))
+		v.held = heading
+	var side := Vector2(-heading.y, heading.x)
+	for corner in corners:
+		var across := (corner - pos).dot(side)
+		var along := (corner - pos).dot(heading)
+		var deep := BODY_SIZE.x / 2.0 + CORNER_GAP - absf(across)
+		var end := BODY_SIZE.z / 2.0 + CORNER_GAP - absf(along)
+		if deep <= 0.0 or end <= 0.0:
+			continue
+		var away := -side if across > 0.0 else side
+		if end < deep:
+			# A wall in front of it (or behind it).
+			deep = end
+			away = -heading if along > 0.0 else heading
+		pos += away * deep
+		b.vel -= away * minf(0.0, b.vel.dot(away))
+		b.pos = pos
+		v.held = heading
+	return pos
 
 
 ## PT-92 (CI of plan 0033, 2026-12-14): a vehicle that a curb holds almost
@@ -1173,19 +1285,21 @@ func _along_past_ends(edge: int, pos: Vector2, s: float) -> float:
 ## gap of 0.15 m, a vehicle that stopped at that gap with its box at an angle
 ## to my lane was still a touch in the check of PT-91 (it puts the box of a
 ## vehicle at rest along +Z). The result: its place.
-func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
+func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2, way: Vector2) -> Vector2:
 	var near := VEHICLE_REACH + RIDING_REACH + 1.0
 	if pos.distance_squared_to(_step_player) > near * near:
 		return pos
-	var reach := 0.0
-	var radius := Player.RADIUS
-	if _step_riding:
-		radius = Player.RIDE_RADIUS
-		if _step_forward == Vector2.ZERO:
-			radius = RIDING_REACH
-		else:
-			reach = Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
-	var keep := VEHICLE_RADIUS + _step_radius + PASS_GAP - BODY_SIZE.x / 2.0 - radius - BODY_GAP_MARGIN
+	if v.turns_back and v.at != Vector2.INF and (v.at - _step_player).dot(way) > 0.0:
+		# It turns around beside me: its rider pushes it back along the road until its
+		# box has room to turn. The rules of the boid keep it at its place there.
+		b.vel = way * BACK_SPEED
+		b.pos = v.at + b.vel * TownSim.TICK_MS / 1000.0
+		v.held = v.h_now
+		return b.pos
+	var body := _my_body()
+	var reach := body.x
+	var radius := body.y
+	var keep := _gap_to_keep(radius)
 	var heading := v.held if v.held != Vector2.ZERO else (b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now)
 	var now := float(gap_to_box(pos, heading, _step_player, _step_forward, reach, radius)[0])
 	if now >= keep:
@@ -1211,6 +1325,34 @@ func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			b.vel = Vector2.ZERO
 	b.pos = pos
 	return pos
+
+
+## My body for gap_to_box(): (its reach along my way, the radius around that line).
+func _my_body() -> Vector2:
+	if not _step_riding:
+		return Vector2(0.0, Player.RADIUS)
+	if _step_forward == Vector2.ZERO:
+		return Vector2(0.0, RIDING_REACH)
+	return Vector2(Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS, Player.RIDE_RADIUS)
+
+
+## The gap that a box keeps to my body of this radius (m).
+func _gap_to_keep(radius: float) -> float:
+	return VEHICLE_RADIUS + _step_radius + PASS_GAP - BODY_SIZE.x / 2.0 - radius - BODY_GAP_MARGIN
+
+
+## The heading of a vehicle that turns around, one step later: at most "most" (rad)
+## nearer to its velocity. It stays when the end of the box would come too near to me.
+func _turned_back(v: _Vehicle, pos: Vector2, turn: float, most: float) -> Vector2:
+	var heading := v.h_now.rotated(clampf(turn, -most, most))
+	var near := VEHICLE_REACH + RIDING_REACH + 1.0
+	if _step_player == Vector2.INF or pos.distance_squared_to(_step_player) > near * near:
+		return heading
+	var body := _my_body()
+	var gap := float(gap_to_box(pos, heading, _step_player, _step_forward, body.x, body.y)[0])
+	if gap >= _gap_to_keep(body.y) or gap >= float(gap_to_box(pos, v.h_now, _step_player, _step_forward, body.x, body.y)[0]):
+		return heading
+	return v.h_now
 
 
 ## The least gap between a body (the points of the line from "me" - "along"
@@ -1291,7 +1433,36 @@ func _turns(from: int, to: int) -> bool:
 	return absf(rad_to_deg(a.angle_to(b))) > TURN_DEG
 
 
+## Plan 0036 (R11): the vehicle turns around and goes away on the other lane of its road.
+## In a hẻm, a vehicle that came toward me had no room to pass, and stopped. When I
+## waited for it too, we stood in front of each other for ever: in a probe of 80 rides
+## through the hẻm of PT-99, 14 did not come to their end. With no other lane it stays.
+func _turn_back(v: _Vehicle, pos: Vector2) -> void:
+	v.stands = 0.0
+	var back := routes.back_of(v.edge)
+	if back < 0:
+		return
+	v.prev = -1
+	v.edge = back
+	v.s = routes.along(back, pos)
+	v.next = routes.pick_next(back, rng.randf())
+	v.turns_next = v.next >= 0 and _turns(back, v.next)
+	v.turned = false
+	v.slow = false
+	v.turns_back = true
+	v.leaves = true
+	v.pass_line = INF
+	v.pass_speed = INF
+	v.stop_speed = INF
+	v.speed = _speed_of(v)
+	v.place = routes.side_at(back, pos, v.s)
+	v.limit = _max_speed(v)
+	sim.update(v.id, {"rules": _rules(v), "max_speed": v.limit})
+
+
 func _cruise_speed(v: _Vehicle) -> float:
+	if v.turns_back:
+		return BACK_SPEED
 	return minf(v.speed, TURN_SPEED) if v.slow else v.speed
 
 
@@ -1300,7 +1471,7 @@ func _max_speed(v: _Vehicle) -> float:
 
 
 func _speed_of(v: _Vehicle) -> float:
-	var hem: bool = routes.edges[v.edge].hem
+	var hem := routes.is_hem(v.edge)
 	var range_ms := TrafficTable.speed_range(table, hem)
 	return lerpf(range_ms.x, range_ms.y, v.pace)
 
@@ -1429,6 +1600,8 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 		var far := look if other[2] == PLAYER_ID else LOOK
 		if at.distance_squared_to(pos) > far * far or other[2] == v.id:
 			continue
+		if v.leaves and other[2] != PLAYER_ID:
+			continue
 		var s_at := routes.along_near(v.edge, at, s, far + STEP_REACH)
 		var ahead := s_at - s
 		if ahead <= -(VEHICLE_REACH + reach):
@@ -1469,6 +1642,16 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 	v.pass_speed = passing
 	_set_limit(v)
 	_set_pass_line(v, pass_line if stop == INF else INF)
+	if v.leaves and pos.distance_to(player) > BACK_LINE_M:
+		v.leaves = false
+	if _player_vel.length() > 0.5 or pos.distance_to(v.stands_at) > BACK_STILL_M or half > BACK_HALF:
+		v.stands = 0.0
+		v.stands_at = pos
+	elif pos.distance_to(player) < BACK_LINE_M:
+		v.stands += delta
+		# A vehicle that leaves does not turn toward me again.
+		if v.stands >= BACK_S and (not v.leaves or (pos - player).dot(routes.frame_at(v.edge, pos, s)[1]) < 0.0):
+			_turn_back(v, pos)
 	if me_ahead < HORN_RANGE:
 		v.wait += delta
 		var near := pos.distance_to(player) <= HORN_NEAR
@@ -1894,14 +2077,14 @@ func _fill(eye: Vector3) -> void:
 	var more := maxf(1.0, _target / _reach_demand) if _reach_demand > 0.0 else 1.0
 	for sample: Array in _seen:
 		var e := int(sample[0])
-		if float(sample[2]) > _reach and rng.randf() < _density[e] * TrafficRoutes.SAMPLE_M * more:
+		if float(sample[2]) > _reach and rng.randf() < density_of(e) * TrafficRoutes.SAMPLE_M * more:
 			chosen.append([-1.0, e, float(sample[1])])
 	_seen = []
 	if _target >= float(most()):
 		more *= FILL_MORE
 	for sample: Array in routes.samples_in(center, 0.0, _reach):
 		var e := int(sample[0])
-		if rng.randf() < _density[e] * TrafficRoutes.SAMPLE_M * more:
+		if rng.randf() < density_of(e) * TrafficRoutes.SAMPLE_M * more:
 			chosen.append([routes.point_at(e, float(sample[1])).distance_squared_to(center), e, float(sample[1])])
 	chosen.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for c: Array in chosen:
@@ -1923,7 +2106,7 @@ func _look_along_lanes(eye: Vector3, look: Vector2) -> void:
 	for sample: Array in routes.samples_in(center, REACH_MIN_SEEN, TrafficView.CARD_END):
 		var e := int(sample[0])
 		var s := float(sample[1])
-		if _density[e] <= 0.0:
+		if density_of(e) <= 0.0:
 			continue
 		var p := routes.point_at(e, s)
 		if _in_sight(eye, look, Vector3(p.x, routes.height_at(e, s), p.y), routes.tangent_at(e, s)):
@@ -2005,10 +2188,10 @@ func _pick_before(edge: int) -> int:
 	var before := routes.before_of(edge)
 	var total := 0.0
 	for pair: Vector2 in before:
-		total += _flow[int(pair.x)] * pair.y
+		total += flow_of(int(pair.x)) * pair.y
 	var r := rng.randf() * total
 	for pair: Vector2 in before:
-		r -= _flow[int(pair.x)] * pair.y
+		r -= flow_of(int(pair.x)) * pair.y
 		if r <= 0.0 and total > 0.0:
 			return int(pair.x)
 	return -1
@@ -2058,21 +2241,21 @@ func _refresh_ring(center: Vector2) -> void:
 		var e := int(sample[0])
 		var out := routes.point_at(e, float(sample[1])) - center
 		var inward := -routes.tangent_at(e, float(sample[1])).dot(out.normalized())
-		if inward > 0.0 and _flow[e] > 0.0:
-			sum += _flow[e] * inward * TrafficRoutes.SAMPLE_M / SOURCE_BAND
+		var flow := flow_of(e)
+		if inward > 0.0 and flow > 0.0:
+			sum += flow * inward * TrafficRoutes.SAMPLE_M / SOURCE_BAND
 			_ring.append(sample)
 			_ring_weights.append(sum)
-	for e: int in _exit_lanes:
-		var d := routes.point_at(e, 0.0).distance_to(center)
-		if d >= SPAWN_HIDDEN and d <= _reach and _flow[e] > 0.0 and routes.length(e) > TrafficRoutes.SAMPLE_M:
-			sum += _flow[e]
+	for e in routes.exits_in(center, SPAWN_HIDDEN, _reach):
+		if flow_of(e) > 0.0 and routes.length(e) > TrafficRoutes.SAMPLE_M:
+			sum += flow_of(e)
 			_ring.append([e, TrafficRoutes.SAMPLE_M / 2.0])
 			_ring_weights.append(sum)
 	if _ring.is_empty():
 		_ring = routes.samples_in(center, SPAWN_HIDDEN, _reach)
 		_ring_weights.resize(_ring.size())
 		for k in _ring.size():
-			sum += _density[int(_ring[k][0])]
+			sum += density_of(int(_ring[k][0]))
 			_ring_weights[k] = sum
 	_target = target(Vector3(center.x, 0.0, center.y))
 
@@ -2083,26 +2266,38 @@ func _seen_past(distance: float) -> float:
 	var total := 0.0
 	for sample: Array in _seen:
 		if float(sample[2]) > distance:
-			total += _density[int(sample[0])] * TrafficRoutes.SAMPLE_M
+			total += density_of(int(sample[0])) * TrafficRoutes.SAMPLE_M
 	return total
 
 
-## The vehicles on each meter of each lane at this minute, with the switch.
+## The vehicles on each meter of a lane at this minute, with the switch.
+func density_of(edge: int) -> float:
+	return _density[routes.class_of(edge)]
+
+
+## The vehicles each second that go into a lane at this minute, with the switch.
+func flow_of(edge: int) -> float:
+	return _flow[routes.class_of(edge)]
+
+
+## The numbers of each class of lanes (TrafficRoutes.classes()) at this minute.
 func _refresh_density() -> void:
 	var key := "%d/%s/%s" % [int(minute), level, preset]
 	if key == _density_key:
 		return
 	_density_key = key
 	var scale: float = LEVELS.get(level, 1.0)
-	_density.resize(routes.edges.size())
-	_flow.resize(routes.edges.size())
-	for e in routes.edges.size():
-		var edge: Dictionary = routes.edges[e]
-		var per_minute := TrafficTable.rate(table, edge.type, edge.hem, edge.name, minute)
-		var speeds := TrafficTable.speed_range(table, edge.hem)
+	var coast: Array = table.get("coast", {}).get("streets", [])
+	var classes := routes.classes()
+	_density.resize(classes.size())
+	_flow.resize(classes.size())
+	for i in classes.size():
+		var of_class: Array = classes[i]
+		var per_minute := TrafficTable.rate(table, of_class[0], of_class[1], str(coast[0]) if of_class[2] and not coast.is_empty() else "", minute)
+		var speeds := TrafficTable.speed_range(table, of_class[1])
 		var mean := (speeds.x + speeds.y) / 2.0
-		_density[e] = per_minute / 60.0 / mean * scale if mean > 0.0 else 0.0
-		_flow[e] = per_minute / 60.0 * scale
+		_density[i] = per_minute / 60.0 / mean * scale if mean > 0.0 else 0.0
+		_flow[i] = per_minute / 60.0 * scale
 
 
 func _update_player_boid() -> void:

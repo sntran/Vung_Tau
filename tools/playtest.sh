@@ -9,7 +9,7 @@
 #                                          find a defect in a long scenario).
 #   tools/playtest.sh --all --shard=I/N    Run the I-th of N parts of the
 #                                          scenarios (CI runs the parts at the
-#                                          same time).
+#                                          same time; tools/ci/playtest_parts.py).
 #
 # Output goes to build/playtest/NAME/WxH/: numbered screenshots, log.json,
 # and godot-N.log (the Godot output of run N).
@@ -19,10 +19,6 @@
 #   # compatibility: 1280x720              With --all, also one run at this size
 #                                          with the Compatibility renderer (the
 #                                          renderer of the web build).
-#   # shard: alone                         With --shard, each run of this
-#                                          scenario has a part of its own (a
-#                                          scenario that takes as much time as
-#                                          a part).
 #   # phase: ARGS                          One run with these arguments. Each
 #                                          phase line is one run, in order.
 #                                          The runs use the same save file.
@@ -238,37 +234,16 @@ for scenario in "${scenarios[@]}"; do
   fi
 done
 
-# A shard I/N: each run of a scenario with the header "# shard: alone" has a
-# part of its own (the last parts), and the other parts take the other runs in
-# turn (with M parts for them: the runs I, I + M, I + 2M, and so on).
+# A shard I/N: tools/ci/playtest_parts.py divides the runs into N parts that take about the same time.
 if [[ -n "$shard" ]]; then
-  part="${shard%%/*}"
-  parts="${shard##*/}"
-  alone=()
-  shared=()
-  for run in "${runs[@]}"; do
-    if grep -qE '^# shard: alone' "$ROOT/playtests/${run%%:*}.gd"; then
-      alone+=("$run")
-    else
-      shared+=("$run")
-    fi
-  done
-  rest=$((parts - ${#alone[@]}))
-  if (( rest < 1 )); then
-    echo "There are ${#alone[@]} runs with \"# shard: alone\" and only $parts parts." >&2
+  selected=()
+  while read -r run; do
+    [[ -n "$run" ]] && selected+=("$run")
+  done < <(printf '%s\n' "${runs[@]}" | python3 "$ROOT/tools/ci/playtest_parts.py" "$shard")
+  if [[ ${#selected[@]} == 0 ]]; then
+    echo "The part $shard has no run." >&2
     exit 2
   fi
-  selected=()
-  for i in "${!alone[@]}"; do
-    if (( part == rest + 1 + i )); then
-      selected+=("${alone[$i]}")
-    fi
-  done
-  for i in "${!shared[@]}"; do
-    if (( part <= rest && i % rest == part - 1 )); then
-      selected+=("${shared[$i]}")
-    fi
-  done
   runs=("${selected[@]}")
 fi
 

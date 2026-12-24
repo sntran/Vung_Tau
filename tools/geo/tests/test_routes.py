@@ -129,7 +129,16 @@ def check_record(record, by_id):
             assert b["from"] == a["to"]
             # No U-turn when the junction has another way.
             if len(a["next"]) > 1:
-                assert not (b["road"] == a["road"] and b["from"] == a["to"] and b["to"] == a["from"])
+                # The two parts of a ring between the same two nodes are not a U-turn.
+                back = b["road"] == a["road"] and b["from"] == a["to"] and b["to"] == a["from"]
+                assert not (back and _turn_cos(a, b) < -0.9), (a["road"], a["id"], b["id"])
+
+
+def _turn_cos(a, b):
+    """The cosine of the turn from the end of the lane a into the lane b."""
+    p, q = np.array(a["points"])[:, [0, 2]], np.array(b["points"])[:, [0, 2]]
+    d, e = p[-1] - p[-2], q[1] - q[0]
+    return float(d @ e / max(np.linalg.norm(d) * np.linalg.norm(e), 1e-9))
 
 
 def _by_id(road_list):
@@ -217,7 +226,7 @@ def test_a_dead_end_lets_the_vehicle_turn_back():
 
 
 def test_the_small_build_has_routes(small_build):
-    record = json.loads((small_build / "routes.json").read_text(encoding="utf-8"))
+    record = routes.read(small_build / "routes.json")
     road_records = json.loads((small_build / "roads.json").read_text(encoding="utf-8"))["roads"]
     names = {e["name"] for e in record["edges"]}
     assert "Quang Trung" in names
@@ -232,7 +241,7 @@ def test_the_lanes_of_ba_cu_are_on_its_asphalt():
     assert ba_cu
     for r in ba_cu.values():
         assert r.get("asphalt") == 12.0 and r["width"] == 16.0 and r["sidewalk"] == "both", r["id"]
-    lanes = [e for e in json.loads((build / "routes.json").read_text(encoding="utf-8"))["edges"] if e["road"] in ba_cu]
+    lanes = [e for e in routes.read(build / "routes.json")["edges"] if e["road"] in ba_cu]
     assert lanes
     for lane in lanes:
         line = np.array([(p[0], p[2]) for p in ba_cu[lane["road"]]["points"]])
@@ -253,7 +262,7 @@ def _record_lines(road_records):
 
 def test_the_routes_of_the_game_stay_on_their_roads():
     build = REPO / "data" / "geo" / "build"
-    record = json.loads((build / "routes.json").read_text(encoding="utf-8"))
+    record = routes.read(build / "routes.json")
     road_records = json.loads((build / "roads.json").read_text(encoding="utf-8"))["roads"]
     check_record(record, _record_lines(road_records))
     names = {e["name"] for e in record["edges"]}
@@ -276,3 +285,80 @@ def test_the_routes_of_the_game_stay_on_their_roads():
                 edge = on[0] if on else None
             best = max(best, length)
         assert best >= 1200.0, (east, best)
+
+
+def test_the_graph_has_all_the_roads_of_the_town():
+    """Plan 0036, step 4 (R11): each road for vehicles has its lanes, and no lane is on a sidewalk."""
+    build = REPO / "data" / "geo" / "build"
+    config = json.loads((REPO / "data" / "geo" / "routes.json").read_text(encoding="utf-8"))
+    record = routes.read(build / "routes.json")
+    road_records = json.loads((build / "roads.json").read_text(encoding="utf-8"))["roads"]
+    with_lanes = {e["road"] for e in record["edges"]}
+    other = [r["id"] for r in road_records if r["type"] in config["kinds"] and not r.get("tunnel")
+             and len(r["points"]) >= 2 and r["id"] not in with_lanes]
+    assert other == []
+    assert len(record["edges"]) > 10_000
+    # The two sidewalks of a road of 8 m or more are 4 m of its width.
+    by_id = {r["id"]: r for r in road_records}
+    for e in record["edges"]:
+        r = by_id[e["road"]]
+        if not r.get("asphalt") and r["sidewalk"] == "both" and r["width"] >= roads.MIN_SIDEWALK_ROAD_M:
+            assert e["half"] <= (r["width"] - 2 * roads.SIDEWALK_WIDTH_M) / (2.0 if e["oneway"] else 4.0) + 1e-6, e["id"]
+
+
+def test_the_file_of_the_graph_gives_the_same_graph():
+    record = routes.make(CONFIG, _cross())
+    again = routes.unpacked(json.loads(json.dumps(routes.packed(record))))
+    assert len(again["edges"]) == len(record["edges"]) and len(again["nodes"]) == len(record["nodes"])
+    for a, b in zip(record["nodes"], again["nodes"]):
+        assert (a["exit"], a["junction"]) == (b["exit"], b["junction"])
+        assert np.allclose(a["pos"], b["pos"], atol=0.01)
+    for a, b in zip(record["edges"], again["edges"]):
+        assert {k: a[k] for k in ("id", "road", "name", "type", "hem", "oneway", "from", "to")} == {
+            k: b[k] for k in ("id", "road", "name", "type", "hem", "oneway", "from", "to")}
+        assert np.allclose(a["points"], b["points"], atol=0.02)
+        assert abs(a["length"] - b["length"]) < 0.05
+        assert [o for o, _c in a["next"]] == [o for o, _c in b["next"]]
+        assert np.allclose([c for _o, c in a["next"]], [c for _o, c in b["next"]], atol=1e-4)
+
+
+def test_a_line_keeps_only_the_points_that_it_needs():
+    points = np.array([(0, 0), (10, 0.01), (20, 0), (30, 5), (40, 10)], dtype=float)
+    heights = np.array([0.0, 0.0, 0.0, 1.0, 5.0])
+    # The point at x 10 is on the line; at x 20 the road turns, and at x 30 its slope changes.
+    assert routes.simple(points, heights).tolist() == [0, 2, 3, 4]
+
+
+def test_the_walls_at_a_junction_are_in_the_graph(tmp_path):
+    """Plan 0036, R11 (PT-90, CI run 51568192921): the vehicles know the walls at the edge of the asphalt."""
+    record = routes.make(CONFIG, _cross())
+    (tmp_path / "routes.json").write_text(json.dumps(routes.packed(record)), encoding="utf-8")
+    node = next(n["pos"] for n in record["nodes"] if n["junction"])
+    half = max(e["half"] for e in record["edges"] if any(abs(p[0] - node[0]) + abs(p[2] - node[1]) < 8.0 for p in e["points"]))
+    away = 2.0 * half + 0.3
+    near, far = node[0] + away, node[1] + away
+    house = [near, far, near + 4.0, far, near + 4.0, far + 6.0, near, far + 6.0]
+    other = [near + 40.0, far + 40.0, near + 44.0, far + 40.0, near + 44.0, far + 46.0, near + 40.0, far + 46.0]
+    (tmp_path / "town").mkdir()
+    rows = [["a", 0.0, 5.0, 0, "", "", house], ["b", 0.0, 5.0, 0, "", "", other]]
+    (tmp_path / "town" / "0_0.json").write_text(json.dumps({"buildings": rows}), encoding="utf-8")
+    assert routes.write_corners(tmp_path) > 0
+    found = _walls(tmp_path / "routes.json")
+    assert np.hypot(*(found - [near, far]).T).min() < 0.02, "the corner of the house at the junction"
+    assert np.hypot(*(found - [near + 40.0, far + 40.0]).T).min() > 30.0, "no wall far from the junction"
+
+
+def _walls(path):
+    texts = json.loads(path.read_text(encoding="utf-8"))["corners"]
+    return np.vstack([routes._numbers(t, "f4").reshape(-1, 2) for t in texts.values()])
+
+
+def test_the_walls_of_the_town_are_the_walls_of_its_houses(tmp_path):
+    """The walls in the graph come from the houses of the tiles: tools/geo/fronts.py ran after the last change."""
+    build = REPO / "data" / "geo" / "build"
+    walls = _walls(build / "routes.json")
+    assert len(walls) > 10_000
+    (tmp_path / "routes.json").write_bytes((build / "routes.json").read_bytes())
+    (tmp_path / "town").symlink_to(build / "town")
+    assert routes.write_corners(tmp_path) == len(walls)
+    assert np.array_equal(_walls(tmp_path / "routes.json"), walls)

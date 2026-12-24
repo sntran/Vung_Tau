@@ -57,8 +57,8 @@ func _boxes_on_streets(with_lots: bool) -> Dictionary:
 	var kept: Array = _houses().map(func(ring: PackedVector2Array) -> Array: return _kept(ring))
 	var grid := TownField.keep_out_grid(kept)
 	var ways := {}
-	for e: Dictionary in _read("routes.json").edges:
-		ways[int(e.road)] = true
+	for way: float in _read("routes.json").streets:
+		ways[int(way)] = true
 	var tall := {}
 	for chunk: Dictionary in _read("town/tall.json").chunks:
 		tall[Vector2i(int(chunk.x), int(chunk.z))] = TownField.records_of(chunk, with_lots)

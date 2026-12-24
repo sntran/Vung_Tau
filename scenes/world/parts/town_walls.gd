@@ -124,7 +124,7 @@ func add(b: Array, ring: PackedVector2Array, middle: Vector2) -> void:
 
 
 ## True when a side wall from the ground has a window or a hole for the air: the
-## shader puts one in the top floor of one cell, and more by chance.
+## shader puts one in each floor, and more by chance.
 static func has_window(length: float) -> bool:
 	return length > WINDOW_MIN_M
 

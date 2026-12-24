@@ -4,7 +4,8 @@ extends RefCounted
 # Ninh, Bình Giã, Nguyễn Hữu Cảnh, Thùy Vân, Hạ Long, Bãi Trước, and one part
 # through six hẻm. This file has the center; town_ride_north and town_ride_south
 # have the other parts (the time of one CI job).
-# The rider looks at the vehicles ahead as in PT-98. A bump into a vehicle is in
+# The rider looks at the vehicles ahead as in PT-98, and keeps a distance from a
+# vehicle ahead in its lane (_follow_speed()). A bump into a vehicle is in
 # the record, and it is not a failure here: PT-91 and PT-98 test that.
 # Checks: the scooter comes to the end of each part; no bump into a building or
 # another thing on my lane; each EACH_M m at most 600 draw calls and 300 000
@@ -42,8 +43,16 @@ const PLAIN_OF := 50
 ## The most time of the houses in a frame (µs). The first frames after a start are
 ## not in it: the loading screen is on.
 const HOUSES_US := 4000
-## A vehicle this near at a bump: the bump was into it (m).
+## A vehicle this near at a bump: the bump was into it (m). In a slow frame its body can be
+## farther from the place where it shows: then the name of the body tells it (Traffic._set_bodies()).
 const VEHICLE_M := 2.6
+const VEHICLE_BODY := "Body\\d+/BoxShape3D"
+## The rider follows a vehicle that is less than FOLLOW_SIDE m beside its line, from
+## FOLLOW_M m. It keeps FOLLOW_GAP m free, and closes the rest in FOLLOW_S s.
+const FOLLOW_SIDE := 1.4
+const FOLLOW_M := 25.0
+const FOLLOW_GAP := 2.5
+const FOLLOW_S := 1.5
 ## The scooter stands this long at a step of the ground (s of game time), and the
 ## rider goes on this far behind it (m).
 const STANDS_S := 1.5
@@ -81,8 +90,9 @@ func run(d: PlaytestDriver) -> void:
 	var player: Player = d.main().player
 	var record := {"places": [], "next": 0.0, "bumps": [], "vehicle_bumps": [], "ground": [], "plain": 0, "walls": 0, "where": [], "most_us": 0,
 			"drop_at": Vector3.INF, "stands_from": INF, "over": []}
+	var body := RegEx.create_from_string(VEHICLE_BODY)
 	var on_bump := func() -> void:
-		var near := INF
+		var near := 0.0 if body.search(player.hit_note) != null else INF
 		var me := player.ride_middle()
 		if w.traffic != null:
 			for v: Dictionary in w.traffic.vehicles():
@@ -100,7 +110,7 @@ func run(d: PlaytestDriver) -> void:
 			record.next += EACH_M
 			_measure(w, player, record)
 	var most := func() -> float:
-		return BaiTruocRide._most_speed(w, player, route) if w.traffic != null else INF
+		return minf(BaiTruocRide._most_speed(w, player, route), _follow_speed(w, player)) if w.traffic != null else INF
 	d.set_time_scale(TIME_SCALE)
 	var at := 0.0
 	var ok := true
@@ -133,6 +143,24 @@ func run(d: PlaytestDriver) -> void:
 			part.id, PLAIN_OF, WALL_M, record.plain, record.walls, record.where.slice(0, 5)])
 	d.expect(record.most_us <= HOUSES_US, "%s: the houses take at most %.1f ms in a frame: %.2f ms" % [part.id, HOUSES_US / 1000.0, record.most_us / 1000.0])
 	_print(part.id, record, end)
+
+
+## The most speed (m/s) behind the vehicles ahead that go my way in my lane. At 38 km/h I
+## am faster than the traffic: with no distance, I came up to them and into them.
+static func _follow_speed(w: VungTau, player: Player) -> float:
+	var me := player.ride_middle()
+	var forward := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
+	# In a longer frame a vehicle goes on for MOST_STEP_S only: it is slower than its speed.
+	var part := minf(Traffic.MOST_STEP_S / maxf(player.get_process_delta_time(), 0.001), 1.0)
+	var most := INF
+	for v: Dictionary in w.traffic.vehicles():
+		var rel := Vector2(v.pos.x - me.x, v.pos.z - me.z)
+		var ahead := rel.dot(forward)
+		var speed := (v.vel as Vector2).dot(forward) * part
+		if ahead <= 0.0 or ahead > FOLLOW_M or absf(rel.cross(forward)) > FOLLOW_SIDE or speed < 0.5:
+			continue
+		most = minf(most, maxf(speed + (ahead - Player.RIDE_LENGTH - FOLLOW_GAP) / FOLLOW_S, 0.0))
+	return most
 
 
 ## True when the scooter stands for STANDS_S at a step or a hole of the ground.

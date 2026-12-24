@@ -1,7 +1,7 @@
 extends RefCounted
 # PT-56 world_models (plan 0023, R11). The review sheet of each model of
 # data/world/orders.json: a test ground over the sea west of Bãi Trước, with
-# the sun and the sky of the Vũng Tàu world, at 12:00 on Low and on High. For
+# the sun and the sky of the Vũng Tàu world, at 12:00 on Low. For
 # each model and each level (near, mid, far): a screenshot from the front,
 # from the side, and from three quarters, with only that level shown.
 # Checks: no magenta pixel and no surface with no material of the game; the
@@ -11,11 +11,10 @@ extends RefCounted
 # from the side covers the area of the outline of the first level within 30 %
 # (report 0026, D-0026-32; on Low only: the outline is the same on each
 # preset). The last phase makes one sheet for each model (sheet_ID.png): a row
-# for each preset and level, a column for each view. Each preset is in phases
-# of GROUP_SIZE models, so that a phase takes less than the time limit under
-# lavapipe.
+# for each level, a column for each view. The models are in phases of GROUP_SIZE,
+# so that a phase takes less than the time limit under lavapipe.
+# world_models_high has the same on High: in one test, the two took 2 hours in CI.
 # sizes: 1280x720
-# shard: alone
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
@@ -48,41 +47,8 @@ extends RefCounted
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
 # phase: --start-time=12:00
 
-const RUNS := ["low", "high"]
 ## The views: the angle of the camera around the model from its front (+Z).
 const VIEWS := {"front": 0.0, "side": 90.0, "three_quarters": 40.0}
 const VIEW_ORDER := ["front", "side", "three_quarters"]
@@ -96,20 +62,21 @@ const MAX_OUTLINE_CHANGE := 0.3
 ## A pixel of the model differs from the view with no level by more than this (0 to 1, in a channel).
 const OUTLINE_DIFFERENCE := 0.06
 const SHEET_CELL := Vector2i(320, 180)
-## The models of one phase, and the phases of one preset.
+## The models of one phase, and the phases with models.
 const GROUP_SIZE := 2
 const GROUPS := 32
 
+var preset := "low"
+
 
 func run(d: PlaytestDriver) -> void:
-	if d.phase == RUNS.size() * GROUPS + 1:
-		_make_sheets(d)
+	if d.phase == GROUPS + 1:
+		_make_sheets(d, preset)
 		return
 	var w := d.world()
 	if not d.expect(w != null, "the Vũng Tàu world starts with --world=vung_tau"):
 		return
-	var preset: String = RUNS[(d.phase - 1) / GROUPS]
-	var group := (d.phase - 1) % GROUPS
+	var group := d.phase - 1
 	_build_ground(w)
 	var ids := WorldModel.ids()
 	d.expect(ids.size() <= GROUP_SIZE * GROUPS, "the phases have room for the %d models" % ids.size())
@@ -165,7 +132,7 @@ static func _distance(model: WorldModel) -> float:
 	return maxf(maxf(box.size.x, box.size.z), box.size.y) * 1.6 + 0.8
 
 
-static func _check_model(d: PlaytestDriver, model: WorldModel, preset: String) -> void:
+static func _check_model(d: PlaytestDriver, model: WorldModel, quality: String) -> void:
 	for level: String in WorldModel.levels_of(model.id):
 		var box := model.level_aabb(level)
 		d.expect(absf(box.position.y) <= 0.01, "%s %s: the model stands on the ground (lowest point %.3f m)" % [
@@ -175,8 +142,8 @@ static func _check_model(d: PlaytestDriver, model: WorldModel, preset: String) -
 			for s in m.mesh.get_surface_count():
 				if m.get_surface_override_material(s) == null:
 					d.fail("%s %s: the surface %d of %s has no material of the game" % [model.id, level, s, m.name])
-	var r: Vector3 = WorldModel.RANGES[preset]
-	d.expect(WorldModel.ranges == r, "the ranges of the preset %s: %s" % [preset, WorldModel.ranges])
+	var r: Vector3 = WorldModel.RANGES[quality]
+	d.expect(WorldModel.ranges == r, "the ranges of the preset %s: %s" % [quality, WorldModel.ranges])
 	if model.level("near") != null:
 		var near := model.level("near").find_children("*", "GeometryInstance3D", true, false)[0] as GeometryInstance3D
 		d.expect(is_equal_approx(near.visibility_range_end, r.x), "%s: the near level ends at %.0f m (%.0f)" % [
@@ -291,14 +258,13 @@ static func _build_ground(w: VungTau) -> void:
 
 
 ## The last phase: one sheet for each model from the screenshots of the other phases.
-static func _make_sheets(d: PlaytestDriver) -> void:
+static func _make_sheets(d: PlaytestDriver, quality: String) -> void:
 	var files := DirAccess.get_files_at(d.out_dir)
 	for model_id: String in WorldModel.ids():
 		var levels := WorldModel.levels_of(model_id)
 		var rows: Array[String] = []
-		for preset: String in RUNS:
-			for level: String in levels:
-				rows.append("%s_%s" % [preset, level])
+		for level: String in levels:
+			rows.append("%s_%s" % [quality, level])
 		var sheet := Image.create(SHEET_CELL.x * VIEW_ORDER.size(), SHEET_CELL.y * rows.size(), false, Image.FORMAT_RGB8)
 		sheet.fill(Color("#202020"))
 		var found := 0
