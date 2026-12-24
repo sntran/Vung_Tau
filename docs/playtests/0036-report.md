@@ -11,7 +11,14 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 ## 1. Step 1: each house has a front (R1 to R6)
 
-**What is worse than before.** A view has more to draw: +5 to +31 draw calls and +1 400 to +32 300 triangles in the views of the table below. All views stay in the budget. On Low, the rows of parked scooters now lose their small parts from 21 m (25 m before) and end at 150 m: with the houses, one place on Quang Trung was over 300 000 triangles (302 238).
+**What is worse than before.**
+
+- **The web start on Ba Cu.** I can move 9.9 % later than with `look=old` (mean of 17 pairs on one day; the limit is 10 %), and 3.2 s later than on `main` (33.2 s against 30.0 s, four pairs). The last 12 pairs alone are over the limit (+12.6 %). The cause is the old houses of the 12 streets (D-0035-13): on `main` they had +12.7 % too. Step 2 removes them, and has +6.3 %.
+- **The web ride on Ba Cu at 17:00** had one frame of 317 043 triangles in one ride and 301 611 in another ride (292 259 in the third, 297 608 on the branch before). The views of PT-69 and PT-99 stay in the budget. The shared parts have at most 15 200 of them; the old houses of Ba Cu have the most. Step 2 has at most 253 533 on the same ride.
+- **The longest frame just after "can move" on Ba Cu** was 1.2 s and 1.3 s in two of 17 starts (at most 1.06 s on `main`).
+- **The web pack** is 101.2 MB (98.7 MB before).
+- **A view has more to draw:** +5 to +31 draw calls and +1 400 to +32 300 triangles in the views of the table below. All views stay in the budget.
+- **The parked scooters on Low** now lose their small parts from 21 m (25 m before) and end at 150 m: with the houses, one place on Quang Trung was over 300 000 triangles (302 238).
 
 **The data (R1, R4, R9).**
 
@@ -86,9 +93,36 @@ I looked at each picture. What I still see:
 | 158936415005 (part 4) | PT-57 `parked_rows`, run 1 | At 20 m the parked scooters were already flat pictures: I had put the range at 18 m | The range is 21 m |
 | 158936415205 (part 2) | PT-68 `town_views`, run 1 | The towers had the saturation 0.14, the photo has 0.05 (at most 0.08 apart): the twin towers were orange, and one tower was cyan | A building of 25 m or more takes a color of the towers of the photos, with a test. The saturation is 0.08 now |
 
-**Tests.** 401 unit tests of the game and 368 tests of the tools pass, and the four play tests of the table above pass.
+The second run (51456972635, on `b87181ac`) had one failure:
 
-**The web.** I measure the web after the deploy of this step, before the merge of step 2.
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159012366165 (part 10) | PT-79 `street_houses`, 2400 × 1080, run 1 | All the steps were good, but the run took 301 s. The limit is 300 s. This play test took 488 s on `main`, 463 s on the branch before, and 447 s on `073b9462`: run 1 was always near its limit | The left side of the street is in two runs now, as the right side. No step and no limit changed |
+
+**Tests.** 405 unit tests of the game and 368 tests of the tools pass, and the four play tests of the table above pass.
+
+**The web** (the build `bfaf80639de6` on the preview, and the same build from a server on this computer). The tables are in `docs/web/load.md`.
+
+| What | Value | Limit |
+|---|---|---|
+| Ba Cu, "can move" against `look=old`, 17 pairs | 30.9 s → 33.9 s, **+9.9 %** | 10 % |
+| Nguyễn An Ninh, "can move" against `look=old`, 6 pairs | 23.9 s → 24.5 s, +2.5 % | |
+| The heaps at the end of the ride (PT-85) | 747 MB, 750 MB, 921 MB; 932 MB in the hẻm | 1 000 MB |
+| The traffic on Ba Cu (D11) | 3.7 % | 10 % |
+| The longest frame in the 8 s to 15 s after "can move", Ba Cu, 17 starts | 0.75 s to 1.29 s (0.6 s to 0.9 s on `main`, four starts) | |
+| The same, Nguyễn An Ninh | 0.9 s to 1.0 s (2.3 s in the first build of this step) | |
+| The same, Bãi Trước | 0.9 s to 1.0 s (1.2 s to 1.4 s on `main`, D-0035-19) | |
+
+What I corrected on the web in this step:
+
+- **The near parts were black and green on the web only.** The renderer of the web multiplies the color of a vertex by a color of the instance. When a MultiMesh has custom data and no colors, that color was (0, 1, 0, 1). My play tests use another renderer, and the numbers of the web were all good: only the pictures of the web showed it. The tint of a part is in `CUSTOM0` now. A unit test finds a shader that reads `COLOR` and `INSTANCE_CUSTOM` together, and `town_pictures` has a second run with the renderer of the web.
+- **The first houses came in one frame of 2.3 s after "can move".** The web waits for the houses within 100 m now, and draws their two materials one time before I can move.
+- **The first frame of the traffic** (D-0035-19): the traffic shows after all its parts drew one time, at most one new kind of material in a frame.
+- **The far boxes of the 12 streets**: the start waits only for the boxes within 150 m.
+
+![The renderer of the web on Low: the twelve streets](0036/step1_web.jpg)
+
+PT-85 passes but for two checks. R18 (the longest frame while the pack `models` loads) fails as in all measures since plan 0032. The frames each second with the traffic are 89 % and 92 % of the frames without it in two rides (the check asks for 90 %).
 
 ## To correct later
 
