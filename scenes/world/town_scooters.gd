@@ -75,11 +75,15 @@ var data: GeoData
 var _segments: Dictionary = {}
 var _eye := Vector3(INF, 0.0, 0.0)
 var _dirty := true
+## On the web: a frame has at most one new kind of material (FirstDraw).
+var one_kind := false
+var _cards_drew := false
 
 
 func setup(world: VungTau, fronts: TownFronts) -> void:
 	_world = world
 	_fronts = fronts
+	one_kind = GameState.web_start()
 	if world != null:
 		data = world.data
 	for model_id: String in Parked.MODELS:
@@ -163,7 +167,11 @@ func place(eye: Vector3, all := false) -> void:
 	var start := Time.get_ticks_usec()
 	_eye = eye
 	_dirty = false
-	_make_near()
+	# On the web the cards draw first: the near meshes come in the frames after that.
+	if all or not one_kind or _cards_drew:
+		_make_near()
+	else:
+		_dirty = true
 	var range_m: Vector3i = RANGES.get(preset, RANGES.low)
 	var at := Vector2(eye.x, eye.z)
 	var new := 0
@@ -205,14 +213,27 @@ func place(eye: Vector3, all := false) -> void:
 			(far_lists[model_id] as TownFronts.Rows).add(row)
 	cards = 0
 	for model_id in _models:
-		cards += _show(_cards[model_id], (far_lists[model_id] as TownFronts.Rows).data)
+		cards += _show_new(_cards[model_id], (far_lists[model_id] as TownFronts.Rows).data, all)
 		for node: MultiMeshInstance3D in _near.get(model_id, []):
-			_show(node, (near_lists[model_id] as TownFronts.Rows).data if near_lists.has(model_id) else PackedFloat32Array())
+			_show_new(node, (near_lists[model_id] as TownFronts.Rows).data if near_lists.has(model_id) else PackedFloat32Array(), all)
 	# A ride of some hours does not keep each cell of the town.
 	if _made.size() > 1500:
 		_made.clear()
 	last_us = Time.get_ticks_usec() - start
 	slowest_us = maxi(slowest_us, last_us)
+
+
+## D-0035-19, as TrafficView.draw_new(): the browser compiles a shader at its first use. With the
+## cards and the two materials of the near meshes in one frame, the first frame after "can move"
+## took 2 s on Nguyễn An Ninh. The motorbikes of the next kind come in the next frame.
+func _show_new(node: MultiMeshInstance3D, rows: PackedFloat32Array, all: bool) -> int:
+	if one_kind and not all and not rows.is_empty():
+		if not FirstDraw.may_draw(FirstDraw.kind_of(node.multimesh.mesh)):
+			_dirty = true
+			node.visible = false
+			return 0
+		_cards_drew = true
+	return _show(node, rows)
 
 
 static func _show(node: MultiMeshInstance3D, data: PackedFloat32Array) -> int:

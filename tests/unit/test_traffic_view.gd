@@ -176,22 +176,24 @@ func test_high_shows_the_mid_level_near_and_casts_shadows() -> void:
 func test_each_part_draws_one_time_before_the_first_vehicle() -> void:
 	# D-0035-19: the browser compiles a shader at its first use. With all the parts in the
 	# first frame with the vehicles, that frame took 1.2 s to 1.5 s.
+	FirstDraw.clear()
 	var drawn := 0
 	var frames := 0
 	while view.has_new_parts() and frames < 1000:
+		await wait_process_frames(1)
 		view.draw_new(Vector3(0, 1, 0))
 		frames += 1
 		var kinds := {}
 		for part in view._parts:
 			if part.node.visible:
 				drawn += 1
-				kinds[TrafficView._material_kind(part.multimesh.mesh)] = true
+				kinds[FirstDraw.kind_of(part.multimesh.mesh)] = true
 		assert_gt(kinds.size(), 0)
 		view.show_vehicles([], Vector3.ZERO, "low")
 		for part in view._parts:
 			assert_false(part.node.visible, "the next frame hides them")
 	assert_eq(drawn, view._parts.size(), "each part draws one time")
-	assert_eq(frames, view._drawn_kinds.size(), "a frame has one new kind of material")
+	assert_eq(frames, FirstDraw._kinds.size(), "a frame has one new kind of material")
 	gut.p("%d parts, %d kinds of material" % [drawn, frames])
 
 
@@ -201,9 +203,11 @@ func test_while_the_view_is_in_its_build_a_new_part_draws_in_one_frame_only() ->
 	var other := TrafficView.new()
 	add_child_autofree(other)
 	other.begin(TrafficView.VEHICLES, TrafficView.RIDERS, 20, "low")
+	FirstDraw.clear()
 	var before: Array = []
 	var frames := 0
 	while (not other.built or other.has_new_parts()) and frames < 1000:
+		await wait_process_frames(1)
 		if not other.built:
 			other.build_step()
 		other.draw_new(Vector3(0, 1, 0))

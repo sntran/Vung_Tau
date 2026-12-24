@@ -116,3 +116,33 @@ func test_a_view_has_few_draw_calls_and_few_meshes() -> void:
 	gut.p("cards %d, meshes %d, nodes %d, triangles %d, %d us, slowest %d us" % [_scooters.cards, _scooters.meshes, shown, triangles, _scooters.last_us, _scooters.slowest_us])
 	assert_lte(shown, 9)
 	assert_lt(triangles, 30000)
+
+
+func test_on_the_web_a_frame_has_at_most_one_new_kind_of_material() -> void:
+	var other := TownScooters.new()
+	add_child_autofree(other)
+	other.set_process(false)
+	other.setup(null, _fronts)
+	other.data = _data
+	other.one_kind = true
+	FirstDraw.clear()
+	TownScooters.preset = "low"
+	var beside: Vector3 = (_items[0].at as Transform3D).origin + Vector3(3.0, 1.6, 0.0)
+	var seen := {}
+	var frames := 0
+	other._dirty = true
+	while other._dirty and frames < 200:
+		other.place(beside)
+		frames += 1
+		var new_kinds := 0
+		for node: MultiMeshInstance3D in other.get_children():
+			var kind := FirstDraw.kind_of(node.multimesh.mesh)
+			if node.visible and not seen.has(kind):
+				seen[kind] = true
+				new_kinds += 1
+		assert_lte(new_kinds, 1, "frame %d" % frames)
+		await wait_physics_frames(1)
+	assert_false(other._dirty, "all the motorbikes are there")
+	assert_eq(seen.size(), 3, "the cards, and the two materials of the near meshes")
+	assert_gt(other.cards, 0)
+	assert_gt(other.meshes, 0)
