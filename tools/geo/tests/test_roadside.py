@@ -58,3 +58,46 @@ def test_the_cells_of_keep_do_not_change():
     roadside.make(grid, on_road, asphalt, built, keep)
     assert (grid.heights[keep] == before[keep]).all()
     assert (grid.heights != before).any()
+
+
+def test_a_heap_between_the_houses_goes():
+    # A hump of 1.4 m and a hollow of 1.0 m, 10 m wide, between two rows of houses, 20 m from the street.
+    grid, on_road, asphalt, built, away = ground(lambda r, c, a: 10.0 + r * 0.02)
+    rows, cols = np.mgrid[0:81, 0:81]
+    built &= (np.abs(cols - 25) > 5) & (np.abs(cols - 55) > 5)
+    flat = grid.heights.copy()
+    grid.heights += (1.4 * np.maximum(1.0 - np.hypot(rows - 52, cols - 25) / 3.0, 0.0)).astype(np.float32)
+    grid.heights -= (1.0 * np.maximum(1.0 - np.hypot(rows - 52, cols - 55) / 3.0, 0.0)).astype(np.float32)
+    assert (grid.heights - flat).max() > 1.3 and (grid.heights - flat).min() < -0.9
+    numbers = roadside.level_heaps(grid, on_road, built)
+    assert numbers["cells"] > 20
+    assert np.abs(grid.heights - flat).max() < 0.35
+    # Near the street, the ground goes to the level of the street, and not past it.
+    grid.heights[:] = 10.0
+    grid.heights[44, 25] = 11.4
+    grid.heights[43, 40] = 9.0
+    ridge = grid.heights.copy()
+    ridge[(away > 9.0)] = 8.5
+    grid.heights[:] = ridge
+    roadside.level_heaps(grid, on_road, built, None, asphalt)
+    assert abs(grid.heights[44, 25] - 10.0) < 0.21 and abs(grid.heights[43, 40] - 10.0) < 0.21
+    assert np.abs(grid.heights[(away <= 9.0)] - 10.0).max() < 0.21
+    grid.heights[:] = flat
+    # A heap with no house near it stays: it is a dune or a rock.
+    grid.heights += (1.4 * np.maximum(1.0 - np.hypot(rows - 52, cols - 25) / 3.0, 0.0)).astype(np.float32)
+    before = grid.heights.copy()
+    roadside.level_heaps(grid, on_road, built & False)
+    assert (grid.heights == before).all()
+
+
+def test_a_wide_terrace_and_a_large_rock_stay():
+    # The town has houses on a terrace that is 2 m over the street, 60 m wide.
+    grid, on_road, asphalt, built, away = ground(lambda r, c, a: np.where(r > 48, 12.0, 10.0))
+    before = grid.heights.copy()
+    roadside.level_heaps(grid, on_road, built)
+    assert np.abs(grid.heights - before).max() < 0.02
+    rows, cols = np.mgrid[0:81, 0:81]
+    grid.heights += (4.6 * np.maximum(1.0 - np.hypot(rows - 60, cols - 40) / 5.0, 0.0)).astype(np.float32)
+    top = grid.heights[60, 40]
+    roadside.level_heaps(grid, on_road, built)
+    assert grid.heights[60, 40] == top

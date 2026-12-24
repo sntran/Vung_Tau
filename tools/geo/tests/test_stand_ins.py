@@ -110,3 +110,9 @@ def test_no_bare_soil_at_the_halls(places):
 def test_the_build_has_the_paved_ground_of_the_town():
     numbers = json.loads((BUILD / "town" / "index.json").read_text(encoding="utf-8"))["fronts"]["paved"]
     assert numbers["chunks"] > 600 and numbers["hectares"] > 1000.0
+
+
+def test_the_map_build_writes_the_known_places_before_the_fronts():
+    """fronts.write() reads landmarks.json for the stand-ins: a build into an empty folder stopped there."""
+    source = (ROOT / "tools/geo/build.py").read_text(encoding="utf-8")
+    assert source.index('write_json(out / "landmarks.json"') < source.index("        write_fronts(grid, out)")
