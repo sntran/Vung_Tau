@@ -376,6 +376,8 @@ func setup(folder := GeoData.ROOT) -> bool:
 	if not town.setup(self):
 		town.queue_free()
 		town = null
+	elif town.people != null and traffic != null:
+		town.people.vehicles = traffic.near
 	StartProfile.mark("setup(): the town")
 	inland_water = InlandWater.new()
 	inland_water.name = "InlandWater"

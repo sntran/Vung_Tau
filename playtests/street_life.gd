@@ -3,7 +3,8 @@ extends RefCounted
 # the town at 17:00 on Low, with the traffic. At places of data/geo/town_streets.json,
 # from the eyes of a person at the side of the road: vehicles pass, people walk between
 # the shops and the road, motorbikes stand at the shops, and the street has its
-# poles and its lamps. No person is in a building, and no person walks on the road.
+# poles and its lamps. No person is in a building, no person walks on the road, and
+# no vehicle touches a person (at most 1 in 100 looks).
 # The draw calls and the triangles stay in the budget of Low, and the people and
 # the motorbikes take less than 1 ms of a frame (the median).
 # sizes: 1280x720
@@ -15,6 +16,8 @@ const TownPictures := preload("res://playtests/town_pictures.gd")
 const LIMITS := {"draw_calls": 600, "triangles": 300000}
 const WAIT_S := 25.0
 const LIMIT_MS := 1.0
+## A vehicle this near to a person touches the person (m, from middle to middle).
+const TOUCH_M := 0.7
 
 
 func run(d: PlaytestDriver) -> void:
@@ -48,6 +51,8 @@ func _look(d: PlaytestDriver, w: VungTau, id: String, place: Array) -> void:
 	var walked := 0.0
 	var in_box := 0
 	var on_road := 0
+	var touched := 0
+	d.expect(people.vehicles.is_valid(), "%s: the people see the traffic" % id)
 	var seen := 0
 	while Time.get_ticks_msec() - from < WAIT_S * 1000.0:
 		await d.wait_frames(1)
@@ -72,15 +77,20 @@ func _look(d: PlaytestDriver, w: VungTau, id: String, place: Array) -> void:
 			before[key] = at
 			if _on_road(w, at):
 				on_road += 1
+			if w.traffic != null and not w.traffic.near(Vector2(at.x, at.z), TOUCH_M).is_empty():
+				touched += 1
 		most.walkers = maxi(most.walkers, walkers)
 		most.vehicles = maxi(most.vehicles, w.traffic.count() if w.traffic != null and w.traffic.has_method("count") else 0)
 	took.sort()
 	var ms := took[took.size() / 2] / 1000.0
+	print("street_life: %s walkers %d, walked %.0f m, looks %d: on a road %d, a vehicle at a person %d; %.2f ms of a frame (the median), at most %.2f; draw calls %d, triangles %d" % [
+			id, most.walkers, walked, seen, on_road, touched, ms, took[-1] / 1000.0, most.draw_calls, most.triangles])
 	d.expect(most.walkers >= 3, "%s: people walk there: %d at most, %.0f m in all, and %d stand; %d motorbikes at the shops" % [
 			id, most.walkers, walked, people.people.filter(func(p: Dictionary) -> bool: return bool(p.stand)).size(),
 			w.town.scooters.cards + w.town.scooters.meshes])
 	d.expect(in_box * 100 <= seen, "%s: at most 1 in 100 looks finds a person in a building: %d of %d" % [id, in_box, seen])
 	d.expect(on_road * 6 <= seen, "%s: the people walk beside the road (over the mouth of a hẻm on it): %d of %d" % [id, on_road, seen])
+	d.expect(touched * 100 <= seen, "%s: at most 1 in 100 looks finds a vehicle at a person: %d of %d" % [id, touched, seen])
 	d.expect(walked > 5.0, "%s: the people walk: %.0f m" % [id, walked])
 	d.expect(ms <= LIMIT_MS, "%s: the people and the motorbikes take %.2f ms of a frame (the median), at most %.2f ms" % [id, ms, took[-1] / 1000.0])
 	d.expect(most.draw_calls <= LIMITS.draw_calls, "%s: at most %d draw calls: %d" % [id, LIMITS.draw_calls, most.draw_calls])

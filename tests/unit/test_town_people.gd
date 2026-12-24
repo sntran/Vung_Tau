@@ -170,18 +170,18 @@ func test_a_walker_looks_before_it_goes_over_a_road() -> void:
 	_people.people.append(p)
 	_people._place(p, 0.0)
 	var far := Vector3(0.0, 1.6, 500.0)
-	_people.vehicles = func() -> Array: return [{"pos": Vector3(12.0, 0.0, 40.0), "vel": Vector2(0.0, -8.0)}]
+	_people.vehicles = func(_at: Vector2, _radius: float) -> Array: return [[Vector2(12.0, 40.0), Vector2(0.0, -8.0)]]
 	for i in 40:
 		_people.step(0.1, far)
 	assert_lt(float(p.at), 10.0, "it waits for the scooter")
 	assert_eq(float(p.now), 0.0)
 	# A vehicle on the street beside it goes past.
-	_people.vehicles = func() -> Array: return [{"pos": Vector3(-20.0, 0.0, 3.0), "vel": Vector2(8.0, 0.0)}]
+	_people.vehicles = func(_at: Vector2, _radius: float) -> Array: return [[Vector2(-20.0, 3.0), Vector2(8.0, 0.0)]]
 	for i in 20:
 		_people.step(0.1, far)
 	assert_gt(float(p.at), 10.0, "it goes when the road is free")
 	# I come on my scooter.
-	_people.vehicles = func() -> Array: return []
+	_people.vehicles = func(_at: Vector2, _radius: float) -> Array: return []
 	p.at = 7.0
 	for i in 40:
 		_people.step(0.1, Vector3(12.0, 1.6, 50.0 - i * 0.8))

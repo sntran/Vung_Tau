@@ -18,6 +18,8 @@ const COME := Vector2(26.0, 60.0)
 const COME_HIDDEN := 14.0
 const COME_SEEN := 48.0
 const GO_M := 78.0
+## A person at a road looks at the vehicles this far past GO_M (m).
+const VEHICLES_M := 40.0
 ## The time between two new people (s).
 const EVERY_S := 0.6
 const FIRST_S := 0.15
@@ -60,7 +62,7 @@ var scooters: TownScooters
 var last_us := 0
 var slowest_us := 0
 var ways_made := 0
-## Gives the vehicles of the traffic: {"pos": Vector3, "vel": Vector2} (Traffic.vehicles()).
+## Gives the vehicles near a place, [the place, the velocity] each (Traffic.near()).
 var vehicles := Callable()
 
 var _world: VungTau
@@ -639,8 +641,7 @@ static func _road_ahead(p: Dictionary) -> Array:
 func _movers() -> Array:
 	var out := [[Vector2(_eye.x, _eye.z), _eye_vel]]
 	if vehicles.is_valid():
-		for v: Dictionary in vehicles.call():
-			out.append([Vector2(v.pos.x, v.pos.z), v.vel])
+		out.append_array(vehicles.call(Vector2(_eye.x, _eye.z), GO_M + VEHICLES_M))
 	return out
 
 
