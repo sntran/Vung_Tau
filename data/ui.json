@@ -150,6 +150,8 @@
 	"settings_fullscreen": "Fullscreen",
 	"settings_mouse": "Mouse speed: {value}",
 	"settings_traffic": "Traffic: {value}",
+	"settings_sun_shade": "Sun shade: {value}",
+	"sun_shade_modes": {"auto": "Automatic", "on": "On", "off": "Off"},
 	"traffic_levels": {"off": "Off", "some": "Some", "town": "As the town"},
 	"scooter_ride": {
 		"vi": "Lên xe",
@@ -165,6 +167,7 @@
 	"load_times_page": " · page {page} MB",
 	"load_times_frame": " · longest frame {frame} ms",
 	"load_times_traffic": " · traffic {share} % · {without} fps without it",
+	"load_times_shade": " · shade {shade}",
 	"loading_download": "Getting the town: {done} of {total} MB",
 	"loading_world": "Starting the game and building the street",
 	"scooter_hint_touch": "Stick up: go · down: brake · to the sides: turn",

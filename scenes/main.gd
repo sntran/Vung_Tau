@@ -1415,6 +1415,7 @@ func _apply_settings() -> void:
 	Quality.apply(GameState.settings.quality, environment, sun, get_viewport())
 	_apply_window_mode()
 	_apply_traffic()
+	SunShade.set_mode(str(GameState.settings.get("sun_shade", "auto")))
 
 
 ## Plan 0032, R11: the switch of the Settings app goes to the traffic. The
@@ -1728,7 +1729,8 @@ func _update_times_line(delta: float) -> void:
 	_traffic_second = {"frames": 0, "seconds": 0.0, "trafficMs": 0.0}
 	var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify(window.vungTau.times ? window.vungTau.times() : {})", true)))
 	var line := LoadTimes.line(parsed if parsed is Dictionary else {}, Engine.get_frames_per_second(),
-			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0, _traffic_line)
+			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0, _traffic_line,
+			"on" if SunShade.is_on() else "off")
 	if line != "":
 		load_times_text = line
 		JavaScriptBridge.eval("window.vungTau.timesLine = %s" % JSON.stringify(line), true)

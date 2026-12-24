@@ -169,6 +169,7 @@
 			"near_cards": 1.0
 		},
 		"casuarina": {
+			"near_scale": 0.6,
 			"generator": "casuarina",
 			"status": "check",
 			"source": "Prototype version 3 (my photos of Ba Cu); Casuarina equisetifolia: 15 to 25 m, drooping grey-green branchlets.",
@@ -301,6 +302,7 @@
 			]
 		},
 		"araucaria": {
+			"near_scale": 0.6,
 			"generator": "araucaria",
 			"status": "check",
 			"source": "Araucaria heterophylla (Norfolk pine), as in the photos of Quang Trung: a straight trunk with flat layers of branches in a narrow cone.",
@@ -385,6 +387,7 @@
 			"near_cards": 1.0
 		},
 		"tall_shade": {
+			"near_scale": 0.6,
 			"generator": "broadleaf",
 			"status": "check",
 			"source": "The very tall old shade trees of Trần Hưng Đạo (photos that I chose): straight, pale trunks and crowns high over the road (Q1 is open).",

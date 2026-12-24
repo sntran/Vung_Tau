@@ -77,6 +77,8 @@ var failed := false
 var _kinds: Array[Dictionary] = []
 var _riders: Array[Dictionary] = []
 var _patch: _Part
+## Plan 0037, R2: on Low, two boxes for each vehicle near the eye cast its shade (SunShade).
+var _shape: _Part
 var _parts: Array[_Part] = []
 ## The parts of _parts that drew one time (draw_new()).
 var _drawn := 0
@@ -222,6 +224,8 @@ func build_step() -> bool:
 			_riders.append(rider)
 		"patch":
 			_patch = _new_part(_patch_mesh(), true, "patch", true)
+			_shape = _new_part(SunShade.rider_shape(), false, "shape")
+			SunShade.as_shape(_shape.node)
 		"kind_levels":
 			_add_kind_levels(_kinds[item[1]], item[2])
 		"rider_levels":
@@ -356,6 +360,7 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 	var lift_patch := Vector3(0.0, 0.03, 0.0)
 	var rider_count := _riders.size()
 	var far_level: int = LEVEL_IDS[_far_level(preset)]
+	var shape_end_sq := SunShade.PEOPLE_M * SunShade.PEOPLE_M if SunShade.is_on() and not _shadows else -1.0
 	for i in vehicles.size():
 		var v: Dictionary = vehicles[i]
 		var at: Transform3D = v.at
@@ -364,6 +369,8 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		if d_sq > card_end_sq:
 			continue
 		var b := at.basis
+		if d_sq < shape_end_sq:
+			_put(_shape, at, Color.WHITE)
 		var k := int(v.kind)
 		var r := int(v.rider) % rider_count
 		var lifted_origin := o + b.y * _kind_lift[k]
@@ -553,6 +560,8 @@ func _set_shadows(on: bool) -> void:
 		return
 	_shadows_set = int(on)
 	for part in _parts:
+		if part.group == "shape":
+			continue
 		var cast := on and part.group == "mesh"
 		part.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

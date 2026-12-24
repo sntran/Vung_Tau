@@ -11,8 +11,13 @@ const PATH := "res://data/look/grading.json"
 ## far_saturation (report 0026, D-0026-23, audit 6): the saturation of the far
 ## forest and its haze is 1 + this value (the shaders terrain and canopy).
 ## tint: the part of the color tint (tint_shadows and tint_highlights) in the frame.
+## Plan 0037, R3: sun and ambient are the energy of the sun and of the light in the
+## shade, sky_light is the part of the shade that comes from the sky, and day_mix mixes
+## the sky and the haze to the colors of a clear day.
 const NUMBERS: Array[String] = ["exposure", "saturation", "contrast", "sun_warmth", "sky_mix", "ambient_mix", "glow", "haze",
-		"sea_mix", "far_saturation", "tint"]
+		"sea_mix", "far_saturation", "tint", "sun", "ambient", "sky_light", "day_mix"]
+const COLORS: Array[String] = ["sun_color", "sky_top", "sky_horizon", "ambient_color", "haze_color", "sea_deep", "sea_shallow",
+		"tint_highlights", "sun_day", "shade_day", "day_sky_top", "day_sky_horizon", "day_bounce", "day_haze"]
 
 ## The gloss of shaders/water.gdshader before the grading.
 const SEA_ROUGHNESS := 0.06
@@ -43,8 +48,7 @@ static func at(minutes: float, renderer := "") -> Dictionary:
 	var extra_hours: Dictionary = _mix(extra.get("hours", []), hour)
 	for key in NUMBERS:
 		result[key] = float(result[key]) + float(extra.get(key, 0.0)) + float(extra_hours.get(key, 0.0))
-	for key: String in ["sun_color", "sky_top", "sky_horizon", "ambient_color", "haze_color", "sea_deep", "sea_shallow",
-			"tint_highlights"]:
+	for key in COLORS:
 		result[key] = Color(str(data().get(key, "#FFFFFF")))
 	result["tint_shadows"] = Color(str(data().get("tint_shadows", "#000000")))
 	# The gloss of the sea (report 0026, D-0026-06), with the part sea_mix of the hour.

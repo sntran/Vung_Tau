@@ -86,6 +86,11 @@ static func order(model_id: String) -> Dictionary:
 	return _orders.get(model_id, {})
 
 
+## True for a person of World (the blueprint of its order).
+func is_person() -> bool:
+	return str((order(id).get("order", {}) as Dictionary).get("blueprint", "")) == "person"
+
+
 ## The ids of data/world/orders.json, in their order.
 static func ids() -> Array[String]:
 	var result: Array[String] = []

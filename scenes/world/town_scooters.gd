@@ -162,6 +162,20 @@ func _make_near() -> void:
 		return
 
 
+## Plan 0037, R2: the places of the motorbikes near a point for their shade (SunShade): 12 numbers each.
+func places_near(eye: Vector3, radius: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var at := Vector2(eye.x, eye.z)
+	for cell: Vector2i in _fronts.cells_near(at, radius):
+		if not _made.has(cell):
+			continue
+		for data: PackedFloat32Array in (_made[cell].items as Dictionary).values():
+			for i in range(0, data.size(), STRIDE):
+				if at.distance_squared_to(Vector2(data[i + 3], data[i + 11])) < radius * radius:
+					out.append_array(data.slice(i, i + 12))
+	return out
+
+
 ## Puts the motorbikes near a point. With "all", it makes each cell at once (a picture, a test).
 func place(eye: Vector3, all := false) -> void:
 	var start := Time.get_ticks_usec()

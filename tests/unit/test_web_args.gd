@@ -33,6 +33,12 @@ func test_times_gives_its_argument() -> void:
 			PackedStringArray(["--start=bai_truoc", "--ride", "--times", "--world=vung_tau"]))
 
 
+func test_shade_gives_its_argument() -> void:
+	# Plan 0037, R4: ?shade=off turns the shade of the sun off.
+	assert_eq(GameState.args_of_query("?start=ba_cu&shade=off"),
+			PackedStringArray(["--start=ba_cu", "--shade=off", "--world=vung_tau"]))
+
+
 func test_the_start_time_sets_the_clock() -> void:
 	# The web has no play test: the game takes the start time itself.
 	assert_eq(GameState.start_minutes(PackedStringArray(["--start-time=17:00"])), 17 * 60)

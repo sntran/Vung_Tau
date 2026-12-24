@@ -10,7 +10,7 @@ extends RefCounted
 
 const NAMES: Array[String] = ["low", "medium", "high", "ultra"]
 const PRESETS := {
-	"low": {"renderer": "forward_plus", "shadow_distance": 25.0, "ssao": false, "ssil": false, "sdfgi": false,
+	"low": {"renderer": "forward_plus", "shadow_distance": 45.0, "ssao": false, "ssil": false, "sdfgi": false,
 			"fog": false, "scale": 0.75},
 	"medium": {"renderer": "forward_plus", "shadow_distance": 50.0, "ssao": true, "ssil": false, "sdfgi": false,
 			"fog": false, "scale": 1.0},
@@ -89,7 +89,9 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if preset == "low" \
 			else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if preset == "medium" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-			RenderingServer.SHADOW_QUALITY_HARD if preset == "low" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+			RenderingServer.SHADOW_QUALITY_SOFT_LOW if preset == "low" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+	# Low goes to 45 m with one split (plan 0037, R2): a map of 2048 has 4 cm for each pixel.
+	RenderingServer.directional_shadow_atlas_set_size(2048 if preset == "low" else 4096, preset == "low")
 	viewport.scaling_3d_scale = float(values.scale)
 	# The distances of the tree forms (plan 0020, R5, R13).
 	TreeLibrary.set_ranges(valid(preset))
@@ -103,10 +105,9 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 	TownPeople.preset = valid(preset)
 
 
-## True when the sun casts shadows. Plan 0001 (note N18) turned them off,
-## because the Compatibility renderer under llvmpipe made up-facing surfaces
-## too bright with the sun shadow on. Plan 0004 (R5) turns them on for all
-## presets. The web build keeps them off while it shows that defect (see
-## AGENTS.md).
+## True when the sun casts shadows in the test street: the setting "Sun shade" of
+## plan 0037, R4 (SunShade). The Compatibility renderer (the web) has the shade too:
+## the defect of plan 0001 (note N18: the ground was too bright) went away
+## (AGENTS.md, section 5).
 static func sun_shadow() -> bool:
-	return current_renderer() != "gl_compatibility"
+	return SunShade.is_on()

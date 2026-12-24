@@ -33,6 +33,7 @@ var _far_tiles: Dictionary = {}  # tile and type index -> Array of PackedFloat32
 var _view := Vector3(INF, INF, INF)
 var _ranges := Vector3.ZERO
 var _dirty := true
+var _one_shade := false
 
 
 func setup(tree_library: TreeLibrary) -> void:
@@ -186,6 +187,8 @@ func refresh(view: Vector3) -> void:
 	updates += 1
 	# "mid_flat": the middle form farther than the shadow distance, with no shadow (R7).
 	var lists := {"near": {}, "mid": {}, "mid_flat": {}, "far": {}}
+	# Plan 0037, R2: on Low, all trees in the shade distance cast it with one form for each type.
+	_one_shade = VungTau.ground_preset == "low"
 	var widest := 1.0
 	for type: String in library.names:
 		widest = maxf(widest, library.range_scale(type))
@@ -297,6 +300,17 @@ static func _joined(pieces: Array) -> PackedFloat32Array:
 
 func _apply(lists: Dictionary) -> void:
 	var seen := {}
+	var shades := {}
+	if _one_shade:
+		# The form that casts and the form that does not are then one list of the renderer.
+		for id: int in lists.mid:
+			_shade_of(shades, id, lists.mid[id])
+			if not lists.mid_flat.has(id):
+				lists.mid_flat[id] = []
+			(lists.mid_flat[id] as Array).append_array(lists.mid[id])
+		for id: int in lists.near:
+			_shade_of(shades, id, lists.near[id])
+		lists.mid = {}
 	for form: String in lists:
 		var total := 0
 		var stride := 16 if form == "far" else 12
@@ -309,7 +323,7 @@ func _apply(lists: Dictionary) -> void:
 			instance.multimesh.instance_count = buffer.size() / stride
 			instance.multimesh.buffer = buffer
 			instance.visible = true
-			if form == "near":
+			if form == "near" and not _one_shade:
 				# The shadow of a near tree comes from its middle form: the same
 				# shape, with far fewer triangles.
 				var caster := _instance("shadow:%d" % id, "shadow", id)
@@ -319,11 +333,26 @@ func _apply(lists: Dictionary) -> void:
 				caster.visible = true
 			total += buffer.size() / stride
 		shown[form] = total
+	for id: int in shades:
+		var buffer := _joined(shades[id])
+		var caster := _instance("shadow:%d" % id, "shadow", id)
+		seen["shadow:%d" % id] = true
+		caster.multimesh.instance_count = buffer.size() / 12
+		caster.multimesh.buffer = buffer
+		caster.visible = true
 	for key: String in _instances:
 		if not seen.has(key):
 			var instance: MultiMeshInstance3D = _instances[key]
 			instance.visible = false
 			instance.multimesh.instance_count = 0
+
+
+## Adds the trees of a mesh to the shade of its type (the first variant).
+static func _shade_of(shades: Dictionary, id: int, pieces: Array) -> void:
+	var type_id := mesh_id(id / 8, 0)
+	if not shades.has(type_id):
+		shades[type_id] = []
+	(shades[type_id] as Array).append_array(pieces)
 
 
 func _instance(key: String, form: String, id: int) -> MultiMeshInstance3D:
@@ -351,6 +380,7 @@ func _instance(key: String, form: String, id: int) -> MultiMeshInstance3D:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		"shadow":
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			instance.layers = SunShade.LAYER | 1
 		_:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)

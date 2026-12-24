@@ -58,7 +58,7 @@ func test_save_of_plan_0002_loads_with_the_new_defaults() -> void:
 
 func test_save_of_plan_0003_loads_with_the_defaults_of_plan_0004() -> void:
 	var json: Dictionary = JSON.parse_string(SaveFormat.to_json(_state()))
-	for key: String in ["quality", "mouse_sensitivity", "fullscreen"]:
+	for key: String in ["quality", "mouse_sensitivity", "fullscreen", "sun_shade"]:
 		json.settings.erase(key)
 	var data := SaveFormat.from_json(JSON.stringify(json))
 	assert_eq(data.settings.quality, "", "no preset: the first start selects one")
@@ -174,3 +174,14 @@ func test_game_state_broken_file_starts_new_game() -> void:
 	state.save_path = PATH
 	assert_false(state.load_game())
 	assert_eq(state.day, 1)
+
+
+## Plan 0037, R4: the shade of the sun is automatic, on, or off.
+func test_the_shade_of_the_sun_is_saved() -> void:
+	var json: Dictionary = JSON.parse_string(SaveFormat.to_json(_state()))
+	json.settings.sun_shade = "off"
+	assert_eq(SaveFormat.from_json(JSON.stringify(json)).settings.sun_shade, "off")
+	json.settings.erase("sun_shade")
+	assert_eq(SaveFormat.from_json(JSON.stringify(json)).settings.sun_shade, "auto", "a save of before has no value")
+	json.settings.sun_shade = "maybe"
+	assert_eq(SaveFormat.from_json(JSON.stringify(json)).settings.sun_shade, "auto", "a bad value takes the default")

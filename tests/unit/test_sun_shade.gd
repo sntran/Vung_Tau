@@ -1,0 +1,94 @@
+extends GutTest
+## Plan 0037, R2 and R4: the simple shapes of the shade, and the mode "auto".
+
+
+func before_each() -> void:
+	SunShade.mode = "auto"
+	SunShade.too_slow = false
+
+
+func after_all() -> void:
+	SunShade.mode = "auto"
+	SunShade.too_slow = false
+
+
+func _run(shade: SunShade, seconds: float, frame_ms: float) -> void:
+	for i in int(seconds * 1000.0 / frame_ms):
+		shade.watch(frame_ms / 1000.0)
+
+
+func test_slow_frames_turn_the_shade_off_for_the_session() -> void:
+	var shade: SunShade = autofree(SunShade.new())
+	_run(shade, SunShade.REST_S - 0.5, 90.0)
+	assert_true(SunShade.is_on(), "the first 10 s after I can move do not count")
+	_run(shade, 1.0 + SunShade.MEASURE_S, 90.0)
+	assert_false(SunShade.is_on(), "90 ms in the middle is too slow")
+	_run(shade, 30.0, 10.0)
+	assert_false(SunShade.is_on(), "fast frames do not turn it on again")
+	SunShade.mode = "on"
+	assert_true(SunShade.is_on(), "the player can turn it on")
+
+
+func test_a_few_long_frames_keep_the_shade() -> void:
+	var shade: SunShade = autofree(SunShade.new())
+	_run(shade, SunShade.REST_S + 0.1, 20.0)
+	for k in 40:
+		shade.watch(0.6)
+		_run(shade, 1.0, 20.0)
+	assert_true(SunShade.is_on(), "the middle frame is 20 ms")
+
+
+func test_on_and_off_do_not_measure() -> void:
+	for mode: String in ["on", "off"]:
+		SunShade.mode = mode
+		var shade: SunShade = autofree(SunShade.new())
+		_run(shade, 40.0, 100.0)
+		assert_eq(SunShade.is_on(), mode == "on")
+	assert_false(SunShade.too_slow)
+
+
+## Each edge of a closed shape is in two triangles, one time in each direction, and the shape has a
+## volume with its faces to the outside: with a hole, the sun shines into the shade of a house.
+func _assert_closed(mesh: ArrayMesh, text: String) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var edges := {}
+	var volume := 0.0
+	for i in range(0, indices.size(), 3):
+		var t := [indices[i], indices[i + 1], indices[i + 2]]
+		volume += vertices[t[0]].dot(vertices[t[1]].cross(vertices[t[2]])) / 6.0
+		for k in 3:
+			var edge := Vector2i(t[k], t[(k + 1) % 3])
+			assert_false(edges.has(edge), "%s: the edge %s one time in each direction" % [text, edge])
+			edges[edge] = true
+	for edge: Vector2i in edges:
+		assert_true(edges.has(Vector2i(edge.y, edge.x)), "%s: the edge %s has two faces" % [text, edge])
+	assert_lt(volume, -0.01, "%s: the front of each face (clockwise in Godot) looks out" % text)
+
+
+func test_the_shape_of_a_house_is_closed() -> void:
+	var corner := PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(8, 5), Vector2(4, 5), Vector2(4, 12), Vector2(0, 12)])
+	var back := corner.duplicate()
+	back.reverse()
+	var with_end := corner.duplicate()
+	with_end.append(corner[0])
+	for ring: PackedVector2Array in [corner, back, with_end]:
+		var mesh := SunShade.houses_mesh([[ring, 3.0, 12.0]], Vector3.ZERO)
+		_assert_closed(mesh, "a house with a corner")
+		var box := mesh.get_aabb()
+		assert_almost_eq(box.position.y, 3.0 - SunShade.UNDER_GROUND, 0.001)
+		assert_almost_eq(box.end.y, 12.0, 0.001)
+	assert_null(SunShade.houses_mesh([], Vector3.ZERO), "no house, no mesh")
+
+
+func test_the_shapes_of_people_and_scooters_are_simple() -> void:
+	for shape: ArrayMesh in [SunShade.person_shape(), SunShade.rider_shape(), SunShade.scooter_shape()]:
+		_assert_closed(shape, "a shape")
+		assert_lte(shape.surface_get_array_index_len(0) / 3, 60, "at most 60 triangles")
+	assert_between(SunShade.person_shape().get_aabb().end.y, 1.5, 1.8)
+
+
+func test_the_middle_of_the_frames() -> void:
+	assert_eq(SunShade.middle(PackedFloat32Array()), 0.0)
+	assert_eq(SunShade.middle(PackedFloat32Array([900.0, 10.0, 20.0])), 20.0)

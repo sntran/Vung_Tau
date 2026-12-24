@@ -69,3 +69,10 @@ func test_the_line_has_the_frames_with_and_without_the_traffic() -> void:
 	assert_almost_eq(LoadTimes.traffic_share(traffic), 0.1, 0.0001)
 	assert_almost_eq(LoadTimes.fps_without_traffic(traffic), 20.0 / 0.9, 0.001)
 	assert_eq(LoadTimes.traffic_share({"frames": 0, "seconds": 0.0, "trafficMs": 0.0}), 0.0, "no frames: 0")
+
+
+## Plan 0037, R4: the line says if the shade of the sun is on.
+func test_the_line_has_the_shade_of_the_sun() -> void:
+	var times := {"bytesMB": 3.0, "firstFrameS": 2.0, "canMoveS": 4.5}
+	assert_string_ends_with(LoadTimes.line(times, 60, -1.0, {}, "on"), "shade on")
+	assert_string_ends_with(LoadTimes.line(times, 60, -1.0, {}, "off"), "shade off")

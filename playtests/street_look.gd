@@ -1,0 +1,80 @@
+extends RefCounted
+# PT-104 street_look. Plan 0037, R3 and R5: how the streets look on Low. Eight places, each
+# with a real photo of the same street (docs/reference/mapillary/), at 14:00 with the shade of
+# the sun and without it, and a street, the beach, and a hill at the other hours.
+# --looks=tcd,hem takes only some places. tools/look/street_look.py puts the photo and the
+# picture side by side and measures the colors.
+# sizes: 1280x720
+# phase: --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=some --shade=on --looks=tcd,le_loi,le_hong_phong,thuy_van
+# phase: --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,ha_long,hem,bai_truoc
+# phase: --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,beach,hill --hours=360,540,1030,1200
+
+const LIMITS := {"draw_calls": 600, "triangles": 300000}
+## id -> the eye (x, z), its height over the ground, the target (x, z), and its height.
+const VIEWS := {
+	"tcd": [Vector2(1218.4, -1309.3), 1.45, Vector2(1234.7, -1334.5), 2.6],
+	"le_loi": [Vector2(52, -1200), 1.6, Vector2(62, -1185), 2.4],
+	# (The map calls the street of this photo Bình Giã.)
+	"le_hong_phong": [Vector2(1793, -1160.8), 1.7, Vector2(1763.3, -1147.6), 2.6],
+	"thuy_van": [Vector2(2294.6, 29.2), 1.6, Vector2(2310.5, 3.8), 3.0],
+	"ba_cu": [Vector2(246.4, -650.3), 1.6, Vector2(272.4, -665.3), 2.6],
+	"ha_long": [Vector2(-46, 285.9), 1.6, Vector2(-21.4, 268.7), 2.6],
+	"hem": [Vector2(1467.8, -1427), 1.6, Vector2(1441.6, -1441.5), 2.6],
+	"bai_truoc": [Vector2(103, 179), 1.6, Vector2(120, 78), 3.0],
+	"beach": [Vector2(10, 60), 1.6, Vector2(-5, 190), 6.0],
+	"hill": [Vector2(-40, 520), 40.0, Vector2(60, 100), 0.0],
+}
+
+
+func run(d: PlaytestDriver) -> void:
+	var w := d.world()
+	if not d.expect(w != null and w.sun_shade != null, "the Vũng Tàu world has the shade of the sun"):
+		return
+	await d.wait_ground(200.0)
+	d.hold_clock()
+	var looks: PackedStringArray = GameState.arg_value("looks").split(",", false)
+	var hours: PackedStringArray = GameState.arg_value("hours").split(",", false)
+	if hours.is_empty():
+		hours = ["840"]
+	for id: String in looks:
+		var view: Array = VIEWS[id]
+		var eye := Vector3(view[0].x, 0.0, view[0].y)
+		var target := Vector3(view[2].x, 0.0, view[2].y)
+		w.prepare_at(eye, VungTau.ground_detail.mid)
+		w.town.prepare_at(eye, TownField.range_end)
+		eye.y = w.ground_height(eye.x, eye.z) + float(view[1])
+		target.y = w.ground_height(target.x, target.z) + float(view[3])
+		await d.fly_to(eye, target)
+		await d.wait_ground(120.0)
+		await d.wait_seconds(1.5)
+		for hour in hours:
+			w.update_time(int(hour), GameState.day)
+			SunShade.mode = "on"
+			w.sun_shade.prepare_at(eye)
+			await d.wait_frames(8)
+			w.get_tree().paused = true
+			await d.wait_frames(3)
+			var name := id if hours.size() == 1 else "%s_%02d%02d" % [id, int(hour) / 60, int(hour) % 60]
+			var with := _cost()
+			await d.screenshot(name)
+			d.expect_not_flat(name)
+			SunShade.mode = "off"
+			w.get_tree().paused = false
+			await d.wait_frames(3)
+			w.get_tree().paused = true
+			await d.wait_frames(3)
+			var without := _cost()
+			if hours.size() == 1:
+				await d.screenshot(name + "_no_shade")
+			SunShade.mode = "on"
+			w.get_tree().paused = false
+			print("street_look: %s: draw calls %d, triangles %d (the shade: %d and %d)" % [name, with[0], with[1],
+					with[0] - without[0], with[1] - without[1]])
+			d.expect(with[0] <= LIMITS.draw_calls and with[1] <= LIMITS.triangles,
+					"%s: at most %d draw calls and %d triangles: %d and %d" % [name, LIMITS.draw_calls, LIMITS.triangles, with[0], with[1]])
+	d.fly_end()
+
+
+static func _cost() -> Array[int]:
+	return [int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))]

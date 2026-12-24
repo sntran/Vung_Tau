@@ -25,7 +25,7 @@ func run(d: PlaytestDriver) -> void:
 
 ## The settings of plan 0004. Run 2 changes them.
 ## Plan 0032, R11: the switch of the traffic.
-const NEW_SETTINGS := ["quality", "mouse_sensitivity", "fullscreen", "traffic"]
+const NEW_SETTINGS := ["quality", "mouse_sensitivity", "fullscreen", "traffic", "sun_shade"]
 
 
 func _expected_path(d: PlaytestDriver) -> String:
