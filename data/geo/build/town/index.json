@@ -3902,22 +3902,28 @@
 		"buildings": 47391,
 		"with_front": 47246,
 		"fronts": 88645,
-		"corners": 24257,
-		"raised": 0,
+		"corners": 24243,
+		"raised": 190,
 		"lots": 188372,
 		"kinds": {
-			"tube": 30822,
-			"low": 9192,
-			"villa": 5119,
+			"tube": 30813,
+			"low": 9207,
+			"villa": 5117,
 			"hotel": 839,
-			"office": 681,
+			"office": 682,
 			"school": 384,
-			"warehouse": 354
+			"warehouse": 349
 		},
 		"share": 0.9969,
 		"width_ok": 0.9391,
-		"signs": 34715,
+		"signs": 34754,
 		"places": 12214,
+		"paved": {
+			"chunks": 632,
+			"hectares": 1158.4,
+			"green_hectares": 20.6,
+			"kilobytes": 3277
+		},
 		"streets": {
 			"lots": 1383,
 			"replaced": 831,

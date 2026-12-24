@@ -13,7 +13,7 @@ from shapely.strtree import STRtree
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "geo"))
 
-from geodata import fronts, road_ground, town_lots  # noqa: E402
+from geodata import fronts, paving, road_ground, town_lots  # noqa: E402
 
 BUILD = ROOT / "data" / "geo" / "build"
 CONFIG = json.loads((ROOT / "data/city/stand_ins.json").read_text(encoding="utf-8"))
@@ -83,3 +83,23 @@ def test_the_islands_are_in_the_middle_of_their_roundabouts(places, asphalt):
                 for a in range(32)]
         on_road = [p for p in ring if any(asphalt[i].contains(p) for i in roads.query(p))]
         assert len(on_road) <= 3, (name, len(on_road))
+
+
+def _ground_at(name: str, x: float, z: float) -> int:
+    """The value of "paved" or "green" of the build at a point: 0 to 255."""
+    file = BUILD / "town" / f"{math.floor(x / paving.CHUNK_M)}_{math.floor(z / paving.CHUNK_M)}.json"
+    text = json.loads(file.read_text(encoding="utf-8")).get(name)
+    return int(paving.decoded(text)[int(z % paving.CHUNK_M), int(x % paving.CHUNK_M)]) if text else 0
+
+
+def test_the_islands_have_grass_and_the_yard_of_the_buses_has_none(places):
+    for name in ("nga_nam", "vong_xoay_lon"):
+        (x, z), radius = places[name]["middle"], places[name]["radius"]
+        assert all(_ground_at("green", x + dx * radius, z + dz * radius) == 255 for dx, dz in ((0, 0), (0.7, 0), (-0.7, 0), (0, 0.7), (0, -0.7))), name
+    for coach in places["ben_xe"]["coaches"]:
+        assert _ground_at("paved", coach[0], coach[1]) == 255
+
+
+def test_the_build_has_the_paved_ground_of_the_town():
+    numbers = json.loads((BUILD / "town" / "index.json").read_text(encoding="utf-8"))["fronts"]["paved"]
+    assert numbers["chunks"] > 600 and numbers["hectares"] > 1000.0

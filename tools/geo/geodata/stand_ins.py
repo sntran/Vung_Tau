@@ -95,10 +95,21 @@ def make(config: dict, files: dict, roads: list, landmarks: dict, sample) -> dic
             to = np.array(place["front_at"]) - np.array(found["position"])
             record["front"] = _round(to / np.hypot(*to), 4)
         if place["kind"] == "station":
+            record["yard"] = _round(np.array(found["outline"]).ravel())
             record["coaches"] = _coaches(int(place["coaches"]), Polygon(found["outline"]), record["halls"], free, sample)
         out.append(record)
     return {"note": "Made by tools/geo/fronts.py (geodata/stand_ins.py) from data/city/stand_ins.json. Do not change by hand.",
             "status": config["status"], "places": out}
+
+
+def yards(made: dict) -> list:
+    """The yards of the stations in the records of make(): paved ground for paving.add()."""
+    return [Polygon(np.array(place["yard"]).reshape(-1, 2)).buffer(0) for place in made["places"] if "yard" in place]
+
+
+def islands(made: dict) -> list:
+    """The islands of the roundabouts in the records of make(): circles of grass for paving.add()."""
+    return [Point(place["middle"]).buffer(place["radius"]) for place in made["places"] if place["kind"] == "island"]
 
 
 class Free:
