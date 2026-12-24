@@ -7,9 +7,9 @@ extends Node3D
 ## beside the road that goes around the trees, the poles, the parked motorbikes, and
 ## the goods of the shops (make_way()). It comes where I do not see it, or far away,
 ## and it goes when it is far from me. At the end of its way it turns back. It stops
-## when I stand in front of it, and its body stops me. The simulation of the people of
-## the showcase (ShowcasePeople) is not in use here: a line with no crossing needs no
-## rules.
+## when I stand in front of it, and its body stops me. Before the mouth of a small street
+## it waits until no vehicle comes. The simulation of the people of the showcase
+## (ShowcasePeople) is not in use here: a line beside a road needs no more rules.
 
 const FILE := "res://data/town_people.json"
 ## A person comes at this distance from the camera (m), or nearer (COME_HIDDEN) where I
@@ -35,6 +35,11 @@ const ROOM := 0.32
 const OPEN_M := 1.0
 ## A way goes over the mouth of a hẻm or of a small street of at most this width (m).
 const CROSS_M := 9.0
+## A walker starts to go over a road when nobody comes nearer than LOOK_M to its way there
+## (m) in the time that it needs and LOOK_S more. After WAIT_S it turns back.
+const LOOK_M := 1.3
+const LOOK_S := 1.0
+const WAIT_S := 8.0
 ## A walker keeps this distance from the walker in front of it, and from me (m).
 const BEHIND_M := 1.1
 const MEET_M := 2.4
@@ -46,8 +51,8 @@ const RANGES := {"low": Vector3(5.0, 6.0, 150.0)}
 
 static var preset := "low"
 
-## Each person: {"model", "way" (PackedVector2Array) or [], "lifts", "at" (m), "sign", "speed",
-## "gait", "aside", "y", "stand"}.
+## Each person: {"model", "line" (PackedVector2Array), "lifts", "roads" (1 at a point on a road),
+## "at" (m), "sign", "speed", "gait", "aside", "y", "stand", "wait" (s, at a road)}.
 var people: Array[Dictionary] = []
 var data: GeoData
 var fronts: TownFronts
@@ -55,6 +60,8 @@ var scooters: TownScooters
 var last_us := 0
 var slowest_us := 0
 var ways_made := 0
+## Gives the vehicles of the traffic: {"pos": Vector3, "vel": Vector2} (Traffic.vehicles()).
+var vehicles := Callable()
 
 var _world: VungTau
 var _config: Dictionary = {}
@@ -68,6 +75,8 @@ var _busy := false
 var _slice := 0
 var _budget := BUDGET_US.x
 var _spare: Dictionary = {}  # model id -> WorldModels that nobody uses
+var _eye := Vector3.INF
+var _eye_vel := Vector2.ZERO
 
 
 func setup(world: VungTau, town_fronts: TownFronts, town_scooters: TownScooters) -> bool:
@@ -76,6 +85,7 @@ func setup(world: VungTau, town_fronts: TownFronts, town_scooters: TownScooters)
 	scooters = town_scooters
 	if world != null:
 		data = world.data
+		vehicles = func() -> Array: return world.traffic.vehicles() if world.traffic != null else []
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	if not parsed is Dictionary:
 		push_error("TownPeople: cannot read %s." % FILE)
@@ -256,7 +266,7 @@ func _add_walker(camera: Camera3D) -> void:
 			return
 		var speeds: Array = _config.get("speed_m_s", [0.8, 1.2])
 		var band := WalkerGait.band(p.gait)
-		p.merge({"line": line, "lifts": way.lifts, "at": float(i), "sign": 1.0 if _rng.randf() < 0.5 else -1.0,
+		p.merge({"line": line, "lifts": way.lifts, "roads": way.roads, "wait": 0.0, "at": float(i), "sign": 1.0 if _rng.randf() < 0.5 else -1.0,
 				"speed": clampf(_rng.randf_range(float(speeds[0]), float(speeds[1])), band.x, band.y), "now": 0.0, "aside": 0.0,
 				"stand": false, "face": Vector2.ZERO}, true)
 		p.y = _ground(line[i]) + float(way.lifts[i])
@@ -336,7 +346,8 @@ func _things(p: Vector2, radius: float) -> Array:
 
 
 ## A way beside the road in front of a lot, about "wish" m from the asphalt:
-## {"line": its points (each about STEP m), "lifts": the height of the sidewalk at each one}, or {}.
+## {"line": its points (each about STEP m), "lifts": the height of the sidewalk at each one,
+## "roads": 1 at each point on another road}, or {}.
 ## With "steps", it waits for the next frame each BUDGET_US.
 func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
 	var normal: Vector2 = shop.normal
@@ -521,7 +532,8 @@ func _line_of(cost: PackedFloat32Array, columns: int, curbs: PackedVector2Array,
 		var back := 1
 		while k - back >= 0 and crossing[k - back] == 1:
 			back += 1
-		return (wide + back - 1) * STEP > CROSS_M
+		# With no other side in the way, this is the middle of a street.
+		return k + wide >= count or k - back < 0 or (wide + back - 1) * STEP > CROSS_M
 	if bad.call(start):
 		return {}
 	var low := start
@@ -530,7 +542,12 @@ func _line_of(cost: PackedFloat32Array, columns: int, curbs: PackedVector2Array,
 	var high := start
 	while high < count - 1 and not bad.call(high + 1):
 		high += 1
-	if (high - low) * STEP < LEAST_M:
+	# The other side of a road can have no room: the way ends before the road then.
+	while low < start and crossing[low] == 1:
+		low += 1
+	while high > start and crossing[high] == 1:
+		high -= 1
+	if (high - low) * STEP < LEAST_M or crossing[start] == 1:
 		return {}
 	var line := PackedVector2Array()
 	var lifts := PackedFloat32Array()
@@ -543,14 +560,19 @@ func _line_of(cost: PackedFloat32Array, columns: int, curbs: PackedVector2Array,
 			n += 1.0
 		line.append(curbs[k] + outs[k] * (off / n))
 		lifts.append(_lift(line[-1]))
-	return {"line": line, "lifts": lifts}
+	return {"line": line, "lifts": lifts, "roads": crossing.slice(low, high + 1)}
 
 
 # --- The walk ----------------------------------------------------------------
 
 ## The people walk for "delta" s. "eye" is my place.
 func step(delta: float, eye: Vector3) -> void:
+	# A camera that jumps to another place is not a scooter.
+	var moved := Vector2(eye.x - _eye.x, eye.z - _eye.z) if _eye != Vector3.INF else Vector2.ZERO
+	_eye_vel = moved / delta if delta > 0.0 and moved.length() < 25.0 * maxf(delta, 0.1) else Vector2.ZERO
+	_eye = eye
 	delta = minf(delta, 0.5)
+	var movers := []
 	for p in people:
 		if bool(p.stand):
 			continue
@@ -575,6 +597,18 @@ func step(delta: float, eye: Vector3) -> void:
 				aside = ASIDE_M
 			elif far < BEHIND_M:
 				speed = minf(speed, float(other.now) * 0.9)
+		var road := _road_ahead(p)
+		if not road.is_empty():
+			if movers.is_empty():
+				movers = _movers()
+			if _is_free(road, movers, (road[0] as Vector2).distance_to(road[1]) / maxf(float(p.speed), 0.3) + LOOK_S):
+				p.wait = 0.0
+			else:
+				speed = 0.0
+				p.wait = float(p.get("wait", 0.0)) + delta
+				if float(p.wait) > WAIT_S:
+					p.wait = 0.0
+					p.sign = -float(p.sign)
 		p.aside = move_toward(float(p.aside), aside, 0.5 * delta)
 		p.now = speed
 		var at := float(p.at) + float(p.sign) * speed * delta / STEP
@@ -583,6 +617,41 @@ func step(delta: float, eye: Vector3) -> void:
 			p.sign = -float(p.sign)
 		p.at = at
 		_place(p, delta)
+
+
+## The road that a walker is at now: [its first point, its last point] on the way, or [].
+## On the road, it goes on.
+static func _road_ahead(p: Dictionary) -> Array:
+	var roads: PackedByteArray = p.get("roads", PackedByteArray())
+	var line: PackedVector2Array = p.line
+	var on := 1 if float(p.sign) > 0.0 else -1
+	var here := int(p.at) if on > 0 else ceili(float(p.at))
+	var next := here + on
+	if roads.is_empty() or next < 0 or next >= roads.size() or roads[here] == 1 or roads[next] == 0:
+		return []
+	var last := next
+	while last + on >= 0 and last + on < roads.size() and roads[last + on] == 1:
+		last += on
+	return [line[next], line[last]]
+
+
+## Me and the vehicles: [the place, the velocity].
+func _movers() -> Array:
+	var out := [[Vector2(_eye.x, _eye.z), _eye_vel]]
+	if vehicles.is_valid():
+		for v: Dictionary in vehicles.call():
+			out.append([Vector2(v.pos.x, v.pos.z), v.vel])
+	return out
+
+
+## True when nobody comes to a road (_road_ahead()) in this time (s).
+static func _is_free(road: Array, movers: Array, time: float) -> bool:
+	for m: Array in movers:
+		var from: Vector2 = m[0]
+		var near := Geometry2D.get_closest_points_between_segments(from, from + (m[1] as Vector2) * time, road[0], road[1])
+		if near[0].distance_to(near[1]) < LOOK_M:
+			return false
+	return true
 
 
 ## Puts the model of a person at its place, with its clip.

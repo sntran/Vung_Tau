@@ -2,7 +2,7 @@ extends GutTest
 ## Tests for the people on the streets of the town (plan 0036, R12, TownPeople):
 ## their ways are beside the road, and go around the things there.
 
-const PLACES := [Vector2(1520.0, -1560.0), Vector2(610.0, -960.0), Vector2(2539.0, -1647.0)]
+const PLACES := [Vector2(1520.0, -1560.0), Vector2(610.0, -960.0), Vector2(2539.0, -1647.0), Vector2(1383.0, -1656.0)]
 const RADIUS := 160.0
 
 var _data: GeoData
@@ -96,6 +96,18 @@ func test_the_ways_are_beside_the_road() -> void:
 	assert_lte(most, int(TownPeople.CROSS_M) + 3)
 
 
+## A small street ends at the middle line of a wide one: a way along it must not go to there and turn back.
+func test_no_way_ends_on_a_road() -> void:
+	var on := []
+	for way: Dictionary in _ways:
+		for p: Vector2 in [way.line[0], way.line[-1]]:
+			for part: Array in _scooters._roads_near(p):
+				if Geometry2D.get_closest_point_to_segment(p, part[0], part[1]).distance_to(p) < float(part[3]) - 0.3:
+					on.append(p)
+					break
+	assert_eq(on, [], "the ends of the ways that are on a road")
+
+
 func test_the_ways_go_around_the_motorbikes() -> void:
 	var near := 0
 	var points := 0
@@ -137,6 +149,43 @@ func test_the_walkers_pass_each_other_and_stop_in_front_of_me() -> void:
 	for i in 20:
 		_people.step(0.1, at + Vector3(1.4, 1.6, 0.0))
 	assert_almost_eq(float(_people.people[0].at), before, 0.2, "it stops in front of me")
+	_people.people.clear()
+
+
+## A walker does not step on a road in front of a vehicle or of me. It goes when the road is free.
+func test_a_walker_looks_before_it_goes_over_a_road() -> void:
+	var line := PackedVector2Array()
+	var lifts := PackedFloat32Array()
+	var roads := PackedByteArray()
+	for i in 30:
+		line.append(Vector2(i, 0.0))
+		lifts.append(0.0)
+		roads.append(1 if i >= 10 and i <= 15 else 0)
+	var p := _people._person()
+	while p.is_empty():
+		await wait_physics_frames(2)
+		p = _people._person()
+	p.merge({"line": line, "lifts": lifts, "roads": roads, "at": 7.0, "sign": 1.0, "speed": 1.0, "now": 0.0, "aside": 0.0,
+			"stand": false, "face": Vector2.ZERO, "y": 0.0}, true)
+	_people.people.append(p)
+	_people._place(p, 0.0)
+	var far := Vector3(0.0, 1.6, 500.0)
+	_people.vehicles = func() -> Array: return [{"pos": Vector3(12.0, 0.0, 40.0), "vel": Vector2(0.0, -8.0)}]
+	for i in 40:
+		_people.step(0.1, far)
+	assert_lt(float(p.at), 10.0, "it waits for the scooter")
+	assert_eq(float(p.now), 0.0)
+	# A vehicle on the street beside it goes past.
+	_people.vehicles = func() -> Array: return [{"pos": Vector3(-20.0, 0.0, 3.0), "vel": Vector2(8.0, 0.0)}]
+	for i in 20:
+		_people.step(0.1, far)
+	assert_gt(float(p.at), 10.0, "it goes when the road is free")
+	# I come on my scooter.
+	_people.vehicles = func() -> Array: return []
+	p.at = 7.0
+	for i in 40:
+		_people.step(0.1, Vector3(12.0, 1.6, 50.0 - i * 0.8))
+	assert_lt(float(p.at), 10.0, "it waits for me")
 	_people.people.clear()
 
 
