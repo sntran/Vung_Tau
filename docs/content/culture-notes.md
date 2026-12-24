@@ -216,6 +216,12 @@ I looked at these photos and videos only with the eyes. No copy is in the reposi
 |---|---|---|
 | "Ăn sáng chưa?" (Have you eaten breakfast yet?) is a morning greeting. | Check | Prototype text |
 | In the South, people use birth-order names. The oldest child is Hai, not Một. The youngest is Út. | Check | Prototype text |
+| The drivers of the xích lô wait in the shade of a large tree, near a junction, on a popular street. | Confirmed | First-hand, 2026-12-24, from the years before 2019 |
+| The xích lô that local people used were plain: no paint and no decoration. The colors came later, for tourists. | Confirmed (plain). Check (when the colors came) | First-hand, 2026-12-24 |
+| People use each vehicle as much as they can. A xích lô, a xe ba gác, or a xe lam carries a very large load, and a family of up to six can ride on one Honda of 110 cm³. | Confirmed | First-hand, 2026-12-24, from the years before 2019. How common in 2019: Check |
+| Groups try to catch the same taxi. A family of six bargains with the driver, so that all of them go in one car. | Confirmed | First-hand, 2026-12-24, from the years before 2019 |
+| Scooters go up on the sidewalk to pass the traffic. | Confirmed | First-hand, 2026-12-24 |
+| People walk across a busy street as if it has no vehicles, and the traffic goes around them. | Confirmed | First-hand, 2026-12-24 |
 | Many quán are the front room of a family home. A rolling metal shutter (cửa cuốn) closes the shop. | Check | Prototype text |
 | Homestay meals are different from shop food. They include strong-smelling dishes and sauces. | Confirmed | First-hand. I will name the dishes. |
 | Forms of address depend on age. Older people (about 50 and more) can call an adult traveler "con". A seller of about 40 does not: sellers call a foreigner "you", or "anh" or "chị". In this game, a seller of that age says "anh" to the traveler. | Confirmed | First-hand, 2026-10-24 |
