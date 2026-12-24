@@ -68,7 +68,7 @@ I remember all of this first-hand.
 
 ## 6. The words
 
-These are my first words for them. I correct them before the voices are made.
+I approved these words on 2026-12-24. The builder can make the voices.
 
 The talk with the taxi driver:
 
@@ -108,6 +108,5 @@ The builder takes the next free numbers. The first is the one after the play tes
 
 | # | Question | Until I answer |
 |---|---|---|
-| Q1 | Are the words of section 6 how people in Vũng Tàu say it? | No voice is made. The subtitles show the words. |
-| Q2 | How common were three or four people on one scooter in 2019? I remember an older time. | The numbers of R5 |
-| Q3 | Which other rare sights do I remember? | The list of R12 |
+| Q1 | How common were three or four people on one scooter in 2019? I remember an older time. | The numbers of R5 |
+| Q2 | Which other rare sights do I remember? | The list of R12 |

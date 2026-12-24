@@ -166,7 +166,7 @@ Do them in this order. Each step is one merge.
   | Vehicle | What it is | Where | Speed | Status |
   |---|---|---|---|---|
   | Xe tải nhỏ (mini truck) | A cab over the front wheels, a short flat bed with low sides, some with a rack or a cover. White, or blue. 3.24 × 1.40 × 1.75 m, wheelbase 1.84 m. Some carry goods: crates, water bottles, furniture, plants. | All streets of 5 m or more, and each hẻm of 3.5 m or more | 20 to 35 km/h | Confirmed that it is common. Size: Source |
-  | Xích lô | The driver sits high at the back and pedals. In front there are one or two guests under a roof that folds, or goods (R20). | All streets, more on the popular ones, on the coast, and near the markets | 8 to 12 km/h | Confirmed that it is common, with guests and with goods. Size and colors: Check |
+  | Xích lô | The driver sits high at the back and pedals. In front there are one or two guests under a roof that folds, or goods (R20). **Plain:** worn bare metal, a faded canvas roof, and an old seat, with no paint and no decoration. Only in the row for tourists at Bãi Sau, about one in three has colors. | All streets, more on the popular ones, on the coast, and near the markets | 8 to 12 km/h | Confirmed that it is common, with guests and with goods, and that it is plain. The colors for tourists came later: my guess, Check. Size: Check |
   | Xe ba gác | A motorbike in front, and a flat cargo bed on two wheels behind it. The driver sits in the open. Almost always with goods. | Near the markets and the fishing ports, and each hẻm of 3 m or more. More in the morning. | 15 to 25 km/h | Confirmed that it was there. Rare in 2019 (D12). Size, about 3.0 × 1.2 m: Check |
   | Xe lam | A small three-wheeler with a round cab for the driver and a box with a roof behind it. The box is open at the back, with two benches, or with goods. Faded green, blue, or grey. 2.92 × 1.38 × 1.67 m, wheelbase 1.97 m. | Between the markets, from 04:30 to 08:00. One stands at a café as a decoration. | 15 to 30 km/h | Confirmed that it was there. Very rare in 2019 (D12). Size: Source. The box: Check |
   | Car | A sedan, a small hatchback, and a 7-seat car. White, silver, black, grey, red. | Streets of 5 m or more | 25 to 40 km/h | Source (photos) |
@@ -235,9 +235,8 @@ My approval of this plan is also my approval of the values of section 5 with the
 |---|---|---|
 | Q1 | What did the sidewalk of Lê Lợi look like in 2019? The red brick comes from photos of Ba Cu and Trương Công Định of 2025. | Red brick |
 | Q2 | What color were the lines in the middle of the road in 2019? A photo of Hạ Long of 2018-07-29 shows white. The photos of 2025 show yellow. | White |
-| Q3 | What color were the xích lô? | Dark green and red |
 
-My answers of 2026-12-24 are in the plan: where the xích lô wait and that they carry goods (3d, R18, R21), the xe ba gác, and the xe lam (R12, D12). How people use the street is plan 0038.
+My answers of 2026-12-24 are in the plan: where the xích lô wait and that they carry goods (3d, R18, R21), that they are plain (R12), the xe ba gác, and the xe lam (R12, D12). How people use the street is plan 0038.
 
 ## 10. Sources
 
