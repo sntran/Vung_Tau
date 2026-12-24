@@ -9,6 +9,16 @@
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
 
+**The merges and the deploys.** Each head had CI green two times before its merge, and `main` had CI green before its deploy to https://vung-tau.fifo.workers.dev. The live check opens this address one time on Ba Cu at 17:00 in a new browser, 1280 × 720.
+
+| Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
+|---|---|---|---|---|---|
+| 1 | 51503484613, 51503484482 | `7e2cbdbd`: 51539549567, 51539549575 | `7e2cbdbdae57` | 24.8 s, 36.4 s | 495 MB, 386, 251 389 |
+| 2 | 51533849962, 51533849996 | `3cef34bb`: 51568217852, 51568217528 | `3cef34bb044c` | 22.3 s, 28.0 s | 495 MB, 319, 216 316 |
+| 3 | 51534696618, 51534696689 | `5f36c04f`: 51570142843, 51570142879 | `5f36c04fdbd2` | 30.1 s, 39.1 s | 495 MB, 319, 215 088 |
+
+One start over the network changes by several seconds from one time to the next. The pairs of each section compare the steps.
+
 ## 1. Step 1: each house has a front (R1 to R6)
 
 **What is worse than before.**
@@ -197,7 +207,7 @@ PT-85 passes but for two checks: R18, as in all measures since plan 0032, and th
 
 I looked at the twelve pictures of the streets, the 34 pictures of the rides, and nine pictures of sidewalks. No bare soil is at a house on the named streets. What I still see is in the list "To correct later".
 
-**PT-99.** All 12 rides pass (13 281 m). The test has a new step now: a step or a hole of the ground on a road is a failure. It found none.
+**PT-99.** All 12 rides pass (13 801 m). The test has a new step now: a step or a hole of the ground on a road is a failure. It found none.
 
 | Ride | Draw calls (most, 600) | Triangles (most, 300 000) | Heap, MB | Plain walls (1 in 50) | Houses in a frame (4 ms) |
 |---|---|---|---|---|---|
@@ -239,6 +249,103 @@ The next run (51525330180, on `5489113c`) had the slow start of PT-33 that secti
 | The traffic on Ba Cu (D11) | 3.9 % | 3.6 % to 4.1 % (3 rides) | 10 % |
 
 PT-85 passes but for R18, as in all measures since plan 0032 (789 ms to 983 ms; step 1 had 814 ms to 947 ms). The frames each second with the traffic are 106 %, 92 %, and 87 % of the frames without it in three pairs, a mean of 95 %: the check asks for 90 % in each pair, and one pair fails.
+
+## 4. Step 4: the life of the streets (R11 to R13)
+
+**What is worse than before.**
+
+- **The web start on Ba Cu** is 5.7 % later than with `look=old` (limit 10 %). Step 3 had −1.9 %.
+- **The web has more to draw:** at most 292 624 triangles near Bãi Trước (286 807 in step 3), 290 515 in the hẻm (283 717), and 269 948 on Ba Cu (254 985).
+- **The rides have more to draw:** +6 to +44 draw calls, and up to +59 787 triangles. All rides stay in the budget (the most: 422 draw calls and 289 182 triangles).
+- **The heap on the rides** is 15 MB to 20 MB larger (603 MB at the most).
+- **The map data in git** is 49.0 MB (44.0 MB in step 3, 40.1 MB in step 1). The lanes of the traffic are the most of it.
+- **PT-94, run 4: the traffic takes 2.09 ms and 2.24 ms at the junction on this computer, in two runs** (limit 2 ms), so this run fails here. It had 2.15 ms to 2.46 ms here in step 1, and 2.50 ms to 2.80 ms before plan 0036: this computer is at the limit. In CI the same run has 1.80 ms (run 51568192921) and 1.37 ms (run 51594274815), and passes. PT-94 is a play test of CI, thus CI is the judge.
+- **I hit a vehicle two times in the 12 rides of PT-99** (from Ba Cu to Lê Hồng Phong at 5 km/h, and from Nguyễn An Ninh to Thùy Vân at 15 km/h). There is traffic on each road now, and a frame of this computer takes about 0.5 s. PT-99 writes such a hit, and does not fail.
+
+**What I changed in a test, with no change of a limit.**
+
+- PT-33 (`geo_views`) hides the poles and the wires while it reads the color and the green part of the land. Its eye on the road at Bãi Sau stands 5 m or more from a pole: a new pole was 1.6 m before it.
+- The rider of PT-99 keeps a distance from the vehicle ahead, as a person does. Before, the rider went past each vehicle, or into it.
+- `town_pictures` has the traffic off (`--traffic=off`), so that the pictures before and after are of the same view. The life of the streets has its own sheet.
+
+**What changed.**
+
+- **The traffic is on all roads (R11).** The graph of the traffic has 15 668 lanes (504 before) and 6 516 nodes (223 before), with each named street, each other road, and each hẻm that a motorbike can use. A vehicle that comes to the end of a hẻm stands there while I see it.
+- **Poles, wires, and lamps (R13).** 377 streets have them: 12 328 poles and 5 420 lamps. 5 483 poles have their place from the street photos. The others are an estimate, one pole each 32 m. No pole is on the asphalt.
+- **Parked motorbikes (R12).** They stand at the shops, the cafés, and the hotels, more of them where the kind of the shop has more guests, and fewer at night. On Low I see them to 90 m, and the 8 nearest have the full model.
+- **People (R12).** They walk and stand on the shop streets near me. Low has at most 8 who walk and 3 who stand. The number changes with the hour, and nobody new comes in a frame that is near the budget of the triangles.
+- **Side walls.** A side wall of a house has at least one small window in each floor. The green wall in the picture of Hẻm Huyền Trân had almost none.
+- `--look=old` has no people and no parked motorbikes, as before plan 0036.
+- **The parts of the play tests in CI take the same time** (`tools/ci/playtest_parts.py`): the parts had 39 to 120 minutes in run 51539549567, and 24 to 82 minutes in run 51568192921. The tool now has the times of the second run. PT-56 is two tests for this, `world_models` (Low) and `world_models_high`.
+
+**Two defects that the tests of this step found.**
+
+- **A vehicle and I waited for each other in an alley, with no end.** An alley of 3.5 m has no room for the two. In a fast test of the rides (no picture), 14 of 80 rides stopped for this. Now a vehicle turns around after 4 s when I am at rest before it: 0 of 80 rides stopped, and the longest wait is 22 s. A unit test has this case.
+- **The people did not see the vehicles.** They looked only for me before they crossed a road: nothing connected them to the traffic. Now they look for each vehicle within 40 m, and PT-101 checks it.
+
+**Three failures in CI** (run 51568192921, first attempt, on `6fda088f`), and their corrections. All the other jobs were green.
+
+| Job | Test | What was wrong | Correction |
+|---|---|---|---|
+| 159380045298 (Unit tests) | `test_in_an_alley_with_no_room_…_turns_around` | A vehicle waited 16.27 s before me in an alley (limit 12 s). It turned around, but the line behind it stood still, and its rules kept it at its place beside me | A vehicle that turned drives away from me on the free side, and the line behind it turns around too. In 72 runs with other seeds, the longest wait is 8.4 s, and the box never touches me |
+| 159380045899 (part 3) | PT-91 `traffic_ride`, run 2, "I cross Ba Cu on foot" | I walked 14 m in 36.9 s with no touch, but I was not at the end point. A frame took 0.28 s, and each push of the stick went past the point | The driver of the test uses a slower stick for a short way at a low frame rate. It passes at 3 and 4 frames each second and at the normal rate |
+| 159380045519 (part 10) | PT-90 `traffic_flow`, run 1 (the step of D-0035-05) | One position of 8 520 was in a house: vehicle 138 at (465.3, −821.0). The new alleys have houses 0.25 m from the asphalt at the corners, and the box of a vehicle goes over the curb in a turn. In a fast test with no picture, a box went up to 0.33 m into a house | The graph now has 30 381 points on the walls near the junctions. In a turn, a box moves to the side of the wall, or stops before it. In the fast test the deepest is 0.01 m, no vehicle stands for longer than 3 s, and all 456 turns beside a house are free. A unit test has this case |
+
+**The same places before and after.**
+
+![Six streets before and after](0036/step4_streets_a.jpg)
+![Six more streets before and after](0036/step4_streets_b.jpg)
+
+![The life of the streets, with the traffic on](0036/step4_life.jpg)
+
+I looked at each picture, and at the 34 pictures of the rides. No house is on a road, no house has bare soil at its front, and no front is a plain wall. The side wall of a corner house has small windows and stains, but no door and no sign: Vũng Tàu has many such walls. The end of Thùy Vân has sand and grass at both sides.
+
+**PT-99.** All 12 rides pass (13 801 m), with no step of the ground, no bump into a building or a pole, and two hits of a vehicle.
+
+| Ride | Draw calls (most, 600) | Triangles (most, 300 000) | Heap, MB | Plain walls (1 in 50) | Houses in a frame (4 ms) |
+|---|---|---|---|---|---|
+| Bãi Trước to Ba Cu | 407 | 289 182 | 584 | 0 of 83 | 1.58 ms |
+| Ba Cu to Lê Hồng Phong | 362 | 200 815 | 603 | 0 of 147 | 3.79 ms |
+| Trương Công Định | 377 | 187 161 | 601 | 0 of 145 | 2.77 ms |
+| Six hẻm | 331 | 178 893 | 592 | 0 of 46 | 1.97 ms |
+| Nguyễn An Ninh to Bình Giã | 370 | 191 432 | 594 | 0 of 151 | 2.12 ms |
+| Bình Giã to Đường 2 Tháng 9 | 322 | 171 737 | 583 | 0 of 140 | 3.10 ms |
+| Nguyễn Hữu Cảnh | 261 | 177 806 | 584 | 0 of 86 | 2.25 ms |
+| Nguyễn An Ninh to Thùy Vân | 370 | 203 498 | 572 | 0 of 95 | 1.94 ms |
+| Thùy Vân | 291 | 222 219 | 565 | 0 of 78 | 3.95 ms |
+| Thùy Vân to Hạ Long | 227 | 190 480 | 565 | 0 of 54 | 2.61 ms |
+| Hạ Long, south | 318 | 200 047 | 555 | 0 of 28 | 1.68 ms |
+| Hạ Long to Bãi Trước | 422 | 282 034 | 573 | 0 of 59 | 3.27 ms |
+
+**PT-100** passes: the walls stop me at 20 of 20 buildings.
+
+**PT-101**, the new test of the people and the parked motorbikes, passes on six streets at 17:00: Trương Công Định, Nam Kỳ Khởi Nghĩa, Lê Hồng Phong, Bình Giã, Nguyễn An Ninh, and Hoàng Hoa Thám. In each street 8 people walk (108 m to 164 m in all, in the time of the test). A person was on a small road in 69 of 5 476 looks, and no vehicle came at a person. The people take 0.41 ms to 0.55 ms of a frame (the median). A view has at most 365 draw calls and 177 457 triangles.
+
+**Tests.** 433 unit tests of the game and 401 tests of the tools pass.
+
+**The web** (this build from a server on this computer; the tables are in `docs/web/load.md`).
+
+| What | Step 3 | Step 4 | Limit |
+|---|---|---|---|
+| Ba Cu, "can move" against `look=old` | −1.9 % (6 pairs) | **+5.7 %** (4 pairs: 24.5 s → 25.9 s; two builds before it: +4.9 % in 6 pairs, and +4.5 % in 4 pairs) | 10 % |
+| Nguyễn An Ninh, the same | +4.3 % (2 pairs) | +2.7 % (3 pairs: 20.7 s → 21.3 s) | |
+| The longest frame in the 8 s after "can move": Ba Cu / Nguyễn An Ninh | | 0.93 s / 0.99 s (0.58 s / 0.53 s with `look=old`) | |
+| The most triangles: Bãi Trước / the hẻm / Ba Cu with the traffic | 286 807 / 283 717 / 253 215 | 292 624 / 290 515 / 263 947 | 300 000 (in PT-69 and PT-99) |
+| The heaps at the end of the ride (PT-85), the most | 935 MB | 753 MB (939 MB in the build before) | 1 000 MB |
+| The traffic on Ba Cu (D11) | 3.6 % to 4.1 % | 3.9 % | 10 % |
+| The frames each second on Ba Cu, with / without the traffic | 95 % (the mean of 3 pairs) | 4.4 / 4.0 | 90 % |
+
+PT-85 passes but for R18, as in all measures since plan 0032.
+
+What I corrected on the web in this step:
+
+- **Two pages of PT-85 were over 300 000 triangles** in the first build: 304 018 near Bãi Trước, and 300 589 in the hẻm. On Low, a new person now comes only when the last frame has room for all the people (30 000 triangles), and the farthest person goes when the room is less than 8 000.
+- **The first draw of the traffic stayed in the frame.** On the web, each part of the vehicles draws one time before the traffic shows. The parts of the frames before did not go away until the last one: 12 000 triangles more for 5 s. A unit test has this case now.
+- **One frame of 2 s just after "can move" on Nguyễn An Ninh** in the first build (0.9 s in step 2). The browser compiles a shader at its first use, and the first parked motorbikes and the first parts of the traffic came in the same frame: three new kinds of material. Now all of them together have one new kind in a frame (`scripts/first_draw.gd`): 0.90 s to 0.99 s. A unit test has this case.
+
+![The web build: Ba Cu at the start and after 300 m, Bãi Trước, Hẻm 2 Hải Đăng](0036/step4_web.jpg)
+
+**One defect in this picture:** near Bãi Trước, the concrete between the road and the building at the left has heaps of about 1 m. Step 3 has them too, and I did not see them there. The rule for the level of the ground ends 9 m from the asphalt. Step 5 corrects it.
 
 ## To correct later
 

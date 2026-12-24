@@ -1048,3 +1048,30 @@ This build came from a server on this computer (no download over the network), 1
 
 - **The frames each second with the traffic**, against the ride without it, in three pairs: 106 %, 92 %, and 87 % (the median frames 248, 291, and 267 ms with it, 264, 267, and 232 ms without it). The mean is 95 %. One pair has a spread of about 10 %, and the check asks for 90 % in each pair: one pair cannot show a small change.
 - **R16** and **D11** pass (3.6 %, 4.1 %, and 3.7 %). **The console** has no script error.
+
+## Plan 0036, step 4: the traffic on all roads, people, parked motorbikes, poles (2026-12-24)
+
+This build came from a server on this computer (no download over the network), 1280 × 720, a new browser for each start.
+
+| Start | Pairs: `look=old` / new, in s | Mean | Change |
+|---|---|---|---|
+| Ba Cu, the last build | 25.8 / 26.5, 24.9 / 27.7, 24.0 / 24.8, 23.1 / 24.4 | 24.5 → 25.9 | **+5.7 %** (limit 10 %) |
+| Ba Cu, the build before it | 29.7 / 28.2, 30.2 / 32.4, 29.9 / 30.8, 26.7 / 30.4 | 29.1 → 30.5 | +4.5 % |
+| Ba Cu, the first build of this step | 28.9 / 31.2, 28.0 / 30.7, 28.0 / 30.9, 29.6 / 26.9, 31.6 / 31.3, 28.2 / 31.9 | 29.1 → 30.5 | +4.9 % |
+| Nguyễn An Ninh, the last build | 21.2 / 21.3, 19.7 / 21.5, 21.3 / 21.1 | 20.7 → 21.3 | +2.7 % |
+| Nguyễn An Ninh, the first build | 19.6 / 21.0, 21.0 / 21.6 | 20.3 → 21.3 | +4.9 % |
+
+**The longest frame in the 8 s after "can move"**, `look=old` / new: Ba Cu 585 ms / 927 ms, Nguyễn An Ninh 533 ms / 992 ms. The first build had 1 721 ms on Nguyễn An Ninh: three new kinds of material in one frame (`scripts/first_draw.gd` lets one draw in a frame now).
+
+**PT-85**, one time all pages, the last build:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 40.6 s | 52.2 s | 305 m | 220 ms / 775 ms | 231, 48.8 s, 1 050 ms, 26 | 2.1 % | **748 ms** / 423 ms (470 ms) | 753 MB (2 027 MB) | 419, 292 624 | FAIL (R18) |
+| `hem` | 40.9 s | 50.2 s | – | 224 ms / 939 ms | 37, 8.5 s, 388 ms, 21 | – | **893 ms** / **575 ms** (474 ms) | 751 MB (1 887 MB) | 432, 290 515 | FAIL (R18) |
+| `ba_cu_traffic` | 42.9 s | 51.5 s | 307 m | 229 ms / 706 ms | 199, 46.2 s, 1 786 ms, 60 | 3.9 % | **706 ms** / 470 ms (479 ms) | 753 MB (2 019 MB) | 443, 263 947 | FAIL (R18) |
+| `ba_cu_no_traffic` | 42.5 s | 51.8 s | 301 m | 253 ms / 776 ms | 189, 47.0 s, 12 ms, 0 | 0 % | **725 ms** / **701 ms** (503 ms) | 751 MB (1 972 MB) | 424, 269 948 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 4.4, and 4.0 without it.
+- **R16** and **D11** pass. **The console** has no script error.
+- **The first build of this step** had 304 018 triangles near Bãi Trước and 300 589 in the hẻm. The people of Low now need room in the frame, and each part of the traffic draws in one frame only before the first vehicle.
