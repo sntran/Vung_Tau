@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-23) |
+| Status | Built (2026-12-24). Approved (2026-12-23) |
 | Depends on | Plan 0009 (the town and the houses), plan 0018 (the scooter), plan 0032 (the traffic). The branch `fix/0032-street-lines` goes into `main` first. |
 | Branch | `feat/0036-whole-town`, one step after the other |
 | Changes | Plan 0009, phase 3: the whole town gets fronts now, not one street at a time. Plan 0032: the traffic goes to all the streets. |

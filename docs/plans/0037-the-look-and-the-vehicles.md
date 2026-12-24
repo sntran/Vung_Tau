@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-12-24). It is approved when I send the prompt for it to the builder. |
+| Status | Approved (2026-12-24) |
 | Depends on | Plan 0036 (the whole town). Its step 5 goes into `main` first. |
 | Branch | `feat/0037-look-and-vehicles`, one step after the other |
 | Changes | AGENTS.md, section 5 (the sun shadow of the web build) and section 5j (the three two-wheelers). Plan 0004, R5. Plan 0032, section 2 and D8. |

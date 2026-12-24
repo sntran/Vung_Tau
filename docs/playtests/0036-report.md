@@ -16,6 +16,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 1 | 51503484613, 51503484482 | `7e2cbdbd`: 51539549567, 51539549575 | `7e2cbdbdae57` | 24.8 s, 36.4 s | 495 MB, 386, 251 389 |
 | 2 | 51533849962, 51533849996 | `3cef34bb`: 51568217852, 51568217528 | `3cef34bb044c` | 22.3 s, 28.0 s | 495 MB, 319, 216 316 |
 | 3 | 51534696618, 51534696689 | `5f36c04f`: 51570142843, 51570142879 | `5f36c04fdbd2` | 30.1 s, 39.1 s | 495 MB, 319, 215 088 |
+| 4 | 51608302481, 51608302835 | `71f1b4b1`: 51633664805, 51633664784 | `71f1b4b1289b` | 24.4 s, 29.4 s | 495 MB, 323, 208 801 |
 
 One start over the network changes by several seconds from one time to the next. The pairs of each section compare the steps.
 
