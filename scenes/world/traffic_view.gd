@@ -78,6 +78,9 @@ var _kinds: Array[Dictionary] = []
 var _riders: Array[Dictionary] = []
 var _patch: _Part
 var _parts: Array[_Part] = []
+## The parts of _parts that drew one time, and the kinds of their materials (draw_new()).
+var _drawn := 0
+var _drawn_kinds := {}
 var _shadows := false
 ## The levels that the parts have (LEVEL_IDS).
 var _made: Array[String] = []
@@ -229,6 +232,49 @@ func build_step() -> bool:
 		_mesh_triangles.clear()
 		_index()
 	return _pending.is_empty()
+
+
+## D-0035-19: true when a part did not draw yet.
+func has_new_parts() -> bool:
+	return _drawn < _parts.size()
+
+
+## Draws each new part one time in the next frame, too small to see. The browser compiles
+## a shader at its first use: with all the parts in the first frame with vehicles, that
+## frame took 1.2 s to 1.5 s at Bãi Trước. Now a frame has at most one new kind of material.
+func draw_new(at: Vector3) -> void:
+	var box := AABB(at - Vector3.ONE, Vector3.ONE * 2.0)
+	var new_kinds := 0
+	while _drawn < _parts.size():
+		var part := _parts[_drawn]
+		var kind := _material_kind(part.multimesh.mesh)
+		if not _drawn_kinds.has(kind):
+			new_kinds += 1
+			if new_kinds > 1:
+				return
+			_drawn_kinds[kind] = true
+		_drawn += 1
+		_put(part, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), at), Color.WHITE)
+		part.multimesh.visible_instance_count = part.count
+		part.shown = part.count
+		part.node.custom_aabb = box
+		part.box = box
+		part.node.visible = true
+		part.on = true
+
+
+## The kind of the materials of a mesh: two meshes of one kind have the same shaders.
+static func _material_kind(mesh: Mesh) -> String:
+	var kinds := PackedStringArray()
+	for s in mesh.get_surface_count():
+		var material := mesh.surface_get_material(s)
+		if material is BaseMaterial3D:
+			var m := material as BaseMaterial3D
+			kinds.append("%d %d %d %s %s %s %s" % [m.transparency, m.cull_mode, m.shading_mode,
+					m.vertex_color_use_as_albedo, m.normal_enabled, m.emission_enabled, m.albedo_texture != null])
+		elif material is ShaderMaterial:
+			kinds.append(str((material as ShaderMaterial).shader.get_instance_id()))
+	return "|".join(kinds)
 
 
 ## D-0035-04: puts the parts of the kinds and the riders in the arrays of

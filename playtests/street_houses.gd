@@ -10,14 +10,16 @@ extends RefCounted
 # front; the frame is not one flat color; the budget of PT-69 holds (Low: at
 # most 600 draw calls and 300 000 triangles). Screenshots along the street
 # and at the fronts, at the places of the street photos of Mapillary.
-# The right side is in two runs: each run is shorter than 180 s of game time.
+# Each side is in two runs: each run is shorter than 180 s of game time and, on a slow
+# computer of CI, than 300 s (the first run of the left side in one part took 301 s).
+# phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
 
 ## Each run: the side, the places of its screenshots (m from the start of the
 ## side), and the walk into a front at its end.
-const RUNS := [["left", [0.0, 50.0, 100.0], true], ["right", [0.0, 50.0, 100.0], false],
+const RUNS := [["left", [0.0, 50.0], false], ["left", [100.0], true], ["right", [0.0, 50.0, 100.0], false],
 		["right", [150.0, 200.0], true]]
 ## The sidewalk: this far from the fronts toward the street (m).
 const SIDEWALK_M := 1.2

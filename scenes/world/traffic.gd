@@ -479,6 +479,8 @@ var _body_time := 0.0
 ## with my velocity.
 var my_place := Callable()
 var _body_count := 0
+## True when the view has all its parts for the first time.
+var _view_shown := false
 var _list: Array = []
 ## The vehicles that I can hear in this frame: [id, place, speed] each (R9).
 var _heard: Array = []
@@ -584,6 +586,8 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 		# at once, and the vehicles do not all come from the edge of reach().
 		_eye = Vector3.INF
 		_show(eye, Vector3.ZERO, delta)
+		if web and view != null:
+			view.draw_new(eye + forward * 3.0)
 		if sounds:
 			sounds.silence()
 		return
@@ -677,7 +681,9 @@ func _view_ready() -> bool:
 		view.begin(TrafficView.VEHICLES, TrafficView.RIDERS, WEB_MOST if web else int(MOST.ultra), preset)
 	if not view.built or not view.has_levels_of(preset):
 		view.build_step()
-	return view.built
+	# On the web, each part draws one time first (D-0035-19).
+	_view_shown = _view_shown or (view.built and not (web and view.has_new_parts()))
+	return _view_shown
 
 
 # --- The vehicles ----------------------------------------------------------

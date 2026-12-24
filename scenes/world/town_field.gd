@@ -98,6 +98,12 @@ var tall_meshes := 0
 var build_us := 0
 var most_build_us := 0
 var _keep_out_ready := false
+## The keep-out areas are read, also when those of the showcase are not there yet.
+var _keep_out_read := false
+## The start of the web build (start_pending()): the count of the drawn frames when the
+## houses near the start came (-1: not yet), and the small box that draws the walls one time.
+var _start_drawn := -1
+var _start_box: MeshInstance3D
 var _showcase_area := PackedVector2Array()
 var _showcase_box := Rect2()
 var _focus := Vector3.ZERO
@@ -258,16 +264,22 @@ func _process(delta: float) -> void:
 	if camera:
 		_focus = camera.global_position
 	_set_range_for_height(_focus.y)
-	if not _keep_out_ready and (world.showcase == null or world.showcase.is_built()):
+	if not _keep_out_read or (not _keep_out_ready and (world.showcase == null or world.showcase.is_built())):
 		_read_keep_out()
 	if _applied_range != range_end:
 		apply_range()
 	# Plan 0031, D19: in the start of the web build the town builds after "can
 	# move" (on the web its tasks run on the main thread and took the time of
-	# the start). On a computer the passes of the start build it (build_start()).
+	# the start), but for the houses near the start (start_pending()). On a computer
+	# the passes of the start build it (build_start()).
 	if world.starting and GameState.web_start():
+		if camera != null and Engine.get_frames_drawn() > 0:
+			_show_start(camera)
 		return
-	if _keep_out_ready and _tall_made.size() < _tall.size():
+	if _start_box != null:
+		_start_box.queue_free()
+		_start_box = null
+	if _tall_made.size() < _tall.size():
 		_make_tall()
 	_start_tasks()
 	_apply_done()
@@ -358,9 +370,13 @@ func _state(key: Vector2i) -> int:
 
 
 func _distance_to(key: Vector2i) -> float:
+	return _distance_from(key, _focus)
+
+
+func _distance_from(key: Vector2i, point: Vector3) -> float:
 	var size := world.data.chunk_size
-	var dx := maxf(maxf(key.x * size - _focus.x, _focus.x - (key.x + 1) * size), 0.0)
-	var dz := maxf(maxf(key.y * size - _focus.z, _focus.z - (key.y + 1) * size), 0.0)
+	var dx := maxf(maxf(key.x * size - point.x, point.x - (key.x + 1) * size), 0.0)
+	var dz := maxf(maxf(key.y * size - point.z, point.z - (key.y + 1) * size), 0.0)
 	return Vector2(dx, dz).length()
 
 
@@ -390,6 +406,68 @@ func made_chunks() -> int:
 ## True while chunks build in other threads (plan 0031, D12).
 func busy() -> bool:
 	return _tasks > 0
+
+
+## Plan 0036, step 2 (R8): the start of the web build makes the houses nearer than
+## START_NEAR_M before "can move". Without them, I stood in an empty street, and the first
+## frame with the walls took 2.3 s: the browser compiles a shader at its first use. So
+## "can move" also waits for their first draw.
+const START_NEAR_M := 100.0
+
+
+## The chunks nearer to the point than "radius" that can be made and are not made.
+func pending_near(point: Vector3, radius: float) -> int:
+	var n := 0
+	for key: Vector2i in counts:
+		if _state(key) != 2 and _distance_from(key, point) < minf(radius, range_end) and _can_make(key):
+			n += 1
+	return n
+
+
+## Makes the nearest chunk of pending_near() on the main thread. False: there is none.
+func build_near(point: Vector3, radius := START_NEAR_M) -> bool:
+	var best := Vector2i.ZERO
+	var best_distance := minf(radius, range_end)
+	var found := false
+	for key: Vector2i in counts:
+		var d := _distance_from(key, point)
+		if d < best_distance and _state(key) == 0 and _can_make(key):
+			best_distance = d
+			best = key
+			found = true
+	if not found:
+		return false
+	if not _keep_out_read:
+		_read_keep_out()
+	_chunks[best] = {"state": 1}
+	_show(_build(best, _keep_out))
+	return true
+
+
+## True while "can move" waits for the houses near the start (the web build).
+func start_pending(point: Vector3) -> bool:
+	return not counts.is_empty() and (_start_drawn < 0 or Engine.get_frames_drawn() <= _start_drawn
+			or pending_near(point, START_NEAR_M) > 0)
+
+
+## The first draws of the town in the start of the web build: the parts near the camera, and
+## a box of START_BOX_M in front of it, too small to see (at Bãi Trước no chunk is near).
+func _show_start(camera: Camera3D) -> void:
+	if pending_near(_focus, START_NEAR_M) > 0:
+		_start_drawn = -1
+		return
+	if _start_drawn >= 0:
+		return
+	_start_drawn = Engine.get_frames_drawn()
+	fronts.show_start(camera)
+	var at := TownFronts.start_place(camera)
+	var ring: Array = []
+	for corner: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]:
+		ring.append_array([at.x + corner.x * TownFronts.START_BOX_M, at.z + corner.y * TownFronts.START_BOX_M])
+	var record := ["start", at.y, at.y + 0.1, "flat", "#808080", "#808080", ring, [0, 0, 0, 0], 0.0, [0, 0, 1, at.y, at.y], 0, 1]
+	var made_box := _make(Vector2i.ZERO, [record], {})
+	if not made_box.parts.is_empty():
+		_start_box = _add_mesh(Vector2i.ZERO, made_box.parts[0], 0.0, "Start")
 
 
 ## Plan 0031, D12: one pass of the start (VungTau.starting) on a computer: the
@@ -634,7 +712,8 @@ func _read_keep_out() -> void:
 	# A task has the grid of its start (_start_tasks()): a read in a worker thread
 	# during this assignment stopped the game (PT-100, plan 0036).
 	_keep_out = keep_out_grid(kept)
-	_keep_out_ready = true
+	_keep_out_read = true
+	_keep_out_ready = world.showcase == null or world.showcase.is_built()
 
 
 ## The kept parts ([outline, its box, its middle]) on a grid of KEEP_OUT_CELL

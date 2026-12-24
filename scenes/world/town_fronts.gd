@@ -196,6 +196,31 @@ func _process(_delta: float) -> void:
 	place(camera)
 
 
+## The start of the web build: all the parts near the camera at once, and the shader of the
+## parts draws one time also when no house is near (TownField.start_pending()).
+const START_BOX_M := 0.02
+
+
+## The place of the small things that draw a shader one time: in front of the camera.
+static func start_place(camera: Camera3D) -> Vector3:
+	return camera.global_position - camera.global_transform.basis.z * 3.0
+
+
+func show_start(camera: Camera3D) -> void:
+	place(camera, true)
+	if instances > 0:
+		return
+	var at := start_place(camera)
+	var row := PackedFloat32Array([0.001, 0, 0, at.x, 0, 0.001, 0, at.y, 0, 0, 0.001, at.z, 0, 0, 0, 0])
+	if _meshes[0].instance_count < 1:
+		_meshes[0].instance_count = 8
+	row.resize(_meshes[0].instance_count * STRIDE)
+	_meshes[0].buffer = row
+	_meshes[0].visible_instance_count = 1
+	_nodes[0].visible = true
+	_dirty = true
+
+
 func _apply_range() -> void:
 	_applied_range = near_end
 	_material.set_shader_parameter("part_end", near_end)
