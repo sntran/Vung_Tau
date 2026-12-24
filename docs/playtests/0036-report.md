@@ -4,7 +4,7 @@
 |---|---|
 | Plan | [0036](../plans/0036-whole-town.md) |
 | Branch | `feat/0036-whole-town` |
-| Step 1 | 2026-12-23: the fronts of the whole town (section 1) |
+| Steps | 1: the fronts of the whole town (2026-12-23). 2: one system. 3: the ground. 4: the life of the streets. 5: the known places (2026-12-24) |
 | Pictures | `docs/playtests/0036/`: the same streets before and after, on Low, at 09:30, 1280 × 720 |
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
@@ -347,6 +347,91 @@ What I corrected on the web in this step:
 
 **One defect in this picture:** near Bãi Trước, the concrete between the road and the building at the left has heaps of about 1 m. Step 3 has them too, and I did not see them there. The rule for the level of the ground ends 9 m from the asphalt. Step 5 corrects it.
 
+## 5. Step 5: the known places (R14), and the heaps of the ground
+
+**What is worse than before.**
+
+- **The rides have more triangles in some streets:** up to +18 579 (Thùy Vân to Hạ Long: 190 480 → 209 059). Hạ Long to Bãi Trước has 288 110 (282 034 before). All rides stay in the budget. The most is 288 110 triangles and 421 draw calls.
+- **The heap on the rides** is 9 MB to 12 MB larger (614 MB at the most).
+- **I hit a vehicle three times in the 12 rides of PT-99** (two times in step 4), each at less than 10 km/h: one time from Ba Cu to Lê Hồng Phong, and two times from Bình Giã to Đường 2 Tháng 9. PT-99 writes such a hit, and does not fail.
+- **One frame of 2.3 s to 2.6 s in the ride on Ba Cu on the web** (open finding D-0036-01, see "The web" below). It is not new: the build of step 4 has it too. I did not see it in step 4.
+- **The computer that measured the web was slower on this day:** `look=old` took 33.9 s to "can move", and 24.5 s for step 4. So I compare only numbers of the same hour.
+
+**What changed.**
+
+- **Nine known places have a stand-in (R14).** They are chợ Vũng Tàu, chợ phường 1, chợ Xóm Lưới, nhà thờ Vũng Tàu, tượng Trần Hưng Đạo, ngã năm, vòng xoay lớn, bến xe, and chùa Tam Bảo. The outline and the height of a building come from its box of 2019. The other sizes and all the colors are estimates. I copied no photo. A sign shows the kind of the place ("CHỢ", "BẾN XE"), not its name.
+- **The heaps of the concrete near the houses are smaller.** Section 4 has this defect. In the whole town, 154 places had a heap or a hollow in the concrete near a house. Now 42 places have one, all of them on a hill or far from a house. Near Bãi Trước and on Ba Cu there is none.
+
+**The three causes of the heaps.**
+
+| Cause | Correction |
+|---|---|
+| The elevation model has small heaps and hollows between the houses (old trees, walls, and roofs). The rule of step 3 for the level of the ground ends 9 m from the asphalt | `level_heaps()` takes away each heap and each hollow that is less than 26 m wide and more than 0.2 m high near a house |
+| The rule of step 3 itself made a small bank between the street and the ground behind it | The same function runs again after that rule. Within 9 m of a street, the ground goes toward the level of the street, and not past it |
+| Each model of World has its own flat floor, and the ground around it did not follow | The same function runs one more time around these floors |
+
+**One more defect that I found:** the map build stopped, because the stand-ins read `landmarks.json` before the build wrote it. The order is correct now, and a test has this case.
+
+![The ground near Bãi Trước, before and after](0036/step5_banks.jpg)
+
+The heaps between the road and the building are gone. Small waves of about 0.2 m stay, and the grass at the edge of the block goes down to the sidewalk.
+
+**The known places, from the eye of a person and from higher.**
+
+![Chợ Vũng Tàu, ngã năm, vòng xoay lớn, bến xe](0036/step5_places_a.jpg)
+![Chợ phường 1, chợ Xóm Lưới, nhà thờ Vũng Tàu, tượng Trần Hưng Đạo, chùa Tam Bảo](0036/step5_places_b.jpg)
+
+I looked at each picture. All nine places are there, and I know each one from the street but two:
+
+- Trees hide the monument of vòng xoay lớn from the street. I see it from higher.
+- A tree is in front of the sign of chợ phường 1.
+
+**The same streets before plan 0036 and now.**
+
+![Six streets before and after](0036/step5_streets_a.jpg)
+![Six more streets before and after](0036/step5_streets_b.jpg)
+
+I looked at each picture. No house is on a road, no house has bare soil at its front, and no front is a plain wall. The big side walls in Hẻm Huyền Trân have small windows and no sign.
+
+**PT-99.** All 12 rides pass (13 801 m), with no step of the ground and no bump into a building or a pole.
+
+| Ride | Draw calls (most, 600) | Triangles (most, 300 000) | Heap, MB | Plain walls (1 in 50) | Houses in a frame (4 ms) |
+|---|---|---|---|---|---|
+| Bãi Trước to Ba Cu | 411 | 285 166 | 595 | 0 of 83 | 3.76 ms |
+| Ba Cu to Lê Hồng Phong | 363 | 212 488 | 614 | 0 of 148 | 3.21 ms |
+| Trương Công Định | 372 | 183 343 | 612 | 0 of 146 | 3.91 ms |
+| Six hẻm | 330 | 181 801 | 603 | 0 of 46 | 3.65 ms |
+| Nguyễn An Ninh to Bình Giã | 365 | 189 667 | 605 | 0 of 150 | 2.52 ms |
+| Bình Giã to Đường 2 Tháng 9 | 321 | 180 333 | 595 | 0 of 136 | 2.38 ms |
+| Nguyễn Hữu Cảnh | 258 | 165 230 | 593 | 0 of 83 | 3.30 ms |
+| Nguyễn An Ninh to Thùy Vân | 371 | 202 459 | 582 | 0 of 97 | 2.10 ms |
+| Thùy Vân | 293 | 210 378 | 576 | 0 of 77 | 2.81 ms |
+| Thùy Vân to Hạ Long | 234 | 209 059 | 576 | 0 of 52 | 2.13 ms |
+| Hạ Long, south | 314 | 200 071 | 567 | 0 of 28 | 3.75 ms |
+| Hạ Long to Bãi Trước | 421 | 288 110 | 584 | 0 of 61 | 3.57 ms |
+
+**PT-100** passes: the walls stop me at 20 of 20 buildings.
+
+**PT-102**, the new test of the known places, passes at the nine places. A view has at most 378 draw calls and 252 684 triangles (the gate of chợ phường 1).
+
+**Tests.** 435 unit tests of the game and 413 tests of the tools pass. These play tests pass too on this map: PT-33 (run 1), PT-69 (`town_budget` run 1 and `old_center_streets` run 1), PT-101 @@PT101@@, `showcase_steps`, `showcase_places`, `showcase_budget`, and `showcase_walk` (run 1 of each), and `town_pictures`. CI runs all the parts.
+
+**The web** (this build from a server on this computer; the tables are in `docs/web/load.md`).
+
+| What | Step 4 | Step 5 | Limit |
+|---|---|---|---|
+| Ba Cu, "can move" against `look=old` | +5.7 % (4 pairs) | **+5.1 %** (4 pairs: 33.9 s → 35.7 s) | 10 % |
+| Nguyễn An Ninh, the same | +2.7 % (3 pairs) | +3.7 % (2 pairs: 26.8 s → 27.8 s) | |
+| Ba Cu, "can move", the two builds in turns, 3 pairs | 37.3 s | 35.2 s | |
+| The most triangles: Bãi Trước / the hẻm / Ba Cu with the traffic | 292 624 / 290 515 / 276 958 | 293 503 / 290 511 / 282 041 | 300 000 |
+| The heaps at the end of the ride (PT-85), the most | 760 MB | 939 MB (755 MB to 761 MB on the other pages with the traffic) | 1 000 MB |
+| The traffic on Ba Cu (D11) | 4.6 % and 5.0 % | 4.4 % to 4.8 % (3 rides) | 10 % |
+| The longest frame of the ride on Ba Cu | 0.96 s, **2.28 s** | **2.55 s**, 0.93 s, 0.94 s | |
+
+PT-85 passes but for R18, as in all measures since plan 0032.
+
+**D-0036-01, open: one frame of 2.3 s to 2.6 s.** Two of five rides on Ba Cu had one such frame, one with the build of step 4 and one with the build of step 5. The other rides had at most 0.96 s. I do not know the cause. Plan 0037 starts with the web (R1), and I look for the cause there.
+
 ## To correct later
 
 The places where I chose alive in place of exact:
@@ -357,3 +442,6 @@ The places where I chose alive in place of exact:
 - The corners of some blocks have a small bank of up to 0.4 m between the sidewalk and the concrete (Ba Cu at 1 016 m of the first ride), because two streets with two heights meet there.
 - The sidewalk of a street with no block next to it ends as a slab with an open edge (Nam Kỳ Khởi Nghĩa, Ba Cu at 300 m of the second ride).
 - The houses on the slope at the end of Thùy Vân stand on soil and grass, not on concrete.
+- The nine stand-ins: the height of the roof edge, the tower, the statue, the stalls, and all the colors are estimates. The statue has the shape of a person from far away, with no face.
+- The trees in front of the monument of vòng xoay lớn and of the sign of chợ phường 1 hide them from the street.
+- 42 places at the hills, or far from the houses, still have a small heap in the concrete.

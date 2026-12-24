@@ -49,6 +49,7 @@ func run(d: PlaytestDriver) -> void:
 			var draw_calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 			var triangles := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 			var name := "%s_%s" % [id, view[0]]
+			print("known_place_shots: %s draw calls %d, triangles %d" % [name, draw_calls, triangles])
 			d.expect(draw_calls <= LIMITS.draw_calls, "%s: at most %d draw calls: %d" % [name, LIMITS.draw_calls, draw_calls])
 			d.expect(triangles <= LIMITS.triangles, "%s: at most %d triangles: %d" % [name, LIMITS.triangles, triangles])
 			await d.screenshot(name)

@@ -1075,3 +1075,27 @@ This build came from a server on this computer (no download over the network), 1
 - **The frames each second with the traffic** are 4.4, and 4.0 without it.
 - **R16** and **D11** pass. **The console** has no script error.
 - **The first build of this step** had 304 018 triangles near Bãi Trước and 300 589 in the hẻm. The people of Low now need room in the frame, and each part of the traffic draws in one frame only before the first vehicle.
+
+## Plan 0036, step 5: the known places (2026-12-24)
+
+This build came from a server on this computer, 1280 × 720, a new browser for each start. The computer was slower than on the day of step 4: compare only the numbers of one row.
+
+| Start | Pairs: `look=old` / new, in s | Mean | Change |
+|---|---|---|---|
+| Ba Cu | 32.4 / 36.4, 35.4 / 32.6, 33.7 / 36.5, 34.2 / 37.1 | 33.9 → 35.7 | **+5.1 %** (limit 10 %) |
+| Nguyễn An Ninh | 26.6 / 28.6, 27.0 / 27.0 | 26.8 → 27.8 | +3.7 % |
+
+**The builds of step 4 and step 5 in turns**, Ba Cu, "can move": 43.4 / 37.2, 34.8 / 36.0, 33.8 / 32.3 s, the mean 37.3 → 35.2 s. The first start of step 4 was the first one after a pause.
+
+**PT-85**, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 50.5 s | 68.0 s | 302 m | 334 ms / 1 138 ms | 200, 50.1 s, 1 454 ms, 26 | 2.9 % | **1 143 ms** / **774 ms** (584 ms) | 755 MB (2 047 MB) | 429, 293 503 | FAIL (R18) |
+| `hem` | 48.3 s | 63.4 s | – | 393 ms / 1 516 ms | 36, 9.6 s, 614 ms, 21 | – | **1 451 ms** / **710 ms** (643 ms) | 939 MB (2 120 MB) | 433, 290 511 | FAIL (R18) |
+| `ba_cu_traffic` | 47.4 s | 61.6 s | 303 m | 319 ms / 2 551 ms | 214, 56.6 s, 2 742 ms, 60 | 4.8 % | **1 050 ms** / 564 ms (569 ms) | 761 MB (2 113 MB) | 446, 282 041 | FAIL (R18) |
+| `ba_cu_no_traffic` | 48.2 s | 59.9 s | 303 m | 311 ms / 974 ms | 197, 51.9 s, 16 ms, 0 | 0 % | **975 ms** / **925 ms** (561 ms) | 929 MB (2 191 MB) | 425, 275 169 | FAIL (R18) |
+
+- **The ride on Ba Cu with the traffic, the two builds in turns.** Step 5: the longest frame 928 ms and 938 ms, D11 4.4 % and 4.6 %. Step 4: 960 ms and **2 276 ms**, D11 5.0 % and 4.6 %. So the long frame of 2.3 s to 2.6 s is in the two builds (report 0036, D-0036-01).
+- **The frames each second with the traffic** are 3.1, and 3.2 without it.
+- **R16** and **D11** pass. **The console** has no script error.
