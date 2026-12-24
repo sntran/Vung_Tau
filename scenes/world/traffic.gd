@@ -269,6 +269,17 @@ const GO_ACCEL := 2.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
+## Plan 0036 (R11): on a narrow road (a half of BACK_HALF m or less: a hẻm), a vehicle
+## that stands less than BACK_M m from me for BACK_S s (it goes less than BACK_STILL_M m),
+## with me at rest, turns around (_turn_back()): it has no room to pass, or its box is
+## between me and the corner of a house. Its box turns by BACK_DEG in a second, at the
+## speed BACK_SPEED (m/s).
+const BACK_HALF := 1.5
+const BACK_M := 6.0
+const BACK_STILL_M := 1.0
+const BACK_S := 4.0
+const BACK_DEG := 120.0
+const BACK_SPEED := 1.0
 ## D-0035-05: a vehicle in my band that turns across my line goes to its side
 ## by this (m/s^2) (_out_of_my_band()): the force of a boid is 6 m/s^2, and a
 ## part of it slows the vehicle down for the turn.
@@ -348,6 +359,11 @@ class _Vehicle:
 	var vel_show := Vector2.ZERO
 	var wait := 0.0
 	var honked := false
+	## How long it stands near me on a narrow road (s), its place then, and true
+	## while it turns around (_turn_back()).
+	var stands := 0.0
+	var stands_at := Vector2.INF
+	var turns_back := false
 	## PT-91: the highest speed to go around me (PASS_SPEED, INF: none). Not
 	## in stop_speed: a vehicle that goes around me does not wait.
 	var pass_speed := INF
@@ -659,6 +675,20 @@ func vehicles() -> Array:
 	return out
 
 
+## The vehicles nearer than "radius" to "at": [the place (Vector2), the velocity (Vector2)]
+## each. It has no search for the lane, as vehicles(): the people of the town ask for it
+## while they wait at a road.
+func near(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for v: _Vehicle in _cars.values():
+		if v.render == Vector3.INF:
+			continue
+		var place := Vector2(v.render.x, v.render.z)
+		if place.distance_squared_to(at) < radius * radius:
+			out.append([place, v.vel_show])
+	return out
+
+
 ## The solid bodies now (D9).
 func bodies() -> int:
 	return _body_count
@@ -875,7 +905,16 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, v.s)
 	v.y_now = frame[3]
 	v.place = frame[2]
-	if v.held != Vector2.ZERO:
+	if v.turns_back:
+		var turn := v.h_now.angle_to(v.vel) if v.vel.length_squared() > 0.09 else 0.0
+		var most := deg_to_rad(BACK_DEG) * TownSim.TICK_MS / 1000.0
+		v.h_now = v.h_now.rotated(clampf(turn, -most, most))
+		if v.vel.length_squared() > 0.09 and absf(turn) <= most and absf(v.place) <= half:
+			v.turns_back = false
+			v.limit = _max_speed(v)
+			b.set_option("rules", _rules(v))
+			b.set_option("max_speed", v.limit)
+	elif v.held != Vector2.ZERO:
 		v.h_now = v.held
 	elif v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
@@ -1315,7 +1354,35 @@ func _turns(from: int, to: int) -> bool:
 	return absf(rad_to_deg(a.angle_to(b))) > TURN_DEG
 
 
+## Plan 0036 (R11): the vehicle turns around and goes away on the other lane of its road.
+## In a hẻm, a vehicle that came toward me had no room to pass, and stopped. When I
+## waited for it too, we stood in front of each other for ever: in a probe of 80 rides
+## through the hẻm of PT-99, 14 did not come to their end. With no other lane it stays.
+func _turn_back(v: _Vehicle, pos: Vector2) -> void:
+	v.stands = 0.0
+	var back := routes.back_of(v.edge)
+	if back < 0:
+		return
+	v.prev = -1
+	v.edge = back
+	v.s = routes.along(back, pos)
+	v.next = routes.pick_next(back, rng.randf())
+	v.turns_next = v.next >= 0 and _turns(back, v.next)
+	v.turned = false
+	v.slow = false
+	v.turns_back = true
+	v.pass_line = INF
+	v.pass_speed = INF
+	v.stop_speed = INF
+	v.speed = _speed_of(v)
+	v.place = routes.side_at(back, pos, v.s)
+	v.limit = _max_speed(v)
+	sim.update(v.id, {"rules": _rules(v), "max_speed": v.limit})
+
+
 func _cruise_speed(v: _Vehicle) -> float:
+	if v.turns_back:
+		return BACK_SPEED
 	return minf(v.speed, TURN_SPEED) if v.slow else v.speed
 
 
@@ -1453,6 +1520,9 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 		var far := look if other[2] == PLAYER_ID else LOOK
 		if at.distance_squared_to(pos) > far * far or other[2] == v.id:
 			continue
+		if v.turns_back and other[2] != PLAYER_ID:
+			# Two vehicles that turn around do not wait for each other.
+			continue
 		var s_at := routes.along_near(v.edge, at, s, far + STEP_REACH)
 		var ahead := s_at - s
 		if ahead <= -(VEHICLE_REACH + reach):
@@ -1493,6 +1563,13 @@ func _react(v: _Vehicle, pos: Vector2, player: Vector2, delta: float, look := LO
 	v.pass_speed = passing
 	_set_limit(v)
 	_set_pass_line(v, pass_line if stop == INF else INF)
+	if _player_vel.length() > 0.5 or pos.distance_to(v.stands_at) > BACK_STILL_M or half > BACK_HALF:
+		v.stands = 0.0
+		v.stands_at = pos
+	elif pos.distance_to(player) < BACK_M:
+		v.stands += delta
+		if v.stands >= BACK_S:
+			_turn_back(v, pos)
 	if me_ahead < HORN_RANGE:
 		v.wait += delta
 		var near := pos.distance_to(player) <= HORN_NEAR

@@ -427,6 +427,53 @@ func test_a_vehicle_that_cannot_pass_stops_behind_my_scooter() -> void:
 	_stops_behind(true)
 
 
+## Plan 0036 (R11): I stand on my scooter in the middle of an alley 3.5 m wide with
+## two lanes. A vehicle that comes toward me has no room in its half: it stopped in
+## front of me and stood there until I went away. When I waited for it, we stood for
+## ever (15 to 25 rides in 100 through the hẻm of PT-99). Now it turns around after
+## Traffic.BACK_S and goes away on the other lane, and it does not touch me.
+func test_in_an_alley_with_no_room_a_vehicle_that_waits_for_me_turns_around() -> void:
+	var record := {"nodes": [{"pos": [-300.0, 0.0], "exit": true}, {"pos": [300.0, 0.0], "exit": true}], "edges": []}
+	for forward: bool in [true, false]:
+		var z := 0.875 if forward else -0.875
+		record.edges.append({"name": "Hẻm", "type": "alley", "hem": true, "oneway": false, "half": 0.875, "from": 0 if forward else 1,
+				"to": 1 if forward else 0, "points": [[-300.0, 0.0, z], [300.0, 0.0, z]] if forward else [[300.0, 0.0, z], [-300.0, 0.0, z]], "next": []})
+	var lanes := TrafficRoutes.from_record(record)
+	assert_eq(lanes.back_of(0), 1, "the other lane of the alley")
+	var table := _busy_table()
+	table.levels.busy = {"alley": 20.0}
+	var t := _traffic(600.0, "town", lanes, table)
+	var me := Vector3(0.0, 0.0, -0.1)
+	t.set_player(me, Vector3.ZERO, true, Vector3.RIGHT)
+	# The vehicle -> how long it stands in front of me (s), the lane where I saw it first.
+	var stands := {}
+	var first := {}
+	var c := {"most": 0.0, "back": 0, "gap": INF, "turn": 0.0}
+	var heading := {}
+	_run(t, me, 60.0, func(_f: int) -> void:
+		for v: Dictionary in t.vehicles():
+			var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+			if at.length() > Traffic.BACK_M:
+				continue
+			for k in range(-2, 3):
+				c.gap = minf(c.gap, _box_gap(Vector2(me.x + 0.3 * k, me.z), at, v.heading))
+			if heading.has(v.id) and t._cars[v.id].turns_back:
+				c.turn = maxf(c.turn, absf((heading[v.id] as Vector2).angle_to(v.heading)))
+			heading[v.id] = v.heading
+			if not first.has(v.id):
+				first[v.id] = v.edge
+			elif first[v.id] != v.edge:
+				first[v.id] = v.edge
+				c.back += 1
+			stands[v.id] = float(stands.get(v.id, 0.0)) + DT if (v.vel as Vector2).length() < 0.3 else 0.0
+			c.most = maxf(c.most, stands[v.id]))
+	assert_gt(c.back, 2, "vehicles turn around in front of me")
+	assert_lt(c.most, Traffic.BACK_S * 3.0, "no vehicle stands in front of me for ever")
+	assert_gte(c.gap, 0.0, "no vehicle touches me")
+	assert_between(rad_to_deg(c.turn), 1.0, 15.0, "a vehicle turns around, it does not jump to its new direction")
+	t.close()
+
+
 func _stops_behind(riding: bool) -> void:
 	var t := _traffic(600.0, "town", _road(false, 1.0), _busy_table())
 	var me := Vector3(0.0, 0.0, 0.0)

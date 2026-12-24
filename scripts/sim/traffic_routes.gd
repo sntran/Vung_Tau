@@ -355,6 +355,22 @@ func classes() -> Array:
 	return out
 
 
+## The lane of the same road in the other direction, or -1 (a one-way road).
+func back_of(edge: int) -> int:
+	var middle := point_at(edge, length(edge) / 2.0)
+	var best := -1
+	var near := 4.0 * half_of(edge)
+	for k in range(_into_first[_from[edge]], _into_first[_from[edge] + 1]):
+		var other := _into[k]
+		if other == edge or _from[other] != _to[edge] or _names[other] != _names[edge]:
+			continue
+		var gap := point_at(other, length(other) / 2.0).distance_to(middle)
+		if gap < near:
+			near = gap
+			best = other
+	return best
+
+
 func half_of(edge: int) -> float:
 	return _halves[edge]
 
