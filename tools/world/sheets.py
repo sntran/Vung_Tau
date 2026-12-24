@@ -2,6 +2,7 @@
 """Puts the review sheets of PT-56 in docs/world/ (plan 0023, R11).
 
     tools/playtest.sh world_models
+    tools/playtest.sh world_models_high
     python tools/world/sheets.py
 
 The export workflow publishes docs/world/ on GitHub Pages at /world/.
@@ -11,16 +12,29 @@ from __future__ import annotations
 
 import html
 import json
-import shutil
 import sys
 from pathlib import Path
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import worldfiles as wf  # noqa: E402
 
-SHEETS = wf.ROOT / "build" / "playtest" / "world_models" / "1280x720"
+## The sheets of Low and of High.
+SHEETS = [wf.ROOT / "build" / "playtest" / name / "1280x720" for name in ("world_models", "world_models_high")]
 OUT = wf.ROOT / "docs" / "world"
+
+
+def join(parts: list[Path], out: Path) -> None:
+    """The pictures one below the other."""
+    images = [Image.open(part).convert("RGB") for part in parts]
+    sheet = Image.new("RGB", (max(i.width for i in images), sum(i.height for i in images)))
+    y = 0
+    for image in images:
+        sheet.paste(image, (0, y))
+        y += image.height
+    sheet.save(out)
 
 
 def main() -> int:
@@ -29,11 +43,12 @@ def main() -> int:
     rows = []
     for model in wf.load_orders():
         mid = model["id"]
-        sheet = SHEETS / f"sheet_{mid}.png"
-        if not sheet.exists():
-            print(f"ERROR: {sheet} is not there. Run tools/playtest.sh world_models.")
-            return 1
-        shutil.copyfile(sheet, OUT / f"sheet_{mid}.png")
+        parts = [folder / f"sheet_{mid}.png" for folder in SHEETS]
+        for part in parts:
+            if not part.exists():
+                print(f"ERROR: {part} is not there. Run tools/playtest.sh {part.parts[-3]}.")
+                return 1
+        join(parts, OUT / f"sheet_{mid}.png")
         receipt = json.loads((wf.ASSETS / f"{mid}.receipt.json").read_text(encoding="utf-8"))
         sources = "".join(f"<li>{html.escape(s)}</li>" for s in receipt.get("sources") or [])
         rows.append(
