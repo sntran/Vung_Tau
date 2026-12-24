@@ -1,5 +1,5 @@
 {
-	"note": "The street trees and the park trees (plans 0005 and 0020). tools/geo/build.py puts them along the roads and in the parks and writes data/geo/build/trees.json. The trees on the hills come from the canopy map (data/geo/build/canopy_trees.json) in the game, with the types of data/trees/types.json. A mix gives the share of each tree type. The game shows each type in the season of the game date. Tree types (data/trees/types.json): bang, shade, tall_shade, flame, frangipani, casuarina, coconut, fan_palm, araucaria. The mixes and the spacings are builder values from photos and the culture notes: check.",
+	"note": "The street trees and the park trees (plans 0005 and 0020). tools/geo/build.py puts them along the roads and in the parks and writes data/geo/build/trees.json. The trees on the hills come from the canopy map (data/geo/build/canopy_trees.json) in the game, with the types of data/trees/types.json. A mix gives the share of each tree type. The game shows each type in the season of the game date. Tree types (data/trees/types.json): bang, shade, street, tall_shade, flame, frangipani, casuarina, coconut, fan_palm, araucaria. The mixes and the spacings are builder values from photos and the culture notes: check.",
 	"seed": 21,
 	"canopy": {
 		"comment": "Report 0020, D-0020-03: the tree tops of the canopy map of 2019. On the roads of my photos (Quang Trung, the coast roads, and the named roads) and in the park of Bãi Trước, the rows stay, and a tree moves to the nearest free tree top within snap_m. On the other main roads, a tree stands on each tree top within edge_m of the road edge, and in the other parks on each tree top in the park. Builder values: check.",
@@ -26,9 +26,15 @@
 			"frangipani": 0.1
 		},
 		"mix_by_road": {
-			"comment": "The roads with a known kind of tree. The trees stay on the tree tops of the canopy map. Lê Lợi: rain trees (me tây); Son confirmed the kind on 3 December 2026 from the photos of Lê Lợi of 2014.",
+			"comment": "The roads with a known kind of tree. The trees stay on the tree tops of the canopy map. Lê Lợi: rain trees (me tây); Son confirmed the kind on 3 December 2026 from the photos of Lê Lợi of 2014. Trương Công Định and Lê Hồng Phong: the medium trees of the photos of 2025, with a clear trunk and small dark leaves (plan 0037, R11).",
 			"Lê Lợi": {
 				"rain_tree": 1.0
+			},
+			"Trương Công Định": {
+				"street": 1.0
+			},
+			"Lê Hồng Phong": {
+				"street": 1.0
 			}
 		},
 		"comment": "Plan 0020, Q1: until the species of the main roads are known, a mix of bàng, flame trees, and shade."
@@ -360,5 +366,65 @@
 			"Araucaria": "araucaria"
 		},
 		"default": "shade"
+	},
+	"map_streets": {
+		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
+		"streets": {
+			"Trương Công Định": "street",
+			"Lê Hồng Phong": "street"
+		},
+		"mix": {
+			"street": 0.62,
+			"bang": 0.18,
+			"shade": 0.12,
+			"frangipani": 0.08
+		},
+		"same_share": 0.75,
+		"least_height_m": {
+			"shade": 7.0
+		},
+		"height_m": {
+			"street": 8.3,
+			"bang": 9.1,
+			"shade": 10.5,
+			"frangipani": 4.5
+		},
+		"size": {
+			"street": [
+				0.72,
+				1.12
+			],
+			"bang": [
+				0.55,
+				0.95
+			],
+			"shade": [
+				0.7,
+				1.05
+			],
+			"frangipani": [
+				0.85,
+				1.15
+			]
+		},
+		"crown_radius_m": {
+			"coconut": 5.0,
+			"casuarina": 3.0,
+			"fan_palm": 2.0,
+			"frangipani": 2.5,
+			"araucaria": 3.0
+		},
+		"report": [
+			"Lý Thường Kiệt",
+			"Thống Nhất",
+			"Hoàng Hoa Thám",
+			"Nguyễn An Ninh",
+			"Trương Công Định",
+			"Lê Lợi",
+			"Trần Hưng Đạo",
+			"Ba Cu",
+			"Thùy Vân",
+			"Lê Hồng Phong"
+		]
 	}
 }

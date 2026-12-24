@@ -3,6 +3,10 @@ extends RefCounted
 ## The street trees and the park trees of data/geo/build/trees.json (plan 0005,
 ## R12a). They go into the TreeField as the source TreeField.STATIC, with the far form
 ## in fixed tiles (plan 0020, R10). Each tree gets a random turn and size (D5).
+## street_trees.json beside it has the trees of the tree map of 2019 on the streets
+## with a name (plan 0037, R10, tools/city/street_trees.py): they have a size.
+
+const OF_MAP := "street_trees.json"
 
 ## type -> number of trees.
 var counts: Dictionary = {}
@@ -28,6 +32,13 @@ func setup(path: String, field: TreeField) -> bool:
 	if not parsed is Dictionary:
 		return false
 	var types: Dictionary = parsed.get("types", {})
+	var of_map := path.get_base_dir().path_join(OF_MAP)
+	if GeoData.has_file(of_map):
+		var more: Variant = JSON.parse_string(GeoData.read_text(of_map))
+		if more is Dictionary:
+			for type: String in more.types:
+				# After the other trees of the type: each of these keeps its turn and its size.
+				types[type] = types.get(type, []) + more.types[type]
 	for type: String in types:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(type)
@@ -37,6 +48,8 @@ func setup(path: String, field: TreeField) -> bool:
 				skipped += 1
 				continue
 			var size := rng.randf_range(0.85, 1.15)
+			if p.size() == 4:
+				size = p[3]
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 			if p.size() >= 5:
 				basis = lean(float(p[3]), float(p[4])) * basis

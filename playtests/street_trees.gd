@@ -1,0 +1,152 @@
+extends RefCounted
+# PT-105 street_trees (plan 0037, step 3, R10): I walk 200 m on the sidewalk of six
+# streets of the tree map, with the stick, on Low. The traffic is on.
+# Checks: the trees of the data stand in the game; beside each trunk the sidewalk
+# has room for a person; I walk the 200 m and touch no trunk.
+# The numbers of R10 (the part of each street under the crowns) are in
+# tools/city/tests/test_street_trees.py: they are for the whole of each street.
+# sizes: 1280x720
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=truong_cong_dinh
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=le_hong_phong
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=ba_cu
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=nguyen_an_ninh
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van
+
+const FILE := "res://data/geo/town_streets.json"
+const BUILD := "res://data/geo/build/"
+const WALK_M := 200.0
+const STEP_M := 2.0
+## I walk this far from the curb (m), and beside a road with no sidewalk this far from the asphalt.
+const FROM_CURB := 1.2
+const FROM_ASPHALT := 0.9
+## A trunk at my height, and a trunk in the way of a person: nearer than this to my line (m).
+const TRUNK_M := 0.15
+const TIMES := 4.0
+
+
+func run(d: PlaytestDriver) -> void:
+	var w := d.world()
+	if not d.expect(w != null, "the Vũng Tàu world starts"):
+		return
+	await d.wait_ground()
+	d.hold_clock()
+	var id := GameState.arg_value("view")
+	var views: Array = JSON.parse_string(FileAccess.get_file_as_string(FILE)).views
+	views = views.filter(func(view: Dictionary) -> bool: return str(view.id) == id)
+	if not d.expect(not views.is_empty(), "the street %s is in the list" % id):
+		return
+	var view: Dictionary = views[0]
+	var start := Vector3(view.at[0], 0.0, view.at[1])
+	var middle := d.road_route(str(view.road), start, WALK_M + 30.0)
+	if not d.expect(PlaytestDriver.route_length(middle) >= WALK_M, "%s: the street is %.0f m long" % [id, PlaytestDriver.route_length(middle)]):
+		return
+	var sides := [_line(w, middle, 1.0), _line(w, middle, -1.0)]
+	var way: Dictionary = sides[0] if sides[0].walks >= sides[1].walks else sides[1]
+	var line: PackedVector3Array = way.line
+	var trunks := _of_data(line)
+	w.prepare_at(line[0], VungTau.ground_detail.mid)
+	w.town.prepare_at(line[0], TownField.range_end)
+	await d.start_at(line[0], 0.0)
+	await d.wait_ground(120.0)
+	d.expect(trunks.size() >= 5, "%s: %d trees stand beside the %.0f m of my way, %d of 100 steps are on a sidewalk" % [
+			id, trunks.size(), WALK_M, roundi(100.0 * way.walks / line.size())])
+	var narrow := INF
+	var narrow_at := Vector2.ZERO
+	for trunk in trunks:
+		var room := _distance(line, trunk)
+		if room < narrow:
+			narrow = room
+			narrow_at = trunk
+	d.expect(narrow >= Player.RADIUS + TRUNK_M, "%s: each trunk leaves room for a person: the nearest one is %.2f m from my line, at (%.1f, %.1f)" % [
+			id, narrow, narrow_at.x, narrow_at.y])
+	# The same trees in the game.
+	var missing := 0
+	for trunk in trunks:
+		var there := w.trees.all_trees_near(Vector3(trunk.x, 0.0, trunk.y), 0.3)
+		missing += 1 if there.is_empty() else 0
+	d.expect(missing == 0, "%s: the game has the trees of the data: %d of %d are not there" % [id, missing, trunks.size()])
+	var nearest := [INF, Vector2.ZERO]
+	var look := func() -> void:
+		var at: Vector3 = d.main().player.global_position
+		for trunk in trunks:
+			var gap := trunk.distance_to(Vector2(at.x, at.z))
+			if gap < float(nearest[0]):
+				nearest[0] = gap
+				nearest[1] = trunk
+	d.set_time_scale(TIMES)
+	var shots := [60.0, 130.0, WALK_M]
+	for i in shots.size():
+		var there := await d.stick_along(line, float(shots[i]), look)
+		if not d.expect(there, "%s: I walk %.0f m on the sidewalk" % [id, shots[i]]):
+			d.set_time_scale(1.0)
+			return
+		await d.screenshot("%s_%d" % [id, i + 1])
+	d.set_time_scale(1.0)
+	d.expect(float(nearest[0]) >= Player.RADIUS, "%s: I touch no trunk: the nearest one was %.2f m from me, at (%.1f, %.1f)" % [
+			id, nearest[0], (nearest[1] as Vector2).x, (nearest[1] as Vector2).y])
+	print("street_trees: %s trees %d, room at the nearest trunk %.2f m, the walk %.2f m" % [id, trunks.size(), narrow, nearest[0]])
+
+
+## My way on a side of the street: {"line": its points, "walks": the number on a sidewalk}.
+static func _line(w: VungTau, middle: PackedVector3Array, side: float) -> Dictionary:
+	var line := PackedVector3Array()
+	var walks := 0
+	var length := PlaytestDriver.route_length(middle)
+	var s := 0.0
+	while s < length - 1.0:
+		var here := PlaytestDriver.route_point(middle, s)
+		var next := PlaytestDriver.route_point(middle, s + 1.0)
+		var along := Vector2(next.x - here.x, next.z - here.z).normalized()
+		var road := w.data.road_at(here.x, here.z)
+		s += STEP_M
+		if road.is_empty() or along == Vector2.ZERO:
+			continue
+		# The sides of a road go with the direction of its own points.
+		var own := side * _direction(road, Vector2(here.x, here.z), along)
+		var curb := RoadBuilder.curb(road, own)
+		var has := curb < float(road.width) / 2.0
+		walks += int(has)
+		var p := Vector2(here.x, here.z) + Vector2(-along.y, along.x) * side * (curb + (FROM_CURB if has else FROM_ASPHALT))
+		line.append(Vector3(p.x, here.y, p.y))
+	return {"line": line, "walks": walks}
+
+
+static func _direction(road: Dictionary, p: Vector2, along: Vector2) -> float:
+	var best := INF
+	var sign := 1.0
+	var points: Array = road.points
+	for i in points.size() - 1:
+		var a := Vector2(points[i][0], points[i][2])
+		var b := Vector2(points[i + 1][0], points[i + 1][2])
+		var gap := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
+		if gap < best:
+			best = gap
+			sign = 1.0 if (b - a).dot(along) >= 0.0 else -1.0
+	return sign
+
+
+static func _distance(line: PackedVector3Array, p: Vector2) -> float:
+	var best := INF
+	for i in line.size() - 1:
+		var a := Vector2(line[i].x, line[i].z)
+		var b := Vector2(line[i + 1].x, line[i + 1].z)
+		best = minf(best, Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p))
+	return best
+
+
+## The trunks of the data within 4 m of my way.
+static func _of_data(line: PackedVector3Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var near := Rect2(line[0].x, line[0].z, 0.0, 0.0)
+	for p in line:
+		near = near.expand(Vector2(p.x, p.z))
+	near = near.grow(4.0)
+	for file: String in ["trees.json", StreetTrees.OF_MAP]:
+		var types: Dictionary = JSON.parse_string(GeoData.read_text(BUILD + file)).types
+		for type: String in types:
+			for p: Array in types[type]:
+				var at := Vector2(p[0], p[2])
+				if near.has_point(at) and _distance(line, at) < 4.0:
+					out.append(at)
+	return out

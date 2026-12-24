@@ -386,6 +386,55 @@
 			"near_scale": 0.6,
 			"near_cards": 1.0
 		},
+		"street": {
+			"generator": "broadleaf",
+			"status": "check",
+			"source": "Plan 0037, R11: the medium trees of Lê Hồng Phong and Trương Công Định in the photos of Mapillary of 2025 (docs/reference/mapillary/sheet_town_bus_le_hong_phong_1.jpg): a clear, thin trunk of 2.5 m to 4 m, a tall oval crown that lets some light through, and small dark leaves. I do not know the kind of tree.",
+			"seeds": [
+				51,
+				52,
+				53
+			],
+			"height": [
+				7.6,
+				9.0
+			],
+			"fork": 2.1,
+			"trunk_radius": 0.14,
+			"crown_width": 5.0,
+			"crown_height": 6.2,
+			"leaders": 3,
+			"leaf_size": 0.95,
+			"wood": "#6A6055",
+			"leaf": "#2B431D",
+			"leaf_young": "#4A6128",
+			"season": {
+				"rainy": {
+					"leaf": "#2B431D"
+				},
+				"dry": {
+					"leaf": "#33471F",
+					"red": "#8A6E2A",
+					"orange": "#96803A",
+					"red_share": 0.04,
+					"bare_share": 0.0
+				}
+			},
+			"layers": 6,
+			"branches_per_layer": 3,
+			"sprays_per_branch": 3,
+			"leaves_per_rosette": 5,
+			"leaf_cluster": {
+				"twigs": 16,
+				"leaves": 12,
+				"leaf_length": 0.075,
+				"leaf_width": 0.55,
+				"leaf_triangles": 1
+			},
+			"max_cards": 80,
+			"near_scale": 0.6,
+			"near_cards": 1.0
+		},
 		"tall_shade": {
 			"near_scale": 0.6,
 			"generator": "broadleaf",
