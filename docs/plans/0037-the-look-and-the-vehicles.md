@@ -217,6 +217,7 @@ The builder checks that these numbers are free, and takes the next ones if not.
 ## 9. Open questions
 
 The builder uses the value in the last column until I answer. No question stops the work.
+My approval of this plan is also my approval of the values of section 5 with the status Check. I correct them after I see them.
 
 | # | Question | Until I answer |
 |---|---|---|
