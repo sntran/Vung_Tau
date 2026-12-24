@@ -111,12 +111,12 @@ void fragment() {
 		// Small windows and holes for the air in most of the cells: a long side wall
 		// at a hẻm or at an empty lot is a part of the street too (step 4).
 		float high = (wall_size.y - wall_size.w) / wall_size.z;
-		float cells = max(floor(wall_size.x / SIDE_M), 1.0);
+		float cells = max(floor(wall_size.x / SIDE_M + 0.5), 1.0);
 		float wide = wall_size.x / cells;
 		vec2 cell = vec2(floor(UV.x / wide), clamp(floor(over / high), 0.0, wall_size.z - 1.0));
 		float h = hash2(cell + vec2(seed * 1.7, seed * 0.3));
-		// One window at least, in the top floor (TownWalls.has_window()).
-		if (cell.y > wall_size.z - 1.5 && cell.x == floor(hash1(seed + 0.5) * cells * 0.999)) {
+		// One window at least in each floor (TownWalls.has_window()).
+		if (cell.x == floor(hash1(seed + cell.y * 7.0 + 0.5) * cells * 0.999)) {
 			h *= 0.4;
 		}
 		bool whole = wall_size.w + cell.y * high > first_count.z - 0.2;
