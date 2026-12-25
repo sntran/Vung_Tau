@@ -1827,6 +1827,7 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 			check.call()
 	_tree.process_frame.connect(hook)
 	var stuck := 0
+	var most_stuck := 4
 	var reached := false
 	while true:
 		var pos: Vector3 = state().player
@@ -1861,6 +1862,13 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 				break
 			step *= 0.5
 		var target := route_point(route, minf(here + step, to))
+		# PT-93 (CI run 51818056833): a walker put me beside the route, and a trunk stood between me and the next point of it.
+		# A person steps to the side, first to the left and then to the right.
+		if stuck >= 2 and not may_stop:
+			most_stuck = 7
+			var on := route_point(route, minf(here + 1.0, to))
+			var way := Vector2(target.x - now.x, target.z - now.z).normalized() * (0.9 if stuck % 2 == 0 else -0.9)
+			target = Vector3(on.x + way.y, on.y, on.z - way.x)
 		await look_at_point(Vector3(target.x, pos.y + Player.EYE_HEIGHT, target.z), 4.0 if stuck == 0 else 2.0, 40.0)
 		var length := Vector2(target.x - pos.x, target.z - pos.z).length()
 		var hold := clampf(length / Player.WALK_SPEED - minf(frame_time, 2.0), 0.5, max_hold)
@@ -1870,7 +1878,7 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 		# A player that slides to and fro moves, but does not go on along the route.
 		var progress := route_distance(route, after) - here
 		stuck = stuck + 1 if moved < 0.5 or (need_progress and progress < 0.3) else 0
-		if stuck >= 4:
+		if stuck >= most_stuck:
 			if not may_stop:
 				var at: Vector3 = state().player
 				var player: Player = main().player
