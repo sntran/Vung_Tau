@@ -1638,7 +1638,7 @@ func _add_walkers(world: VungTau, showcase: Showcase, cfg: Dictionary, rng: Rand
 				str(spot[3]) if not spot.is_empty() else "")
 		await _pause()
 	mark_crossings()
-	_add_keep_outs(showcase)
+	_add_keep_outs(showcase, world.street_trees)
 
 
 ## Report 0032, D-0032-03: the parts of a line of the map that are farther
@@ -1750,8 +1750,9 @@ static func _near_spot(q: Vector2, spots: Array[PackedVector2Array]) -> bool:
 
 
 ## R8: the things of the showcase on the ways of the walkers: the benches, the
-## plants and the flower beds of the park, and the lamps.
-func _add_keep_outs(showcase: Showcase) -> void:
+## plants and the flower beds of the park, and the lamps. The trunks of the street
+## trees also (plan 0037, step 3): they are solid for me, and a walker went through one.
+func _add_keep_outs(showcase: Showcase, trees: StreetTrees = null) -> void:
 	if showcase == null:
 		return
 	var things: Array = []
@@ -1764,6 +1765,25 @@ func _add_keep_outs(showcase: Showcase) -> void:
 	for thing: Array in things:
 		if _near_a_way(thing[0], float(thing[1])):
 			add_keep_out(thing[0], thing[1])
+	if trees != null:
+		for trunk in trunks_on_ways(trees):
+			add_keep_out(Vector2(trunk.x, trunk.z), trunk.w)
+
+
+## The trunks near the bands of the ways of the walkers: (x, y, z, radius).
+func trunks_on_ways(trees: StreetTrees) -> PackedVector4Array:
+	var seen := {}
+	for w: Dictionary in walkers:
+		var walk: _Walk = w.walk
+		for k in walk.flat.size() - 1:
+			var half: float = walk.flat[k].distance_to(walk.flat[k + 1]) / 2.0
+			for trunk in trees.trunks_near((walk.flat[k] + walk.flat[k + 1]) / 2.0, half + walk.room + BODY_RADIUS + 1.0 + KEEP_NEAR):
+				seen[trunk] = true
+	var out := PackedVector4Array()
+	for trunk: Vector4 in seen:
+		if _near_a_way(Vector2(trunk.x, trunk.z), trunk.w):
+			out.append(trunk)
+	return out
 
 
 static func _flat(v: Variant) -> Vector2:

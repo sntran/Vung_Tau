@@ -1683,7 +1683,19 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 			reached = true
 			if shot != "":
 				# The screenshot while the thumb still holds the stick (a turn
-				# shows its lean: report 0018, D-0018-04).
+				# shows its lean: report 0018, D-0018-04). On a straight way the thumb goes to the
+				# middle first: a picture takes a second or more, and with a small turn of the stick
+				# the scooter went into a tree beside a narrow street (PT-99, plan 0037, R10).
+				if _route_bend(route, here, here + 15.0) < 0.01:
+					var up := to_screen(start + Vector2(0.0, minf((last.y - s_start.y) / maxf(to_screen(start + Vector2.DOWN * Joystick.RADIUS).y - s_start.y, 1.0), 0.0)) * Joystick.RADIUS)
+					var middle := InputEventScreenDrag.new()
+					middle.index = 0
+					middle.position = up
+					middle.relative = up - last
+					middle.screen_relative = middle.relative
+					Input.parse_input_event(middle)
+					last = up
+					await wait_frames(1)
 				await screenshot(shot)
 			break
 		var v: float = s.speed_kmh / 3.6

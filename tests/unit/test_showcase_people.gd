@@ -577,6 +577,29 @@ func test_a_walker_goes_around_a_thing_on_its_way() -> void:
 	assert_gt(_xz(w).x, 18.0, "the walker went past the bench: x %.1f" % _xz(w).x)
 
 
+## Plan 0037, step 3: the trunks of the street trees are solid. PT-93 found a walker in a trunk
+## beside its way: a walker goes around each trunk near its band.
+func test_a_walker_knows_the_trunks_beside_its_way() -> void:
+	var people := _people()
+	var w := _walker(people, 5.0)
+	var trees := StreetTrees.new()
+	trees._add_trunk(Vector4(12.0, 0.0, 0.7, 0.3))
+	trees._add_trunk(Vector4(25.0, 0.0, 0.6, 0.25))
+	trees._add_trunk(Vector4(25.0, 0.0, 9.0, 0.25))
+	var found := people.trunks_on_ways(trees)
+	assert_eq(found.size(), 2, "two of the three trunks are near the way")
+	for trunk in found:
+		people.add_keep_out(Vector2(trunk.x, trunk.z), trunk.w)
+	var least := INF
+	for f in int(22.0 / DT):
+		people.step_walkers(Vector3.INF, DT)
+		for trunk in found:
+			least = minf(least, _xz(w).distance_to(Vector2(trunk.x, trunk.z)) - trunk.w)
+	people.close()
+	assert_gt(_xz(w).x, 27.0, "the walker goes on past the trunks: x %.1f" % _xz(w).x)
+	assert_gt(least, ShowcasePeople.BODY_RADIUS - 0.02, "the body of the walker is not in a trunk: %.2f m" % least)
+
+
 func test_walkers_on_a_narrow_way_with_a_bench_pass_each_other_in_long_frames() -> void:
 	# PT-93 (CI run 531: frames of about 1.1 s of game time, at six times the
 	# speed). The way of S2: a room of 1 m to each side, a bench of radius

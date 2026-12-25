@@ -75,11 +75,14 @@ func run(d: PlaytestDriver) -> void:
 			if w.data_lots.lot_at(p.x, p.z) >= 0:
 				in_lot[0] += 1
 	var reached := true
+	# At two times the speed of the game: with the trees of plan 0037 the walk took more than TIME_LIMIT on a slow computer of CI.
+	d.set_time_scale(2.0)
 	for part in 2:
 		if not await d.stick_along(route, from + LENGTH * (part + 1) / 2.0, record, 12.0):
 			reached = false
 			break
 		await d.screenshot("walk_%d" % (part + 1))
+	d.set_time_scale(1.0)
 	d.expect(reached, "the player walks %.0f m along Lê Lợi" % LENGTH)
 	if data_look:
 		d.expect(in_lot[0] == 0, "the player is never in a lot: %d frames" % in_lot[0])
