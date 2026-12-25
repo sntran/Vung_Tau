@@ -94,10 +94,11 @@ const VIEW_CLEAR_M := 6.0
 ## of its view, and no other model covers more of the frame than the place (the
 ## view of Cao ốc Sen Biển was the roof and the wall of the hall in front of it).
 ## A pixel of a model is a pixel that changes by more than COVER_DIFFERENCE in a
-## channel when the model is hidden. A place can give the distance of its view
+## channel when the model has the color COVER_COLOR. A place can give the distance of its view
 ## from a photo ("view_m" in data/world/places/).
 const VIEW_MIN_COVER := 0.2
 const COVER_DIFFERENCE := 0.04
+const COVER_COLOR := Color(1.0, 0.0, 1.0)
 
 
 func run(d: PlaytestDriver) -> void:
@@ -221,10 +222,10 @@ func _views(d: PlaytestDriver, w: VungTau, models: Array[Dictionary], data: Dict
 
 
 ## Report 0026, D-0026-41: the part of the frame of each model in the view (the
-## pixels that change when it is hidden). The place covers at least
+## pixels that change when it has one flat color). The place covers at least
 ## VIEW_MIN_COVER, and no other model covers more than the place. A model whose
 ## box on the screen is not larger than the part of the place cannot cover more
-## than the place, so the check does not hide it (in CI the check of all the
+## than the place, so the check does not measure it (in CI the check of all the
 ## models in each frame took more than 300 s).
 func _check_cover(d: PlaytestDriver, entry: Dictionary, models: Array[Dictionary]) -> void:
 	var camera := d.viewport().get_camera_3d()
@@ -245,7 +246,7 @@ func _check_cover(d: PlaytestDriver, entry: Dictionary, models: Array[Dictionary
 	for id: String in parts:
 		if largest == "" or float(parts[id]) > float(parts[largest]):
 			largest = id
-	d.step("the view of %s: it covers %.0f %% of the frame%s (%d models hidden one at a time)" % [entry.id, place * 100.0,
+	d.step("the view of %s: it covers %.0f %% of the frame%s (%d models measured one at a time)" % [entry.id, place * 100.0,
 			"" if largest == "" else ", the largest other model %s %.0f %%" % [largest, float(parts[largest]) * 100.0], measured])
 	d.expect(place >= VIEW_MIN_COVER, "the view of %s shows it: %.0f %% of the frame (at least %.0f %%)" % [
 			entry.id, place * 100.0, VIEW_MIN_COVER * 100.0])
@@ -261,14 +262,23 @@ func _small_frame(d: PlaytestDriver) -> Image:
 	return image
 
 
-## The part of the frame where the pixels change when the node is hidden. The
-## node shows again at once: the next frame that the test reads comes after
-## the next hide, or after the wait at the end of the check.
+## The part of the frame where the pixels change when the node has one flat color
+## that no place has. Before plan 0037, step 2, the test hid the node: the blue
+## Khách sạn Hải Âu in front of the blue sky then counted as too small. The node
+## has its own colors again at once: the next frame that the test reads comes
+## after the next change, or after the wait at the end of the check.
 func _cover_of(d: PlaytestDriver, node: Node3D, shown: Image) -> float:
-	node.visible = false
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = COVER_COLOR
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var parts := node.find_children("*", "GeometryInstance3D", true, false)
+	for g: GeometryInstance3D in parts:
+		g.material_overlay = paint
 	await d.wait_frames(3)
 	var hidden := _small_frame(d)
-	node.visible = true
+	for g: GeometryInstance3D in parts:
+		g.material_overlay = null
 	var changed := 0
 	for y in shown.get_height():
 		for x in shown.get_width():

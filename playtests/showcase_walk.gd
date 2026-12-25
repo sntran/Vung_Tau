@@ -511,8 +511,13 @@ func _check_junction_sidewalks(d: PlaytestDriver, w: VungTau, at: Vector2) -> vo
 	for node in w.find_children("Road_sidewalk", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		var t := mesh_node.global_transform
-		var tri := mesh_node.mesh.get_faces()
+		var arrays := mesh_node.mesh.surface_get_arrays(0)
+		var tri: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		for i in range(0, tri.size(), 3):
+			# The gutter (plan 0037, R6) lies on the asphalt, in front of the curb: its texture has x under 0.
+			if uv[i].x + uv[i + 1].x + uv[i + 2].x < 0.0:
+				continue
 			var p0 := t * tri[i]
 			var p1 := t * tri[i + 1]
 			var p2 := t * tri[i + 2]
