@@ -55,6 +55,7 @@ var _wait := 0.0
 var _frames := PackedFloat32Array()
 var _measured := 0.0
 var _rest := REST_S
+var _warm: ShadeWarm
 
 
 ## True when the sun makes shade now.
@@ -220,7 +221,7 @@ func _process(delta: float) -> void:
 ## R4: "auto" turns the shade off when the middle frame time of MEASURE_S is more
 ## than SLOW_MS. The first REST_S after "can move" do not count.
 func watch(delta: float) -> void:
-	if mode != "auto" or too_slow:
+	if mode != "auto" or too_slow or _warm != null:
 		return
 	if _rest > 0.0:
 		_rest -= delta
@@ -229,11 +230,30 @@ func watch(delta: float) -> void:
 	_measured += delta
 	if _measured < MEASURE_S:
 		return
-	too_slow = middle(_frames) > SLOW_MS
+	var slow := middle(_frames) > SLOW_MS
 	_frames.clear()
 	_measured = 0.0
-	if too_slow:
-		print("SunShade: the frames are slow, so the shade of the sun is off")
+	if slow:
+		_go_off()
+
+
+## Turns the shade off for the session. In a world, the shaders of a sun without shade
+## come first, some in each frame (ShadeWarm).
+func _go_off() -> void:
+	if world == null or not is_inside_tree():
+		_off()
+		return
+	_warm = ShadeWarm.new()
+	_warm.name = "ShadeWarm"
+	add_child(_warm)
+	_warm.start(world, world.environment, get_viewport().get_camera_3d().global_position)
+	_warm.done.connect(_off)
+
+
+func _off() -> void:
+	_warm = null
+	too_slow = true
+	print("SunShade: the frames are slow, so the shade of the sun is off")
 
 
 static func middle(values: PackedFloat32Array) -> float:

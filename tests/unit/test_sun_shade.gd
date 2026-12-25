@@ -113,3 +113,41 @@ func test_the_search_for_people_does_not_look_at_the_buildings() -> void:
 	for i in 200:
 		building.is_person()
 	assert_lt((Time.get_ticks_usec() - start) / 1000.0, 10.0, "200 questions (ms); they took 100 ms")
+
+
+func test_the_materials_near_the_eye_come_one_time_each_before_the_shade_goes_off() -> void:
+	var place: Node3D = add_child_autofree(Node3D.new())
+	var red := StandardMaterial3D.new()
+	var also_red := StandardMaterial3D.new()
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for material: Material in [red, also_red, glass]:
+		var one := MeshInstance3D.new()
+		one.mesh = BoxMesh.new()
+		one.material_override = material
+		place.add_child(one)
+	var many := MultiMeshInstance3D.new()
+	many.multimesh = MultiMesh.new()
+	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	many.multimesh.mesh = BoxMesh.new()
+	many.multimesh.instance_count = 3
+	many.material_override = red
+	place.add_child(many)
+	var far := MeshInstance3D.new()
+	far.mesh = BoxMesh.new()
+	far.material_override = ShaderMaterial.new()
+	(far.material_override as ShaderMaterial).shader = Shader.new()
+	place.add_child(far)
+	far.position = Vector3(400.0, 0.0, 0.0)
+	assert_eq(ShadeWarm.items_of(place, Vector3.ZERO).size(), 3, "one material alone, the glass, and the MultiMesh")
+	var warm := ShadeWarm.new()
+	place.add_child(warm)
+	var ends: Array = []
+	warm.done.connect(func() -> void: ends.append(true))
+	warm.start(place, Environment.new(), Vector3.ZERO)
+	assert_eq(warm.count(), 3)
+	await wait_process_frames(2)
+	assert_eq(ends.size(), 0, "one material in each frame")
+	await wait_process_frames(5)
+	assert_eq(ends.size(), 1)
+	assert_false(is_instance_valid(warm))
