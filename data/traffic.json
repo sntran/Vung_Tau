@@ -1,5 +1,5 @@
 {
-	"note": "The traffic of the town (plan 0032, D7). \"levels\" gives, for each level and each kind of road, the vehicles each minute in each direction of a lane. A hẻm has the numbers of \"alley\". \"hours\" gives the level at each time of the day, in minutes from 00:00 (\"from\" up to \"before\"). On the streets of \"coast\", the hours of \"coast\" come first. \"mix\" is the share of each kind of vehicle (the models of assets/world/). \"speed_kmh\" is the range of the speeds on a street and in a hẻm. All the numbers have the status check until I confirm them (plan 0032, Q1).",
+	"note": "The traffic of the town (plan 0032, D7). \"levels\" gives, for each level and each kind of road, the vehicles each minute in each direction of a lane. A hẻm has the numbers of \"alley\". \"hours\" gives the level at each time of the day, in minutes from 00:00 (\"from\" up to \"before\"). On the streets of \"coast\", the hours of \"coast\" come first. \"mix\" gives the share of each kind of vehicle (the models of assets/world/) for each place: \"main\" (the kinds of road of \"main_kinds\"), \"street\", \"hem\", and \"coast\" (the streets of \"coast\"). Within \"markets.near_m\" of a market (\"at\": the markets of data/geo/build/anchors.json), the shares of \"market\" come in too. The vehicles of \"two_wheelers\" have the rest of the shares. \"old_town\" makes the vehicles with \"old\" more or less common: 1 is the town of 2019, and 5 is the older town that I remember. \"vehicles\" gives, for each other vehicle, its size (width, height, and length in m), its class in \"wide\", its speeds in km/h, its \"hours\", the hours when it comes more often, its colors with their shares (\"paints\"), and the share of taxis. \"speed_kmh\" is the range of the speeds on a street and in a hẻm. All the numbers have the status check until I confirm them (plan 0032, Q1).",
 	"status": "check",
 	"levels": {
 		"empty": {"primary": 0.4, "secondary": 0.3, "tertiary": 0.15, "unclassified": 0.05, "residential": 0.05, "living_street": 0.02, "alley": 0.02},
@@ -26,6 +26,34 @@
 			{"from": 1140, "before": 1260, "level": "busy", "about": "19:00 to 21:00: the evening ride along the coast"}
 		]
 	},
-	"mix": {"dream_100": 0.45, "scooter_tay_ga_1": 0.35, "cub_50": 0.2},
-	"speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]}
+	"mix": {
+		"two_wheelers": {"dream_100": 0.45, "scooter_tay_ga_1": 0.35, "cub_50": 0.2},
+		"main": {"xe_con_sedan": 0.03, "xe_con_nho": 0.02, "xe_7_cho": 0.03, "xe_tai_nho": 0.04, "xe_16_cho": 0.02, "xe_dap": 0.03, "xich_lo": 0.01, "xe_lam": 0.005},
+		"street": {"xe_con_sedan": 0.02, "xe_con_nho": 0.015, "xe_7_cho": 0.015, "xe_tai_nho": 0.03, "xe_16_cho": 0.005, "xe_dap": 0.05, "xich_lo": 0.01, "xe_lam": 0.005},
+		"hem": {"xe_tai_nho": 0.01, "xe_dap": 0.06, "xe_ba_gac": 0.01},
+		"coast": {"xe_con_sedan": 0.035, "xe_con_nho": 0.02, "xe_7_cho": 0.035, "xe_tai_nho": 0.02, "xe_16_cho": 0.03, "xe_dap": 0.03, "xich_lo": 0.03, "xe_dien_du_lich": 0.01},
+		"market": {"xe_ba_gac": 0.02, "xich_lo": 0.02}
+	},
+	"main_kinds": ["primary", "secondary", "tertiary"],
+	"old_town": 1.0,
+	"markets": {"near_m": 200.0, "at": [[4556.8, -6041.7], [2972.9, -5335.0], [-802.6, -4009.6], [1319.6, -3245.2], [262.9, -3147.1], [954.7, -2669.9], [1906.6, -2204.0], [505.3, -1255.2], [159.1, -708.5], [1323.1, -700.5], [1299.7, -509.8], [2217.2, -182.6], [308.7, 177.4], [224.6, 242.6], [1851.0, 384.9]]},
+	"vehicles": {
+		"xe_dap": {"size": [0.6, 1.3, 1.75], "speed_kmh": [8.0, 14.0], "more": [{"from": 270, "before": 480, "times": 2.5}], "paints": [["#8f9ba3", 0.35], ["#5b6f86", 0.25], ["#7c4a44", 0.2], ["#4f5a52", 0.2]]},
+		"xich_lo": {"size": [1.05, 1.75, 2.45], "class": "three", "speed_kmh": [8.0, 12.0], "paints": [["#8a8880", 0.7], ["#7d7468", 0.3]]},
+		"xe_ba_gac": {"size": [1.2, 1.5, 3.0], "class": "three", "old": true, "speed_kmh": [15.0, 25.0], "more": [{"from": 270, "before": 600, "times": 2.0}], "paints": [["#6a7f94", 0.5], ["#83402f", 0.25], ["#6c7a66", 0.25]]},
+		"xe_lam": {"size": [1.38, 1.67, 2.92], "class": "three", "old": true, "speed_kmh": [15.0, 30.0], "hours": [270, 480], "most": 2, "paints": [["#6f8b78", 0.4], ["#6d8799", 0.35], ["#8b8d88", 0.25]]},
+		"xe_tai_nho": {"size": [1.4, 1.75, 3.24], "class": "truck", "speed_kmh": [20.0, 35.0], "paints": [["#eceae2", 0.62], ["#3c5f8c", 0.38]]},
+		"xe_con_sedan": {"size": [1.75, 1.47, 4.42], "class": "car", "speed_kmh": [25.0, 40.0], "taxi": 0.35, "paints": [["#f2f2ee", 0.38], ["#b9bcbd", 0.22], ["#1b1c1e", 0.18], ["#63676a", 0.12], ["#8e1f1c", 0.1]]},
+		"xe_con_nho": {"size": [1.65, 1.5, 3.6], "class": "car", "speed_kmh": [25.0, 40.0], "paints": [["#f2f2ee", 0.38], ["#b9bcbd", 0.22], ["#1b1c1e", 0.18], ["#63676a", 0.12], ["#8e1f1c", 0.1]]},
+		"xe_7_cho": {"size": [1.83, 1.78, 4.7], "class": "car", "speed_kmh": [25.0, 40.0], "taxi": 0.35, "paints": [["#f2f2ee", 0.38], ["#b9bcbd", 0.22], ["#1b1c1e", 0.18], ["#63676a", 0.12], ["#8e1f1c", 0.1]]},
+		"xe_16_cho": {"size": [1.95, 2.35, 5.6], "class": "van", "speed_kmh": [25.0, 40.0], "paints": [["#f1f1ed", 0.75], ["#d2d4d3", 0.15], ["#1d1e20", 0.1]]},
+		"xe_dien_du_lich": {"size": [1.5, 2.0, 4.6], "class": "car", "speed_kmh": [15.0, 25.0], "streets": ["Hạ Long", "Thùy Vân", "Quang Trung"], "paints": [["#e9e7dd", 0.5], ["#5f8f6b", 0.5]]}
+	},
+	"speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]},
+	"wide": {
+		"three": {"width": 1.4, "length": 3.0, "wheelbase": 2.0, "radius": 2.2, "street_m": 5.0, "hem_m": 3.0, "free_m": 0.5, "to_curb_m": 1.0},
+		"truck": {"width": 1.4, "length": 3.24, "wheelbase": 1.84, "radius": 3.6, "street_m": 5.0, "hem_m": 3.5, "free_m": 0.5, "to_curb_m": 0.4},
+		"car": {"width": 1.85, "length": 4.7, "wheelbase": 2.75, "radius": 4.4, "street_m": 5.0, "hem_m": null, "free_m": 0.5, "to_curb_m": 0.0},
+		"van": {"width": 1.95, "length": 5.6, "wheelbase": 3.1, "radius": 4.9, "street_m": 7.0, "hem_m": null, "free_m": 0.5, "to_curb_m": 0.0}
+	}
 }

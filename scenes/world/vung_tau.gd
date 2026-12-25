@@ -941,7 +941,7 @@ func _make_traffic() -> void:
 	add_child(traffic)
 	traffic.minute = GameState.minutes
 	traffic.preset = ground_preset
-	if not traffic.setup(routes, Content.traffic, {"seed": GameState.day}):
+	if not traffic.setup(routes, Content.traffic, {"seed": GameState.day, "ways": WideWays.load_file()}):
 		traffic.queue_free()
 		traffic = null
 		return

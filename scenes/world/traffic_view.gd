@@ -32,7 +32,8 @@ extends Node3D
 ## lifts its rider by the height of its seat over the seat of the scooter
 ## (seat_lift()).
 
-const VEHICLES: Array[String] = ["scooter_tay_ga_1", "cub_50", "dream_100"]
+const VEHICLES: Array[String] = ["scooter_tay_ga_1", "cub_50", "dream_100", "xe_dap", "xich_lo", "xe_ba_gac", "xe_lam", "xe_tai_nho",
+		"xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_16_cho", "xe_dien_du_lich"]
 const RIDERS: Array[String] = ["rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6"]
 const LEVELS: Array[String] = ["mid", "far"]
 const WHEELS: Array[String] = ["front_wheel", "rear_wheel"]

@@ -71,6 +71,8 @@ var moves := true
 ## game that change at a step. It must not change the game: the main thread
 ## reads the game while the thread steps.
 var after_step := Callable()
+## The time of the step that calls after_step (s).
+var step_dt := 0.0
 ## True: begin_advance() makes the steps in a thread. False (the web build
 ## has no threads; a unit test can set it): at once, on the main thread.
 var use_thread := OS.has_feature("threads")
@@ -504,6 +506,7 @@ func _step(r: Record, dt: float) -> void:
 		seen["obstacles"] = found
 	r.last_pos = b.pos
 	b.step(neighbors, seen, dt)
+	step_dt = dt
 	if after_step.is_valid():
 		after_step.call(b.id, b)
 	r.view.pos = b.pos
