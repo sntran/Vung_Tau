@@ -68,9 +68,13 @@ func run(d: PlaytestDriver) -> void:
 	under.y = w.ground_height(under.x, under.z)
 	# A first look at the view, so that both measures have the same ground.
 	await _brightness(d, under + Vector3(4, 5, 4), under)
+	# Plan 0037, step 1: a lamp also has a pool of light on the ground.
+	var pools := w.showcase.get_node("LampPools") as Node3D
+	pools.visible = false
 	for light: OmniLight3D in w.showcase.lamp_lights:
 		light.visible = false
 	var dark := await _brightness(d, under + Vector3(4, 5, 4), under)
+	pools.visible = true
 	for light: OmniLight3D in w.showcase.lamp_lights:
 		light.visible = true
 	var lit := await _brightness(d, under + Vector3(4, 5, 4), under)
