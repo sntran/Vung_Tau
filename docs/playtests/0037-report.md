@@ -103,6 +103,14 @@ The third run, Test 51744676170 on the head `cb8e6f61` (its Export 51744676146 w
 | 159963429457 (part 5) | `subtitle_rules` at 2400 × 1080, run 1 | More than 300 s; all its steps passed | Two settings in one run, on a slow computer | One setting in each run: 4 runs, and not 2 |
 | 159963429389 (part 11) | `geo_chunks` run 5 | The ground was not ready after 30 s: "1 stairs of the known places" | The same: a slow computer | The test waits 90 s, as other tests do. The limits of the test stay |
 
+The fourth run, Test 51756887765 on the head `7965f16a` (its Export 51756887768 was green), had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160002660511 (part 4) | `world_models_high` part 2 of 2, run 33 (the sheets) | 34 sheets: "has all its screenshots" | I divided the 33 runs in two parts to make CI faster. The run of the sheets was only in part 2, where the pictures of part 1 are not there | The run of the sheets is in each part. It makes the sheets of the models that have their pictures in that part |
+
+`parked_motorbikes` run 1 took more than 300 s on a slow computer of CI, on the branch of step 2 (Test 51756920591, job 160002761959, part 1). All its steps passed. It has four runs now, and not three.
+
 **The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
 
 | Value | Before (`main`) | Step 1, shade on | Step 1, shade off | Limit |
