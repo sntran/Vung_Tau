@@ -231,6 +231,8 @@ func _ready() -> void:
 	# Plan 0032, R7: on the web the URL can give the clock at the start (time=HH:MM).
 	if OS.has_feature("web") and GameState.start_minutes(GameState.web_args()) >= 0:
 		GameState.minutes = GameState.start_minutes(GameState.web_args())
+	# Before the world: a sun that changes later makes the web build each shader two times.
+	SunShade.set_mode(str(GameState.settings.get("sun_shade", "auto")))
 	if GameState.arg_value("world") == "vung_tau":
 		_start_vung_tau()
 	if vung_tau == null:
