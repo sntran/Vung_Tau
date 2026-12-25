@@ -228,11 +228,12 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 
 **The run Test 51787495705** on the head `275d91d2` was green in all its parts the first time.
 
-**The run Test 51810241175** on the head `07181931` (its Export 51810241197 was green) was green the first time. The second time it had one failure:
+**The run Test 51810241175** on the head `07181931` (its Export 51810241197 was green) was green the first time. The second time it had two failures:
 
 | Job | Play test | Value | Cause | Correction |
 |---|---|---|---|---|
 | 160209698602 (part 6) | `world_models` run 7, `quang_trung_4_10` | The lowest point of the model was −0.38 m (limit ±1 cm) | The test needs the model on a flat floor. In this step a row of houses goes 0.38 m into the ground of its street, so that no strip of air shows below it. This time the place of the row was ready before the test made its models, and the model came as in the town | The test makes its models as they are, also when the place is ready |
+| 160209698856 (part 10) | `showcase_walk` run 1, the walk of the park | A person of the town was in me for 16 steps of the walk (limit 0), at (−65.7, −269.3) | The test walks at six times the usual speed. The computer drew three pictures in a second, so a person went 2 m from one picture to the next, and came to stand in me. All 16 steps are in one picture | The test goes at two times the speed when a person is less than 5 m from me |
 
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
