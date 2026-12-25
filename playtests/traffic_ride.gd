@@ -344,7 +344,7 @@ static func _offset(route: PackedVector3Array, by: float) -> PackedVector3Array:
 static func _in_town_boxes(w: VungTau, player: Player, town: Dictionary, in_box: Dictionary) -> void:
 	in_box.frames += 1
 	for v: Dictionary in w.traffic.vehicles():
-		var box := TrafficFlow.in_town_box(town, v.pos, v.heading)
+		var box := TrafficFlow.in_town_box(town, v.pos, v.heading, v.size)
 		if box != "" and not (in_box.vehicles as Dictionary).has(v.id):
 			in_box.vehicles[v.id] = true
 			if (in_box.where as Array).size() < 8:

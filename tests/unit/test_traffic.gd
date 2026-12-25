@@ -1318,7 +1318,7 @@ func test_i_stop_my_scooter_after_the_junction_of_ly_thuong_kiet_and_no_vehicle_
 
 ## The gap between the capsule of my scooter (Player.RIDE_RADIUS, along
 ## "forward", Player.RIDE_LENGTH long) and the box of a vehicle
-## (Traffic.BODY_SIZE along its velocity), as PT-91 measures it. "least" gets
+## (its size, along its velocity), as PT-91 measures it. "least" gets
 ## the least gap and its place.
 func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictionary) -> void:
 	var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
@@ -1327,7 +1327,7 @@ func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictiona
 	var c := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 	for k: float in [0.0, -1.0, -0.5, 0.5, 1.0]:
 		var rel := me + forward * reach * k - c
-		var q := Vector2(absf(rel.dot(Vector2(-h.y, h.x))) - Traffic.BODY_SIZE.x / 2.0, absf(rel.dot(h)) - Traffic.BODY_SIZE.z / 2.0)
+		var q := Vector2(absf(rel.dot(Vector2(-h.y, h.x))) - v.size.x / 2.0, absf(rel.dot(h)) - v.size.z / 2.0)
 		var g := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - Player.RIDE_RADIUS
 		if g < float(least[0]):
 			least[0] = g

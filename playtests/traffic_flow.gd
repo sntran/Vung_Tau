@@ -240,7 +240,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				if c.where.size() < 8:
 					c.where.append("%s (%.0f, %.0f) on %s" % ["off the road" if off_road else ("in a lot" if in_lot else "in a parked row"),
 							pos.x, pos.z, v.name])
-			var box := in_town_box(town, pos, v.heading)
+			var box := in_town_box(town, pos, v.heading, v.size)
 			if box != "":
 				c.in_box += 1
 				c.box_ids[v.id] = true
@@ -597,11 +597,11 @@ static func town_boxes(w: VungTau, at: Vector3) -> Dictionary:
 
 
 ## The box of the town in which a vehicle and its rider are (the box of the
-## vehicle along its heading, Traffic.BODY_SIZE, from the ground "at" to
+## vehicle along its heading, with its "size", from the ground "at" to
 ## RIDER_TOP), as a text, or "" when they are in none.
-static func in_town_box(town: Dictionary, at: Vector3, heading: Vector2) -> String:
-	var forward := heading.normalized() * Traffic.BODY_SIZE.z / 2.0
-	var side := Vector2(-heading.y, heading.x).normalized() * Traffic.BODY_SIZE.x / 2.0
+static func in_town_box(town: Dictionary, at: Vector3, heading: Vector2, size := Traffic.BODY_SIZE) -> String:
+	var forward := heading.normalized() * size.z / 2.0
+	var side := Vector2(-heading.y, heading.x).normalized() * size.x / 2.0
 	var p := Vector2(at.x, at.z)
 	var body := PackedVector2Array([p + forward + side, p + forward - side, p - forward - side, p - forward + side])
 	var cells := {}
