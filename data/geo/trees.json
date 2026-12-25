@@ -368,11 +368,30 @@
 		"default": "shade"
 	},
 	"map_streets": {
-		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. size_on: the same for one street (in the photos, the trees of Trương Công Định are large, and make a roof over the street). crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
+		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). hill_streets: the roads through the forest of the two hills: their trees are trees of the forest (hill_kinds: a type and the least height on the map, the tall one first). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. size_on: the same for one street (in the photos, the trees of Trương Công Định are large, and make a roof over the street). crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
 		"streets": {
 			"Trương Công Định": "street",
 			"Lê Hồng Phong": "street"
 		},
+		"hill_streets": [
+			"Vi Ba",
+			"Hải Đăng",
+			"Đường Pháo Đài"
+		],
+		"hill_kinds": [
+			[
+				"hill_b",
+				9.0
+			],
+			[
+				"hill_a",
+				5.0
+			],
+			[
+				"hill_c",
+				0.0
+			]
+		],
 		"mix": {
 			"street": 0.62,
 			"bang": 0.18,
@@ -387,7 +406,10 @@
 			"street": 8.3,
 			"bang": 9.1,
 			"shade": 10.5,
-			"frangipani": 4.5
+			"frangipani": 4.5,
+			"hill_a": 8.5,
+			"hill_b": 12.0,
+			"hill_c": 4.25
 		},
 		"size": {
 			"street": [
@@ -405,6 +427,18 @@
 			"frangipani": [
 				0.85,
 				1.15
+			],
+			"hill_a": [
+				0.75,
+				1.2
+			],
+			"hill_b": [
+				0.75,
+				1.2
+			],
+			"hill_c": [
+				0.75,
+				1.3
 			]
 		},
 		"size_on": {

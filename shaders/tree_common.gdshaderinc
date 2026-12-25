@@ -40,7 +40,14 @@ uniform float sway = 0.35;
 // Plan 0037, R5: the leaves inside the crown and under it are dark, as in the photos of the streets.
 // The leaves on the outside (shade 1) keep their color. The trees of the hills have less of it ("crown_shade" of
 // data/trees/types.json): their canopy had the value of the photos before.
-uniform float crown_shade = 1.8;
+uniform float crown_shade = 3.0;
+
+// The leaves of the photos are dark, a little blue, and not strong in color (plan 0037, R5). LEAF_DUST of the color of a leaf is this
+// grey with some blue, at the light of the leaf. LEAF_SUN: they are lighter than their colors in the data in the sun.
+// The trees of the hills (crown_shade 1) have none of it: their canopy had the color of the photos before.
+const float LEAF_DUST = 0.34;
+const vec3 DUST_COLOR = vec3(0.65, 1.08, 1.1);
+const float LEAF_SUN = 1.3;
 
 float tree_hash(vec3 p) {
 	p = fract(p * 0.1031);
@@ -132,5 +139,9 @@ vec3 tree_leaf_albedo(float leaf_random, float kind, float shade, float tree_ran
 	}
 	// A little change from leaf to leaf.
 	float vary = 0.88 + 0.24 * fract(r * 13.7);
+	if (kind > 0.25 && kind < 0.75) {
+		float town = clamp((crown_shade - 1.0) * 0.5, 0.0, 1.0);
+		color = mix(color, dot(color, vec3(0.2126, 0.7152, 0.0722)) * DUST_COLOR, LEAF_DUST * town) * mix(1.0, LEAF_SUN, town);
+	}
 	return color * vary * pow(shade, crown_shade);
 }

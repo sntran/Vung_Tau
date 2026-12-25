@@ -206,6 +206,9 @@ def kind_of(name: str, height: float, key: str, spec: dict) -> str:
     given = spec["streets"].get(name)
     if given:
         return given
+    if name in spec["hill_streets"]:
+        # A road through the forest of a hill has the trees of the forest, the tall ones first.
+        return next(kind for kind, least in spec["hill_kinds"] if height >= float(least))
     kinds = [k for k in spec["mix"] if height >= float(spec["least_height_m"].get(k, 0.0))]
     weights = [float(spec["mix"][k]) for k in kinds]
 
