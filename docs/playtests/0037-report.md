@@ -96,6 +96,13 @@ The second run, Test 51733105648 on the head `e4ed1fcf` (its Export 51733105740 
 | 159926463087 (part 12) | `traffic_budget` run 3, High | More than 300 s (on `main`: 411 s for the four runs; here 582 s, and 588 s in the next run) | The four maps of the shade on High | Two maps on High |
 | 159926463087 (part 12) | `landmark_sheet` run 2 | More than 180 s | A slow computer of CI: each test of this part took 1.4 to 2.7 times the time of `main`. The next run (51734992095, part 12) needed 319 s for the two runs, and passed | No change |
 
+The third run, Test 51744676170 on the head `cb8e6f61` (its Export 51744676146 was green), had two failures. The computers of these two jobs were about two times slower than in the run before: `hem_walk` at 2400 × 1080 needed 1 216 s, and 640 s with the same code in the run 51734992095.
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159963429457 (part 5) | `subtitle_rules` at 2400 × 1080, run 1 | More than 300 s; all its steps passed | Two settings in one run, on a slow computer | One setting in each run: 4 runs, and not 2 |
+| 159963429389 (part 11) | `geo_chunks` run 5 | The ground was not ready after 30 s: "1 stairs of the known places" | The same: a slow computer | The test waits 90 s, as other tests do. The limits of the test stay |
+
 **The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
 
 | Value | Before (`main`) | Step 1, shade on | Step 1, shade off | Limit |
