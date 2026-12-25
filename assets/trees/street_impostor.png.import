@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://damveo0axfhe"
+path="res://.godot/imported/street_impostor.png-fce27ff2a07af47d7bd6a30b07bdf7ba.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/trees/street_impostor.png"
+dest_files=["res://.godot/imported/street_impostor.png-fce27ff2a07af47d7bd6a30b07bdf7ba.ctex"]
 
 [params]
 

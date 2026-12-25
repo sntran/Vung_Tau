@@ -37,6 +37,9 @@ uniform float young_share = 0.12;
 uniform float flower_share = 0.0;
 // How far the wind moves the tips (meters at full strength).
 uniform float sway = 0.35;
+// Plan 0037, R5: the leaves inside the crown and under it are dark, as in the photos of the streets.
+// The leaves on the outside (shade 1) keep their color.
+const float CROWN_SHADE = 1.8;
 
 float tree_hash(vec3 p) {
 	p = fract(p * 0.1031);
@@ -128,5 +131,5 @@ vec3 tree_leaf_albedo(float leaf_random, float kind, float shade, float tree_ran
 	}
 	// A little change from leaf to leaf.
 	float vary = 0.88 + 0.24 * fract(r * 13.7);
-	return color * vary * shade;
+	return color * vary * pow(shade, CROWN_SHADE);
 }

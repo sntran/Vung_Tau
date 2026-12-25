@@ -257,7 +257,7 @@ def add_trees(roads: list[dict], canopy: Canopy, crowns: Crowns, obstacles: Obst
             key = f"{name} {road['id']} {side} {s:.0f}"
             height = canopy.most(*point)
             kind = kind_of(name, height, key, spec)
-            low, high = spec["size"].get(kind, [0.85, 1.15])
+            low, high = spec.get("size_on", {}).get(name) or spec["size"].get(kind, [0.85, 1.15])
             tall = float(spec["height_m"][kind])
             size = min(max(height / tall, low), high) * (0.94 + 0.12 * poles_tool.unit("size " + key))
             radius = radius_of(kind) * size

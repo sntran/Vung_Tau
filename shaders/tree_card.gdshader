@@ -43,6 +43,11 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = color;
+	// The normals point out of the crown (tools/trees/build.py). Godot turns them over on the back of a leaf,
+	// so half of the leaves of a crown in the sun were almost black (plan 0037, step 2).
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.05;
 	BACKLIGHT = color * 0.6;

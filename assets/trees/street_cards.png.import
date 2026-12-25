@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dm68ygcvheh5b"
+path="res://.godot/imported/street_cards.png-99d02be54c39dcc6fbde3fd5f0c5c07e.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/trees/street_cards.png"
+dest_files=["res://.godot/imported/street_cards.png-99d02be54c39dcc6fbde3fd5f0c5c07e.ctex"]
 
 [params]
 

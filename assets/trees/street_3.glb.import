@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://tqsl14dhrhy2"
+path="res://.godot/imported/street_3.glb-5b4ed6d024308a4173a8ebb4b92d77d3.scn"
 
 [deps]
 
 source_file="res://assets/trees/street_3.glb"
+dest_files=["res://.godot/imported/street_3.glb-5b4ed6d024308a4173a8ebb4b92d77d3.scn"]
 
 [params]
 

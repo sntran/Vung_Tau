@@ -6,8 +6,8 @@ extends Node3D
 ## and the road, and some stand in front of a shop. A walker has a way: a line
 ## beside the road that goes around the trees, the poles, the parked motorbikes, and
 ## the goods of the shops (make_way()). It comes where I do not see it, or far away,
-## and it goes when it is far from me. At the end of its way it turns back. It stops
-## when I stand in front of it, and its body stops me. Before the mouth of a small street
+## and it goes when it is far from me. At the end of its way it turns back. It goes around me
+## when I stand in front of it, or stops when it has no room, and its body stops me. Before the mouth of a small street
 ## it waits until no vehicle comes. The simulation of the people of the showcase
 ## (ShowcasePeople) is not in use here: a line beside a road needs no more rules.
 
@@ -46,6 +46,14 @@ const WAIT_S := 8.0
 const BEHIND_M := 1.1
 const MEET_M := 2.4
 const ASIDE_M := 0.32
+## A walker that meets me looks for free ground beside me from AROUND_FROM_M, and goes past me at AROUND_M from its middle to
+## mine, at most AROUND_MOST from its own line (m). Nearer than AROUND_STOP_M it stops first and then steps aside.
+const AROUND_FROM_M := 2.6
+const AROUND_M := 0.74
+const AROUND_MOST := 1.0
+const AROUND_STOP_M := 0.85
+## After this time in front of me it looks for free ground again (s).
+const AROUND_S := 1.5
 ## The time to make a way in a frame (µs): it is made in steps. In a long frame it is this part of the frame.
 const BUDGET_US := Vector2i(1200, 8000)
 const BUDGET_PART := 0.04
@@ -625,8 +633,6 @@ func step(delta: float, eye: Vector3) -> void:
 		var speed: float = p.speed
 		var aside := 0.0
 		var me := Vector2(eye.x, eye.z) - here
-		if absf(eye.y - place.y) < 3.0 and me.length() < BEHIND_M + 0.6 and me.dot(ahead) > 0.3:
-			speed = 0.0
 		for other in people:
 			if other == p:
 				continue
@@ -651,6 +657,10 @@ func step(delta: float, eye: Vector3) -> void:
 				if float(p.wait) > WAIT_S:
 					p.wait = 0.0
 					p.sign = -float(p.sign)
+		var around := _around_me(p, here, me, eye.y - place.y, delta)
+		speed *= around.y
+		if p.has("pass"):
+			aside = around.x
 		p.aside = move_toward(float(p.aside), aside, 0.5 * delta)
 		p.now = speed
 		var at := float(p.at) + float(p.sign) * speed * delta / STEP
@@ -659,6 +669,58 @@ func step(delta: float, eye: Vector3) -> void:
 			p.sign = -float(p.sign)
 		p.at = at
 		_place(p, delta)
+
+
+## A walker does not stand face to face with me: it steps to a side where the ground is free, the right side first, and
+## goes past me. With no free side it stops in front of me. "me" is my place from its place.
+## Returns x: its distance from its line, y: the part of its speed.
+func _around_me(p: Dictionary, here: Vector2, me: Vector2, high: float, delta: float) -> Vector2:
+	var ahead: Vector2 = p.face
+	var right := Vector2(-ahead.y, ahead.x)
+	var side := me.dot(right)
+	var front := me.dot(ahead)
+	if absf(high) >= 3.0 or me.length() > AROUND_FROM_M or front < -0.4 or ahead == Vector2.ZERO:
+		p.erase("pass")
+		return Vector2(0.0, 1.0)
+	if not p.has("pass"):
+		if absf(side) >= AROUND_M - 0.1:
+			return Vector2(0.0, 1.0)
+		var line_side := side + float(p.aside)
+		var ways := [line_side + AROUND_M, line_side - AROUND_M]
+		if absf(ways[1]) < absf(ways[0]) - 0.3:
+			ways.reverse()
+		for way: float in ways:
+			if absf(way) <= AROUND_MOST and _is_free_ground(here + right * (way - float(p.aside)) + ahead * maxf(front, 0.0), p):
+				p.pass = way
+				p.pass_s = 0.0
+				break
+		if not p.has("pass"):
+			return Vector2(0.0, 0.0 if front > 0.3 and me.length() < BEHIND_M + 0.6 else 1.0)
+	if absf(side) >= AROUND_M - 0.12 or front <= 0.0:
+		return Vector2(p.pass, 1.0)
+	p.pass_s = float(p.pass_s) + delta
+	if float(p.pass_s) > AROUND_S:
+		p.erase("pass")
+		return Vector2(p.aside, 0.0)
+	return Vector2(p.pass, 0.0 if me.length() < AROUND_STOP_M else 0.4)
+
+
+## True when a person can stand at a point: on the same sidewalk, with no house, tree, pole, motorbike, or other person.
+func _is_free_ground(at: Vector2, p: Dictionary) -> bool:
+	if data != null and absf(_lift(at) - float(p.lifts[clampi(int(p.at), 0, p.lifts.size() - 1)])) > 0.03:
+		return false
+	for outline: PackedVector2Array in _outlines(at, 0.4):
+		if Geometry2D.is_point_in_polygon(at, outline):
+			return false
+	if fronts != null:
+		for circle: Array in _things(at, 1.5):
+			if (circle[0] as Vector2).distance_to(at) < float(circle[1]) + 0.2:
+				return false
+	for other in people:
+		var place: Vector3 = (other.model as Node3D).position
+		if other != p and Vector2(place.x, place.z).distance_to(at) < 0.45:
+			return false
+	return true
 
 
 ## The road that a walker is at now: [its first point, its last point] on the way, or [].

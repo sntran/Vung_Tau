@@ -410,6 +410,12 @@ def build(raw: Path, out: Path, geo: Path) -> int:
             near_point, lambda x, y: grid.sample(np.asarray(x), -np.asarray(y)), tops=tops, keep_out=keep_out,
             data_only=data_only, map_roads=streets.map_roads, map_tops=map_tops)
         log(f"{sum(len(v) for v in tree_record['types'].values())} trees: {tree_counts}")
+        kinds = load_json(ROOT / "data" / "trees" / "types.json")
+        moved = trees_module.to_curb(tree_record, [(shapely.LineString(r.points), r.width, r.sidewalk) for r in roads
+                                                   if len(r.points) > 1],
+                                     {k: v.get("trunk_radius", 0.0) for k, v in kinds.get("types", kinds).items()
+                                      if isinstance(v, dict)})
+        log(f"{moved} trees moved from the middle of a sidewalk to the curb")
 
     # Write the files. Keep the files of tide.py and footprints.py.
     # (A map keeps its import file, report 0009, D-0009-10.)
