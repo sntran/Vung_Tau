@@ -15,7 +15,7 @@ extends Node3D
 
 const CELL := 32.0
 const FAR_TILE := 512.0
-const MOVE_STEP := 4.0
+const MOVE_STEP := 2.0
 ## The source of the street and park trees.
 const STATIC := Vector2i(-1000000, -1000000)
 
@@ -24,6 +24,10 @@ var counts: Dictionary = {}
 ## The trees in the lists of each form after the last update, and the number of updates.
 var shown := {"near": 0, "mid": 0, "mid_flat": 0, "far": 0}
 var updates := 0
+## The view point that the shaders have.
+var shader_view := Vector3.INF
+## The time of the last refresh() (µs).
+var refresh_usec := 0
 var library: TreeLibrary
 var _cells: Dictionary = {}  # Vector2i -> {source -> {mesh_id -> [PackedFloat32Array, PackedVector3Array]}}
 var _cell_heights: Dictionary = {}  # Vector2i -> Vector2(lowest, highest) tree base
@@ -172,7 +176,6 @@ func _process(_delta: float) -> void:
 	if camera == null:
 		return
 	var view := camera.global_position
-	RenderingServer.global_shader_parameter_set("tree_view_position", view)
 	if TreeLibrary.ranges != _ranges:
 		_ranges = TreeLibrary.ranges
 		_dirty = true
@@ -181,8 +184,15 @@ func _process(_delta: float) -> void:
 
 
 ## Puts the trees near the view point in the lists of their forms.
+##
+## The shaders get the same view point as the lists. Before 2026-12-25 they got the view of each
+## frame: a tree that came nearer than the end of the near form had only its middle form until the
+## next lists, and holes in the trunk and the crown (seen on Thùy Vân and Ba Cu at 14:00).
 func refresh(view: Vector3) -> void:
 	_view = view
+	shader_view = view
+	RenderingServer.global_shader_parameter_set("tree_view_position", view)
+	refresh_usec = Time.get_ticks_usec()
 	_dirty = false
 	updates += 1
 	# "mid_flat": the middle form farther than the shadow distance, with no shadow (R7).
@@ -209,6 +219,7 @@ func refresh(view: Vector3) -> void:
 				continue
 			_sort_cell(key, view, lists, true, source)
 	_apply(lists)
+	refresh_usec = Time.get_ticks_usec() - refresh_usec
 
 
 ## Sorts the trees of a cell into the lists. far_only: only the far form, and
