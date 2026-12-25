@@ -1,0 +1,576 @@
+{
+	"id": "hang_ong_nuoc",
+	"what": "Ống nước: long plastic pipes in a bundle",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_ong_nuoc",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"part_02": {
+						"color": "#a3a8a8",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_03": {
+						"color": "#4e7fa6",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_04": {
+						"color": "#2f3335",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_05": {
+						"color": "#c9a54a",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_06": {
+						"color": "#b8322a",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									-0.165,
+									-2.05,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									-0.165,
+									-2.052,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_03",
+								"at": [
+									-0.055,
+									-1.95,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									-0.055,
+									-1.952,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									0.055,
+									-1.85,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									0.055,
+									-1.852,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									0.165,
+									-2.0,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									0.165,
+									-2.002,
+									0.055
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									-0.11,
+									-1.9,
+									0.1512
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									-0.11,
+									-1.902,
+									0.1512
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_03",
+								"at": [
+									0.0,
+									-2.05,
+									0.1512
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									0.0,
+									-2.052,
+									0.1512
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									0.11,
+									-1.95,
+									0.1512
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									0.11,
+									-1.952,
+									0.1512
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									-0.055,
+									-1.85,
+									0.2475
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									-0.055,
+									-1.852,
+									0.2475
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.055,
+									"length": 3.9
+								},
+								"sides": 6,
+								"material": "part_03",
+								"at": [
+									0.055,
+									-2.0,
+									0.2475
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"cylinder": {
+									"radius": 0.0429,
+									"length": 3.904
+								},
+								"sides": 5,
+								"material": "part_04",
+								"at": [
+									0.055,
+									-2.002,
+									0.2475
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.225,
+											-1.2,
+											0.0
+										],
+										[
+											-0.225,
+											-1.2,
+											0.1
+										],
+										[
+											-0.12,
+											-1.2,
+											0.3
+										],
+										[
+											0.12,
+											-1.2,
+											0.3
+										],
+										[
+											0.225,
+											-1.2,
+											0.1
+										],
+										[
+											0.225,
+											-1.2,
+											0.0
+										]
+									],
+									"radius": 0.008
+								},
+								"sides": 3,
+								"material": "part_05"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.225,
+											0.0,
+											0.0
+										],
+										[
+											-0.225,
+											0.0,
+											0.1
+										],
+										[
+											-0.12,
+											0.0,
+											0.3
+										],
+										[
+											0.12,
+											0.0,
+											0.3
+										],
+										[
+											0.225,
+											0.0,
+											0.1
+										],
+										[
+											0.225,
+											0.0,
+											0.0
+										]
+									],
+									"radius": 0.008
+								},
+								"sides": 3,
+								"material": "part_05"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.225,
+											1.2,
+											0.0
+										],
+										[
+											-0.225,
+											1.2,
+											0.1
+										],
+										[
+											-0.12,
+											1.2,
+											0.3
+										],
+										[
+											0.12,
+											1.2,
+											0.3
+										],
+										[
+											0.225,
+											1.2,
+											0.1
+										],
+										[
+											0.225,
+											1.2,
+											0.0
+										]
+									],
+									"radius": 0.008
+								},
+								"sides": 3,
+								"material": "part_05"
+							},
+							{
+								"rings": {
+									"rings": [
+										[
+											[
+												-0.1,
+												-2.0,
+												0.26
+											],
+											[
+												0.12,
+												-2.0,
+												0.28
+											],
+											[
+												0.12,
+												-1.98,
+												0.28
+											],
+											[
+												-0.1,
+												-1.98,
+												0.26
+											]
+										],
+										[
+											[
+												-0.13,
+												-2.05,
+												0.02
+											],
+											[
+												0.1,
+												-2.06,
+												0.0
+											],
+											[
+												0.1,
+												-2.04,
+												0.0
+											],
+											[
+												-0.13,
+												-2.03,
+												0.02
+											]
+										]
+									]
+								},
+								"material": "part_06"
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 0.45,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 4.1,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 0.31,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"raw": true,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}

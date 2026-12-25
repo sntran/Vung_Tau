@@ -314,6 +314,7 @@ func _start_vung_tau() -> void:
 	world_name = "vung_tau"
 	if world.traffic:
 		world.traffic.honked.connect(_on_honked)
+		world.traffic.car_honked.connect(_on_honked.bind("car_horn"))
 		_apply_traffic()
 	for node: Node in [$World/Hem, $World/Sun, $World/Environment]:
 		node.queue_free()
@@ -696,21 +697,21 @@ func _update_people() -> void:
 
 
 ## D9: the horn of a vehicle near me, with its caption.
-func _on_honked(at: Vector3) -> void:
+func _on_honked(at: Vector3, id := "horn") -> void:
 	if _stopped:
 		return
-	var sound := Content.sound("horn")
+	var sound := Content.sound(id)
 	if player.eye_position().distance_to(at) <= float(sound.get("range_m", 30.0)):
-		_show_horn_caption()
+		_show_horn_caption(id)
 
 
 ## The horn takes the place of the caption of the engines. When that caption
 ## showed for less than half of its time, it shows again after the horn (PT-91
 ## run 2: a horn in the same frame, and no caption of the engines for 8 s).
-func _show_horn_caption() -> void:
+func _show_horn_caption(id := "horn") -> void:
 	if TRAFFIC_CAPTION_S - _traffic_caption_left < Subtitles.CAPTION_SECONDS / 2.0:
 		_traffic_caption_left = 0.0
-	subtitles.show_caption(Content.sound("horn").get("caption", ""))
+	subtitles.show_caption(Content.sound(id).get("caption", ""))
 
 
 # --- Focus and the action button --------------------------------------------

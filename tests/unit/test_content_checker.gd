@@ -254,13 +254,28 @@ func test_traffic_level_needs_each_kind_of_road() -> void:
 
 
 func test_traffic_mix_makes_one_and_each_vehicle_has_a_model() -> void:
-	traffic.mix.cub_50 = traffic.mix.cub_50 + 0.2
-	_assert_error(_check(), "the shares of \"mix\" must make 1")
+	traffic.mix.two_wheelers.cub_50 = traffic.mix.two_wheelers.cub_50 + 0.2
+	_assert_error(_check(), "the shares must make 1")
 	traffic = Content.traffic.duplicate(true)
-	var share: float = traffic.mix.cub_50
-	traffic.mix.erase("cub_50")
-	traffic.mix["no_such_vehicle"] = share
+	var share: float = traffic.mix.two_wheelers.cub_50
+	traffic.mix.two_wheelers.erase("cub_50")
+	traffic.mix.two_wheelers["no_such_vehicle"] = share
 	_assert_error(_check(), "vehicle \"no_such_vehicle\" has no model")
+
+
+## Plan 0037, R14.
+func test_each_other_vehicle_has_its_numbers() -> void:
+	traffic.mix.main["no_such_vehicle"] = 0.01
+	_assert_error(_check(), "vehicle \"no_such_vehicle\" is not in \"vehicles\"")
+	traffic = Content.traffic.duplicate(true)
+	traffic.mix.erase("hem")
+	_assert_error(_check(), "has no shares for \"hem\"")
+	traffic = Content.traffic.duplicate(true)
+	traffic.vehicles.xe_tai_nho["class"] = "no_such_class"
+	_assert_error(_check(), "the class \"no_such_class\" is not in \"wide\"")
+	traffic = Content.traffic.duplicate(true)
+	traffic.vehicles.xe_con_sedan.erase("size")
+	_assert_error(_check(), "\"size\" must be its width")
 
 
 func test_traffic_speeds_are_a_range() -> void:

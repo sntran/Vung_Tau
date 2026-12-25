@@ -61,6 +61,9 @@ const IN_WAY := 1.7
 const STOP_BEFORE := 3.5
 const ASIDE := 0.8
 const IN_WAY_BACK := 1.3
+## A rider who goes slower than STANDS m/s and is PAST_ONE m or more from my line is not in the way.
+const STANDS := 0.3
+const PAST_ONE := 1.15
 ## The brake of a calm rider (m/s²).
 const SLOW := 3.0
 ## A vehicle within this distance of me is near (m).
@@ -226,7 +229,7 @@ func _record(w: VungTau, player: Player, record: Dictionary, touches: bool) -> v
 ## my way where a vehicle ahead of me is in the way in the next LOOK_S s. I also
 ## look back when I go to the side: a vehicle that comes past me, with its line
 ## more than ASIDE m beside me now, and nearer than IN_WAY_BACK to me later.
-static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array) -> float:
+static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, out := 0.0, passes := -1) -> float:
 	var me := player.ride_middle()
 	var forward: Vector3 = player.ride.forward()
 	var here := PlaytestDriver.route_distance(route, me)
@@ -235,16 +238,27 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array) -
 	var way := PackedVector2Array()
 	for k in steps + 1:
 		var p := PlaytestDriver.route_point(route, here + v * k * LOOK_STEP)
+		if out > 0.0:
+			# The rider goes past a vehicle, "out" m to the left of the route.
+			var next := PlaytestDriver.route_point(route, here + v * k * LOOK_STEP + 1.0)
+			p += Vector3(next.x - p.x, 0.0, next.z - p.z).normalized().cross(Vector3.DOWN) * out
 		way.append(Vector2(p.x, p.z))
 	var most := INF
 	for other: Dictionary in w.traffic.vehicles():
 		var rel: Vector3 = other.pos - me
-		if rel.length() > 40.0:
+		if rel.length() > 40.0 or int(other.id) == passes:
 			continue
 		var behind := rel.dot(forward) < Player.RIDE_LENGTH / 2.0
 		if behind and absf(Vector2(rel.x, rel.z).cross((other.vel as Vector2).normalized())) < ASIDE:
 			continue
 		var at := Vector2(other.pos.x, other.pos.z)
+		if not behind and (other.vel as Vector2).length() < STANDS and not other.get("wide", false):
+			# A rider who stands beside my line, behind a parked car: I go on.
+			var beside := INF
+			for k in steps:
+				beside = minf(beside, at.distance_to(Geometry2D.get_closest_point_to_segment(at, way[k], way[k + 1])))
+			if beside > PAST_ONE:
+				continue
 		for k in steps + 1:
 			if way[k].distance_to(at + (other.vel as Vector2) * k * LOOK_STEP) < (IN_WAY_BACK if behind else IN_WAY):
 				most = minf(most, sqrt(2.0 * SLOW * maxf(v * k * LOOK_STEP - STOP_BEFORE, 0.0)))

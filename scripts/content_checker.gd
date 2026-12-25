@@ -495,17 +495,7 @@ func _check_traffic(traffic: Dictionary, exists: Callable) -> void:
 		if _require(traffic.coast, "hours", TYPE_ARRAY, file, "coast"):
 			_check_traffic_hours(traffic.coast.hours, traffic.levels, file, "coast.hours", false)
 	if _require(traffic, "mix", TYPE_DICTIONARY, file, "file"):
-		var total := 0.0
-		for vehicle: String in traffic.mix:
-			var share: Variant = traffic.mix[vehicle]
-			if (typeof(share) != TYPE_INT and typeof(share) != TYPE_FLOAT) or share <= 0:
-				_error(file, "mix", "the share of \"%s\" must be more than 0" % vehicle)
-				continue
-			total += share
-			if not exists.call("res://assets/world/%s.glb" % vehicle):
-				_error(file, "mix", "vehicle \"%s\" has no model (assets/world/%s.glb)" % [vehicle, vehicle])
-		if absf(total - 1.0) > 0.001:
-			_error(file, "mix", "the shares of \"mix\" must make 1, not %s" % total)
+		_check_traffic_mix(traffic, exists, file)
 	if _require(traffic, "speed_kmh", TYPE_DICTIONARY, file, "file"):
 		for road: String in ["street", "hem"]:
 			var speeds: Variant = traffic.speed_kmh.get(road)
@@ -516,6 +506,48 @@ func _check_traffic(traffic: Dictionary, exists: Callable) -> void:
 				ok = ok and speeds[0] <= speeds[1]
 			if not ok:
 				_error(file, "speed_kmh", "\"speed_kmh.%s\" must be a list of 2 speeds in km/h, the lowest first" % road)
+
+
+## Plan 0037, R14: the shares of each place are vehicles of "vehicles" and are less than 1 with the shares near a
+## market; the two-wheelers of "two_wheelers" have the rest. Each vehicle has its model, its size, and its class.
+func _check_traffic_mix(traffic: Dictionary, exists: Callable, file: String) -> void:
+	var mix: Dictionary = traffic.mix
+	var vehicles: Dictionary = traffic.get("vehicles", {})
+	for place: String in ["two_wheelers", "main", "street", "hem", "coast"]:
+		if not mix.has(place):
+			_error(file, "mix", "has no shares for \"%s\"" % place)
+	for place: String in mix:
+		var total := 0.0
+		if not _is_dict(mix[place], file, "mix.%s" % place):
+			continue
+		for vehicle: String in mix[place]:
+			var share: Variant = mix[place][vehicle]
+			if (typeof(share) != TYPE_INT and typeof(share) != TYPE_FLOAT) or share <= 0:
+				_error(file, "mix.%s" % place, "the share of \"%s\" must be more than 0" % vehicle)
+				continue
+			total += share
+			if not exists.call("res://assets/world/%s.glb" % vehicle) and not exists.call("res://assets/world/%s.low.glb" % vehicle):
+				_error(file, "mix.%s" % place, "vehicle \"%s\" has no model (assets/world/%s.glb)" % [vehicle, vehicle])
+			if place != "two_wheelers" and not vehicles.has(vehicle):
+				_error(file, "mix.%s" % place, "vehicle \"%s\" is not in \"vehicles\"" % vehicle)
+		if place == "two_wheelers" and absf(total - 1.0) > 0.001:
+			_error(file, "mix.two_wheelers", "the shares must make 1, not %s" % total)
+		if place != "two_wheelers" and total > 0.5:
+			_error(file, "mix.%s" % place, "the shares must be 0.5 or less, not %s: the two-wheelers have the rest" % total)
+	for vehicle: String in vehicles:
+		var where := "vehicle \"%s\"" % vehicle
+		if not _is_dict(vehicles[vehicle], file, where):
+			continue
+		var row: Dictionary = vehicles[vehicle]
+		if typeof(row.get("size")) != TYPE_ARRAY or row.size.size() != 3:
+			_error(file, where, "\"size\" must be its width, its height, and its length in m")
+		if row.has("class") and not traffic.get("wide", {}).has(row["class"]):
+			_error(file, where, "the class \"%s\" is not in \"wide\"" % row["class"])
+		var paints := 0.0
+		for paint: Variant in row.get("paints", []):
+			paints += float(paint[1]) if typeof(paint) == TYPE_ARRAY and paint.size() == 2 else INF
+		if absf(paints - 1.0) > 0.001:
+			_error(file, where, "the shares of \"paints\" must make 1")
 
 
 func _check_traffic_hours(hours: Array, levels: Dictionary, file: String, field: String, whole_day: bool) -> void:

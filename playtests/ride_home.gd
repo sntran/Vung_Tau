@@ -14,7 +14,7 @@ extends RefCounted
 
 const TownRide := preload("res://playtests/town_ride.gd")
 const TrafficRide := preload("res://playtests/traffic_ride.gd")
-const BaiTruocRide := preload("res://playtests/traffic_ride_bai_truoc.gd")
+const Rider := preload("res://scripts/playtest_rider.gd")
 ## id -> the points of the way (as in data/geo/town_ride.json), and "hem".
 const STREETS := {
 	"le_loi": [["Lê Lợi", 33, -960], ["Lê Lợi", 90, -1500]],
@@ -59,12 +59,11 @@ func run(d: PlaytestDriver) -> void:
 			if body.search(player.hit_note) == null:
 				bumps.append("(%.1f, %.1f): %s" % [player.ride_middle().x, player.ride_middle().z, player.hit_note])
 		player.bumped.connect(on_bump)
-		var most := func() -> float:
-			return minf(BaiTruocRide._most_speed(w, player, route), TownRide._follow_speed(w, player)) if w.traffic != null else INF
 		var kmh := HEM_KMH if hem else KMH
-		var ok := await d.ride_along(route, PICTURE_M, kmh, Callable(), false, 60.0, Callable(), "%s_ride" % id, false, most)
+		var rider: Object = Rider.new(w, player, route, kmh)
+		var ok := await d.ride_along(route, PICTURE_M, kmh, Callable(), false, 60.0, Callable(), "%s_ride" % id, false, rider.speed, rider.aside)
 		d.expect_not_flat("%s_ride" % id)
-		ok = ok and await d.ride_along(route, end, kmh, Callable(), true, 60.0, Callable(), "", false, most)
+		ok = ok and await d.ride_along(route, end, kmh, Callable(), true, 60.0, Callable(), "", false, rider.speed, rider.aside)
 		player.bumped.disconnect(on_bump)
 		d.expect(ok, "%s: I ride %.0f m" % [id, end])
 		d.expect(bumps.is_empty(), "%s: no bump into a building or another thing: %s" % [id, bumps])

@@ -133,6 +133,10 @@ var band_polygons: Array[PackedVector2Array] = []
 var street_trees: StreetTrees
 ## The poles, the wires, and the lamps of the old center, or null (--look=old).
 var street_poles: StreetPoles
+## Plan 0037, R19: the quán cóc at the corners and in the shade, or null.
+var quan_coc: QuanCoc
+## Plan 0037, step 5: the places of the things that stand at the curb, or null.
+var standing: Standing
 ## All trees in their three forms (plan 0020).
 var trees: TreeField
 ## The far form of the hill trees (D-0005-01).
@@ -356,7 +360,9 @@ func setup(folder := GeoData.ROOT) -> bool:
 	StartProfile.mark("setup(): the parked rows")
 	# Plan 0032, R7: the traffic on the streets of the data (Q3: not with --look=old).
 	if data_lots:
+		standing = Standing.load_file()
 		_make_traffic()
+		_make_quan_coc()
 		StartProfile.mark("setup(): the traffic")
 	exercise = MorningExercise.new()
 	exercise.name = "MorningExercise"
@@ -807,6 +813,8 @@ func update_time(minutes: int, day: int) -> void:
 		roadworks.update_time(minutes)
 	if traffic:
 		traffic.minute = minutes
+	if quan_coc:
+		quan_coc.update_time(minutes)
 	if parked:
 		parked.update_time(minutes)
 	if exercise:
@@ -960,7 +968,7 @@ func _make_traffic() -> void:
 	add_child(traffic)
 	traffic.minute = GameState.minutes
 	traffic.preset = ground_preset
-	if not traffic.setup(routes, Content.traffic, {"seed": GameState.day}):
+	if not traffic.setup(routes, Content.traffic, {"seed": GameState.day, "ways": WideWays.load_file(), "standing": standing}):
 		traffic.queue_free()
 		traffic = null
 		return
@@ -970,6 +978,17 @@ func _make_traffic() -> void:
 	# R7: the arguments (on the web, the URL: traffic=off|some|town) can give the level.
 	if Traffic.LEVELS.has(GameState.arg_value("traffic")):
 		traffic.level = GameState.arg_value("traffic")
+
+
+func _make_quan_coc() -> void:
+	quan_coc = QuanCoc.new()
+	quan_coc.name = "QuanCoc"
+	add_child(quan_coc)
+	if not quan_coc.setup(standing):
+		quan_coc.queue_free()
+		quan_coc = null
+		return
+	quan_coc.minute = GameState.minutes
 
 
 ## D-0032-04: true when no lot, no box of the town, and no ground is on the line

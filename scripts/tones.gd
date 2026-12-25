@@ -7,6 +7,8 @@ const MIX_RATE := 22050
 const HORN_BEEP_S := 0.15
 const HORN_GAP_S := 0.08
 const HORN_TONES := Vector2(420.0, 525.0)
+const CAR_HORN_S := 0.45
+const CAR_HORN_TONES := Vector2(415.0, 330.0)
 
 
 ## Makes a sound from tones. Each tone is [frequency, seconds, wave, volume, delay].
@@ -221,6 +223,21 @@ static func horn() -> AudioStreamWAV:
 		var low := 1.0 if fmod(t * HORN_TONES.x, 1.0) < 0.5 else -1.0
 		var high := 1.0 if fmod(t * HORN_TONES.y, 1.0) < 0.5 else -1.0
 		samples[i] = (low + high) * 0.35 * edge
+	return _sound(samples)
+
+
+## Plan 0037, R15: the horn of a car: one lower and longer tone than the horn of a scooter ("tin").
+static func car_horn() -> AudioStreamWAV:
+	var count := int(CAR_HORN_S * MIX_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	for i in count:
+		var t := float(i) / MIX_RATE
+		var edge := minf(1.0, minf(t, CAR_HORN_S - t) / 0.02)
+		var sum := 0.0
+		for tone: float in [CAR_HORN_TONES.x, CAR_HORN_TONES.y]:
+			sum += 2.0 * fmod(t * tone, 1.0) - 1.0
+		samples[i] = sum * 0.4 * edge
 	return _sound(samples)
 
 

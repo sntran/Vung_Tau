@@ -111,6 +111,12 @@ static func ids() -> Array[String]:
 	return result
 
 
+## The ids of the models that the game shows. The others ("raw" in orders.json) are the parts of the vehicles
+## (tools/world/wide_level.py): WideModel shows them, and PT-106 has their pictures.
+static func shown_ids() -> Array[String]:
+	return ids().filter(func(model_id: String) -> bool: return not order(model_id).get("raw", false))
+
+
 ## The levels of an id that the game uses: the levels of its order whose file
 ## is in the game. Plan 0031, D4: the web pack has no near level of a
 ## building, and there the mid level shows also from near (Q2). On a computer

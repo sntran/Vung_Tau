@@ -56,6 +56,8 @@ const FOLLOW_S := 1.5
 ## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line.
 const OFF_M := 0.9
 const OFF_LINES := 8
+## Behind a wide vehicle the rider keeps so much more room, to see past it and to go past it.
+const WIDE_MORE := 2.5
 ## The scooter stands this long at a step of the ground (s of game time), and the
 ## rider goes on this far behind it (m).
 const STANDS_S := 1.5
@@ -114,8 +116,7 @@ func run(d: PlaytestDriver) -> void:
 		if PlaytestDriver.route_distance(route, player.ride_middle()) >= record.next:
 			record.next += EACH_M
 			_measure(w, player, record)
-	var most := func() -> float:
-		return minf(BaiTruocRide._most_speed(w, player, route), _follow_speed(w, player)) if w.traffic != null else INF
+	var rider: Object = load("res://scripts/playtest_rider.gd").new(w, player, route, HEM_KMH if hem else RIDE_KMH)
 	d.set_time_scale(TIME_SCALE)
 	var at := 0.0
 	var ok := true
@@ -125,7 +126,7 @@ func run(d: PlaytestDriver) -> void:
 		var kmh := HEM_KMH if hem else RIDE_KMH
 		var stands := func() -> bool: return _stands_at_a_step(player, record)
 		d.ride_goes_on = at < end
-		ok = await d.ride_along(route, at, kmh, watch, at >= end, 170.0, stands, shot, false, most)
+		ok = await d.ride_along(route, at, kmh, watch, at >= end, 170.0, stands, shot, false, rider.speed, rider.aside)
 		var here := PlaytestDriver.route_distance(route, player.ride_middle())
 		if ok and here < at - 1.0:
 			await d.end_ride()
@@ -175,8 +176,9 @@ static func _watch_the_lane(w: VungTau, player: Player, route: PackedVector3Arra
 
 
 ## The most speed (m/s) behind the vehicles ahead that go my way in my lane. At 38 km/h I
-## am faster than the traffic: with no distance, I came up to them and into them.
-static func _follow_speed(w: VungTau, player: Player) -> float:
+## am faster than the traffic: with no distance, I came up to them and into them. Plan 0037, R15: a truck is longer
+## than a scooter, and I also stop behind a wide vehicle that waits.
+static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 	var me := player.ride_middle()
 	var forward := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
 	# In a longer frame a vehicle goes on for MOST_STEP_S only: it is slower than its speed.
@@ -186,9 +188,15 @@ static func _follow_speed(w: VungTau, player: Player) -> float:
 		var rel := Vector2(v.pos.x - me.x, v.pos.z - me.z)
 		var ahead := rel.dot(forward)
 		var speed := (v.vel as Vector2).dot(forward) * part
-		if ahead <= 0.0 or ahead > FOLLOW_M or absf(rel.cross(forward)) > FOLLOW_SIDE or speed < 0.5:
+		if ahead <= 0.0 or ahead > FOLLOW_M or absf(rel.cross(forward)) > FOLLOW_SIDE or (speed < 0.5 and not v.wide) or speed < -0.5:
 			continue
-		most = minf(most, maxf(speed + (ahead - Player.RIDE_LENGTH - FOLLOW_GAP) / FOLLOW_S, 0.0))
+		var longer: float = (v.size.z - Traffic.BODY_SIZE.z) / 2.0 if v.wide else 0.0
+		var gap := ahead - longer - Player.RIDE_LENGTH
+		if v.wide and v.id == passes:
+			# The rider goes past it: as fast as it and a little faster, until the rider is beside it.
+			most = minf(most, maxf(speed, 0.0) + 2.0 if gap > 0.8 else maxf(speed, 0.0))
+			continue
+		most = minf(most, maxf(speed + (gap - FOLLOW_GAP - (WIDE_MORE if v.wide else 0.0)) / FOLLOW_S, 0.0))
 	return most
 
 

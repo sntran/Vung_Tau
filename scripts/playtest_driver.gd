@@ -1663,7 +1663,7 @@ const TRUNK_ROOM_M := 0.3
 ## rider). While it is about 0 the rider waits, and the ride does not fail.
 func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check := Callable(),
 		stop := false, max_s := 170.0, until := Callable(), shot := "", stick_only := false,
-		most_speed := Callable()) -> bool:
+		most_speed := Callable(), aside := Callable()) -> bool:
 	if not state().riding:
 		fail("ride_along: the player does not ride a scooter")
 		return false
@@ -1713,6 +1713,10 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		var right := front.cross(Vector3.UP)
 		var ahead := clampf(v * 1.2, 5.0, 16.0)
 		var target := route_point(route, minf(here + ahead, to + 2.0))
+		if aside.is_valid():
+			# Past a slow vehicle, on its left side (scripts/playtest_rider.gd).
+			var before := route_point(route, minf(here + ahead, to + 2.0) - 1.0)
+			target += Vector3(target.x - before.x, 0.0, target.z - before.z).normalized().cross(Vector3.DOWN) * float(aside.call())
 		var flat := Vector3(target.x - pos.x, 0.0, target.z - pos.z)
 		var alpha := atan2(flat.dot(right), flat.dot(front))
 		var curvature := 2.0 * sin(alpha) / maxf(flat.length(), 1.0)
@@ -1929,7 +1933,7 @@ func _at_a_trunk() -> bool:
 ## With "need_progress", a hold that does not take the player 0.3 m on along
 ## the route counts as a stop too (a player that slides to and fro).
 func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahead := 12.0,
-		may_stop := false, max_hold := 8.0, need_progress := false) -> bool:
+		may_stop := false, max_hold := 8.0, need_progress := false, around := Callable()) -> bool:
 	var hook := func() -> void:
 		if check.is_valid():
 			check.call()
@@ -1970,6 +1974,11 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 				break
 			step *= 0.5
 		var target := route_point(route, minf(here + step, to))
+		if around.is_valid():
+			# Around a vehicle that stands in the way (scripts/playtest_rider.gd).
+			var beside: Vector3 = around.call(route, pos)
+			if beside != Vector3.INF:
+				target = beside
 		# PT-93 (CI run 51818056833): a walker put me beside the route, and a trunk stood between me and the next point of it.
 		# A person steps to the side, first to the left and then to the right.
 		if stuck >= 2 and not may_stop:

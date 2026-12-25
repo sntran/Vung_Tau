@@ -107,6 +107,8 @@ var _stuck_time := 0.0
 var ride: ScooterMotion = null
 ## The scooter of World under the player while the player rides.
 var ride_model: WorldModel = null
+## Plan 0037, step 4: the light of my scooter at night.
+var _ride_light: MeshInstance3D = null
 ## When it is set, a scooter cannot go to a point where ride_limit.call(point, from) is false (the water, the sand, the stairs).
 var ride_limit: Callable
 ## The height of the ground of the world at x, z (m). When it is set, the player never falls through the ground (_stay_on_ground()).
@@ -227,6 +229,8 @@ func start_ride(model: WorldModel, at: Transform3D) -> void:
 	add_child(model)
 	model.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -RIDE_EYE_BACK))
 	model.set_pose({"stand": 0.0, "side_stand": 0.0, "fork": 0.0})
+	_ride_light = VehicleLight.node_for(Vector3(2.0 * RIDE_RADIUS, 1.1, RIDE_LENGTH))
+	model.add_child(_ride_light)
 	# The eye over the seat: the middle of the scooter is RIDE_EYE_BACK in front of the eye.
 	var middle := at.origin
 	global_position = middle - ride.forward() * RIDE_EYE_BACK
@@ -276,6 +280,9 @@ func end_ride() -> Dictionary:
 	var heading := ride.heading
 	ride = null
 	ride_model = null
+	if _ride_light != null:
+		_ride_light.queue_free()
+		_ride_light = null
 	_ride_shape.disabled = true
 	_walk_shape.disabled = false
 	floor_snap_length = STEP_HEIGHT + 0.05
@@ -689,7 +696,9 @@ func _wall_is_step() -> bool:
 			continue
 		var owner_id := collision.get_collider_shape_index()
 		var body := collision.get_collider() as CollisionObject3D
-		if body == null or body.is_in_group(WALLS_GROUP):
+		# A person or a vehicle is no step: in very small moves the scooter went up on the roof of a car, one
+		# step after the other (PT-106, plan 0037).
+		if body == null or body.is_in_group(WALLS_GROUP) or body.collision_layer == Layers.MOVING:
 			continue
 		var shape := body.shape_owner_get_shape(body.shape_find_owner(owner_id), 0)
 		if not shape is HeightMapShape3D:
@@ -838,6 +847,8 @@ func _ride_view(delta: float) -> void:
 		ride_model.set_pose({"fork": -ride.steer, "front_wheel": ride.wheel_turn, "rear_wheel": ride.wheel_turn})
 		# Turned by PI: the pitch and the lean of the model have the other sign.
 		ride_model.rotation = Vector3(deg_to_rad(-ground_pitch), PI, deg_to_rad(ride.lean))
+		if _ride_light != null:
+			_ride_light.visible = WorldMaterials.shared().lamps
 	_apply_view()
 
 

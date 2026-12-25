@@ -1,0 +1,124 @@
+extends GutTest
+## Tests for how the vehicles brake near other bodies (plan 0037, R15): a scooter behind a parked car (CloseSteering), and a
+## slow car in front of me (WideVehicle).
+
+const DT := 1.0 / 15.0
+const SLOW := 2.0
+
+
+## A scooter that comes behind a parked car brakes as a rider brakes. In the first form it stood in one step at 4.9 m/s, and I
+## rode into it.
+func test_a_scooter_does_not_stop_in_one_step_behind_a_parked_car() -> void:
+	var road := func(p: Vector2) -> bool: return absf(p.x) < 3.0
+	for speed: float in [5.0, 3.0, 1.5]:
+		var at := Vector2.ZERO
+		var heading := Vector2(0.0, -1.0)
+		# A parked car ahead, and a wall of parked cars at each side: there is no way around.
+		var boxes: Array = []
+		for x: float in [-2.1, 0.0, 2.1]:
+			boxes.append([Vector2(x, -9.0), heading, 0.95, 2.3, Vector2.ZERO])
+		var now := speed
+		var hardest := 0.0
+		for i in 90:
+			var to := CloseSteering.step(at, heading, now, Vector2(0.0, -14.0), 5.0, boxes, road, false, DT)
+			# A scooter that goes slower than SLOW stands at once: I can stop behind it.
+			if now > SLOW:
+				hardest = maxf(hardest, (now - float(to[2])) / DT)
+			at = to[0]
+			heading = to[1]
+			now = to[2]
+		var gap := INF
+		for box: Array in boxes:
+			gap = minf(gap, WideVehicle.box_gap(at, heading, Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z), box[0], box[1], Vector2(box[2], box[3]) * 2.0))
+		gut.p("from %.1f m/s: brakes with %.1f m/s², stands %.2f m from the cars" % [speed, hardest, gap])
+		assert_lte(hardest, CloseSteering.BRAKE + 0.01, "from %.1f m/s" % speed)
+		assert_eq(now, 0.0, "it stands")
+		assert_gt(gap, 0.0, "it does not touch a car")
+
+
+## A car that rolls slowly into a junction stops when I ride past in front of it.
+func test_a_slow_car_stops_before_my_way() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var car := WideVehicle.new()
+	car.size = Vector3(1.75, 1.47, 4.42)
+	car.base = 2.6
+	car.kind_class = "car"
+	car.cruise = 8.0
+	var started := false
+	for lane in int(routes.count):
+		if not routes.is_hem(lane) and routes.length(lane) > 80.0 and car.start(routes, ways, lane, 30.0):
+			started = true
+			break
+	assert_true(started)
+	for left: float in [0.4, 0.7, 1.2]:
+		car.speed = 1.1
+		# I come from the right at 4 m/s. My way goes "left" meters before the front of the car.
+		var way := car.heading
+		var right := Vector2(-way.y, way.x)
+		var cross := car.pos + way * (car.size.z / 2.0 + left + Player.RIDE_RADIUS)
+		var me := cross + right * 6.0
+		var least := INF
+		for i in 45:
+			me -= right * 4.0 * DT
+			car.drive(DT, [[me, -right, Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH), -right * 4.0, WideVehicle.ME, false]])
+			least = minf(least, WideVehicle.box_gap(me, -right, Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH), car.pos, car.heading, Vector2(car.size.x, car.size.z)))
+		gut.p("my way %.1f m before it: the least gap is %.2f m" % [left, least])
+		assert_gt(least, 0.05, "my way %.1f m before the car" % left)
+
+
+## I pass a truck, and its way turns across my line. It waits until I am past it, as a driver who looks into the mirror
+## (PT-106, 2026-12-25: a mini truck turned left on Ba Cu while I passed it, and touched me).
+func test_a_truck_that_turns_waits_for_me_when_i_pass_it() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var turns := 0
+	var touches: Array[String] = []
+	var least := INF
+	for lane in range(0, int(routes.count), 3):
+		if turns >= 60:
+			break
+		if routes.is_hem(lane) or routes.length(lane) < 40.0:
+			continue
+		for behind: float in [6.0, 3.0]:
+			var truck := WideVehicle.new()
+			truck.size = Vector3(1.74, 2.0, 4.5)
+			truck.base = 2.5
+			truck.kind_class = "truck"
+			truck.cruise = 7.0
+			truck.chance = func() -> float: return 0.99
+			if not truck.start(routes, ways, lane, routes.length(lane) - 24.0):
+				break
+			truck.speed = 4.5
+			truck._extend()
+			var way := truck.heading
+			# The side of the turn within the next 30 m: -1 to the left, 1 to the right, and 0 for no turn.
+			var turn := 0.0
+			for m in range(4, 34, 2):
+				var bend := way.angle_to(truck._t[truck._index(truck._u + m)])
+				if absf(bend) > deg_to_rad(50.0):
+					turn = signf(bend)
+					break
+			if turn == 0.0:
+				break
+			turns += 1 if behind == 6.0 else 0
+			var right := Vector2(-way.y, way.x)
+			var me := truck.pos + right * turn * 1.75 - way * behind
+			var went := 0.0
+			for i in 70:
+				# I go straight on, at 20 km/h.
+				me += way * 5.6 * DT
+				var from := truck.pos
+				truck.drive(DT, [[me, way, mine, way * 5.6, WideVehicle.ME, false]])
+				went += from.distance_to(truck.pos)
+				var gap := WideVehicle.box_gap(me, way, mine, truck.pos, truck.heading, Vector2(truck.size.x, truck.size.z))
+				least = minf(least, gap)
+				if gap < 0.0:
+					touches.append("lane %d, from %.0f m behind: %.2f m" % [lane, behind, gap])
+					break
+			if went < 8.0:
+				touches.append("lane %d, from %.0f m behind: it went %.1f m only" % [lane, behind, went])
+	gut.p("%d turns; the least gap is %.2f m; %d faults: %s" % [turns, least, touches.size(), touches.slice(0, 12)])
+	assert_gt(turns, 20, "turns to look at")
+	assert_eq(touches.size(), 0, "no truck turns into me, and it goes on after me")

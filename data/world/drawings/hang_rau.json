@@ -1,0 +1,414 @@
+{
+	"id": "hang_rau",
+	"what": "Bó rau: bundles of green vegetables",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_rau",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"part_02": {
+						"color": "#4a692f",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_03": {
+						"color": "#39542a",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_04": {
+						"color": "#c8b98a",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.0,
+											-0.3
+										],
+										[
+											0.055,
+											-0.29
+										],
+										[
+											0.05,
+											-0.1
+										],
+										[
+											0.125,
+											0.2
+										],
+										[
+											0.07,
+											0.34
+										],
+										[
+											0.0,
+											0.35
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_03",
+								"at": [
+									-0.23,
+									0.0,
+									0.11
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.058,
+											-0.17
+										],
+										[
+											0.058,
+											-0.12
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_04",
+								"at": [
+									-0.23,
+									0.0,
+									0.11
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.0,
+											-0.3
+										],
+										[
+											0.055,
+											-0.29
+										],
+										[
+											0.05,
+											-0.1
+										],
+										[
+											0.125,
+											0.2
+										],
+										[
+											0.07,
+											0.34
+										],
+										[
+											0.0,
+											0.35
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									0.0,
+									0.0,
+									0.11
+								],
+								"axis": [
+									0,
+									-1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.058,
+											-0.17
+										],
+										[
+											0.058,
+											-0.12
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_04",
+								"at": [
+									0.0,
+									0.0,
+									0.11
+								],
+								"axis": [
+									0,
+									-1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.0,
+											-0.3
+										],
+										[
+											0.055,
+											-0.29
+										],
+										[
+											0.05,
+											-0.1
+										],
+										[
+											0.125,
+											0.2
+										],
+										[
+											0.07,
+											0.34
+										],
+										[
+											0.0,
+											0.35
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									0.23,
+									0.0,
+									0.11
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.058,
+											-0.17
+										],
+										[
+											0.058,
+											-0.12
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_04",
+								"at": [
+									0.23,
+									0.0,
+									0.11
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.0,
+											-0.3
+										],
+										[
+											0.055,
+											-0.29
+										],
+										[
+											0.05,
+											-0.1
+										],
+										[
+											0.125,
+											0.2
+										],
+										[
+											0.07,
+											0.34
+										],
+										[
+											0.0,
+											0.35
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_03",
+								"at": [
+									-0.12,
+									0.0,
+									0.29
+								],
+								"axis": [
+									0,
+									-1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.058,
+											-0.17
+										],
+										[
+											0.058,
+											-0.12
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_04",
+								"at": [
+									-0.12,
+									0.0,
+									0.29
+								],
+								"axis": [
+									0,
+									-1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.0,
+											-0.3
+										],
+										[
+											0.055,
+											-0.29
+										],
+										[
+											0.05,
+											-0.1
+										],
+										[
+											0.125,
+											0.2
+										],
+										[
+											0.07,
+											0.34
+										],
+										[
+											0.0,
+											0.35
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_02",
+								"at": [
+									0.12,
+									0.0,
+									0.29
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.058,
+											-0.17
+										],
+										[
+											0.058,
+											-0.12
+										]
+									]
+								},
+								"sides": 6,
+								"material": "part_04",
+								"at": [
+									0.12,
+									0.0,
+									0.29
+								],
+								"axis": [
+									0,
+									1,
+									0
+								]
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 0.71,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 0.7,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 0.42,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"raw": true,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}

@@ -75,8 +75,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install pytest, numpy, and Pillow
-        run: pip install pytest numpy pillow
+      - name: Install pytest, numpy, scipy, and Pillow
+        run: pip install pytest numpy scipy pillow
 
       # Plan 0023, R3: the files of assets/world agree with data/world/lock.json and orders.json.
       - name: Check the models of World
@@ -85,6 +85,10 @@ jobs:
       # Report 0035, D-0035-12: the near vehicles of the traffic on Low are of the files of World of now.
       - name: Check the level "low" of the vehicles and of the riders
         run: python tools/world/low_level.py --check
+
+      # Plan 0037, R16: the files of the cars, the trucks, and the three-wheelers of the traffic.
+      - name: Check the files of the other vehicles
+        run: python tools/world/wide_level.py --check
 
       # R4: the factory and a clone of World at the same commit give the same bytes.
       - name: Run the Python tests

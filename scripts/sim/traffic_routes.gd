@@ -463,6 +463,12 @@ func ends_at_exit(edge: int) -> bool:
 	return _node_flags[_to[edge]] & EXIT != 0
 
 
+## The lanes that go into the node at the end of a lane.
+func into_end_of(edge: int) -> PackedInt32Array:
+	var node := _to[edge]
+	return _into.slice(_into_first[node], _into_first[node + 1])
+
+
 func ends_at_junction(edge: int) -> bool:
 	return _node_flags[_to[edge]] & JUNCTION != 0
 
@@ -503,6 +509,27 @@ func tangent_at(edge: int, s: float) -> Vector2:
 		return Vector2.RIGHT
 	var d := points[k + 1] - points[k]
 	return d.normalized() if d.length_squared() > 0.0 else Vector2.RIGHT
+
+
+## The point of the lane at the distance s, and its direction there: [point, direction]. The direction goes
+## smoothly from the direction at a point of the lane to the one at the next point, as in tools/city/wide_turns.py.
+func smooth_at(edge: int, s: float) -> PackedVector2Array:
+	var k := _segment(edge, s)
+	var points := _points[edge]
+	if points.size() < 2:
+		return PackedVector2Array([points[0], Vector2.RIGHT])
+	var dist := _dists[edge]
+	var span := dist[k + 1] - dist[k]
+	var t := clampf((s - dist[k]) / span, 0.0, 1.0) if span > 0.0 else 0.0
+	var way := _way_at_point(points, k).lerp(_way_at_point(points, k + 1), t)
+	return PackedVector2Array([points[k].lerp(points[k + 1], t), way.normalized() if way.length_squared() > 0.000001 else tangent_at(edge, s)])
+
+
+static func _way_at_point(points: PackedVector2Array, k: int) -> Vector2:
+	var before := (points[k] - points[k - 1]).normalized() if k > 0 else Vector2.ZERO
+	var after := (points[k + 1] - points[k]).normalized() if k < points.size() - 1 else Vector2.ZERO
+	var way := before + after
+	return way.normalized() if way.length_squared() > 0.000001 else after
 
 
 ## The distance along the lane of its point nearest to pos.

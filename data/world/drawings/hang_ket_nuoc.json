@@ -1,0 +1,344 @@
+{
+	"id": "hang_ket_nuoc",
+	"what": "Két chai: three crates of bottles in a stack",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_ket_nuoc",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"paint": {
+						"color": "#ffffff",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_02": {
+						"color": "#33302c",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_03": {
+						"color": "#4c5b2c",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"box": {
+									"from": [
+										-0.21,
+										-0.15,
+										0.0
+									],
+									"to": [
+										0.21,
+										0.15,
+										0.262
+									]
+								},
+								"material": "paint"
+							},
+							{
+								"box": {
+									"from": [
+										-0.14,
+										-0.153,
+										0.1
+									],
+									"to": [
+										0.14,
+										0.153,
+										0.2
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.213,
+										-0.09,
+										0.1
+									],
+									"to": [
+										0.213,
+										0.09,
+										0.2
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.21,
+										-0.15,
+										0.27
+									],
+									"to": [
+										0.21,
+										0.15,
+										0.532
+									]
+								},
+								"material": "paint"
+							},
+							{
+								"box": {
+									"from": [
+										-0.14,
+										-0.153,
+										0.37
+									],
+									"to": [
+										0.14,
+										0.153,
+										0.47
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.213,
+										-0.09,
+										0.37
+									],
+									"to": [
+										0.213,
+										0.09,
+										0.47
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.21,
+										-0.15,
+										0.54
+									],
+									"to": [
+										0.21,
+										0.15,
+										0.802
+									]
+								},
+								"material": "paint"
+							},
+							{
+								"box": {
+									"from": [
+										-0.14,
+										-0.153,
+										0.64
+									],
+									"to": [
+										0.14,
+										0.153,
+										0.74
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.213,
+										-0.09,
+										0.64
+									],
+									"to": [
+										0.213,
+										0.09,
+										0.74
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.19,
+										-0.13,
+										0.79
+									],
+									"to": [
+										0.19,
+										0.13,
+										0.805
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.162,
+										-0.097,
+										0.8
+									],
+									"to": [
+										-0.118,
+										-0.053,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.162,
+										0.053,
+										0.8
+									],
+									"to": [
+										-0.118,
+										0.097,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.069,
+										-0.097,
+										0.8
+									],
+									"to": [
+										-0.025,
+										-0.053,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.069,
+										0.053,
+										0.8
+									],
+									"to": [
+										-0.025,
+										0.097,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										0.025,
+										-0.097,
+										0.8
+									],
+									"to": [
+										0.069,
+										-0.053,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										0.025,
+										0.053,
+										0.8
+									],
+									"to": [
+										0.069,
+										0.097,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										0.118,
+										-0.097,
+										0.8
+									],
+									"to": [
+										0.162,
+										-0.053,
+										0.87
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										0.118,
+										0.053,
+										0.8
+									],
+									"to": [
+										0.162,
+										0.097,
+										0.87
+									]
+								},
+								"material": "part_03"
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 0.43,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 0.31,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 0.91,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"raw": true,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}

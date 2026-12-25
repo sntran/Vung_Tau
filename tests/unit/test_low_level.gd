@@ -47,8 +47,7 @@ func after_all() -> void:
 func _shown(kind: int, rider: int, distance: float) -> Dictionary:
 	view.show_vehicles([{"kind": kind, "rider": rider, "paint": Color.WHITE, "at": Transform3D(), "wheel": 0.0}],
 			Vector3(0.0, 1.2, distance), "low")
-	var out := {"vehicle": PackedVector3Array(), "front_wheel": PackedVector3Array(), "rear_wheel": PackedVector3Array(),
-			"rider": PackedVector3Array(), "rider_colors": PackedColorArray()}
+	var out := {"vehicle": [], "front_wheel": [], "rear_wheel": [], "rider": [], "rider_colors": PackedColorArray()}
 	for part: Variant in view._used:
 		if part.group != "mesh":
 			continue
@@ -58,15 +57,16 @@ func _shown(kind: int, rider: int, distance: float) -> Dictionary:
 			name = "rider"
 			at.origin.y = view.seat_lift(kind)
 			out.rider_colors = _colors(part.multimesh.mesh)
-		for level: Variant in view._kind_levels:
-			if level != null and part in level.wheel_parts:
-				var w: int = level.wheel_parts.find(part)
-				name = level.wheel_keys[w] + "_wheel"
-				at = level.wheel_pivots[w]
-		var faces: PackedVector3Array = out[name]
-		for p: Vector3 in part.multimesh.mesh.get_faces():
-			faces.append(at * p)
-		out[name] = faces
+		# UV2 has the axle of a wheel: its height with 10, and the front one has the larger z.
+		var arrays: Array = part.multimesh.mesh.surface_get_arrays(0)
+		var axles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if name == "vehicle" else PackedVector2Array()
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			var its := name
+			if not axles.is_empty() and axles[i].y > 5.0:
+				its = "front_wheel" if axles[i].x > 0.0 else "rear_wheel"
+			(out[its] as Array).append(at * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
+	for its: String in ["vehicle", "front_wheel", "rear_wheel", "rider"]:
+		out[its] = PackedVector3Array(out[its])
 	return out
 
 
@@ -208,6 +208,9 @@ static func _box(places: PackedVector3Array) -> AABB:
 func test_a_near_vehicle_on_low_has_its_fork_its_handlebar_and_its_mirrors() -> void:
 	for kind in TrafficView.VEHICLES.size():
 		var id := TrafficView.VEHICLES[kind]
+		# The other vehicles have the meshes of WideModel at each preset (plan 0037, R16; test_traffic_view.gd).
+		if WideModel.has(id):
+			continue
 		var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, ["mid", "far"])
 		# All that turns with the fork, but not its wheel: the handlebar is in it.
 		var root_name := String(model.level("mid").get_child(0).name)
@@ -235,6 +238,9 @@ func test_a_near_vehicle_on_low_has_its_fork_its_handlebar_and_its_mirrors() -> 
 func test_a_near_vehicle_on_low_has_two_round_tires() -> void:
 	for kind in TrafficView.VEHICLES.size():
 		var id := TrafficView.VEHICLES[kind]
+		# The other vehicles have the meshes of WideModel at each preset (plan 0037, R16; test_traffic_view.gd).
+		if WideModel.has(id):
+			continue
 		var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, ["mid", "far"])
 		for wheel in TrafficView.WHEELS:
 			var tire := _mid(model, wheel, [], ["tire"])

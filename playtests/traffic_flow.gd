@@ -37,6 +37,10 @@ const RIGHT_PART := 0.9
 const NEAR_M := 0.5
 const NEAR_S := 1.0
 const SPEED_KMH := Vector2(10.0, 45.0)
+## Plan 0037, R12: a xích lô with goods goes 6 km/h, and at most this part of the scooters wait behind a slow vehicle when they
+## go past me.
+const SLOW_KMH := 6.0
+const WAITS_PART := 0.2
 ## I stand on the sidewalk this far from the edge of the road (m).
 const CURB_M := 0.8
 ## No trunk of a tree is nearer than this to my place (m).
@@ -238,9 +242,10 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				c.house += 1 if in_lot else 0
 				c.parked += 1 if in_row else 0
 				if c.where.size() < 8:
-					c.where.append("%s (%.0f, %.0f) on %s" % ["off the road" if off_road else ("in a lot" if in_lot else "in a parked row"),
-							pos.x, pos.z, v.name])
-			var box := in_town_box(town, pos, v.heading)
+					c.where.append("%s (%.1f, %.1f) on %s: %d %s, %.1f m/s, %.2f of %.2f m from the line" % [
+							"off the road" if off_road else ("in a lot" if in_lot else "in a parked row"),
+							pos.x, pos.z, v.name, v.id, v.kind, (v.vel as Vector2).length(), v.side, v.half])
+			var box := in_town_box(town, pos, v.heading, v.size)
 			if box != "":
 				c.in_box += 1
 				c.box_ids[v.id] = true
@@ -257,7 +262,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 			var a := rel.dot(along)
 			if absf(rel.dot(right)) < width / 2.0 + 1.0 and absf(a) < 15.0:
 				if last_along.has(v.id) and signf(last_along[v.id]) != signf(a) and not c.passed.has(v.id):
-					c.passed[v.id] = (v.vel as Vector2).length() * 3.6
+					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide]
 					c.along += 1 if a > 0.0 else 0
 					c.names[str(v.name)] = int(c.names.get(str(v.name), 0)) + 1
 				last_along[v.id] = a
@@ -271,7 +276,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 
 
 func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
-	var speeds: Array = c.passed.values()
+	var speeds: Array = c.passed.values().map(func(one: Array) -> float: return one[0])
 	speeds.sort()
 	# D-0035-07: on a slow computer the game has less time than the clock of the
 	# computer (a frame has at most 16 steps of 1/60 s), and fewer vehicles pass.
@@ -296,8 +301,12 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	d.expect(c.in_box == 0, "D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m): %d positions of %d vehicles%s" % [
 			c.town_boxes, TOWN_RADIUS, c.in_box, c.box_ids.size(), (": " + "; ".join(c.box_where)) if not c.box_where.is_empty() else ""])
 	d.expect(c.no_rider == 0, "each vehicle in the view has a rider (%d of %d samples with one without)" % [c.no_rider, c.samples])
-	var slow := speeds.filter(func(s: float) -> bool: return s < SPEED_KMH.x or s > SPEED_KMH.y)
-	d.expect(slow.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SPEED_KMH.x, SPEED_KMH.y, slow.size(), speeds.size()])
+	var out := speeds.filter(func(s: float) -> bool: return s < SLOW_KMH or s > SPEED_KMH.y)
+	d.expect(out.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SLOW_KMH, SPEED_KMH.y, out.size(), speeds.size()])
+	var two: Array = c.passed.values().filter(func(one: Array) -> bool: return not one[1])
+	var slow := two.filter(func(one: Array) -> bool: return one[0] < SPEED_KMH.x)
+	d.expect(slow.size() <= maxi(1, floori(two.size() * WAITS_PART)), "the scooters go %.0f km/h or more: %d of %d are slower" % [
+			SPEED_KMH.x, slow.size(), two.size()])
 	var n := maxf(c.looks, 1)
 	var in_view: float = c.in_view / n
 	d.step("in the view along the street: %.1f vehicles on average (%.1f within 100 m of my eye); out of the view %.1f, past the end of the cards %.1f, behind a house %.1f, behind a tree %.1f; %d vehicles came in the view and %d went in the view; at the density of the hour, the lanes in the view hold %.1f vehicles" % [
@@ -597,11 +606,11 @@ static func town_boxes(w: VungTau, at: Vector3) -> Dictionary:
 
 
 ## The box of the town in which a vehicle and its rider are (the box of the
-## vehicle along its heading, Traffic.BODY_SIZE, from the ground "at" to
+## vehicle along its heading, with its "size", from the ground "at" to
 ## RIDER_TOP), as a text, or "" when they are in none.
-static func in_town_box(town: Dictionary, at: Vector3, heading: Vector2) -> String:
-	var forward := heading.normalized() * Traffic.BODY_SIZE.z / 2.0
-	var side := Vector2(-heading.y, heading.x).normalized() * Traffic.BODY_SIZE.x / 2.0
+static func in_town_box(town: Dictionary, at: Vector3, heading: Vector2, size := Traffic.BODY_SIZE) -> String:
+	var forward := heading.normalized() * size.z / 2.0
+	var side := Vector2(-heading.y, heading.x).normalized() * size.x / 2.0
 	var p := Vector2(at.x, at.z)
 	var body := PackedVector2Array([p + forward + side, p + forward - side, p - forward - side, p - forward + side])
 	var cells := {}

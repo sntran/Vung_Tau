@@ -26,8 +26,11 @@ A file data/world/drawings/ID.json has:
 - "looks": each review of a level next to the photos (its date, its hash,
   its level, and what was changed after it);
 - "status": "Source", or "Check" when a size or a look has no photo of 2017
-  to 2021 (the game does not use the model);
-- "levels", "uses", "impostor": as in data/world/orders.json.
+  to 2021 (the game does not use the model, but see "approved");
+- "approved": the date and the plan where the owner approved the values of a
+  drawing with the status Check: the game uses the model;
+- "levels", "uses", "impostor", "pictures": as in data/world/orders.json
+  ("pictures": "compressed": the pictures of the model stay compressed in its scene).
 """
 
 from __future__ import annotations
@@ -125,6 +128,11 @@ def problems(drawing: dict, model_id: str) -> list[str]:
     return found
 
 
+def in_game(drawing: dict) -> bool:
+    """True when the order of the drawing goes into the game: the status Source, or Check with "approved"."""
+    return drawing.get("status") == "Source" or bool(drawing.get("approved"))
+
+
 # The words of a "status_note" that say why a drawing with the status Source is
 # not in the game (report 0026, D-0026-27: cay_thong_noel).
 NOT_IN_THE_GAME = "Not in the game"
@@ -138,13 +146,13 @@ def order_problems(ids: list[str]) -> list[str]:
     found = []
     for model_id in ids:
         drawing = load(model_id)
-        if drawing.get("status") == "Source" and model_id not in orders \
+        if in_game(drawing) and model_id not in orders \
                 and not str(drawing.get("status_note", "")).startswith(NOT_IN_THE_GAME):
             found.append(f"{model_id}: the status is Source, but the order is not in data/world/orders.json "
                          f"(run sync), and the status_note does not start with \"{NOT_IN_THE_GAME}\" and say why")
-        if drawing.get("status") == "Source" and model_id in orders and orders[model_id].get("order") != full_order(drawing):
+        if in_game(drawing) and model_id in orders and orders[model_id].get("order") != full_order(drawing):
             found.append(f"{model_id}: the order in data/world/orders.json is not the order of the drawing (run sync)")
-        if drawing.get("status") == "Check" and model_id in orders:
+        if not in_game(drawing) and model_id in orders:
             found.append(f"{model_id}: the status is Check, but the order is in data/world/orders.json (run sync)")
     return found
 
@@ -342,7 +350,7 @@ def command_sync(args) -> int:
     by_id = {m["id"]: m for m in models}
     for model_id in args.ids or all_ids():
         drawing = load(model_id)
-        if drawing.get("status") != "Source":
+        if not in_game(drawing):
             if model_id in by_id:
                 models.remove(by_id.pop(model_id))
                 print(f"{model_id}: Check, out of the orders")
@@ -358,6 +366,11 @@ def command_sync(args) -> int:
         entry["uses"] = drawing["uses"]
         entry["drawing"] = f"data/world/drawings/{model_id}.json"
         entry.setdefault("catalog", None)
+        if "pictures" in drawing:
+            entry["pictures"] = drawing["pictures"]
+        # Only wide_level.py uses the files: the game never shows this model (WorldModel.shown_ids()).
+        if drawing.get("raw"):
+            entry["raw"] = True
     ORDERS.write_text(json.dumps(data, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     print(f"{len(models)} orders in {ORDERS.relative_to(ROOT)}.")
     return 0
