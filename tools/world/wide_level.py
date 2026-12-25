@@ -54,6 +54,8 @@ ASSETS = ll.ASSETS
 CONFIG = ll.ROOT / "data" / "world" / "wide_level.json"
 MANIFEST = ASSETS / "wide_level.json"
 VERSION = 6
+#: The pixels for each meter in the far picture of the persons behind a rider.
+PEOPLE_PX_PER_M = 64.0
 PHASES = 12
 VIEWS = 8
 #: The picture of a card has this many pixels for each pixel of its sides while the tool draws it.
@@ -256,6 +258,8 @@ HATS = {
     "bucket": [(0.0, 0.012), (0.075, 0.008), (0.1, -0.03), (0.105, -0.075), (0.17, -0.125)],
     # A nón lá: a cone of leaves.
     "non_la": [(0.0, 0.075), (0.11, -0.012), (0.215, -0.095), (0.2, -0.1)],
+    # The helmet of a motorbike: a half shell.
+    "helmet": [(0.0, 0.026), (0.065, 0.014), (0.104, -0.025), (0.12, -0.085), (0.117, -0.12)],
 }
 
 
@@ -281,7 +285,15 @@ def hat_of(top: np.ndarray, form: str, color: str) -> tuple[np.ndarray, np.ndarr
 
 def driver(rules: dict, crank: dict | None) -> tuple[Surface, dict]:
     """The surface of a driver in the place of the vehicle, and the facts (the largest distance of a hand or
-    a foot from its place)."""
+    a foot from its place). "scale" makes a smaller person: the pose is that of the full size, and then the
+    person and the place get smaller."""
+    scale = float(rules.get("scale", 1.0))
+    if scale != 1.0:
+        rules = rules | {k: [v / scale for v in rules[k]] for k in ("hips", "hands", "feet") if k in rules}
+        surface, facts = driver({k: v for k, v in rules.items() if k != "scale"}, crank)
+        surface.points = [p * scale for p in surface.points]
+        surface.ways = [w * scale for w in surface.ways]
+        return surface, {"away_m": round(facts["away_m"] * scale, 3)}
     document, blob = ll.read_glb(ASSETS / f"{rules['model']}.far.glb")
     person = Person(document, blob)
     hips = (person.place("thigh_l") + person.place("thigh_r")) / 2.0
@@ -316,7 +328,8 @@ def driver(rules: dict, crank: dict | None) -> tuple[Surface, dict]:
             # bottom the toe goes down, so that the leg is long enough.
             down = turn_x(18.0 - 16.0 * (pedal - crank["at"])[1] / 0.17) if crank else np.eye(3)
             ankle = pedal + down @ np.array([0.0, 0.085, -0.12 if crank else 0.0])
-            away = max(away, pose.reach(f"thigh_{name}", f"calf_{name}", f"foot_{name}", ankle, np.array([side * 0.12, 0.5, 1.0])))
+            away = max(away, pose.reach(f"thigh_{name}", f"calf_{name}", f"foot_{name}", ankle,
+                                          np.array([side * float(rules.get("knees", 0.12)), 0.5, 1.0])))
             i = pose.index[f"foot_{name}"]
             pose.turn(f"foot_{name}", down @ feet[name] @ np.linalg.inv(pose.at[i][:3, :3]))
         poses.append(pose.surface())
@@ -575,15 +588,31 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
 
 
 def people(rules: dict) -> tuple[dict[str, bytes], dict]:
-    """One file with some persons who stay in a place (plan 0037, R19): a node for each of them."""
+    """One file with some persons who stay in a place (plan 0037, R19): a node for each of them. A row with "with"
+    is some persons in one node: the ones who ride with the rider of a motorbike (R13). Rows with "with" also
+    get a far picture, with one row for each."""
     file = File()
     facts = {"people": []}
+    rows = []
     for one in rules["people"]:
-        surface, more = driver(one, None)
-        file.node(one["name"], np.zeros(3), surface, False)
-        facts["people"].append({"name": one["name"], "model": one["model"], "triangles": surface.triangles(), **more})
-    facts["triangles"] = sum(p["triangles"] for p in facts["people"])
-    return {f"{rules['file']}.low.glb": file.bytes()}, facts
+        away = 0.0
+        every = Surface()
+        for person in one.get("with", [one]):
+            surface, more = driver(person, None)
+            away = max(away, more["away_m"])
+            for name in ("points", "normals", "colors", "uvs", "ways"):
+                getattr(every, name).extend(getattr(surface, name))
+        file.node(one["name"], np.zeros(3), every, False)
+        rows.append([(every, np.zeros(3))])
+        facts["people"].append({"name": one["name"], "count": len(one.get("with", [one])), "triangles": every.triangles(), "away_m": away}
+                               | {k: one[k] for k in ("part", "school", "model") if k in one})
+    facts["triangles"] = max(p["triangles"] for p in facts["people"]) if "with" in rules["people"][0] \
+        else sum(p["triangles"] for p in facts["people"])
+    files = {f"{rules['file']}.low.glb": file.bytes()}
+    if "with" in rules["people"][0]:
+        name = rules["file"]
+        files[f"{name}_card.png"], files[f"{name}_card_normal.png"], facts["card"] = card(rows, None, PEOPLE_PX_PER_M)
+    return files, facts
 
 
 # --- the cards --------------------------------------------------------------------------------
@@ -768,7 +797,8 @@ class File:
 
 def sources(model_id: str, rules: dict) -> list[Path]:
     if "people" in rules:
-        return [ASSETS / n for n in sorted({f"{one['model']}.far.glb" for one in rules["people"]})]
+        persons = [person for one in rules["people"] for person in one.get("with", [one])]
+        return [ASSETS / n for n in sorted({f"{person['model']}.far.glb" for person in persons})]
     names = {f"{model_id}{rules.get('body', '.mid')}.glb", f"{model_id}{rules.get('wheels', '.far')}.glb"}
     names |= {f"{one['model']}.far.glb" for one in rules.get("drivers", []) + rules.get("still", [])}
     names |= {f"{item['load']}.far.glb" for one in rules.get("loads", []) for item in one["items"]}

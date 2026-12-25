@@ -44,6 +44,8 @@ const SHOWS := [
 	[["xe_con_sedan", 0, 7.0, 0.9, "taxi_green"], ["xe_7_cho", 0, 13.0, 1.0, "taxi"], ["xe_con_nho", 0, 9.0, -2.1, "#8e1f1c"]],
 	[["xe_ba_gac", 0, 4.6, 0.6, "#48617a"], ["xe_lam", 0, 8.6, -1.6, "#6f8b78"], ["xe_tai_nho", 0, 9.0, 1.9, "#e9e7dd"]],
 	[["xe_16_cho", 0, 8.0, 0.9, "#e4e4e0"], ["xe_dien_du_lich", 0, 8.0, -2.1, "#f1f1ed"]],
+	[["scooter_tay_ga_1", 0, 3.6, 0.7, "#8e2f2b", "wife"], ["dream_100", 2, 5.2, -1.0, "#7d1f24", "boy"], ["cub_50", 3, 7.4, 1.5, "#6f8fa0", "girl"],
+		["dream_100", 1, 9.0, -1.2, "#2f3f5a", "friend"], ["scooter_tay_ga_1", 3, 11.0, 0.4, "#e4e2da", "schoolgirl"]],
 ]
 ## The same with their goods (R20): the kind, the driver, the place, the paint, and the name of the goods.
 const GOODS := [
@@ -95,9 +97,9 @@ static func _of(w: VungTau, id: int) -> Dictionary:
 	return {}
 
 
-## The number of the goods with a name, or -1.
+## The number of the goods with a name, or of the persons with the rider of a motorbike, or -1.
 static func _goods_of(id: String, name: String) -> int:
-	var some := WideModel.goods_of(id)
+	var some := WideModel.goods_of(id) if WideModel.has(id) else WideModel.people_of(TrafficView.WITH)
 	for i in some.size():
 		if some[i].name == name:
 			return i
@@ -310,8 +312,8 @@ func _show(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 				elif str(row[4]).begins_with("#"):
 					paint = Color(str(row[4]))
 				var goods := _goods_of(row[0], row[5]) if row.size() > 5 else -1
-				d.expect(row.size() < 6 or goods >= 0, "%s has the goods \"%s\"" % [row[0], row[-1]])
-				list.append({"kind": TrafficView.VEHICLES.find(row[0]), "rider": int(row[1]), "paint": paint, "goods": goods,
+				d.expect(row.size() < 6 or goods >= 0, "%s has the goods or the persons \"%s\"" % [row[0], row[-1]])
+				list.append({"kind": TrafficView.VEHICLES.find(row[0]), "rider": int(row[1]), "paint": paint, "goods": goods, "with": goods,
 						"at": Transform3D(Basis(Vector3.UP.cross(h), Vector3.UP, h), p), "wheel": 220.0 * k})
 			for frame in 4:
 				view.show_vehicles(list, d.viewport().get_camera_3d().global_position, "low", -1, 0 if far else 5)

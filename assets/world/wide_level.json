@@ -614,6 +614,70 @@
 				}
 			],
 			"triangles": 4797
+		},
+		"di_cung": {
+			"key": "25c09216a73aaafd6454a78f36274c2fddce17b5b5bf511015a0757cd8841b54",
+			"files": {
+				"di_cung.low.glb": "1e9beff6ba737b70bf478dd2e7f05ced026400947b4f1461ef373b28e381b61a",
+				"di_cung_card.png": "a77ceb343936aa1fe724623746b32b31c242d6e1b5b2540d3517c93deac725c3",
+				"di_cung_card_normal.png": "82a871531cb97047a57bd9d041fc9cdac7a6ce996bf73dd9bb6fe85daa60eb01"
+			},
+			"people": [
+				{
+					"name": "wife",
+					"count": 1,
+					"triangles": 759,
+					"away_m": 0.0,
+					"part": 4
+				},
+				{
+					"name": "friend",
+					"count": 1,
+					"triangles": 759,
+					"away_m": 0.0,
+					"part": 3
+				},
+				{
+					"name": "mother",
+					"count": 1,
+					"triangles": 759,
+					"away_m": 0.0,
+					"part": 2
+				},
+				{
+					"name": "schoolgirl",
+					"count": 1,
+					"triangles": 759,
+					"away_m": 0.0,
+					"part": 1,
+					"school": true
+				},
+				{
+					"name": "boy",
+					"count": 1,
+					"triangles": 620,
+					"away_m": 0.0,
+					"part": 3,
+					"school": true
+				},
+				{
+					"name": "girl",
+					"count": 1,
+					"triangles": 699,
+					"away_m": 0.0,
+					"part": 2,
+					"school": true
+				}
+			],
+			"triangles": 759,
+			"card": {
+				"size": [
+					1.625,
+					1.6875
+				],
+				"views": 8,
+				"rows": 6
+			}
 		}
 	}
 }

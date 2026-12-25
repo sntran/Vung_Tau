@@ -115,6 +115,38 @@ static func pick_goods(kind: Dictionary, parts: Array, near_market: bool, r: flo
 	return parts.size() - 1
 
 
+## Plan 0037, R13: the row of the persons who ride with the rider of a motorbike, or -1 for a rider alone.
+## "rows" is WideModel.people_of(): "count" is their number, and "part" is how often the row comes among the rows
+## with the same number. "riders.more" has the share of the motorbikes for each number of them, and "riders.school"
+## has the hours when the school children ("school") come more often. r and t are random numbers.
+static func pick_with(traffic: Dictionary, rows: Array, minute: float, r: float, t: float) -> int:
+	var riders: Dictionary = traffic.get("riders", {})
+	var count := 0
+	for key: String in riders.get("more", {}):
+		r -= float(riders.more[key])
+		if r < 0.0:
+			count = int(key)
+			break
+	if count == 0:
+		return -1
+	var school := 1.0
+	for hours: Dictionary in riders.get("school", []):
+		if minute >= float(hours.from) and minute < float(hours.before):
+			school = float(hours.times)
+	var parts: Array[float] = []
+	var total := 0.0
+	for row: Dictionary in rows:
+		var part := float(row.get("part", 1.0)) * (school if row.get("school", false) else 1.0) if int(row.count) == count else 0.0
+		parts.append(part)
+		total += part
+	t *= total
+	for i in parts.size():
+		t -= parts[i]
+		if t < 0.0:
+			return i
+	return -1
+
+
 ## The most vehicles of a kind that drive at the same time (-1: no limit).
 static func most_of(traffic: Dictionary, vehicle: String) -> int:
 	var kind: Dictionary = traffic.get("vehicles", {}).get(vehicle, {})

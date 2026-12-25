@@ -99,3 +99,59 @@ func test_ten_minutes_at_three_junctions() -> void:
 		assert_lt(float(off[0]), 0.12, "no wheel on a sidewalk: %s" % off[1])
 		assert_lt(float(longest[0]), 60.0, "no vehicle stands for ever: %s" % longest[1])
 		t.close()
+
+
+## R20, R21: the goods: at most 800 triangles, ropes or straps, and a box as large as the goods.
+func test_the_goods_have_their_size_and_few_triangles() -> void:
+	var higher := 0
+	var longer := 0
+	for id: String in ["xich_lo", "xe_ba_gac", "xe_lam", "xe_tai_nho"]:
+		var size: Array = Content.traffic.vehicles[id].size
+		var own := Vector3(size[0], size[1], size[2])
+		var some := WideModel.goods_of(id)
+		assert_gt(some.size(), 1, "%s has more than one load" % id)
+		for i in some.size():
+			assert_lte(int(some[i].triangles), 800, "%s with %s" % [id, some[i].name])
+			var with_goods := WideModel.size_with(id, own, i)
+			assert_true(with_goods.x >= own.x and with_goods.y >= own.y and with_goods.z >= own.z, "%s with %s: %s" % [id, some[i].name, with_goods])
+			higher += 1 if with_goods.y > 2.0 and id != "xe_lam" else 0
+			longer += 1 if with_goods.z > own.z + 1.0 else 0
+	assert_gt(higher, 2, "some goods are higher than the driver")
+	assert_gt(longer, 1, "some goods are 1 m longer than the vehicle")
+
+
+## R21: the shares of the vehicles with goods.
+func test_the_shares_of_the_goods() -> void:
+	var numbers := RandomNumberGenerator.new()
+	numbers.seed = 7
+	var parts := WideModel.goods_of("xich_lo").map(func(one: Dictionary) -> float: return one.part)
+	for market: bool in [false, true]:
+		var count := 0
+		var seen := {}
+		for i in 4000:
+			var goods := TrafficTable.pick_goods(Content.traffic.vehicles.xich_lo, parts, market, numbers.randf(), numbers.randf())
+			count += 1 if goods >= 0 else 0
+			seen[goods] = true
+		assert_almost_eq(count / 4000.0, 0.67 if market else 0.33, 0.03, "a xích lô near a market: %s" % market)
+		assert_eq(seen.size(), parts.size() + 1, "each load comes")
+	assert_eq(TrafficTable.pick_goods(Content.traffic.vehicles.xe_con_sedan, [], false, 0.0, 0.0), -1, "a car has no goods")
+
+
+## R13: two people on about one motorbike in four, and more school children at the hours of the school.
+func test_the_persons_with_the_rider_of_a_motorbike() -> void:
+	var numbers := RandomNumberGenerator.new()
+	numbers.seed = 11
+	var rows := WideModel.people_of(TrafficView.WITH)
+	assert_gt(rows.size(), 4)
+	var children := {}
+	for minute: float in [600.0, 420.0]:
+		var some := 0
+		var school := 0
+		for i in 4000:
+			var with := TrafficTable.pick_with(Content.traffic, rows, minute, numbers.randf(), numbers.randf())
+			if with >= 0:
+				some += 1
+				school += 1 if rows[with].get("school", false) else 0
+		assert_almost_eq(some / 4000.0, 0.25, 0.03, "with one more person at %d" % minute)
+		children[minute] = school / float(some)
+	assert_gt(children[420.0], children[600.0] + 0.2, "to school: %s" % children)

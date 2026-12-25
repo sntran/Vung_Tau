@@ -30,6 +30,8 @@ var still: Array[Mesh] = []
 ## Plan 0037, R20: the goods, and the body with its roof folded (a xích lô with high goods).
 var loads: Array[Mesh] = []
 var body_open: Mesh
+## Plan 0037, R13: the persons who ride with the rider of a motorbike, a mesh for each row of people_of().
+var people: Array[Mesh] = []
 ## The place of the sign of a taxi.
 var roof := Vector3.ZERO
 
@@ -66,6 +68,12 @@ static func size_of(model_id: String) -> Vector3:
 ## of that box is in front of the middle of the vehicle, m).
 static func goods_of(model_id: String) -> Array:
 	return facts_of(model_id).get("loads", [])
+
+
+## Plan 0037, R13: the rows of a group of people of tools/world/wide_level.py: "name", "count" (the persons),
+## "triangles", and "part" (how often it comes).
+static func people_of(group: String) -> Array:
+	return facts_of(group).get("people", [])
 
 
 ## The box of a vehicle (its width, its height, and its length) with some goods: the box "size" of
@@ -118,6 +126,9 @@ static func of(model_id: String) -> WideModel:
 		elif name.begins_with("still_"):
 			mesh.surface_set_material(0, _driver_material(false))
 			out.still.append(mesh)
+		else:
+			mesh.surface_set_material(0, _driver_material(false))
+			out.people.append(mesh)
 	scene.free()
 	_models[model_id] = out
 	return out

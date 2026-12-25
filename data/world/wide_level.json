@@ -108,6 +108,20 @@
 			{"name": "guest_3", "model": "sitter_2", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": 6, "aside": -24, "hands": [0.12, 0.36, 0.5], "feet": [0.19, 0.3, 0.0]},
 			{"name": "guest_4", "model": "walker_2", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": 10, "look": 20, "hands": [0.08, 0.3, 0.56], "feet": [0.11, 0.26, 0.0]},
 			{"name": "seller", "model": "sitter_1", "triangles": 800, "hips": [0, 0.0, 0.62], "lean": 10, "look": 10, "hands": [0.16, 0.34, 0.86], "feet": [0.12, 0.26, 0.2], "hat": ["non_la", "#d8c79c"]}
+		],
+		"di_cung": [
+			{"name": "wife", "part": 4, "with": [
+				{"model": "walker_2", "triangles": 760, "hips": [0, -0.66, 0.8], "lean": 6, "look": 4, "aside": 18, "knees": 0.55, "hands": [0.19, -0.4, 0.92], "feet": [0.23, -0.42, 0.33], "hat": ["helmet", "#d39aa8"]}]},
+			{"name": "friend", "part": 3, "with": [
+				{"model": "walker_1", "triangles": 760, "hips": [0, -0.68, 0.8], "lean": -3, "look": 2, "aside": -22, "knees": 0.6, "hands": [0.2, -0.46, 0.88], "feet": [0.24, -0.42, 0.33], "hat": ["helmet", "#2c3e66"]}]},
+			{"name": "mother", "part": 2, "with": [
+				{"model": "walker_4", "triangles": 760, "hips": [0, -0.66, 0.8], "lean": 10, "look": 2, "aside": 8, "knees": 0.55, "hands": [0.19, -0.42, 0.94], "feet": [0.23, -0.42, 0.33], "hat": ["helmet", "#8f2f2c"]}]},
+			{"name": "schoolgirl", "part": 1, "school": true, "with": [
+				{"model": "nguoi_xe_dap_2", "triangles": 760, "hips": [0, -0.66, 0.8], "lean": 4, "look": 2, "aside": -14, "knees": 0.45, "hands": [0.18, -0.42, 0.9], "feet": [0.21, -0.42, 0.33], "hat": ["helmet", "#e8e6e0"]}]},
+			{"name": "boy", "part": 3, "school": true, "with": [
+				{"model": "walker_5", "triangles": 620, "scale": 0.92, "hips": [0, -0.62, 0.79], "lean": 8, "look": -2, "aside": 26, "knees": 0.7, "hands": [0.18, -0.4, 0.9], "feet": [0.22, -0.4, 0.4], "hat": ["helmet", "#3f6fa8"]}]},
+			{"name": "girl", "part": 2, "school": true, "with": [
+				{"model": "sitter_3", "triangles": 700, "hips": [0, -0.66, 0.79], "lean": 6, "look": 0, "aside": -20, "knees": 0.6, "hands": [0.18, -0.4, 0.9], "feet": [0.22, -0.4, 0.36], "hat": ["helmet", "#e7a9b6"]}]}
 		]
 	}
 }

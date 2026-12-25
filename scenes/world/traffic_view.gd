@@ -39,6 +39,13 @@ extends Node3D
 
 const VEHICLES: Array[String] = ["scooter_tay_ga_1", "cub_50", "dream_100", "xe_dap", "xich_lo", "xe_ba_gac", "xe_lam", "xe_tai_nho",
 		"xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_16_cho", "xe_dien_du_lich"]
+## Plan 0037, R13: the persons who ride with the rider: the group of assets/world/wide_level.json.
+const WITH := "di_cung"
+## On Low, the persons with a rider have at most this many triangles (one person), so that a scooter with two
+## people has at most LOW_MESH_TRIANGLES and this.
+const LOW_WITH_TRIANGLES := 760
+## Plan 0037, R16: on Low, a three-wheeler with its people has at most 3 000 triangles, and its goods 800.
+const LOW_WIDE_TRIANGLES := 3800
 const RIDERS: Array[String] = ["rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6"]
 const LEVELS: Array[String] = ["mid", "far"]
 const WHEELS: Array[String] = ["front_wheel", "rear_wheel"]
@@ -64,6 +71,8 @@ const SHADOW_PRESETS: Array[String] = ["medium", "high", "ultra"]
 ## The card of a rider is nearer to the camera than the card of its vehicle by
 ## this distance, so the two cards do not cut each other (m).
 const RIDER_CARD_AHEAD := 0.45
+## The card of the persons with the rider is nearer than that or farther by this part of it.
+const WITH_AHEAD := 0.25
 ## The patch on the ground: its width and its length (m), and its darkness.
 const PATCH_SIZE := Vector2(1.0, 2.2)
 const PATCH_ALPHA := 0.45
@@ -124,6 +133,8 @@ var _kind_cards: Array = []
 var _kind_wide: Array = []
 var _rider_parts: Array = []
 var _rider_cards: Array = []
+## Plan 0037, R13: the persons who ride with a rider. "drivers" has a part for each row of WideModel.people_of().
+var _with: _Wide
 var _rider_low := PackedFloat32Array()
 ## D-0035-04: the parts with instances in the last frame.
 var _used: Array[_Part] = []
@@ -278,6 +289,9 @@ func build_step() -> bool:
 			_box_shape = _new_part(SunShade.boxes_mesh([[Vector3(0.0, 0.57, 0.0), Vector3(0.92, 0.84, 0.95)]]), false, "shape")
 			SunShade.as_shape(_box_shape.node)
 			_taxi_sign = _new_part(WideModel.taxi_sign(), false, "mesh")
+			_make_with()
+		"with_near":
+			_make_with_near()
 		"wide_near":
 			_make_wide_near(_kinds[item[1]])
 		"kind_levels":
@@ -457,6 +471,9 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 				wheels[parts.wheel_keys[w]] = t
 			_wheel_at[i] = wheels
 			_put(_rider_parts[r * 3 + level], Transform3D(b, lifted_origin), Color.WHITE)
+			var with := int(v.get("with", -1))
+			if with >= 0 and _with != null and with < _with.drivers.size():
+				_put(_with.drivers[with], Transform3D(b, lifted_origin), Color(0.0, 0.0, 0.0, 0.0))
 			meshes += 1
 			mids += 1 if level == MID else 0
 			if not _shadows:
@@ -473,6 +490,11 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			var ahead := to_eye.normalized() * RIDER_CARD_AHEAD if to_eye.length_squared() > 0.0001 else Vector3.ZERO
 			_put(rider_card, Transform3D(b, lifted_origin + b.y * _rider_low[r] + ahead), Color.WHITE)
 			rider_cards += 1
+			var with := int(v.get("with", -1))
+			if with >= 0 and _with != null and with < _with.rows:
+				# The person behind is nearer to me than the rider when I am behind them.
+				var behind := ahead * (1.0 - WITH_AHEAD * b.z.dot(to_eye.normalized()))
+				_put(_with.card, Transform3D(b, lifted_origin + behind), Color(1.0, 1.0, 1.0, (float(with) + 0.5) / float(_with.rows)))
 		cards += 1
 		_put(_patch, Transform3D(b, o + lift_patch), Color.WHITE)
 		patches += 1
@@ -595,7 +617,7 @@ func mesh_triangles(preset: String) -> int:
 	for r: Dictionary in _riders:
 		rider = maxi(rider, (r.parts.get(level, _any_level(r.parts)) as _Part).triangles)
 	var patch := 0 if SHADOW_PRESETS.has(preset) else 2
-	_mesh_triangles[preset] = maxi(vehicle + rider, most_wide) + patch - CARD_TRIANGLES
+	_mesh_triangles[preset] = maxi(vehicle + rider + (_with.triangles if _with != null else 0), most_wide) + patch - CARD_TRIANGLES
 	return _mesh_triangles[preset]
 
 
@@ -814,7 +836,7 @@ func waits_for_files() -> bool:
 	for wide: _Wide in _kind_wide.filter(func(one: Variant) -> bool: return one != null):
 		if wide.body == null and not wide.asked:
 			return true
-	return false
+	return _with != null and _with.drivers.is_empty() and not _with.asked
 
 
 ## True when the near files of a vehicle came after the view was built (a pack of the web
@@ -827,7 +849,33 @@ func has_new_files() -> bool:
 			wide.asked = true
 			some = true
 			_pending.append(["wide_near", i])
+	if _with != null and _with.drivers.is_empty() and not _with.asked and WideModel.near_is_there(WITH):
+		_with.asked = true
+		some = true
+		_pending.append(["with_near", 0])
 	return some
+
+
+## Plan 0037, R13: the far picture of the persons who ride with a rider, and their near forms when the file is there.
+func _make_with() -> void:
+	if not WideModel.has(WITH):
+		return
+	_with = _Wide.new()
+	_with.card = _new_part(WideModel.card(WITH), false, "card", false, true)
+	_with.rows = WideModel.people_of(WITH).size()
+	if WideModel.near_is_there(WITH):
+		_with.asked = true
+		_make_with_near()
+
+
+func _make_with_near() -> void:
+	var model := WideModel.of(WITH)
+	if model == null or not _with.drivers.is_empty():
+		return
+	for mesh in model.people:
+		var part := _new_part(mesh, false, "mesh", false, true)
+		_with.drivers.append(part)
+		_with.triangles = maxi(_with.triangles, part.triangles)
 
 
 func _make_kind(id: String) -> Dictionary:

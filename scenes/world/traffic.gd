@@ -380,6 +380,8 @@ class _Vehicle:
 	var follow_end := INF
 	var kind := 0
 	var rider := 0
+	## Plan 0037, R13: the persons with the rider of a motorbike (WideModel.people_of()), or -1.
+	var with := -1
 	## Plan 0037, R20: the number of its goods (WideModel.goods_of()), or -1.
 	var goods := -1
 	var paint := Color.WHITE
@@ -2412,6 +2414,8 @@ func _add(edge: int, s: float, check_near := true, next := -1, spread := rng.ran
 	v.id = _next_id
 	_next_id += 1
 	v.rider = rng.randi() % TrafficView.RIDERS.size()
+	if row.is_empty():
+		v.with = TrafficTable.pick_with(table, WideModel.people_of(TrafficView.WITH), minute, rng.randf(), rng.randf())
 	v.paint = Parked.pick_color(rng, TrafficView.VEHICLES[v.kind]) if row.is_empty() \
 			else TrafficTable.pick_paint(row, rng.randf(), rng.randf())
 	# A bicycle is near the curb.
@@ -3014,7 +3018,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 			v.wheel = fmod(v.wheel + rad_to_deg(v.render.distance_to(at.origin) / view.wheel_radius(v.kind)), WHEEL_TURNS * 360.0)
 		v.render = at.origin
 		if v.shown.is_empty():
-			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint, "goods": v.goods, "longer": maxf(v.reach - VEHICLE_REACH, 0.0)}
+			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint, "goods": v.goods, "with": v.with, "longer": maxf(v.reach - VEHICLE_REACH, 0.0)}
 		v.shown["at"] = at
 		v.shown["wheel"] = v.wheel
 		_list.append(v.shown)

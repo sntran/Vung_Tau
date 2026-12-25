@@ -77,8 +77,17 @@ func test_the_near_vehicles_cast_the_shade_of_the_sun() -> void:
 func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level_low() -> void:
 	# D11, PT-69: on Low the vehicles with meshes have the level "low" of
 	# tools/world/low_level.py (report 0035, D-0035-12).
-	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES, TrafficView.LOW_MESH_TRIANGLES,
-			"a vehicle with its rider on Low")
+	# Plan 0037, R13 and R16: with one more person, or with goods, it has some more.
+	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES,
+			maxi(TrafficView.LOW_MESH_TRIANGLES + TrafficView.LOW_WITH_TRIANGLES, TrafficView.LOW_WIDE_TRIANGLES), "a vehicle on Low")
+	var scooter: Array = [{"kind": 0, "rider": 0, "paint": Color.WHITE, "at": Transform3D(Basis(), Vector3(0.0, 0.0, 4.0)), "wheel": 0.0}]
+	view.show_vehicles(scooter, Vector3.ZERO, "low")
+	var alone := int(view.cost().triangles)
+	assert_lte(alone, TrafficView.LOW_MESH_TRIANGLES, "a motorbike with its rider on Low")
+	for with in WideModel.people_of(TrafficView.WITH).size():
+		scooter[0]["with"] = with
+		view.show_vehicles(scooter, Vector3.ZERO, "low")
+		assert_between(int(view.cost().triangles) - alone, 1, TrafficView.LOW_WITH_TRIANGLES, "the persons %d with the rider" % with)
 	assert_gt(view.mesh_triangles("medium"), view.mesh_triangles("low"), "the other presets keep their levels")
 	view.show_vehicles(_line(60), Vector3.ZERO, "low")
 	assert_eq(int(view.counts().meshes), TrafficView.MESH_COUNT.low)
