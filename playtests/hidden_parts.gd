@@ -41,10 +41,13 @@ func run(d: PlaytestDriver) -> void:
 		return
 	await d.wait_ground()
 	d.hold_clock()
-	# No trees and no people: they move, and they can hide a missing part.
+	# No trees, no people, and no parked scooters: they move or they come later, and they can hide a
+	# missing part.
 	w.trees.visible = false
 	if w.town.people:
 		w.town.people.visible = false
+	if w.town.scooters:
+		w.town.scooters.visible = false
 	var part := int(GameState.arg_value("part"))
 	var saved := 0
 	var pictures := 0
@@ -60,6 +63,8 @@ func run(d: PlaytestDriver) -> void:
 			w.hidden.on = true
 			await d.fly_to(at, at + along.rotated(Vector3.UP, deg_to_rad(turn)) * 20.0)
 			await d.wait_ground(60.0)
+			for person in d.main().get_tree().get_nodes_in_group(WorldModel.PEOPLE):
+				(person as Node3D).visible = false
 			Engine.time_scale = STILL
 			var with_table := await _picture(d)
 			var less := _triangles()

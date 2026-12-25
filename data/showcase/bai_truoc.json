@@ -939,7 +939,7 @@
 			"note": "The blue pole with a long arm and a short arm at the top, a globe and a horn at the middle (the model den_cot_xanh_hai_tay: the arms at 10.6 m). The values of the stand-in follow it.",
 			"light": {
 				"color": "#FFC982",
-				"energy": 1.6,
+				"energy": 3.0,
 				"range": 17.0,
 				"y": 0.4,
 				"note": "The arms of the lamp are at 10.6 m (the model den_cot_xanh_hai_tay): a range of 17 m makes a pool of light of about 13 m on the ground (PT-76)."
@@ -960,7 +960,7 @@
 			"note": "The dark post with four white globes round its top and one on it (the model den_cot_den_cau: 4.3 m to the top of the top globe). The values of the stand-in follow it.",
 			"light": {
 				"color": "#FFE2B8",
-				"energy": 0.8,
+				"energy": 1.4,
 				"range": 7.0,
 				"y": 0.0
 			},
@@ -1001,7 +1001,7 @@
 			"note": "The cast green post with four white globes round its top and one on it (the model den_cot_den_cau_xanh: 4.8 m to the top of the top globe). The values of the stand-in follow it.",
 			"light": {
 				"color": "#FFE2B8",
-				"energy": 0.8,
+				"energy": 1.4,
 				"range": 7.0,
 				"y": 0.0
 			},
