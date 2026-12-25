@@ -888,8 +888,8 @@ func update_time(minutes: int, day: int) -> void:
 	sky_material.ground_horizon_color = colors[1].darkened(0.2)
 	sky_material.ground_bottom_color = colors[0].darkened(0.6)
 	if not grade.is_empty():
-		# The light that comes back from the ground in the sun.
-		sky_material.ground_horizon_color = sky_material.ground_horizon_color.lerp(grade.day_bounce, high)
+		# The light that comes back from the ground in the sun. The horizon keeps the
+		# color of the sky: it shows as a line between the sea and the sky.
 		sky_material.ground_bottom_color = sky_material.ground_bottom_color.lerp((grade.day_bounce as Color).darkened(0.25), high)
 
 
