@@ -141,11 +141,14 @@ The fifth run, Test 51767202464 on the head `c8f1b03f` (its Export was green), h
 
 The next head `d19ba168` (Test 51777939322) had the wrong colors on the web, so I did not merge it.
 
-The run Test 51785287946 on the head `a103d249` (its Export 51785287932 was green) had this failure:
+The run Test 51785287946 on the head `a103d249` (its Export 51785287932 was green) had these failures:
 
 | Job | Play test | Value | Cause | Correction |
 |---|---|---|---|---|
 | 160093930311 (part 3) | `town_ride` run 2 (PT-99) | At 1 166 m, on Lê Hồng Phong at Đường 2 Tháng 9, my scooter was 0.7 m under the ground. It fell to 78 m under the street | An old fault (PT-91, plan 0032): a vehicle that comes into my body can push it down through the ground | The player goes back up when the body is under the ground and no floor is below it, on foot and on the scooter. A new unit test falls through the ground without this correction |
+| 160093930436 (part 6) | `le_loi_look` run 1 | More than 300 s | A slow computer of CI | The test walks at two times the speed of the game, as other tests do |
+| 160093930470 (part 8) | `geo_views` run 2, from Núi Nhỏ to the north | The mean value of the land was 0.61. With the trees of the photo it was a little more than 0.55 (limit 0.55) | The doors of the far houses had a wrong, dark orange color. With the correct color, the far town is lighter | A house farther than 600 m is 7 % darker: it has no eaves and no balconies of its own. Now 0.54 |
+| 160093930470 (part 8) | `landmark_sheet` run 2 | More than 180 s | A slow computer of CI, for the second time | Three runs with two places each |
 
 The numbers of the pages of PT-85 are from the build after the merge: I write them in the table at the top.
 
