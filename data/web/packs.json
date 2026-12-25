@@ -3,7 +3,7 @@
 	"packs": [
 		{
 			"id": "models",
-			"note": "Plan 0031, D14: the mid and near levels of the models of World that are not people. The start pack has their far levels; each model shows its far level from 0 m until this pack is there, then it gets its better levels, the nearest first (scripts/web/web_packs.gd). It has no area: the game gets it at once after the first frame. The scooter that the player rides (scooter_tay_ga_1: its joints and the view from its seat) and the ceiling fan of the test street (its height comes from its near level) stay whole in the start pack. A model with one level stays in the start pack. Plan 0037, R16: also the near files of the vehicles of the traffic that are not motorbikes; until the pack is there they show their far pictures.",
+			"note": "Plan 0031, D14: the mid and near levels of the models of World that are not people. The start pack has their far levels; each model shows its far level from 0 m until this pack is there, then it gets its better levels, the nearest first (scripts/web/web_packs.gd). It has no area: the game gets it at once after the first frame. The scooter that the player rides (scooter_tay_ga_1: its joints and the view from its seat) and the ceiling fan of the test street (its height comes from its near level) stay whole in the start pack. A model with one level stays in the start pack. Plan 0037, R16: also the near files of the vehicles of the traffic that are not motorbikes; until the pack is there they show their far pictures. The people behind a rider (di_cung) and the people of a quán cóc (quan_coc) come with it too.",
 			"files": [
 				"res://assets/world/cang_vu_vung_tau.glb",
 				"res://assets/world/cang_vu_vung_tau.mid.glb",
@@ -84,7 +84,9 @@
 				"res://assets/world/xe_7_cho_body.png",
 				"res://assets/world/xe_16_cho.low.glb",
 				"res://assets/world/xe_16_cho_body.png",
-				"res://assets/world/xe_dien_du_lich.low.glb"
+				"res://assets/world/xe_dien_du_lich.low.glb",
+				"res://assets/world/di_cung.low.glb",
+				"res://assets/world/quan_coc.low.glb"
 			]
 		},
 		{

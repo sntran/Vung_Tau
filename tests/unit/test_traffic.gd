@@ -971,7 +971,8 @@ func test_on_low_the_traffic_takes_only_the_triangles_that_the_budget_has_left()
 ## MESH_COUNT vehicles to the end of the far level (40 m).
 func _meshes_of_low(t: Traffic, eye: Vector3) -> int:
 	var end: float = TrafficView.LEVEL_ENDS.low.y
-	var near := t.vehicles().filter(func(v: Dictionary) -> bool: return (v.pos as Vector3).distance_to(eye) <= end)
+	# A vehicle behind my back, farther than Traffic.BODY_RANGE, does not show (D-0035-14).
+	var near := t._list.filter(func(v: Dictionary) -> bool: return (v["at"] as Transform3D).origin.distance_to(eye) <= end)
 	return mini(TrafficView.MESH_COUNT.low, near.size())
 
 
@@ -1065,7 +1066,7 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 	var band := Traffic.BODY_SIZE.x / 2.0 + Player.RIDE_RADIUS
 	var least := [INF, ""]
 	var came := 0
-	for ride in 4:
+	for ride in 12:
 		var me := Vector2(-150.0, 6.5)
 		var beside := {}
 		var in_band := {}

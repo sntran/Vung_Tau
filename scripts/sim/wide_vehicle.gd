@@ -63,6 +63,11 @@ const ME := -1
 const BACK_AFTER_S := 7.0
 const BACK_M := 1.6
 const BACK_SPEED := 0.6
+## After it went back for a two-wheeler, it stands GIVE_S (s), so that the rider can go past its front. The next time at the
+## same place (nearer than SAME_M) it goes back BACK_M more, BACKS_MOST times at most.
+const GIVE_S := 4.0
+const SAME_M := 4.0
+const BACKS_MOST := 3
 ## Two ways come near each other when the bodies on them have less than this room (m).
 const ZONE_ROOM := 0.35
 const ZONE_STEP := 1.0
@@ -139,6 +144,8 @@ var _passes := -2
 var _beside := false
 ## The time that it still waits for a vehicle beside it (s), and the place where it began to stand.
 var _holds := 0.0
+var _gave_at := Vector2.INF
+var _gives := 0
 var _stood := Vector2.ZERO
 ## How far it still goes back (m).
 var _backs := 0.0
@@ -254,7 +261,13 @@ func _yields() -> bool:
 ## (_yields()): it goes back by its own length. False when it cannot go back.
 func _go_back(dt: float, bodies: Array) -> bool:
 	if _backs <= 0.0:
-		_backs = size.z + STOP_GAP if _is_wide(bodies, blocker) else BACK_M
+		if _is_wide(bodies, blocker):
+			_backs = size.z + STOP_GAP
+			_gives = 0
+		else:
+			_gives = mini(_gives + 1, BACKS_MOST) if pos.distance_squared_to(_gave_at) < SAME_M * SAME_M else 1
+			_gave_at = pos
+			_backs = BACK_M * _gives
 		_passes = -2
 		shift_to = 0.0
 	var keep := [_u, pos, heading, edge, s]
@@ -270,9 +283,11 @@ func _go_back(dt: float, bodies: Array) -> bool:
 		s = keep[4]
 		_backs = 0.0
 		stands = 0.0
+		_holds = GIVE_S if _gives > 0 else 0.0
 		return false
 	if _backs <= 0.0:
 		stands = 0.0
+		_holds = GIVE_S if _gives > 0 else 0.0
 	return true
 
 

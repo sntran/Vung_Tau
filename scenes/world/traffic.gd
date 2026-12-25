@@ -2399,6 +2399,11 @@ func _add(edge: int, s: float, check_near := true, next := -1, spread := rng.ran
 	var at := routes.point_at(edge, s) + Vector2(-d.y, d.x) * spread * routes.half_of(edge)
 	if check_near and sim.has_near(at, 4.0):
 		return false
+	# A van is 5.6 m long: a motorbike 4 m behind its middle was 0.2 m behind it, and touched it in the next steps.
+	for wide: _Vehicle in _wide:
+		var gap := wide.reach + VEHICLE_REACH + (3.0 if check_near else 1.0)
+		if wide.at.distance_squared_to(at) < gap * gap:
+			return false
 	if keep_out.is_valid() and keep_out.call(at) != at:
 		return false
 	if not _free_of_still(at, VEHICLE_REACH + 1.5):
@@ -3011,7 +3016,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		if d <= TrafficSounds.RANGE:
 			_heard.append([v.id, origin, v.vel.length()])
 		var to := Vector2(p.x - eye.x, p.y - eye.z)
-		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
+		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length() - v.reach:
 			v.render = origin
 			v.h_show = v.h_now
 			continue
