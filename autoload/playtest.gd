@@ -112,10 +112,14 @@ func _run() -> void:
 ## more in the same time. A SceneTreeTimer with ignore_time_scale counts the
 ## real time, which is longer than the game time at a low frame rate.
 func _process(delta: float) -> void:
-	frame_s += delta
+	# The driver stops the game for a picture in a ride: then the clock stops too (PT-80, CI run 51818056833).
+	if not get_tree().paused:
+		frame_s += delta
 	if not _limit_on or _finished:
 		return
-	_limit_time += delta / maxf(Engine.time_scale, 0.001)
+	# A scenario can change the speed before this call: the frame has the speed of the last one.
+	_limit_time += delta / maxf(maxf(Engine.time_scale, _last_scale), 0.001)
+	_last_scale = Engine.time_scale
 	if _limit_time > TIME_LIMIT_S:
 		_limit_on = false
 		driver.fail("the scenario takes more than %d seconds" % TIME_LIMIT_S)
@@ -124,6 +128,7 @@ func _process(delta: float) -> void:
 
 var _limit_on := false
 var _limit_time := 0.0
+var _last_scale := 1.0
 ## Plan 0018, R1: the time of the frames since the start (with Engine.time_scale,
 ## as the clock counts it).
 var frame_s := 0.0

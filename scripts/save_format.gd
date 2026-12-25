@@ -25,6 +25,8 @@ const DEFAULT_SETTINGS := {
 	# value means the first start: "some" on the web, "town" on a computer
 	# (Traffic.level_for()).
 	"traffic": "",
+	# Plan 0037, R4: the shade of the sun (SunShade.MODES).
+	"sun_shade": "auto",
 }
 
 const MOUSE_SENSITIVITY_RANGE := Vector2(0.25, 2.0)
@@ -105,6 +107,8 @@ static func from_json(text: String) -> Dictionary:
 		settings.quality = DEFAULT_SETTINGS.quality
 	if not Traffic.LEVELS.has(settings.traffic):
 		settings.traffic = DEFAULT_SETTINGS.traffic
+	if not SunShade.MODES.has(settings.sun_shade):
+		settings.sun_shade = DEFAULT_SETTINGS.sun_shade
 	settings.mouse_sensitivity = clampf(settings.mouse_sensitivity, MOUSE_SENSITIVITY_RANGE.x,
 			MOUSE_SENSITIVITY_RANGE.y)
 	var met: Array[String] = []

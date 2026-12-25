@@ -30,8 +30,8 @@ const NEAR_M := 50.0
 ## and the islet of Hòn Bà is about 250 m from the beach end of its path.
 const FAR_M := {"low": 300.0, "medium": 340.0, "high": 340.0, "ultra": 340.0}
 ## The colors of the granite: grey and brown (multiplied by the rock texture).
-const GREY := Color(0.29, 0.28, 0.27)
-const BROWN := Color(0.34, 0.28, 0.23)
+const GREY := Color(0.26, 0.25, 0.24)
+const BROWN := Color(0.3, 0.25, 0.205)
 
 static var _meshes: Array[ArrayMesh] = []
 static var _material: ShaderMaterial

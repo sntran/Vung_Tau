@@ -25,6 +25,8 @@ var _times: PackedFloat32Array = []
 var _index := -1
 var _left := 0.0
 var _caption_left := 0.0
+## The caption is a message to the player, not a sound.
+var _caption_message := false
 var _speaker := ""
 var _color := Color.WHITE
 var _line_id := ""
@@ -125,9 +127,13 @@ func show_line(line_id: String, speaker: String, color: Color, vi: String, en: S
 
 
 ## Shows a sound caption, for example "[lóc cóc]", when no line shows.
-func show_caption(text: String) -> void:
+## A message to the player (`message`) stays for its time: the caption of a sound, for example a horn, does not replace it.
+func show_caption(text: String, message := false) -> void:
 	if text == "" or (_index >= 0 and _left > 0.0):
 		return
+	if _caption_message and _caption_left > 0.0 and not message:
+		return
+	_caption_message = message
 	_caption_left = CAPTION_SECONDS
 	current = {"speaker": "", "lines": PackedStringArray([text]), "line_id": "", "caption": true}
 	_label.text = "[i]%s[/i]" % _escape(text)

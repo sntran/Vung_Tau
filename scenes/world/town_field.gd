@@ -723,6 +723,7 @@ func _show(result: Dictionary) -> void:
 	fronts.add_chunk("%d_%d" % [key.x, key.y], result.fronts, result.cells)
 	for part: Dictionary in result.parts:
 		_chunks[key].nodes.append(_add_mesh(key, part, range_end, "Town"))
+		(_chunks[key].nodes[-1] as Node3D).visible = world.hidden == null or not world.hidden.chunk_hidden(key)
 	# Report 0031, D-0031-06: only apply_range() sets _applied_range. A chunk that
 	# came after a change of the preset and before _process() set it here, so
 	# the range of the ground (the far town) and of the nodes before stayed old.
@@ -743,6 +744,15 @@ func _add_mesh(key: Vector2i, part: Dictionary, end: float, prefix: String) -> M
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	return node
+
+
+## Plan 0037, R1: hides the chunks that the eye does not see (HiddenParts). The tall
+## buildings show always.
+func show_seen() -> void:
+	for key: Vector2i in _chunks:
+		var seen := not world.hidden.chunk_hidden(key)
+		for node: MeshInstance3D in _chunks[key].get("nodes", []):
+			node.visible = seen
 
 
 ## Sets the range of the chunks that are made (after a change of preset).

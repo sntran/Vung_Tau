@@ -92,7 +92,8 @@ func run(d: PlaytestDriver) -> void:
 	d.expect(main.first_frame_far_stairs == 0,
 			"before the first frame the known places build no stairs farther than %d m from the start (they do not show): %d" % [
 			int(KnownPlaces.NEAR_END), main.first_frame_far_stairs])
-	await d.wait_ground()
+	# A slow computer of CI needed more than 30 s for the stairs of the known places (report 0037).
+	await d.wait_ground(90.0)
 	if d.phase > RUNS:
 		# The run of R20 checks the start only; the walk is in runs 1 to RUNS.
 		d.expect(w.chunks_without_ground().is_empty(), "with the start of the web build, each near chunk shows its ground: %s have no patches" % [

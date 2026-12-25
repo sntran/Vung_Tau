@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D impostor : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;
 uniform sampler2D impostor_normal : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform float views = 8.0;
@@ -38,7 +40,7 @@ void vertex() {
 	view_blend = at - a;
 	cell_a = vec2(a, 0.0);
 	cell_b = vec2(mod(a + 1.0, views), 0.0);
-	paint = COLOR.rgb;
+	paint = vertex_color_in(COLOR.rgb);
 }
 
 void fragment() {
@@ -46,7 +48,7 @@ void fragment() {
 	bool use_b = view_blend > 0.5;
 	vec2 cell = use_b ? cell_b : cell_a;
 	vec2 uv = (cell + UV) / vec2(views, 1.0);
-	vec4 color = texture(impostor, uv);
+	vec4 color = color_in_a(texture(impostor, uv));
 	if (color.a < 0.5) {
 		discard;
 	}
@@ -56,4 +58,5 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(model_basis * normal, 0.0)).xyz);
 	ROUGHNESS = 0.6;
 	SPECULAR = 0.4;
+	ALBEDO = color_out(ALBEDO);
 }

@@ -231,6 +231,8 @@ func _ready() -> void:
 	# Plan 0032, R7: on the web the URL can give the clock at the start (time=HH:MM).
 	if OS.has_feature("web") and GameState.start_minutes(GameState.web_args()) >= 0:
 		GameState.minutes = GameState.start_minutes(GameState.web_args())
+	# Before the world: a sun that changes later makes the web build each shader two times.
+	SunShade.set_mode(str(GameState.settings.get("sun_shade", "auto")))
 	if GameState.arg_value("world") == "vung_tau":
 		_start_vung_tau()
 	if vung_tau == null:
@@ -322,6 +324,7 @@ func _start_vung_tau() -> void:
 	environment = world.environment
 	player.use_navigation = false
 	player.walk_limit = world.can_stand
+	player.ground_at = world.ground_height
 	# The land of the mainland on the horizon is 15 km to 32 km away (report 0009, Q14).
 	player.camera.far = 40000.0
 	var start := world.spawn(GameState.arg_value("start"))
@@ -1413,8 +1416,11 @@ func _apply_settings() -> void:
 	player.camera.fov = float(GameState.settings.fov)
 	subtitles.apply_settings(float(GameState.settings.subtitle_size), float(GameState.settings.subtitle_box))
 	Quality.apply(GameState.settings.quality, environment, sun, get_viewport())
+	if vung_tau == null and Quality.valid(GameState.settings.quality) == "low":
+		sun.directional_shadow_max_distance = Quality.LANE_SHADE
 	_apply_window_mode()
 	_apply_traffic()
+	SunShade.set_mode(str(GameState.settings.get("sun_shade", "auto")))
 
 
 ## Plan 0032, R11: the switch of the Settings app goes to the traffic. The
@@ -1728,7 +1734,8 @@ func _update_times_line(delta: float) -> void:
 	_traffic_second = {"frames": 0, "seconds": 0.0, "trafficMs": 0.0}
 	var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify(window.vungTau.times ? window.vungTau.times() : {})", true)))
 	var line := LoadTimes.line(parsed if parsed is Dictionary else {}, Engine.get_frames_per_second(),
-			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0, _traffic_line)
+			frames_after_move.longest_ms() if frames_after_move.count() > 0 else -1.0, _traffic_line,
+			"on" if SunShade.is_on() else "off")
 	if line != "":
 		load_times_text = line
 		JavaScriptBridge.eval("window.vungTau.timesLine = %s" % JSON.stringify(line), true)
@@ -1799,7 +1806,7 @@ func lights_in_view() -> int:
 ## water and goes some seconds after. (A gap in real time between two messages
 ## did not work when the game runs faster: the caption went before the gap.)
 func _on_blocked() -> void:
-	subtitles.show_caption(Content.ui_text("water_too_deep"))
+	subtitles.show_caption(Content.ui_text("water_too_deep"), true)
 
 
 func _make_debug_overlay() -> void:

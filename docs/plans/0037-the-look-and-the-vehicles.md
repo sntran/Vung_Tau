@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-24) |
+| Status | In progress (2026-12-24): step 1. Approved (2026-12-24) |
 | Depends on | Plan 0036 (the whole town). Its step 5 goes into `main` first. |
 | Branch | `feat/0037-look-and-vehicles`, one step after the other |
 | Changes | AGENTS.md, section 5 (the sun shadow of the web build) and section 5j (the three two-wheelers). Plan 0004, R5. Plan 0032, section 2 and D8. |
@@ -138,7 +138,7 @@ Do them in this order. Each step is one merge.
 
 **Step 2: the ground and the walls**
 
-- **R5.** The colors agree with the photos, at the places of PT-102, at 14:00. The first two lines must hold after step 3, because the trees and the cars make a part of the shade:
+- **R5.** The colors agree with the photos, at the places of PT-104, at 14:00. The first two lines must hold after step 3, because the trees and the cars make a part of the shade:
 
   | What | Limit |
   |---|---|
@@ -212,18 +212,18 @@ They hold after each step. If one does not hold, make the ranges or the parts sm
 
 ## 7. Play tests
 
-The builder checks that these numbers are free, and takes the next ones if not.
+The builder checks that these numbers are free, and takes the next ones if not. (2026-12-24: PT-102 was in use, so the numbers are two higher. PT-103 `hidden_parts` tests R1: the picture with the table of the hidden parts is the same as the picture with all the parts.)
 
-- **PT-102 `street_look`.** Eight places, each with a photo: Trương Công Định, Ba Cu, Lê Lợi, Lê Hồng Phong, Thùy Vân, Hạ Long, a hẻm, and Bãi Trước. It takes a picture at 14:00 and measures R5. It takes pictures at the other hours of R3, and puts the photo and the game side by side on one sheet. It also takes each picture with `shade=off`.
-- **PT-103 `street_trees`.** I walk 200 m on each of six streets of the table in 3b. I do not bump into a tree in the middle of the sidewalk, and the numbers of R10 hold.
-- **PT-104 `wide_vehicles`.** I ride behind a mini truck and pass it. I pass a xích lô, and a xe ba gác with long pipes. I meet a van on a street of 7 m. I stand in front of a car, and it stops. I cross the street on foot. No box touches me, a house, a sidewalk, or another vehicle in 10 minutes of the clock, at three junctions.
-- **PT-105 `parked_and_waiting`.** I ride past 20 parked cars and past the row of xích lô at Bãi Sau, and I walk to a quán cóc. Nothing blocks me. At six of the places of R18, at 09:00 and at 15:00, the xích lô stand in the shade.
+- **PT-104 `street_look`.** Eight places, each with a photo: Trương Công Định, Ba Cu, Lê Lợi, Lê Hồng Phong, Thùy Vân, Hạ Long, a hẻm, and Bãi Trước. It takes a picture at 14:00 and measures R5. It takes pictures at the other hours of R3, and puts the photo and the game side by side on one sheet. It also takes each picture with `shade=off`.
+- **PT-105 `street_trees`.** I walk 200 m on each of six streets of the table in 3b. I do not bump into a tree in the middle of the sidewalk, and the numbers of R10 hold.
+- **PT-106 `wide_vehicles`.** I ride behind a mini truck and pass it. I pass a xích lô, and a xe ba gác with long pipes. I meet a van on a street of 7 m. I stand in front of a car, and it stops. I cross the street on foot. No box touches me, a house, a sidewalk, or another vehicle in 10 minutes of the clock, at three junctions.
+- **PT-107 `parked_and_waiting`.** I ride past 20 parked cars and past the row of xích lô at Bãi Sau, and I walk to a quán cóc. Nothing blocks me. At six of the places of R18, at 09:00 and at 15:00, the xích lô stand in the shade.
 - PT-90, PT-91, PT-92, PT-94, PT-98, PT-99, and PT-101 pass with the new vehicles.
 
 ## 8. Acceptance
 
-1. PT-102 to PT-105 pass, and the budgets hold.
-2. The sheet of PT-102 shows a street and its photo side by side, and I can say which street it is.
+1. PT-103 to PT-107 pass, and the budgets hold.
+2. The sheet of PT-104 shows a street and its photo side by side, and I can say which street it is.
 3. I ride on Trương Công Định, Lê Lợi, and Thùy Vân on my phone, and it feels like home.
 
 ## 9. Open questions

@@ -38,9 +38,9 @@ void vertex() {
 	facing = NORMAL;
 	int look = int(tint.a * 32.0 + 0.5);
 	int number = sign_of(a);
-	lot_paint = paints[int(a.r + 0.5)];
+	lot_paint = color_in_a(paints[int(a.r + 0.5)]);
 	lot_trim = trim_of(lot_paint.rgb, b.a);
-	lot_accent = accents[int(b.g + 0.5) % 16].rgb;
+	lot_accent = color_in(accents[int(b.g + 0.5) % 16].rgb);
 	lot_values = vec4(mod(b.a, 8.0) / 7.0, float(lot % 251), group == 3 ? INSTANCE_CUSTOM.w : float(number), floor(b.g / 16.0));
 	floor_number = mod(INSTANCE_CUSTOM.z, 64.0);
 	// A lot with no sign has no board.
@@ -72,7 +72,7 @@ void fragment() {
 		int pair = int(lot_values.w + 0.5);
 		vec2 uv = look == LOOK_SIGN ? UV : vec2(UV.y, 1.0 - UV.x);
 		float text = tint.r > 0.5 ? letters(number, uv, dFdx(uv), dFdy(uv)) : 0.0;
-		ALBEDO = mix(sign_backs[pair].rgb * (tint.r > 0.5 ? 1.0 : 0.6), sign_letters[pair].rgb, text);
+		ALBEDO = mix(color_in(sign_backs[pair].rgb) * (tint.r > 0.5 ? 1.0 : 0.6), color_in(sign_letters[pair].rgb), text);
 		EMISSION = ALBEDO * night * open_now * 0.7;
 		ROUGHNESS = 0.6;
 	} else {
@@ -98,4 +98,6 @@ void fragment() {
 		METALLIC = s.metallic;
 		SPECULAR = 0.35;
 	}
+	ALBEDO = color_out(ALBEDO);
+	EMISSION = color_out(EMISSION);
 }

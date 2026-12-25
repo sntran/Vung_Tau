@@ -93,3 +93,24 @@ def test_a_wire_is_not_longer_than_a_span(data, points):
     spans = np.linalg.norm(points[wires[:, 0]][:, [0, 2]] - points[wires[:, 1]][:, [0, 2]], axis=1)
     # The length is along the street: a wire at the outer side of a bend is a little longer.
     assert spans.max() <= poles.SPAN_MAX_M * 1.05
+
+
+def test_no_long_dark_part_on_a_named_street(data, points, roads):
+    """Plan 0037, R3: Ba Cu had 250 m with 14 poles and no lamp, because the photos showed one lamp far from there."""
+    flags = np.frombuffer(base64.b64decode(data["flags"]), dtype="u1") & 3
+    lamps = STRtree(_spots(points[flags > 0]))
+    all_poles = STRtree(_spots(points))
+    looked, dark = 0, []
+    for r in roads:
+        if r["type"] not in poles.TYPES or not r.get("name") or r.get("hem") or r.get("bridge") or r.get("tunnel") or len(r["points"]) < 2:
+            continue
+        line = _line(r)
+        for s in np.arange(0.0, line.length, 20.0):
+            at = line.interpolate(s)
+            if len(all_poles.query(at, predicate="dwithin", distance=30.0)) < 2:
+                continue
+            looked += 1
+            if len(lamps.query(at, predicate="dwithin", distance=60.0)) == 0:
+                dark.append((r["name"], round(at.x), round(at.y)))
+    assert looked > 4000
+    assert len(dark) <= 0.01 * looked, (len(dark), Counter(d[0] for d in dark).most_common(8))

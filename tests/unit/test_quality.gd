@@ -5,7 +5,7 @@ extends GutTest
 func test_presets_have_the_values_of_the_plan() -> void:
 	assert_eq(Quality.NAMES, ["low", "medium", "high", "ultra"] as Array[String])
 	var shadows := Quality.NAMES.map(func(n: String) -> float: return Quality.PRESETS[n].shadow_distance)
-	assert_eq(shadows, [25.0, 50.0, 80.0, 120.0])
+	assert_eq(shadows, [45.0, 50.0, 80.0, 120.0])
 	for preset: String in ["medium", "high", "ultra"]:
 		assert_true(Quality.PRESETS[preset].ssao)
 	for key: String in ["ssao", "ssil", "sdfgi", "fog"]:
@@ -47,7 +47,7 @@ func test_apply_sets_the_shadow_and_the_scale() -> void:
 	assert_almost_eq(sun.directional_shadow_max_distance, 120.0, 0.001)
 	assert_almost_eq(viewport.scaling_3d_scale, 1.0, 0.001)
 	Quality.apply("low", environment, sun, viewport)
-	assert_almost_eq(sun.directional_shadow_max_distance, 25.0, 0.001)
+	assert_almost_eq(sun.directional_shadow_max_distance, 45.0, 0.001)
 	assert_almost_eq(viewport.scaling_3d_scale, 0.75, 0.001)
 	assert_false(environment.ssao_enabled)
 	sun.free()

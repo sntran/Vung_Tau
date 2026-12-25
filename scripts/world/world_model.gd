@@ -32,6 +32,8 @@ const RANGES := {
 ## The width of the fade between two levels, in meters.
 const FADE := 1.5
 const GROUP := &"world_models"
+## The models of people are in this group too (SunShade looks at them three times in a second).
+const PEOPLE := &"world_people"
 
 ## The ranges now (Quality.apply() sets them with set_ranges()).
 static var ranges := Vector3(15.0, 40.0, 150.0)
@@ -66,6 +68,8 @@ var spin_rpm := 0.0:
 		set_process(value != 0.0)
 ## The ranges of the levels for each preset (preset name -> Vector3), over WorldModel.RANGES.
 var custom_ranges: Dictionary = {}
+## False: no level casts a shade (set_shade()).
+var _shade := true
 var _levels: Dictionary = {}  # level -> Node3D
 ## The clips of each model (clips()), by its id.
 static var _clips_of := {}
@@ -84,6 +88,13 @@ static func order(model_id: String) -> Dictionary:
 			for entry: Dictionary in parsed.get("models", []):
 				_orders[entry.id] = entry
 	return _orders.get(model_id, {})
+
+
+## True for a person of World (the blueprint of its order). The blueprint of a building
+## is a large table: str() of it took 0.5 ms for each model.
+func is_person() -> bool:
+	var blueprint: Variant = (order(id).get("order", {}) as Dictionary).get("blueprint")
+	return blueprint is String and blueprint == "person"
 
 
 ## The ids of data/world/orders.json, in their order.
@@ -230,6 +241,8 @@ func _build(some_levels: Array[String]) -> bool:
 		if not _add_level(level):
 			return false
 	add_to_group(GROUP)
+	if is_person():
+		add_to_group(PEOPLE)
 	apply_ranges()
 	return true
 
@@ -254,7 +267,24 @@ func _add_level(level: String) -> bool:
 	if level == "far" and not node.find_children("*", "Skeleton3D", true, false).is_empty():
 		_merge_surfaces(node)
 	_collect_joints(node, level)
+	if not _shade:
+		_cast(node, false)
 	return true
+
+
+## Plan 0037, R2: the levels cast their shade, or not. The far level gets no shade back: its owner turns it off.
+func set_shade(on: bool) -> void:
+	if on == _shade:
+		return
+	_shade = on
+	for level_name: String in _levels:
+		if not on or level_name != "far":
+			_cast(_levels[level_name], on)
+
+
+static func _cast(node: Node, on: bool) -> void:
+	for mesh: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Report 0026, D-0026-42: the far level of a person of World has 7 to 11

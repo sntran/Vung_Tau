@@ -16,7 +16,7 @@ const SHOW_S := 20.0
 ## seconds to the first frame and until the player can move, the frames each
 ## second, the memory of the page when the browser gives it, and the longest
 ## frame after "can move" (plan 0031, R19) when it is 0 or more. "" with no times.
-static func line(times: Dictionary, fps: int, longest_frame_ms := -1.0, traffic := {}) -> String:
+static func line(times: Dictionary, fps: int, longest_frame_ms := -1.0, traffic := {}, shade := "") -> String:
 	if not times.has("firstFrameS") or not times.has("canMoveS"):
 		return ""
 	var text := Content.format(Content.ui_text("load_times_line"), {
@@ -34,6 +34,9 @@ static func line(times: Dictionary, fps: int, longest_frame_ms := -1.0, traffic 
 			"share": roundi(traffic_share(traffic) * 100.0),
 			"without": roundi(fps_without_traffic(traffic)),
 		})
+	# Plan 0037, R4: the shade of the sun, on or off.
+	if shade != "":
+		text += Content.format(Content.ui_text("load_times_shade"), {"shade": shade})
 	return text
 
 

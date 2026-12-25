@@ -56,6 +56,8 @@ var _nodes: Array[MultiMeshInstance3D] = []
 var _meshes: Array[MultiMesh] = []
 var _part_triangles := PackedInt32Array()
 var _is_extra := PackedByteArray()
+## Plan 0037, R2: the shapes of the awnings and the balconies for the shade, or null for each part.
+var _shades: Array[MultiMeshInstance3D] = []
 var _material: ShaderMaterial
 var _applied_range := -1.0
 ## The name of a chunk -> {"fronts", "cells"}.
@@ -101,13 +103,31 @@ func setup(w: VungTau, lots: ImageTexture) -> void:
 		mesh.custom_aabb = AABB(Vector3(-20000, -200, -20000), Vector3(40000, 800, 40000))
 		node.multimesh = mesh
 		node.material_override = _material
+		# The shader of the parts takes the place of the camera, and that is the sun in the
+		# map of the shade: thin boxes make the shade of the awnings and the balconies (SunShade).
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.visible = false
 		add_child(node)
 		_nodes.append(node)
 		_meshes.append(mesh)
+		_shades.append(_new_shade(name) if TownParts.SHADES.has(name) else null)
 		_part_triangles.append(TownParts.triangles(name))
 		_is_extra.append(1 if name.begins_with("x_") and name != "x_sign_v" and name != "x_fence" else 0)
 	_read_signs()
+
+
+func _new_shade(part: String) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	node.name = "Shade_" + part
+	node.multimesh = MultiMesh.new()
+	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.use_custom_data = true
+	node.multimesh.mesh = TownParts.shade_mesh(part)
+	node.multimesh.custom_aabb = AABB(Vector3(-20000, -200, -20000), Vector3(40000, 800, 40000))
+	node.visible = false
+	SunShade.as_shape(node)
+	add_child(node)
+	return node
 
 
 ## The vertical sign of a kind of shop has the id of its horizontal sign and "_v".
@@ -229,10 +249,6 @@ func _apply_range() -> void:
 	_applied_range = near_end
 	_material.set_shader_parameter("part_end", near_end)
 	_material.set_shader_parameter("extra_end", near_end * EXTRA_SHARE)
-	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if near_end <= float(RANGES.low) \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for node in _nodes:
-		node.cast_shadow = shadow
 	_dirty = true
 
 
@@ -278,6 +294,8 @@ func place(camera: Camera3D, all := false) -> void:
 		var data := buffers[part].data
 		var count := data.size() / STRIDE
 		_nodes[part].visible = count > 0
+		if _shades[part] != null:
+			_shades[part].visible = count > 0
 		if count == 0:
 			continue
 		var mesh := _meshes[part]
@@ -286,6 +304,12 @@ func place(camera: Camera3D, all := false) -> void:
 		data.resize(mesh.instance_count * STRIDE)
 		mesh.buffer = data
 		mesh.visible_instance_count = count
+		if _shades[part] != null:
+			var shade := _shades[part].multimesh
+			if shade.instance_count != mesh.instance_count:
+				shade.instance_count = mesh.instance_count
+			shade.buffer = data
+			shade.visible_instance_count = count
 		instances += count
 		triangles += count * _part_triangles[part]
 	# A ride of some hours does not keep each cell of the town.

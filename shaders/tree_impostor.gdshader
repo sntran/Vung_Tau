@@ -81,4 +81,5 @@ void fragment() {
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.3;
 	BACKLIGHT = data.b > 0.25 ? color * 0.6 : vec3(0.0);
+	ALBEDO = color_out(ALBEDO);
 }

@@ -67,6 +67,8 @@ const RIDE_DROP := 0.22
 const FLOOR_ASIDE := Vector3(0.01, 0.0, 0.007)
 ## The capsule along the scooter: its radius and its length.
 const RIDE_RADIUS := 0.33
+## So far under the ground, with no floor below, my body goes back up on the ground (m).
+const UNDER_M := 0.3
 const RIDE_LENGTH := 1.9
 ## The distance from the middle of the scooter to each axle (m).
 const AXLE := 0.63
@@ -107,6 +109,8 @@ var ride: ScooterMotion = null
 var ride_model: WorldModel = null
 ## When it is set, a scooter cannot go to a point where ride_limit.call(point, from) is false (the water, the sand, the stairs).
 var ride_limit: Callable
+## The height of the ground of the world at x, z (m). When it is set, the player never falls through the ground (_stay_on_ground()).
+var ground_at: Callable
 ## While true, a scooter that stands does not start (the world near it is not
 ## ready yet: report 0018, D-0018-03). A scooter that moves goes on.
 var ride_hold := false
@@ -373,12 +377,26 @@ func _ride_physics(delta: float) -> void:
 			_hit()
 			velocity.x = 0.0
 			velocity.z = 0.0
+	_stay_on_ground()
 	var rode := Vector2(global_position.x - start.x, global_position.z - start.z).length()
 	if _climb > 0.0:
 		_climb_on(rode)
 	_update_ground_pitch()
 	if rode > 0.0001:
 		stepped.emit(rode)
+
+
+## A vehicle that comes into my body can push it down through the ground, and there the body fell for all time (PT-91; PT-99
+## in CI run 51785287946: 78 m under Lê Hồng Phong). When my body is UNDER_M under the ground and no floor is below it, it goes
+## back up on the ground. A cut in the ground with its own floor (a stair, a cellar) is no such place.
+func _stay_on_ground() -> void:
+	if not ground_at.is_valid():
+		return
+	var ground: float = ground_at.call(global_position.x, global_position.z)
+	if global_position.y > ground - UNDER_M or _floor_under(global_position, global_position.y + 0.1) > -INF:
+		return
+	global_position.y = ground + 0.05
+	velocity.y = 0.0
 
 
 ## The largest part of the direction that goes into a wall of the last move
@@ -607,6 +625,7 @@ func _physics_process(delta: float) -> void:
 		if moved.length() < wanted.length() * 0.1:
 			_try_step(wanted - moved)
 	up_out_of_parts()
+	_stay_on_ground()
 	var walked := Vector2(global_position.x - start.x, global_position.z - start.z).length()
 	if walked > 0.0001:
 		stepped.emit(walked)

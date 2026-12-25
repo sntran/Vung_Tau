@@ -11,12 +11,25 @@ const PATH := "res://data/look/grading.json"
 ## far_saturation (report 0026, D-0026-23, audit 6): the saturation of the far
 ## forest and its haze is 1 + this value (the shaders terrain and canopy).
 ## tint: the part of the color tint (tint_shadows and tint_highlights) in the frame.
+## Plan 0037, R3: sun and ambient are the energy of the sun and of the light in the
+## shade, sky_light is the part of the shade that comes from the sky, and day_mix mixes
+## the sky and the haze to the colors of a clear day.
 const NUMBERS: Array[String] = ["exposure", "saturation", "contrast", "sun_warmth", "sky_mix", "ambient_mix", "glow", "haze",
-		"sea_mix", "far_saturation", "tint"]
+		"sea_mix", "far_saturation", "tint", "sun", "ambient", "sky_light", "day_mix"]
+const COLORS: Array[String] = ["sun_color", "sky_top", "sky_horizon", "ambient_color", "haze_color", "sea_deep", "sea_shallow",
+		"tint_highlights", "sun_day", "shade_day", "day_sky_top", "day_sky_horizon", "day_bounce", "day_haze"]
 
 ## The gloss of shaders/water.gdshader before the grading.
 const SEA_ROUGHNESS := 0.06
 const SEA_SPECULAR := 0.6
+
+## The renderer of the web, and the renderer that has the same picture (see "web" in the data).
+const WEB := "gl_compatibility"
+const LIKE_WEB := "mobile"
+## The light of the frame with no correction: the values of Environment.
+const BRIGHTNESS := 1.0
+const AGX_CONTRAST := 1.25
+const AGX_WHITE := 16.29
 
 static var _data: Dictionary = {}
 static var _tints: Dictionary = {}
@@ -30,8 +43,9 @@ static func data() -> Dictionary:
 
 
 ## The values at the clock time (minutes after midnight) for the renderer
-## ("mobile", "forward_plus", or "gl_compatibility"). Empty with no data.
-static func at(minutes: float, renderer := "") -> Dictionary:
+## ("mobile", "forward_plus", or "gl_compatibility"). Empty with no data. "shade" is
+## true when the sun makes shade: only the web needs it (_for_web()).
+static func at(minutes: float, renderer := "", shade := true) -> Dictionary:
 	var hours: Array = data().get("hours", [])
 	if hours.is_empty():
 		return {}
@@ -39,18 +53,37 @@ static func at(minutes: float, renderer := "") -> Dictionary:
 	var result := _mix(hours, hour)
 	# The part of the renderer: values for all hours, and values for some hours
 	# (its own "hours", 0 out of them).
-	var extra: Dictionary = data().get("renderers", {}).get(renderer, {})
+	var extra: Dictionary = data().get("renderers", {}).get(LIKE_WEB if renderer == WEB else renderer, {})
 	var extra_hours: Dictionary = _mix(extra.get("hours", []), hour)
 	for key in NUMBERS:
 		result[key] = float(result[key]) + float(extra.get(key, 0.0)) + float(extra_hours.get(key, 0.0))
-	for key: String in ["sun_color", "sky_top", "sky_horizon", "ambient_color", "haze_color", "sea_deep", "sea_shallow",
-			"tint_highlights"]:
+	for key in COLORS:
 		result[key] = Color(str(data().get(key, "#FFFFFF")))
 	result["tint_shadows"] = Color(str(data().get("tint_shadows", "#000000")))
 	# The gloss of the sea (report 0026, D-0026-06), with the part sea_mix of the hour.
 	result["sea_roughness"] = float(data().get("sea_roughness", SEA_ROUGHNESS))
 	result["sea_specular"] = float(data().get("sea_specular", SEA_SPECULAR))
+	result["brightness"] = BRIGHTNESS
+	result["agx_contrast"] = AGX_CONTRAST
+	result["agx_white"] = AGX_WHITE
+	# The energy of the sun that shows in the sky (VungTau.sun_in_sky): with and without shade, the same sky.
+	result["sun_in_sky"] = result.sun
+	if renderer == WEB:
+		_for_web(result, shade)
 	return result
+
+
+## Plan 0037, step 1: the Compatibility renderer draws a sun with shade in a second pass, and it adds the two
+## finished pictures, not their light. With no correction, each surface in the sun is almost white. These values
+## give the picture of the other renderers. tools/look/web_light.py finds them.
+static func _for_web(grade: Dictionary, shade: bool) -> void:
+	var web: Dictionary = data().get("web", {})
+	grade.sun_in_sky *= float(web.get("sun", 1.0))
+	grade.sun *= float(web.get("sun_with_shade" if shade else "sun", 1.0))
+	for key: String in ["exposure", "ambient", "contrast", "saturation"]:
+		grade[key] *= float(web.get(key, 1.0))
+	for key: String in ["brightness", "agx_contrast", "agx_white"]:
+		grade[key] = float(web.get(key, grade[key]))
 
 
 ## The color correction of a tint (the environment: adjustment_color_correction):

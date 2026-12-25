@@ -137,6 +137,18 @@ func things_near(p: Vector2, radius: float) -> Array:
 	return out
 
 
+## The halls of the places for the shade of the sun (SunShade): [outline, base, top] each.
+func houses() -> Array:
+	var out: Array = []
+	for record: Dictionary in read(_data).get("places", []):
+		for hall: Dictionary in record.get("halls", []):
+			var ring := PackedVector2Array()
+			for i in range(0, hall.outline.size() - 1, 2):
+				ring.append(Vector2(hall.outline[i], hall.outline[i + 1]))
+			out.append([ring, float(hall.base), float(hall.top)])
+	return out
+
+
 func _build(record: Dictionary) -> void:
 	busy = true
 	_node = Node3D.new()

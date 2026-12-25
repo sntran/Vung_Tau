@@ -6,16 +6,18 @@ extends RefCounted
 # Checks: each row of data/world/parked_rows.json is there with its count;
 # each model is in the rows; some street houses have motorbikes in front. The
 # camera looks at some rows from the road for a screenshot of each. A view on
-# High takes about 40 s under lavapipe, so the views are in three runs (in CI one
-# run of seven views took more than 300 s: report 0009, section 11; and on a
-# slow machine of CI run 1 with four views took 301 s: plan 0032).
+# High takes about 40 s under lavapipe, so the views are in four runs (in CI one
+# run of seven views took more than 300 s: report 0009, section 11; on a
+# slow machine of CI run 1 with four views took 301 s: plan 0032; and with the
+# shade of plan 0037 run 1 with two views took 300 s on such a machine).
 # sizes: 1280x720
 # phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
 # phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
 # phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
+# phase: --world=vung_tau --start=le_loi --start-time=10:00 --quality=high --renderer=forward_plus
 
-## The rows of the screenshots of each run (run 1 also looks at the houses, run 3 also takes the near look).
-const SHOTS := [["ba_cu_le_lai"], ["tran_hung_dao_cho", "nam_ky_khoi_nghia_cho"], ["truong_cong_dinh_nga_nam", "cho_xom_luoi"]]
+## The rows of the screenshots of each run (run 1 counts the rows and looks at the houses, run 4 also takes the near look).
+const SHOTS := [[], ["tran_hung_dao_cho", "nam_ky_khoi_nghia_cho"], ["truong_cong_dinh_nga_nam", "cho_xom_luoi"], ["ba_cu_le_lai"]]
 
 
 func run(d: PlaytestDriver) -> void:
@@ -24,15 +26,11 @@ func run(d: PlaytestDriver) -> void:
 		return
 	await d.wait_ground()
 	d.hold_clock()
-	if d.phase == 2:
-		await _views(d, w, SHOTS[1])
-		d.fly_end()
-		return
-	if d.phase == 3:
-		await _views(d, w, SHOTS[2])
-		# A near look at the first row: the three models side by side.
-		if w.parked.rows.has(SHOTS[0][0]):
-			await _shot(d, w, w.parked.rows[SHOTS[0][0]].points, 6, "near", 2.5, 1.5)
+	if d.phase > 1:
+		await _views(d, w, SHOTS[d.phase - 1])
+		# A near look at the row of Ba Cu: the three models side by side.
+		if d.phase == 4 and w.parked.rows.has(SHOTS[3][0]):
+			await _shot(d, w, w.parked.rows[SHOTS[3][0]].points, 6, "near", 2.5, 1.5)
 		d.fly_end()
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ParkedRows.PATH))
@@ -54,7 +52,6 @@ func run(d: PlaytestDriver) -> void:
 				"some street houses have motorbikes in front: %d" % (houses.get("points", []) as Array).size())
 		if not houses.is_empty() and (houses.points as Array).size() > 2:
 			await _shot(d, w, houses.points, (houses.points as Array).size() / 2, "houses")
-	await _views(d, w, SHOTS[0])
 	d.fly_end()
 
 

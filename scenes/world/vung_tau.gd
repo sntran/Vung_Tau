@@ -71,7 +71,7 @@ const FOREST_LOWEST := 2.0
 const FOREST_COVER := 0.5
 ## The calm water around Bãi Trước: little foam (report 0005, D-0005-07).
 const CALM_BAY_RADIUS := 1200.0
-const NIGHT_AMBIENT := Color("#2B3754")
+const NIGHT_AMBIENT := Color("#373C4F")
 const TWILIGHT_AMBIENT := Color("#C8A48E")
 ## The ambient light of the day: a warm grey (the warm and sunny look of
 ## data/look/grading.json). With the blue #BCD0E2, the trees in the shade were
@@ -104,12 +104,16 @@ const TEXTURE_COLORS := {"sand": Color("#D9C79E"), "grass": Color("#6E8A47"), "r
 
 var data: GeoData
 var sun: DirectionalLight3D
+## The sun that the sky shows. It gives no light to the land.
+var sun_in_sky: DirectionalLight3D
 var moon: DirectionalLight3D
 var environment: Environment
 var sea: MeshInstance3D
 ## The tide model (D12), or null when tide.json is not there.
 var tide: TideModel
 ## The highest sea level of the last 12 hours.
+## The clock time (minutes) and the day of the last update_time().
+var time_shown := Vector2i(0, 1)
 var last_high := -100.0
 ## The sea level now, in meters above mean sea level.
 var sea_level := 0.0
@@ -225,6 +229,12 @@ var _rock_image: Image
 var _boulder_preset := ""
 var _chunks: Dictionary = {}  # Vector2i -> {"detail", "wanted", "far", "tile", "fine", "busy", "asked", "patches", "heights", "changed_frame"}
 var _far_tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
+## Plan 0037, R2: the shade of the sun.
+var sun_shade: SunShade
+## Plan 0037, R1: what the eye in a street does not see (null: no table).
+var hidden: HiddenParts
+var _far_dirty: Dictionary = {}  # Vector2i -> true: a far tile that shows other chunks now
+var _far_parts: Dictionary = {}  # Vector2i -> the vertices of a far tile and the indices of each of its chunks
 var _far_strides: Dictionary = {}  # Vector2i -> the grid step of the tile now, in overview samples
 ## The preset of the far clumps of the hill trees now.
 var _canopy_preset := ""
@@ -283,6 +293,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	StartProfile.mark("setup(): the materials")
 	_make_sea()
 	StartProfile.mark("setup(): the sea")
+	hidden = HiddenParts.open(folder, data.chunk_size)
 	_make_far_ground()
 	StartProfile.mark("setup(): the far ground")
 	_make_markers()
@@ -379,6 +390,10 @@ func setup(folder := GeoData.ROOT) -> bool:
 	elif town.people != null and traffic != null:
 		town.people.vehicles = traffic.near
 	StartProfile.mark("setup(): the town")
+	sun_shade = SunShade.new()
+	sun_shade.name = "SunShade"
+	add_child(sun_shade)
+	sun_shade.setup(self)
 	inland_water = InlandWater.new()
 	inland_water.name = "InlandWater"
 	add_child(inland_water)
@@ -459,12 +474,13 @@ func prepare_at(point: Vector3, radius := 64.0, with_showcase := true, town_radi
 			_build_patch(key, at, stride, state.heights)
 	_apply_all_done()
 	_profile("prepare_at(): the patches")
+	_update_hidden()
 	# The far tiles with the grids of the point. The world makes one again in
 	# each frame, so a measure soon after a fly saw the finer grids of the
 	# point before (S2 of PT-73: 323 000 triangles, not 288 000).
 	for tile: Vector2i in _far_tiles:
 		var stride := _far_stride(tile)
-		if stride != _far_strides[tile]:
+		if stride != _far_strides[tile] or _far_dirty.has(tile):
 			_far_strides[tile] = stride
 			_rebuild_far_tile(tile)
 	_profile("prepare_at(): the far tiles")
@@ -707,6 +723,8 @@ func is_settled() -> bool:
 	for tile: Vector2i in _far_tiles:
 		if _far_strides[tile] != _far_stride(tile):
 			return false
+	if not _far_dirty.is_empty():
+		return false
 	if town and town.pending() > 0:
 		return false
 	if places and places.pending_stairs() > 0:
@@ -739,7 +757,7 @@ func unsettled_reason() -> String:
 				patches += 1
 	var tiles := 0
 	for tile: Vector2i in _far_tiles:
-		if _far_strides[tile] != _far_stride(tile):
+		if _far_strides[tile] != _far_stride(tile) or _far_dirty.has(tile):
 			tiles += 1
 	if chunks > 0:
 		parts.append("%d chunks" % chunks)
@@ -769,6 +787,7 @@ func loaded_counts() -> Dictionary:
 
 ## Sets the sun and the sky for the clock time (D9, R14).
 func update_time(minutes: int, day: int) -> void:
+	time_shown = Vector2i(minutes, day)
 	if tide:
 		var now := GameCalendar.unix_time(day, minutes)
 		sea_level = tide.level(now)
@@ -784,6 +803,8 @@ func update_time(minutes: int, day: int) -> void:
 		_apply_season(day)
 	if town:
 		town.update_time(minutes)
+	if street_poles:
+		street_poles.update_time(minutes)
 	if roadworks:
 		roadworks.update_time(minutes)
 	if traffic:
@@ -829,12 +850,25 @@ func update_time(minutes: int, day: int) -> void:
 				each.set_shader_parameter("far_haze_light", haze_light)
 	var colors := sky_colors(elevation)
 	# The beauty pass (plan 0026, R13): the grading of the hour.
-	var grade := Grading.at(minutes, Quality.current_renderer())
+	var grade := Grading.at(minutes, Quality.current_renderer(), sun.shadow_enabled)
 	if not grade.is_empty():
 		environment.tonemap_exposure *= float(grade.exposure)
+		# Plan 0037, R3: the sun is strong and almost white, and the shade is dark and cool.
+		sun.light_energy = float(grade.sun) * sun_up
+		sun.light_color = Color("#FFA45C").lerp(grade.sun_day, high)
+		ambient = NIGHT_AMBIENT.lerp(TWILIGHT_AMBIENT, twilight).lerp(grade.shade_day, high)
+		environment.ambient_light_energy = float(grade.ambient)
+		environment.ambient_light_sky_contribution = clampf(float(grade.sky_light), 0.0, 1.0)
+		var day_mix := clampf(float(grade.day_mix), 0.0, 1.0)
+		colors[0] = colors[0].lerp(grade.day_sky_top, day_mix)
+		colors[1] = colors[1].lerp(grade.day_sky_horizon, day_mix)
+		environment.fog_light_color = environment.fog_light_color.lerp(grade.day_haze, day_mix)
 		environment.adjustment_enabled = true
 		environment.adjustment_saturation = float(grade.saturation)
 		environment.adjustment_contrast = float(grade.contrast)
+		environment.adjustment_brightness = float(grade.brightness)
+		environment.tonemap_agx_contrast = float(grade.agx_contrast)
+		environment.tonemap_agx_white = float(grade.agx_white)
 		environment.adjustment_color_correction = Grading.tint_texture(grade)
 		sun.light_color = sun.light_color.lerp(grade.sun_color, clampf(float(grade.sun_warmth), 0.0, 1.0))
 		var mix := clampf(float(grade.sky_mix), 0.0, 1.0)
@@ -842,7 +876,9 @@ func update_time(minutes: int, day: int) -> void:
 		colors[1] = colors[1].lerp(grade.sky_horizon, mix)
 		# The shade of the golden hour takes the blue of the sky (with no SDFGI).
 		environment.ambient_light_color = ambient.lerp(grade.ambient_color, clampf(float(grade.ambient_mix), 0.0, 1.0))
-		environment.glow_enabled = float(grade.glow) > 0.0
+		# Low has no glow by day: with the renderer of the web it takes 11 % of a frame, and the
+		# picture stays almost the same (plan 0037, step 1).
+		environment.glow_enabled = float(grade.glow) > 0.0 and (ground_preset != "low" or high < 0.5)
 		environment.glow_intensity = float(grade.glow)
 		environment.fog_density = float(grade.haze)
 		# The far forest keeps the saturation of the day in the golden hour of the
@@ -861,11 +897,21 @@ func update_time(minutes: int, day: int) -> void:
 			_sea_material.set_shader_parameter("shallow_color", SEA_SHALLOW.lerp(grade.sea_shallow, sea))
 			_sea_material.set_shader_parameter("gloss_roughness", lerpf(Grading.SEA_ROUGHNESS, float(grade.sea_roughness), sea))
 			_sea_material.set_shader_parameter("gloss_specular", lerpf(Grading.SEA_SPECULAR, float(grade.sea_specular), sea))
+	sun_in_sky.visible = sun.visible
+	sun_in_sky.global_basis = sun.global_basis
+	sun_in_sky.light_color = sun.light_color
+	# In the renderer of the web, the sun with shade has little energy (Grading._for_web()): the low sun was
+	# a dark spot in the bright sky at 17:00 (2026-12-25).
+	sun_in_sky.light_energy = sun.light_energy if grade.is_empty() else lerpf(float(grade.sun_in_sky) * sun_up, sun.light_energy, high)
 	var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color = colors[0]
 	sky_material.sky_horizon_color = colors[1]
 	sky_material.ground_horizon_color = colors[1].darkened(0.2)
 	sky_material.ground_bottom_color = colors[0].darkened(0.6)
+	if not grade.is_empty():
+		# The light that comes back from the ground in the sun. The horizon keeps the
+		# color of the sky: it shows as a line between the sea and the sky.
+		sky_material.ground_bottom_color = sky_material.ground_bottom_color.lerp((grade.day_bounce as Color).darkened(0.25), high)
 
 
 ## The plants follow the season of the game date (R12a): the hill grass, the
@@ -945,6 +991,7 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		_focus = camera.global_position
+	_update_hidden()
 	sea.global_position = Vector3(snappedf(_focus.x, 64.0), sea_level, snappedf(_focus.z, 64.0))
 	if sea_objects:
 		sea_objects.update_sea(sea_level, delta)
@@ -1390,6 +1437,7 @@ func _show_fine(key: Vector2i, result: Dictionary) -> void:
 	var was_far: bool = state.detail == Detail.FAR
 	state.fine = node
 	state.detail = result.detail
+	_show_seen(key)
 	# Only for the record of a miss of PT-37 (report 0034, D-0034-04).
 	state.changed_frame = Engine.get_process_frames()
 	if was_far:
@@ -1497,6 +1545,37 @@ func _show_patch(result: Dictionary) -> void:
 	patch.busy = false
 	patch.stride = result.stride
 	(patch.node as MeshInstance3D).mesh = TerrainBuilder.mesh(result.ground, _ground_material)
+
+
+## Plan 0037, R1: takes the table of the cell of the eye, and shows and hides the
+## parts of the ground and of the town by it. The far tiles that change are made
+## again in the next frames (_update_far_strides()).
+func _update_hidden() -> void:
+	if hidden == null or not hidden.look(_focus, data.height_at(_focus.x, _focus.z)):
+		return
+	for key: Vector2i in _chunks:
+		var state: Dictionary = _chunks[key]
+		var hide := hidden.chunk_hidden(key)
+		if state.get("hide", false) != hide:
+			state.hide = hide
+			if state.detail == Detail.FAR:
+				_far_dirty[state.tile] = true
+		if state.fine:
+			_show_seen(key)
+	if town:
+		town.show_seen()
+
+
+## Shows the finer mesh of a chunk, and the patches of a near chunk, that the eye can see.
+func _show_seen(key: Vector2i) -> void:
+	if hidden == null:
+		return
+	var state: Dictionary = _chunks[key]
+	(state.fine as Node3D).visible = not hidden.chunk_hidden(key)
+	var size := data.chunk_size / PATCHES
+	for at: Vector2i in state.get("patches", {}):
+		(state.patches[at].node as Node3D).visible = not hidden.patch_hidden(key.x * data.chunk_size + at.x * size,
+				key.y * data.chunk_size + at.y * size)
 
 
 func _show_far(key: Vector2i) -> void:
@@ -1927,9 +2006,11 @@ func _make_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.background_color = Color("#0B1426")
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.glow_bloom = 0.0
+	environment.glow_hdr_threshold = 1.0
 	environment.fog_enabled = true
 	environment.fog_density = 0.00004
 	environment.fog_sky_affect = 0.0
@@ -1939,9 +2020,14 @@ func _make_environment() -> void:
 	add_child(world_environment)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.shadow_enabled = false
-	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	sun.shadow_enabled = SunShade.is_on()
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sun)
+	sun_in_sky = DirectionalLight3D.new()
+	sun_in_sky.name = "SunInSky"
+	sun_in_sky.shadow_enabled = false
+	sun_in_sky.sky_mode = DirectionalLight3D.SKY_MODE_SKY_ONLY
+	add_child(sun_in_sky)
 	moon = DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.light_color = Color("#9DB4E8")
@@ -2165,47 +2251,65 @@ func _far_stride(tile: Vector2i) -> int:
 	return 1 << limits.size()
 
 
-## Makes the far tiles again whose grid must change (one each frame).
+## Makes the far tiles again whose grid must change, or that show other chunks now
+## (one each frame).
 func _update_far_strides() -> void:
 	for tile: Vector2i in _far_tiles:
 		var stride := _far_stride(tile)
-		if stride != _far_strides[tile]:
+		if stride != _far_strides[tile] or _far_dirty.has(tile):
 			_far_strides[tile] = stride
 			_rebuild_far_tile(tile)
 			_work += 1
 			return
 
 
-## Makes the mesh of a far tile from the far arrays of its chunks that show no finer mesh.
+## Makes the mesh of a far tile from the far arrays of its chunks that show no finer
+## mesh and that the eye can see. The vertices are those of all its chunks, so a new
+## mesh for another set of chunks only puts lists of indices together.
 func _rebuild_far_tile(tile: Vector2i) -> void:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
-	var origin := Vector3(tile.x * FAR_TILE * data.chunk_size, 0.0, tile.y * FAR_TILE * data.chunk_size)
-	for j in FAR_TILE:
-		for i in FAR_TILE:
-			var key := Vector2i(tile.x * FAR_TILE + i, tile.y * FAR_TILE + j)
-			var state: Dictionary = _chunks.get(key, {})
-			if state.is_empty() or state.detail != Detail.FAR:
-				continue
-			var arrays: Array = state.far[_far_strides.get(tile, 1)]
-			var offset := Vector3(key.x * data.chunk_size, 0.0, key.y * data.chunk_size) - origin
-			var first := vertices.size()
-			for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-				vertices.append(v + offset)
-			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
-			for index: int in arrays[Mesh.ARRAY_INDEX]:
-				indices.append(first + index)
+	_far_dirty.erase(tile)
 	var instance: MeshInstance3D = _far_tiles[tile]
-	if vertices.is_empty():
+	var stride: int = _far_strides.get(tile, 1)
+	var indices := PackedInt32Array()
+	var parts: Dictionary = _far_parts.get(tile, {})
+	if parts.get("stride", 0) != stride:
+		parts = _make_far_parts(tile, stride)
+		_far_parts[tile] = parts
+	for key: Vector2i in parts.indices:
+		var state: Dictionary = _chunks[key]
+		if state.detail == Detail.FAR and not state.get("hide", false):
+			indices.append_array(parts.indices[key])
+	if indices.is_empty():
 		instance.mesh = null
 		return
 	var result := []
 	result.resize(Mesh.ARRAY_MAX)
-	result[Mesh.ARRAY_VERTEX] = vertices
-	result[Mesh.ARRAY_NORMAL] = normals
+	result[Mesh.ARRAY_VERTEX] = parts.vertices
+	result[Mesh.ARRAY_NORMAL] = parts.normals
 	result[Mesh.ARRAY_INDEX] = indices
 	instance.mesh = TerrainBuilder.mesh(result, _ground_material)
+
+
+## The vertices and the normals of all chunks of a far tile, and the indices of each chunk.
+func _make_far_parts(tile: Vector2i, stride: int) -> Dictionary:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := {}
+	for j in FAR_TILE:
+		for i in FAR_TILE:
+			var key := Vector2i(tile.x * FAR_TILE + i, tile.y * FAR_TILE + j)
+			if not _chunks.has(key):
+				continue
+			var arrays: Array = _chunks[key].far[stride]
+			var first := vertices.size()
+			vertices.append_array(Transform3D(Basis.IDENTITY, Vector3(i, 0.0, j) * data.chunk_size)
+					* (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+			var some: PackedInt32Array = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).duplicate()
+			for k in some.size():
+				some[k] += first
+			indices[key] = some
+	return {"stride": stride, "vertices": vertices, "normals": normals, "indices": indices}
 
 
 func _make_markers() -> void:

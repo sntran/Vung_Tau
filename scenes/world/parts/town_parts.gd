@@ -86,6 +86,29 @@ static func mesh(name: String) -> ArrayMesh:
 	return _meshes[name]
 
 
+## Plan 0037, R2: the awning or the balcony of a part as a thin box, for the shade of the
+## sun (SunShade), in the frame of the part: [the half width, the low side, the high side,
+## the depth]. A part with none makes no shade.
+const SHADES := {"g_shop": [2.25, 2.22, 2.6, 0.85], "g_cafe": [2.35, 2.17, 2.62, 1.3], "g_eatery": [2.3, 2.28, 2.58, 1.0],
+		"g_door": [2.0, 2.34, 2.64, 0.9], "g_glass": [2.3, 2.62, 2.7, 0.55], "u_bars": [2.3, -0.12, 0.05, 0.95],
+		"u_steel": [2.3, -0.12, 0.05, 0.85], "u_villa": [1.35, -0.12, 0.05, 1.0]}
+
+
+static func shade_mesh(name: String) -> ArrayMesh:
+	var s: Array = SHADES[name]
+	var x: float = float(s[0]) / LOT_W
+	# An awning goes down to the street: its high side is at the wall.
+	var awning := name.begins_with("g_") and name != "g_glass"
+	var low: float = float(s[1]) / FLOOR_H
+	var high: float = float(s[2]) / FLOOR_H
+	var thick := 0.05 / FLOOR_H
+	var out: float = FRONT + float(s[3])
+	var y := [high - thick, high, low - thick, low] if awning else [low, high, low, high]
+	var v := PackedVector3Array([Vector3(-x, y[0], 0.0), Vector3(x, y[0], 0.0), Vector3(x, y[2], out), Vector3(-x, y[2], out),
+			Vector3(-x, y[1], 0.0), Vector3(x, y[1], 0.0), Vector3(x, y[3], out), Vector3(-x, y[3], out)])
+	return SunShade.closed_mesh(v)
+
+
 ## The triangles of a part.
 static func triangles(name: String) -> int:
 	var made := mesh(name)

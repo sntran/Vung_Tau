@@ -153,13 +153,27 @@ func _make_near() -> void:
 			model.set_pose({"stand": Parked.stand_angle(model_id), "fork": STEER})
 			var groups: Dictionary = TrafficView._bake(model, some[0], [], false).groups
 			for key: String in groups:
-				nodes.append(_node("Near_%s_%s" % [model_id, key], groups[key], preset != "low"))
+				nodes.append(_node("Near_%s_%s" % [model_id, key], groups[key], false))
 		if model != null:
 			model.free()
 		_near[model_id] = nodes
 		# One model in a frame: it takes some ms.
 		_dirty = true
 		return
+
+
+## Plan 0037, R2: the places of the motorbikes near a point for their shade (SunShade): 12 numbers each.
+func places_near(eye: Vector3, radius: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var at := Vector2(eye.x, eye.z)
+	for cell: Vector2i in _fronts.cells_near(at, radius):
+		if not _made.has(cell):
+			continue
+		for data: PackedFloat32Array in (_made[cell].items as Dictionary).values():
+			for i in range(0, data.size(), STRIDE):
+				if at.distance_squared_to(Vector2(data[i + 3], data[i + 11])) < radius * radius:
+					out.append_array(data.slice(i, i + 12))
+	return out
 
 
 ## Puts the motorbikes near a point. With "all", it makes each cell at once (a picture, a test).

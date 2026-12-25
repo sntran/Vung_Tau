@@ -100,7 +100,8 @@ func run(d: PlaytestDriver) -> void:
 		# A step or a hole of the ground stops the scooter too.
 		# The wall of a house is in TownSolid: that is a bump into a building.
 		var ground := ("a drop ahead" in player.hit_note or "(the ground)" in player.hit_note) and not "TownSolid" in player.hit_note
-		if ground:
+		# At a vehicle, the ground stops the scooter with the body of the vehicle: the rider waits, and goes on.
+		if ground and near >= VEHICLE_M:
 			record.drop_at = me
 		(record.vehicle_bumps if near < VEHICLE_M else record.ground if ground else record.bumps).append("(%.1f, %.1f): %s" % [me.x, me.z, player.hit_note])
 	player.bumped.connect(on_bump)

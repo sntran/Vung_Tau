@@ -17,6 +17,10 @@ extends Node3D
 const STEP_WALK_M := 0.3
 const SAND_SIDE_STEP := 0.15
 const WALL_HALF_WIDTH := 0.21
+## A lamp from this height (m) has a pool of light on the ground (StreetPoles.add_pool()).
+const POOL_LAMP_M := 6.0
+## A lamp with globes gives its light to all sides: a round pool with this radius, in parts of its height.
+const GLOBE_POOL := 2.2
 const CONFIG := "res://data/showcase/bai_truoc.json"
 const BUILDINGS := "res://data/geo/build/buildings.json"
 const PLACES := "res://data/world/places/bai_truoc.json"
@@ -100,6 +104,9 @@ var lamps_lit := false
 var _lamps_set := false
 ## The lights of the street lamps (R14) and the colors of the heads that glow at night.
 var lamp_lights: Array[OmniLight3D] = []
+## Plan 0037, R3: the pools of light of the lamps, by the color of the light.
+var _pools := {}
+var _pool_node: Node3D
 var glow_colors: Array[String] = []
 ## The materials of the models of World that glow at night (the panes of a lamp).
 var glow_materials: Array[StandardMaterial3D] = []
@@ -314,6 +321,7 @@ func build_some(budget_ms: float) -> void:
 			break
 	if _steps.is_empty() and not _built:
 		_built = true
+		_add_pools()
 		if _minutes >= 0:
 			_lamps_set = false
 			update_time(_minutes)
@@ -406,6 +414,8 @@ func update_time(minutes: int) -> void:
 	lamps_lit = on
 	for light in lamp_lights:
 		light.visible = on
+	if _pool_node != null:
+		_pool_node.visible = on
 	for color in glow_colors:
 		var m := _materials.get(color) as StandardMaterial3D
 		if m:
@@ -2343,6 +2353,8 @@ func _row_add(model_id: String, at: Transform3D) -> void:
 	if park_row == null:
 		park_row = WorldRow.new()
 		park_row.name = "ParkPlants"
+		# Plan 0037, R2: on High, a cell of these plants has 130 000 triangles for each part of the shade.
+		park_row.shadow = false
 		var cfg: Dictionary = data.get("park_plants", {})
 		park_row.cell_size = float(cfg.get("cell_m", WorldRow.CELL))
 		for preset: String in cfg.get("ranges", {}):
@@ -2432,11 +2444,30 @@ func _lamp(kind: String, at: Vector3, along: Vector3) -> void:
 	# R14: the head glows at night, and a street lamp lights the ground.
 	if not glow_colors.has(head):
 		glow_colors.append(head)
-	_lamp_light(cfg, top)
+	_lamp_light(cfg, top, base, along)
+
+
+## The pools of light of the high lamps: one mesh.
+func _add_pools() -> void:
+	if _pools.is_empty():
+		return
+	_pool_node = Node3D.new()
+	_pool_node.name = "LampPools"
+	_pool_node.visible = false
+	add_child(_pool_node)
+	for color: String in _pools:
+		var node := MeshInstance3D.new()
+		node.mesh = StreetPoles.light_mesh(_pools[color])
+		var material := StreetPoles.light_material()
+		material.set_shader_parameter("color", Color(color))
+		node.material_override = material
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pool_node.add_child(node)
+	_pools = {}
 
 
 ## R14: the light of a lamp of the kind (its "light"), at the top of the lamp.
-func _lamp_light(cfg: Dictionary, top: Vector3) -> void:
+func _lamp_light(cfg: Dictionary, top: Vector3, base: Vector3, along: Vector3) -> void:
 	var light_cfg: Dictionary = cfg.get("light", {})
 	if light_cfg.is_empty():
 		return
@@ -2449,6 +2480,16 @@ func _lamp_light(cfg: Dictionary, top: Vector3) -> void:
 	light.visible = false
 	add_child(light)
 	lamp_lights.append(light)
+	# Plan 0037, R3: a lamp also has the pool of light of the street lamps. A long piece of a road
+	# is one mesh, and the renderer gives a mesh the light of few lamps only.
+	var color := str(light_cfg.get("color", "#FFD9A0"))
+	if not _pools.has(color):
+		_pools[color] = StreetPoles.Parts.new()
+	var flat := Vector3(along.x, 0.0, along.z).normalized() if Vector2(along.x, along.z).length() > 0.01 else Vector3.BACK
+	var toward := Vector3(-flat.z, 0.0, flat.x)
+	var high := top.y - base.y >= POOL_LAMP_M
+	StreetPoles.add_pool(_pools[color], world, base + toward * (float(cfg.get("arm_length", 0.0)) if high else 0.0), flat, toward, top.y - base.y,
+			Vector3.ZERO, Vector2(StreetPoles.POOL_LENGTH, StreetPoles.POOL_WIDTH) if high else Vector2.ONE * GLOBE_POOL)
 
 
 ## A lamp that is a model of this game (data/world/drawings/, D-0026-08): at
@@ -2480,7 +2521,7 @@ func _world_lamp(kind: String, model_id: String, cfg: Dictionary, base: Vector3,
 	_add_length("world_lamps", 1.0)
 	var h := float(cfg.get("height", 0.7))
 	lamps.append({"kind": kind, "at": base, "height": h, "model": model_id})
-	_lamp_light(cfg, base + Vector3(0, h, 0))
+	_lamp_light(cfg, base + Vector3(0, h, 0), base, along)
 
 
 ## True when the model has its order in data/world/orders.json and its files.
@@ -2598,6 +2639,8 @@ func _fence(cfg: Dictionary) -> void:
 func _row_of_walls() -> WorldRow:
 	if wall_row == null:
 		wall_row = _new_row("WallPieces", "ranges")
+		# As the plants of the park (_row_add()): 125 000 triangles near the eye on High.
+		wall_row.shadow = false
 	return wall_row
 
 

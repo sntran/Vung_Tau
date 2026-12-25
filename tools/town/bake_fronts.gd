@@ -20,7 +20,7 @@ const COLUMNS := 8
 const ROWS := 4
 const OUT := "res://assets/town/"
 const SOURCES: Array[String] = ["res://scenes/world/parts/town_parts.gd", "res://scenes/world/parts/town_look.gdshaderinc",
-		"res://scenes/world/parts/town_bake.gdshader", "res://tools/town/bake_fronts.gd"]
+		"res://scenes/world/parts/town_bake.gdshader", "res://shaders/color_space.gdshaderinc", "res://tools/town/bake_fronts.gd"]
 
 
 func _init() -> void:

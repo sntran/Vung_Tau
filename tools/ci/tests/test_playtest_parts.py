@@ -29,6 +29,15 @@ def test_the_times_come_from_the_lines_of_the_test_tool():
     assert parts.times_of_logs([log]) == {"hem_walk:2400x1080:mobile": 1283, "frame_walk:1280x720:compatibility": 60}
 
 
+def test_a_long_scenario_goes_in_parts():
+    times = {"long:1x1:mobile": 100, "b:1x1:mobile": 40}
+    runs = ["long:1x1:mobile:1-2", "long:1x1:mobile:2-2", "b:1x1:mobile"]
+    assert parts.time_of(runs[0], times, 70) == 50
+    assert parts.divide(runs, 2, times) == [[runs[0], runs[2]], [runs[1]]]
+    log = "PASS long 1280x720 part 2-2 (55 s)\nPASS long 1280x720 forward_plus part 1-2 (45 s)"
+    assert parts.times_of_logs([log]) == {"long:1280x720:mobile:2-2": 55, "long:1280x720:forward_plus:1-2": 45}
+
+
 def test_the_file_has_most_of_the_play_tests():
     times = parts.read_times()
     scenarios = {p.stem for p in (ROOT / "playtests").glob("*.gd")}

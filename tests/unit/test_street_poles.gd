@@ -103,3 +103,31 @@ func test_the_tiles_come_and_go_with_the_camera() -> void:
 func test_a_slow_frame_gives_the_poles_more_time() -> void:
 	assert_almost_eq(StreetPoles.step_ms(0.016), StreetPoles.STEP_MS, 0.001, "at 60 frames each second")
 	assert_almost_eq(StreetPoles.step_ms(0.24), 12.0, 0.001, "a frame of 240 ms")
+
+
+## Plan 0037, R3: each lamp has a pool of light on the road and a bright face, only at night.
+func test_the_lamps_give_light_only_at_night() -> void:
+	var poles := _poles()
+	poles._light_material = ShaderMaterial.new()
+	var key: Vector2i
+	var lamps := 0
+	for each: Vector2i in poles._tiles:
+		var part: PackedInt32Array = poles._tiles[each]
+		lamps = range(part[0], part[0] + part[1]).filter(func(i: int) -> bool: return poles.pole(i).kind != "power").size()
+		if lamps > 2:
+			key = each
+			break
+	assert_gt(lamps, 2, "a tile with lamps")
+	poles._job = {"key": key, "at": 0, "solid": StreetPoles.Parts.new(), "wire": StreetPoles.Parts.new(), "light": StreetPoles.Parts.new()}
+	while not poles._step():
+		pass
+	var light: StreetPoles.Parts = poles._job.light
+	assert_eq(light.vertices.size(), lamps * (8 + 1) * 6, "8 parts of a pool and one face for each lamp")
+	assert_eq(light.uvs.size(), light.vertices.size())
+	assert_eq(light.uvs2.size(), light.vertices.size())
+	var node := poles._commit_light(key, light)
+	assert_false(node.visible, "the lamps are off at the start")
+	poles.update_time(20 * 60)
+	assert_true(node.visible, "at 20:00")
+	poles.update_time(12 * 60)
+	assert_false(node.visible, "at 12:00")

@@ -327,6 +327,19 @@ func lanes_of_tile(tile: Vector2i) -> PackedInt32Array:
 	return lanes if lanes != null else PackedInt32Array()
 
 
+## The lane at a place whose direction is nearest to "way", or -1 when no lane there goes less than 60 degrees from it.
+func lane_at(p: Vector2, way: Vector2) -> int:
+	var best := -1
+	var most := 0.5
+	for e in lanes_of_tile(_tile_of(p)):
+		var s := along(e, p)
+		var toward := tangent_at(e, s).dot(way)
+		if toward > most and point_at(e, s).distance_to(p) < _halves[e]:
+			most = toward
+			best = e
+	return best
+
+
 func _make_edges() -> void:
 	_edges.clear()
 	for e in count:
