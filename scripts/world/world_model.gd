@@ -72,6 +72,8 @@ var spin_rpm := 0.0:
 		set_process(value != 0.0)
 ## The ranges of the levels for each preset (preset name -> Vector3), over WorldModel.RANGES.
 var custom_ranges: Dictionary = {}
+## False: no level casts a shade (set_shade()).
+var _shade := true
 var _levels: Dictionary = {}  # level -> Node3D
 ## The clips of each model (clips()), by its id.
 static var _clips_of := {}
@@ -272,7 +274,24 @@ func _add_level(level: String) -> bool:
 	if level == "far" and not node.find_children("*", "Skeleton3D", true, false).is_empty():
 		_merge_surfaces(node)
 	_collect_joints(node, level)
+	if not _shade:
+		_cast(node, false)
 	return true
+
+
+## Plan 0037, R2: the levels cast their shade, or not. The far level gets no shade back: its owner turns it off.
+func set_shade(on: bool) -> void:
+	if on == _shade:
+		return
+	_shade = on
+	for level_name: String in _levels:
+		if not on or level_name != "far":
+			_cast(_levels[level_name], on)
+
+
+static func _cast(node: Node, on: bool) -> void:
+	for mesh: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Report 0026, D-0026-42: the far level of a person of World has 7 to 11

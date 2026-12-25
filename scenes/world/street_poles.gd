@@ -141,9 +141,7 @@ func setup(w: VungTau) -> bool:
 	_wire_material = ShaderMaterial.new()
 	_wire_material.shader = load("res://shaders/street_wire.gdshader")
 	_wire_material.set_shader_parameter("color", WIRE_COLOR)
-	_light_material = ShaderMaterial.new()
-	_light_material.shader = load("res://shaders/lamp_light.gdshader")
-	_light_material.set_shader_parameter("far_m", POOL_RANGE)
+	_light_material = light_material()
 	set_process(false)
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
 	return true
@@ -370,18 +368,30 @@ func _lamp_arm(form: Parts, from: Vector3, toward: Vector3, length: float) -> vo
 
 
 ## The light of a lamp at "height" over the base, "reach" from the pole toward the
-## road: a flat pool of 2 x 4 parts that follows the ground, and the face of the lamp.
+## road: its pool, and the face of the lamp.
 func _add_light(base: Vector3, along: Vector3, toward: Vector3, reach: float, height: float) -> void:
 	var light: Parts = _job.light
 	var middle := base + toward * (reach + 0.25)
+	add_pool(light, _world, middle, along, toward, height, _origin(_job.key))
+	var head := middle + Vector3.UP * (height - 0.09) - _origin(_job.key)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		light.vertices.append(head + toward * (corner.x * 0.3) + along * (corner.y * 0.12))
+		light.uvs.append(Vector2.ZERO)
+		light.uvs2.append(Vector2.ONE)
+
+
+## The pool of a lamp "height" over a point of the ground: 2 x 4 flat parts that follow the ground. "shape": the length
+## and the width of the pool, in parts of the height.
+static func add_pool(light: Parts, world: VungTau, middle: Vector3, along: Vector3, toward: Vector3, height: float, origin: Vector3,
+		shape := Vector2(POOL_LENGTH, POOL_WIDTH)) -> void:
 	var points: Array[Vector3] = []
 	var places: Array[Vector2] = []
 	for i in 5:
 		for j in 3:
 			var uv := Vector2(float(i) * 0.5 - 1.0, float(j) - 1.0)
-			var at := middle + along * (uv.x * height * POOL_LENGTH) + toward * (uv.y * height * POOL_WIDTH)
-			at.y = (_world.ground_height(at.x, at.z) if _world else base.y) + POOL_LIFT
-			points.append(at - _origin(_job.key))
+			var at := middle + along * (uv.x * height * shape.x) + toward * (uv.y * height * shape.y)
+			at.y = (world.ground_height(at.x, at.z) if world else middle.y) + POOL_LIFT
+			points.append(at - origin)
 			places.append(uv)
 	for i in 4:
 		for j in 2:
@@ -390,11 +400,6 @@ func _add_light(base: Vector3, along: Vector3, toward: Vector3, reach: float, he
 				light.vertices.append(points[k])
 				light.uvs.append(places[k])
 				light.uvs2.append(Vector2.ZERO)
-	var head := middle + Vector3.UP * (height - 0.09) - _origin(_job.key)
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		light.vertices.append(head + toward * (corner.x * 0.3) + along * (corner.y * 0.12))
-		light.uvs.append(Vector2.ZERO)
-		light.uvs2.append(Vector2.ONE)
 
 
 # --- The wires --------------------------------------------------------------------
@@ -559,16 +564,29 @@ func _commit(key: Vector2i, solid: Parts, wire: Parts, light: Parts) -> Array:
 	return nodes
 
 
-func _commit_light(key: Vector2i, light: Parts) -> MeshInstance3D:
+## The material of the light of the lamps (shaders/lamp_light.gdshader).
+static func light_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/lamp_light.gdshader")
+	material.set_shader_parameter("far_m", POOL_RANGE)
+	return material
+
+
+static func light_mesh(light: Parts) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = light.vertices
 	arrays[Mesh.ARRAY_TEX_UV] = light.uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = light.uvs2
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _commit_light(key: Vector2i, light: Parts) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = "Light_%d_%d" % [key.x, key.y]
-	node.mesh = ArrayMesh.new()
-	(node.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	node.mesh = light_mesh(light)
 	node.material_override = _light_material
 	node.position = _origin(key)
 	node.visible = _lamps_on

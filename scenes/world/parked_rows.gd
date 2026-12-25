@@ -52,6 +52,8 @@ static func new_row(row_name: String) -> WorldRow:
 	row.merge_mid = true
 	row.custom_ranges = {"low": LOW_RANGES}
 	row.low_mid_share = LOW_MID_SHARE
+	# Plan 0037, R2: their shade comes from simple shapes (SunShade).
+	row.shadow = false
 	return row
 
 
