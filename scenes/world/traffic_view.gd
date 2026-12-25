@@ -26,6 +26,11 @@ extends Node3D
 ## each vehicle has a patch; on the other presets the vehicles with meshes
 ## cast shadows, and only the cards have a patch.
 ##
+## Plan 0037, R16: the other vehicles (bicycles, three-wheelers, cars, trucks, vans)
+## have the meshes of WideModel at all the presets: the body, all the wheels of a kind
+## in one MultiMesh, the pedals, and the driver. Far away, one card shows the vehicle
+## with its driver.
+##
 ## The riders sit at the seat of the scooter of World (the order of each
 ## rider: the scene "ride" of the blueprint traveler, the person alone). The
 ## seats of the motorbikes of the game are a little higher or lower: each kind
@@ -66,6 +71,12 @@ const PATCH_ALPHA := 0.45
 ## x and z of the frame of the model (+Z to the front).
 const SEAT_POINT := Vector2(0.0, -0.33)
 
+## The dark patch under a wide vehicle: its size as a part of the box of the vehicle, and its darkness.
+const WIDE_PATCH := Vector2(1.16, 1.08)
+const WIDE_PATCH_ALPHA := 0.72
+## The vehicles whose shade is a box. The others have the shape of a two-wheeler with its rider.
+const CLOSED: Array[String] = ["xe_lam", "xe_tai_nho", "xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_16_cho", "xe_dien_du_lich"]
+
 ## The ids of the kinds and the riders of setup().
 var vehicle_ids: Array[String] = []
 var rider_ids: Array[String] = []
@@ -80,6 +91,10 @@ var _riders: Array[Dictionary] = []
 var _patch: _Part
 ## Plan 0037, R2: on Low, four boxes for each vehicle near the eye cast its shade (SunShade).
 var _shape: _Part
+## Plan 0037, R16: the patch and the box of the shade of the wide vehicles, and the sign of a taxi.
+var _wide_patch: _Part
+var _box_shape: _Part
+var _taxi_sign: _Part
 var _parts: Array[_Part] = []
 ## The parts of _parts that drew one time (draw_new()).
 var _drawn := 0
@@ -100,6 +115,8 @@ var _mesh_triangles := {}
 var _kind_levels: Array = []
 var _kind_lift := PackedFloat32Array()
 var _kind_cards: Array = []
+## The _Wide of each kind, or null for a two-wheeler with a rider of World.
+var _kind_wide: Array = []
 var _rider_parts: Array = []
 var _rider_cards: Array = []
 var _rider_low := PackedFloat32Array()
@@ -122,6 +139,8 @@ class _Part:
 	## The view gives a color to each instance (false: no colors, or white in
 	## each instance from _new_part()).
 	var colors := false
+	## The color goes in the custom data of the instance (INSTANCE_CUSTOM).
+	var customs := false
 	var count := 0
 	## The visible instances that the MultiMesh has now.
 	var shown := 0
@@ -144,6 +163,22 @@ class _Level:
 	var wheel_pivots: Array[Transform3D] = []
 	var wheel_axes: Array[Vector3] = []
 	var wheel_keys: Array[String] = []
+
+
+## The parts of a vehicle of WideModel (plan 0037, R16).
+class _Wide:
+	var body: _Part
+	## [part, [place of a wheel, ...]] for each mesh of a wheel.
+	var wheels: Array = []
+	var crank: _Part
+	var crank_at := Vector3.ZERO
+	var drivers: Array[_Part] = []
+	var card: _Part
+	var rows := 1
+	var roof := Vector3.ZERO
+	var size := Vector3.ONE
+	var closed := true
+	var triangles := 0
 
 
 ## Makes the parts of all the levels at once. False when a model has no files.
@@ -227,6 +262,10 @@ func build_step() -> bool:
 			_patch = _new_part(_patch_mesh(), true, "patch", true)
 			_shape = _new_part(SunShade.rider_shape(), false, "shape")
 			SunShade.as_shape(_shape.node)
+			_wide_patch = _new_part(_wide_patch_mesh(), true, "patch", true)
+			_box_shape = _new_part(SunShade.boxes_mesh([[Vector3(0.0, 0.57, 0.0), Vector3(0.92, 0.84, 0.95)]]), false, "shape")
+			SunShade.as_shape(_box_shape.node)
+			_taxi_sign = _new_part(WideModel.taxi_sign(), false, "mesh")
 		"kind_levels":
 			_add_kind_levels(_kinds[item[1]], item[2])
 		"rider_levels":
@@ -275,7 +314,9 @@ func _index() -> void:
 	_kind_levels.clear()
 	_kind_lift.clear()
 	_kind_cards.clear()
+	_kind_wide.clear()
 	for kind: Dictionary in _kinds:
+		_kind_wide.append(kind.get("wide"))
 		for level: String in LEVEL_IDS:
 			if not kind.parts.has(level):
 				_kind_levels.append(null)
@@ -370,9 +411,19 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		if d_sq > card_end_sq:
 			continue
 		var b := at.basis
+		var k := int(v.kind)
+		if _kind_wide[k] != null:
+			var near := with_mesh.has(i)
+			_put_wide(_kind_wide[k], i, v, near, d_sq < shape_end_sq)
+			if near:
+				meshes += 1
+			else:
+				cards += 1
+			if not near or not _shadows:
+				patches += 1
+			continue
 		if d_sq < shape_end_sq:
 			_put(_shape, at, Color.WHITE)
-		var k := int(v.kind)
 		var r := int(v.rider) % rider_count
 		var lifted_origin := o + b.y * _kind_lift[k]
 		if with_mesh.has(i):
@@ -431,6 +482,47 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			part.box = box
 
 
+## Puts a vehicle of WideModel in its parts (R16).
+func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) -> void:
+	var at: Transform3D = v.at
+	var paint: Color = v.paint
+	var flat := Vector3(wide.size.x * WIDE_PATCH.x, 1.0, wide.size.z * WIDE_PATCH.y)
+	if shade:
+		if wide.closed:
+			_put(_box_shape, at * Transform3D(Basis.from_scale(wide.size), Vector3.ZERO), Color.WHITE)
+		else:
+			_put(_shape, at * Transform3D(Basis.from_scale(Vector3(maxf(wide.size.x / 0.75, 1.0), 1.0, wide.size.z / 1.9)), Vector3.ZERO),
+					Color.WHITE)
+	if not near or not _shadows:
+		_put(_wide_patch, at * Transform3D(Basis.from_scale(flat), Vector3(0.0, 0.03, 0.0)), Color.WHITE)
+	if not near:
+		if wide.rows > 1:
+			paint.a = (float(int(v.rider) % wide.rows) + 0.5) / float(wide.rows)
+		_put(wide.card, at, paint)
+		return
+	_put(wide.body, at, paint)
+	var degrees := float(v.get("wheel", 0.0))
+	var turned := Basis(Vector3.RIGHT, deg_to_rad(degrees))
+	var first := Transform3D()
+	var last := Transform3D()
+	for row: Array in wide.wheels:
+		for place: Vector3 in row[1]:
+			var t := at * Transform3D(turned, place)
+			_put(row[0], t, Color.WHITE)
+			if first == Transform3D() or place.z > 0.0:
+				first = t
+			if place.z < 0.0:
+				last = t
+	_wheel_at[index] = {"front": first, "rear": last}
+	var crank_turn := deg_to_rad(degrees / WideModel.GEAR)
+	if wide.crank != null:
+		_put(wide.crank, at * Transform3D(Basis(Vector3.RIGHT, crank_turn), wide.crank_at), Color.WHITE)
+	if not wide.drivers.is_empty():
+		_put(wide.drivers[int(v.rider) % wide.drivers.size()], at, Color(crank_turn, 0.0, 0.0, 0.0))
+	if paint.a < 0.9:
+		_put(_taxi_sign, at * Transform3D(Basis(), wide.roof), Color.WHITE)
+
+
 ## D11, PT-69: the most vehicles with meshes on a preset, when "count"
 ## vehicles show and the traffic has a budget of "most_triangles" (-1: no
 ## budget). Each vehicle has at least its cards (CARD_TRIANGLES), and each
@@ -450,7 +542,11 @@ func mesh_triangles(preset: String) -> int:
 		return _mesh_triangles[preset]
 	var level := "mid" if float((LEVEL_ENDS.get(preset, LEVEL_ENDS.low) as Vector2).x) > 0.0 else _far_level(preset)
 	var vehicle := 0
+	var most_wide := 0
 	for kind: Dictionary in _kinds:
+		if kind.has("wide"):
+			most_wide = maxi(most_wide, (kind.wide as _Wide).triangles)
+			continue
 		var parts: Dictionary = kind.parts.get(level, _any_level(kind.parts))
 		var sum := 0
 		for part: Variant in [parts.paint, parts.rest]:
@@ -463,7 +559,7 @@ func mesh_triangles(preset: String) -> int:
 	for r: Dictionary in _riders:
 		rider = maxi(rider, (r.parts.get(level, _any_level(r.parts)) as _Part).triangles)
 	var patch := 0 if SHADOW_PRESETS.has(preset) else 2
-	_mesh_triangles[preset] = vehicle + rider + patch - CARD_TRIANGLES
+	_mesh_triangles[preset] = maxi(vehicle + rider, most_wide) + patch - CARD_TRIANGLES
 	return _mesh_triangles[preset]
 
 
@@ -530,6 +626,11 @@ static func _nearest(vehicles: Array, eye: Vector3, most: int, end: float) -> Ar
 	var end_sq := end * end
 	for i in vehicles.size():
 		var d := eye.distance_squared_to((vehicles[i].at as Transform3D).origin)
+		var longer: float = vehicles[i].get("longer", 0.0)
+		if longer > 0.0:
+			# Plan 0037, R16: the end of a long vehicle is nearer than its middle.
+			var end_of := maxf(sqrt(d) - longer, 0.0)
+			d = end_of * end_of
 		if d > end_sq or (best.size() == most and d >= best_d[most - 1]):
 			continue
 		var k := best.size()
@@ -555,6 +656,8 @@ func _put(part: _Part, t: Transform3D, c: Color) -> void:
 	RenderingServer.multimesh_instance_set_transform(part.rid, part.count, t)
 	if part.colors:
 		RenderingServer.multimesh_instance_set_color(part.rid, part.count, c)
+	elif part.customs:
+		RenderingServer.multimesh_instance_set_custom_data(part.rid, part.count, c)
 	part.count += 1
 
 
@@ -574,16 +677,18 @@ func _set_shadows(on: bool) -> void:
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## "white": each instance of the part is white (the view gives no color).
-func _new_part(mesh: Mesh, colors: bool, group: String, white := false) -> _Part:
+## "white": each instance of the part is white (the view gives no color). "customs": the color goes in the
+## custom data. "times": the instances of the part for each vehicle (the wheels).
+func _new_part(mesh: Mesh, colors: bool, group: String, white := false, customs := false, times := 1) -> _Part:
 	var part := _Part.new()
 	part.multimesh = MultiMesh.new()
 	part.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	part.multimesh.use_colors = colors
+	part.multimesh.use_custom_data = customs
 	part.multimesh.mesh = mesh
 	# PT-94 (D11): only the vehicles with meshes have a part with meshes. The
 	# renderer sends the instances of a part to the GPU at each frame.
-	part.capacity = mini(capacity, _most_meshes()) if group == "mesh" else capacity
+	part.capacity = (mini(capacity, _most_meshes()) if group == "mesh" else capacity) * times
 	part.multimesh.instance_count = part.capacity
 	part.multimesh.visible_instance_count = 0
 	part.rid = part.multimesh.get_rid()
@@ -595,6 +700,7 @@ func _new_part(mesh: Mesh, colors: bool, group: String, white := false) -> _Part
 		for i in part.capacity:
 			RenderingServer.multimesh_instance_set_color(part.rid, i, Color.WHITE)
 	part.colors = colors and not white
+	part.customs = customs
 	part.group = group
 	part.surfaces = mesh.get_surface_count()
 	for s in mesh.get_surface_count():
@@ -614,7 +720,40 @@ func _new_part(mesh: Mesh, colors: bool, group: String, white := false) -> _Part
 	return part
 
 
+## The parts of a vehicle of WideModel (R16). {} when it has no files.
+func _make_wide(id: String) -> Dictionary:
+	var model := WideModel.of(id)
+	if model == null:
+		push_error("TrafficView: the vehicle \"%s\" has no file of tools/world/wide_level.py." % id)
+		return {}
+	var wide := _Wide.new()
+	wide.body = _new_part(model.body, false, "mesh", false, true)
+	wide.triangles = wide.body.triangles
+	for row: Array in model.wheels:
+		var part := _new_part(row[0], false, "mesh", false, true, (row[1] as Array).size())
+		wide.wheels.append([part, row[1]])
+		wide.triangles += part.triangles * (row[1] as Array).size()
+	if model.crank != null:
+		wide.crank = _new_part(model.crank, false, "mesh", false, true)
+		wide.crank_at = model.crank_at
+		wide.triangles += wide.crank.triangles
+	var most := 0
+	for mesh in model.drivers:
+		var part := _new_part(mesh, false, "mesh", false, true)
+		wide.drivers.append(part)
+		most = maxi(most, part.triangles)
+	wide.triangles += most
+	wide.card = _new_part(WideModel.card(id), false, "card", false, true)
+	wide.rows = int(WideModel.facts_of(id).card.rows)
+	wide.roof = model.roof
+	wide.size = model.size()
+	wide.closed = CLOSED.has(id)
+	return {"id": id, "wide": wide, "parts": {}, "card": null, "radius": model.radius, "seat_top": 0.0, "lift": 0.0}
+
+
 func _make_kind(id: String) -> Dictionary:
+	if WideModel.has(id):
+		return _make_wide(id)
 	var kind := {"id": id, "parts": {}, "card": null, "radius": 0.3, "seat_top": 0.0, "lift": 0.0}
 	if not _add_kind_levels(kind, _made):
 		return {}
@@ -625,6 +764,8 @@ func _make_kind(id: String) -> Dictionary:
 
 ## Makes the parts of some levels of a kind. False when the model has no files.
 func _add_kind_levels(kind: Dictionary, levels: Array[String]) -> bool:
+	if kind.has("wide"):
+		return true
 	var id: String = kind.id
 	var some := _with_file(id, levels)
 	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, some)
@@ -724,6 +865,19 @@ static func _patch_mesh() -> PlaneMesh:
 	var plane := PlaneMesh.new()
 	plane.size = PATCH_SIZE
 	plane.material = material
+	return plane
+
+
+## The patch under a wide vehicle: dark under its body, and soft at its edge.
+static func _wide_patch_mesh() -> PlaneMesh:
+	var plane := _patch_mesh()
+	var material := plane.material as StandardMaterial3D
+	material.resource_name = "traffic_patch"
+	var texture := material.albedo_texture as GradientTexture2D
+	texture.fill = GradientTexture2D.FILL_SQUARE
+	texture.gradient.set_color(0, Color(0.0, 0.0, 0.0, WIDE_PATCH_ALPHA))
+	texture.gradient.add_point(0.72, Color(0.0, 0.0, 0.0, WIDE_PATCH_ALPHA))
+	plane.size = Vector2.ONE
 	return plane
 
 

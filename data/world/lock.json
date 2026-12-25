@@ -296,6 +296,54 @@
 				"lan_can_ha_long.receipt.json": "404a4b8199729b74ab3016a6bd01256b045294478cb08ed9cf75d077a5e1560a"
 			}
 		},
+		"nguoi_dap_xich_lo": {
+			"hash": "9738d430091379ee95816b3a917f6f89",
+			"files": {
+				"nguoi_dap_xich_lo.far.glb": "b9b2b650984dae83baccf0d52c261772aa9d27b3eccb8bbdeb29e25c5fda3b9d",
+				"nguoi_dap_xich_lo.parts.json": "599c4248a6e68bc6443ab8eec87030d1e0743d05c6aeab7b3948089cb46192fd",
+				"nguoi_dap_xich_lo.receipt.json": "fe273d8b2ad6d9255e122dda2512b014811048b88d3ef5bf89916a2cea8c7115"
+			}
+		},
+		"nguoi_xe_ba_gac": {
+			"hash": "f35203b24deaceabc6d0afd7d4eb743e",
+			"files": {
+				"nguoi_xe_ba_gac.far.glb": "2811e115a7c4b287653ed57274c11873fe63e0defc379ad3ea5ff28608127d29",
+				"nguoi_xe_ba_gac.parts.json": "e5f367911dea043c91e9c99cefa78ef2ba9e08cb63fab849b56fa52f8f646e23",
+				"nguoi_xe_ba_gac.receipt.json": "9a96e278f004c6f037b40a3b9f0a495a23ee98fe5d19eb1b92229261befbe430"
+			}
+		},
+		"nguoi_xe_dap_1": {
+			"hash": "9fa056b6add23df7c10213c1d0e14c6c",
+			"files": {
+				"nguoi_xe_dap_1.far.glb": "6c8c547a32fc1c5ca8232f3843e147b6d38ac546f9d584c9ff75cc4f8abccfdd",
+				"nguoi_xe_dap_1.parts.json": "63da2743c4daab93cf408551b91fed0a0dc67d9eb942edcff9ab65359190ee25",
+				"nguoi_xe_dap_1.receipt.json": "761599d803a9e7dcec93537aeef2d96745486919a0af2c236d8a9a44457cdbf5"
+			}
+		},
+		"nguoi_xe_dap_2": {
+			"hash": "a1b3784ce968f64a20f2a1a4bbdcf7a9",
+			"files": {
+				"nguoi_xe_dap_2.far.glb": "e6c107b8d6ff74515304a7969e98f637a42c459770f3ac54d4687276557af192",
+				"nguoi_xe_dap_2.parts.json": "47e6987018fd7b45ade5ae3b3992b98e794a8d2325b4c5d6fae43e7746b0052f",
+				"nguoi_xe_dap_2.receipt.json": "b23e7b3e739091f66f3c987becbf7eb1b852d6127c20a4ddcbc99eede9584d4a"
+			}
+		},
+		"nguoi_xe_dap_3": {
+			"hash": "21e21ebd316f085f559a68f0918a4346",
+			"files": {
+				"nguoi_xe_dap_3.far.glb": "b2c9c75642a8cdb6a33fe77aa829308f920b62c26b8b5ec1fe609770e290fbce",
+				"nguoi_xe_dap_3.parts.json": "3799053d5425a757c0116d61927a6b980d6ff2557d5d5c932431dbed4340a8ea",
+				"nguoi_xe_dap_3.receipt.json": "a1f7fcc710a975e01742126ac8a5173613cbe7e73d4d5d0467962c2fe385d709"
+			}
+		},
+		"nguoi_xe_dien": {
+			"hash": "d586e124d81d2a616a908ebffb9636b8",
+			"files": {
+				"nguoi_xe_dien.far.glb": "71345cd9e98269700c51232ead85d568a12b8af041736cb4f01a1332da03f8c6",
+				"nguoi_xe_dien.parts.json": "7669c7c992cca7e8d7761087b46ba40437cf86fc77df6cf49dbfbcb197a8cc0d",
+				"nguoi_xe_dien.receipt.json": "538fe9cb7fc61b54f1d18389aaed53374aebf675c93385379598cb7cf1e74ad2"
+			}
+		},
 		"nha_khach_ha_long": {
 			"hash": "7104aed3b6a2a9030c355a6a16106029",
 			"files": {

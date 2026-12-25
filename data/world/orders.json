@@ -56045,6 +56045,194 @@
 			"drawing": "data/world/drawings/xich_lo.json",
 			"catalog": null,
 			"pictures": "compressed"
+		},
+		{
+			"id": "nguoi_dap_xich_lo",
+			"order": {
+				"blueprint": "person",
+				"options": {
+					"pose": "sit",
+					"gender": 1.0,
+					"age": 54,
+					"height": 0.45,
+					"weight": 0.35,
+					"skin": "middleage_asian_male",
+					"hair": "short03",
+					"hair_color": "#5a5550",
+					"clothes": [
+						"elvs_male_shirt_untucked_bd1",
+						"world_pants",
+						"elvs_male_flip_flop_sandals1"
+					],
+					"clothes_colors": [
+						"#8e937c",
+						"#4b463f"
+					]
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R16: the driver of the xích lô, who sits behind and pedals. tools/world/wide_level.py puts the person on the vehicle, with the hands and the feet in their places.",
+			"catalog": null
+		},
+		{
+			"id": "nguoi_xe_ba_gac",
+			"order": {
+				"blueprint": "person",
+				"options": {
+					"pose": "sit",
+					"gender": 1.0,
+					"age": 38,
+					"height": 0.5,
+					"weight": 0.42,
+					"skin": "young_asian_male",
+					"hair": "short02",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"world_t_shirt",
+						"world_pants",
+						"elvs_male_flip_flop_sandals1"
+					],
+					"clothes_colors": [
+						"#5f7f96",
+						"#3a3d44"
+					]
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R16: the driver of the xe ba gác. tools/world/wide_level.py puts the person on the vehicle, with the hands and the feet in their places.",
+			"catalog": null
+		},
+		{
+			"id": "nguoi_xe_dap_1",
+			"order": {
+				"blueprint": "person",
+				"options": {
+					"pose": "sit",
+					"gender": 0.0,
+					"age": 48,
+					"height": 0.4,
+					"weight": 0.48,
+					"skin": "middleage_asian_female",
+					"clothes": [
+						"world_t_shirt",
+						"world_quan",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#9a6f7e",
+						"#9a6f7e"
+					],
+					"wear": [
+						"toc_bui_edits",
+						"non_la_edits"
+					]
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R16: a woman with a nón lá and a house suit (đồ bộ) on a bicycle, from the market. tools/world/wide_level.py puts the person on the vehicle, with the hands and the feet in their places.",
+			"catalog": null
+		},
+		{
+			"id": "nguoi_xe_dap_2",
+			"order": {
+				"blueprint": "person",
+				"options": {
+					"pose": "sit",
+					"gender": 0.0,
+					"age": 20,
+					"height": 0.42,
+					"weight": 0.35,
+					"skin": "young_asian_female",
+					"hair": "ponytail01",
+					"hair_color": "#2a2522",
+					"clothes": [
+						"world_ao_dai",
+						"world_quan",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#f0efe9",
+						"#efeee8"
+					]
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R16: a school girl in a white áo dài on a bicycle. tools/world/wide_level.py puts the person on the vehicle, with the hands and the feet in their places.",
+			"catalog": null
+		},
+		{
+			"id": "nguoi_xe_dap_3",
+			"order": {
+				"blueprint": "person",
+				"options": {
+					"pose": "sit",
+					"gender": 1.0,
+					"age": 66,
+					"height": 0.42,
+					"weight": 0.38,
+					"skin": "old_asian_male",
+					"hair": "short03",
+					"hair_color": "#a5a29c",
+					"clothes": [
+						"elvs_male_shirt_untucked_bd1",
+						"world_pants",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#dcd8cc",
+						"#4c4a48"
+					]
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R16: an old man on a bicycle. tools/world/wide_level.py puts the person on the vehicle, with the hands and the feet in their places.",
+			"catalog": null
+		},
+		{
+			"id": "nguoi_xe_dien",
+			"order": {
+				"blueprint": "person",
+				"options": {
+					"pose": "sit",
+					"gender": 1.0,
+					"age": 30,
+					"height": 0.5,
+					"weight": 0.42,
+					"skin": "young_asian_male",
+					"hair": "short04",
+					"hair_color": "#2e2925",
+					"clothes": [
+						"elvs_male_shirt_untucked_bd1",
+						"world_pants",
+						"elvs_caesar_sandals1"
+					],
+					"clothes_colors": [
+						"#9fbad0",
+						"#2f3136"
+					]
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R16: the driver of the tourist car. tools/world/wide_level.py puts the person on the vehicle, with the hands and the feet in their places.",
+			"catalog": null
 		}
 	],
 	"sets": [

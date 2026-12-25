@@ -17,7 +17,8 @@ into its next lane:
   leads to each other one): a wide vehicle never turns around and never stands at a dead end.
 
 Run it after build.py and fronts.py (routes.json has the corners of the houses then):
-    python tools/city/wide_turns.py [--workers 4]
+    python tools/city/wide_turns.py [--workers 4] [--only van]
+(--only keeps the other classes of the file.)
 """
 
 from __future__ import annotations
@@ -314,7 +315,12 @@ def main() -> int:
                    "(i1, steps of 0.05 m to the right), \"from\" and \"to\" (i4: a lane and its next lane), \"turns\" (i1: the reach on each lane "
                    "in steps of 0.5 m, the offset at each end in steps of 0.05 m, and the handles in steps of 0.01).",
            "status": "check", "blend_m": BLEND_M, "classes": {}}
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
+    before = json.loads((BUILD / OUT).read_text(encoding="utf-8"))["classes"] if only else {}
     for name, kind in classes.items():
+        if only and name != only:
+            out["classes"][name] = before[name]
+            continue
         used, turns = ways_of(kind, graph, lanes, roads, workers)
         keys = sorted(turns)
         rows = [[round(turns[k][0] / REACH_STEP), round(turns[k][1] / REACH_STEP), round(turns[k][2] / OFFSET_STEP),

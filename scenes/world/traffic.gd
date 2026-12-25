@@ -209,6 +209,8 @@ const BODY_HOLD := 0.05
 const BODY_GAP_MARGIN := 0.02
 ## R6: the wheels of a vehicle nearer than this turn (m).
 const WHEEL_RANGE := 15.0
+## The count of the turns of a wheel starts again after this many: the pedals then have whole turns too (WideModel.GEAR).
+const WHEEL_TURNS := 5.0
 ## The most new vehicles in a frame (not in a fill).
 const SPAWN_EACH_FRAME := 2
 ## D9: a vehicle sounds its horn one time when I am in its way for HORN_WAIT
@@ -2369,7 +2371,8 @@ func _add(edge: int, s: float, check_near := true, next := -1, spread := rng.ran
 	v.id = _next_id
 	_next_id += 1
 	v.rider = rng.randi() % TrafficView.RIDERS.size()
-	v.paint = Parked.pick_color(rng, TrafficView.VEHICLES[v.kind])
+	v.paint = Parked.pick_color(rng, TrafficView.VEHICLES[v.kind]) if row.is_empty() \
+			else TrafficTable.pick_paint(row, rng.randf(), rng.randf())
 	# A bicycle is near the curb.
 	v.spread = spread if row.is_empty() else absf(spread) * 0.5 + SPREAD * 0.5
 	v.edge = edge
@@ -2417,9 +2420,15 @@ func _pick_kind(edge: int, s: float) -> int:
 	var limit := TrafficTable.most_of(table, id)
 	if limit >= 0 and _of_kind[kind] >= limit:
 		return _two_wheeler()
-	if row.has("class") and (ways == null or not ways.allows(row["class"], edge)):
+	if row.has("class") and (ways == null or not ways.allows(row["class"], edge) \
+			or _across(edge) < float(table.wide[row["class"]].get("start_m", 0.0))):
 		return _two_wheeler()
 	return kind
+
+
+## The width of the road of a lane (m).
+func _across(edge: int) -> float:
+	return routes.half_of(edge) * (2.0 if routes.is_oneway(edge) else 4.0)
 
 
 func _two_wheeler() -> int:
@@ -2811,10 +2820,10 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 			var right := at.basis.x
 			at.basis = Basis(right, front.cross(right), front)
 		if d < WHEEL_RANGE and v.render != Vector3.INF and view != null and view.built:
-			v.wheel = fmod(v.wheel + rad_to_deg(v.render.distance_to(at.origin) / view.wheel_radius(v.kind)), 360.0)
+			v.wheel = fmod(v.wheel + rad_to_deg(v.render.distance_to(at.origin) / view.wheel_radius(v.kind)), WHEEL_TURNS * 360.0)
 		v.render = at.origin
 		if v.shown.is_empty():
-			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint}
+			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint, "longer": maxf(v.reach - VEHICLE_REACH, 0.0)}
 		v.shown["at"] = at
 		v.shown["wheel"] = v.wheel
 		_list.append(v.shown)
