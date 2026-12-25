@@ -257,7 +257,8 @@ static func _build_ground(w: VungTau) -> void:
 	w.add_child(floor)
 
 
-## The last phase: one sheet for each model from the screenshots of the other phases.
+## The last phase: one sheet for each model from the screenshots of the other phases. In CI the runs of world_models_high go in
+## two parts ("# parts: 2"): each part makes the sheets of its own models.
 static func _make_sheets(d: PlaytestDriver, quality: String) -> void:
 	var files := DirAccess.get_files_at(d.out_dir)
 	for model_id: String in WorldModel.ids():
@@ -279,6 +280,9 @@ static func _make_sheets(d: PlaytestDriver, quality: String) -> void:
 						sheet.blit_rect(image, Rect2i(Vector2i.ZERO, SHEET_CELL), Vector2i(c * SHEET_CELL.x, r * SHEET_CELL.y))
 						found += 1
 						break
+		if found == 0 and GameState.arg_value("run-part") != "":
+			d.step("%s: its screenshots are in another part of the runs" % model_id)
+			continue
 		sheet.save_png(d.out_dir.path_join("sheet_%s.png" % model_id))
 		d.step("sheet_%s.png: %d of %d screenshots (rows: %s; columns: %s)" % [model_id, found,
 				rows.size() * VIEW_ORDER.size(), ", ".join(rows), ", ".join(VIEW_ORDER)])
