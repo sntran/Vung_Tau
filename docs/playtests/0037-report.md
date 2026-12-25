@@ -151,6 +151,19 @@ The run Test 51785287946 on the head `a103d249` (its Export 51785287932 was gree
 | 160093930470 (part 8) | `geo_views` run 2, from Núi Nhỏ to the north | The mean value of the land was 0.61. With the trees of the photo it was a little more than 0.55 (limit 0.55) | The doors of the far houses had a wrong, dark orange color. With the correct color, the far town is lighter | A house farther than 600 m is 7 % darker: it has no eaves and no balconies of its own. Now 0.54 |
 | 160093930470 (part 8) | `landmark_sheet` run 2 | More than 180 s | A slow computer of CI, for the second time | Three runs with two places each |
 
+The run Test 51796170161 on the next head was green. The run Test 51802021720 on the head `baeeeef8` (its Export 51802021687 was green) was green the first time. The second time it had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160182360064 (part 3) | `town_ride` run 2 (PT-99) | At 1 167 m, at the junction of Lê Hồng Phong and Đường 2 Tháng 9, my scooter stood behind another scooter for more than 140 s | An old fault. Near me, a scooter of the traffic went along with the others for 23 m, away from its own lane. Then I was between it and its lane. It could not go back, and I waited behind it, so we both stood there for ever. In 480 simulated rides through this junction, it came one time | A vehicle that is more than 6 m past its half of the road takes the lane at its place. A new unit test stands for ever without this correction |
+
+A run of step 3 showed two faults in the play tests, and I corrected them here (Test 51818056833, the head `c3ce4696`):
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160198295490 (part 9) | `scooter_ride` run 1 (PT-80) | "The clock moved 92.0 s in 95.2 s of frames" (limit 1.5 s) | My change of step 1: the game stands still while the test takes a picture in a ride. The test counted that time, and the clock of the game did not | The test does not count the time of a pause |
+| 160198295301 (part 12) | `walkers_boids` run 6 (PT-93) | At 204 m I stopped at the trunk of an old tree | A walker put me to the side of the way. The test pushed me into the trunk again and again | After two steps with no movement, the test steps to the left, and then to the right |
+
 The numbers of the pages of PT-85 are from the build after the merge: I write them in the table at the top.
 
 ## 2. Step 2: the ground and the walls (R5 to R9)
@@ -214,6 +227,12 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 | 159932467531 (part 11) | `showcase_walk` run 5 | 14 of 1 711 points of a sidewalk were in a junction | The new flat gutter counted as a sidewalk | The test does not count the gutter |
 
 **The run Test 51787495705** on the head `275d91d2` was green in all its parts the first time.
+
+**The run Test 51810241175** on the head `07181931` (its Export 51810241197 was green) was green the first time. The second time it had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160209698602 (part 6) | `world_models` run 7, `quang_trung_4_10` | The lowest point of the model was −0.38 m (limit ±1 cm) | The test needs the model on a flat floor. In this step a row of houses goes 0.38 m into the ground of its street, so that no strip of air shows below it. This time the place of the row was ready before the test made its models, and the model came as in the town | The test makes its models as they are, also when the place is ready |
 
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
