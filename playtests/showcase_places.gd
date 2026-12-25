@@ -94,7 +94,7 @@ const VIEW_CLEAR_M := 6.0
 ## of its view, and no other model covers more of the frame than the place (the
 ## view of Cao ốc Sen Biển was the roof and the wall of the hall in front of it).
 ## A pixel of a model is a pixel that changes by more than COVER_DIFFERENCE in a
-## channel when the model has the color COVER_COLOR. A place can give the distance of its view
+## channel between the model with the color COVER_COLOR and the hidden model. A place can give the distance of its view
 ## from a photo ("view_m" in data/world/places/).
 const VIEW_MIN_COVER := 0.2
 const COVER_DIFFERENCE := 0.04
@@ -222,15 +222,14 @@ func _views(d: PlaytestDriver, w: VungTau, models: Array[Dictionary], data: Dict
 
 
 ## Report 0026, D-0026-41: the part of the frame of each model in the view (the
-## pixels that change when it has one flat color). The place covers at least
+## pixels that change when it goes away). The place covers at least
 ## VIEW_MIN_COVER, and no other model covers more than the place. A model whose
 ## box on the screen is not larger than the part of the place cannot cover more
 ## than the place, so the check does not measure it (in CI the check of all the
 ## models in each frame took more than 300 s).
 func _check_cover(d: PlaytestDriver, entry: Dictionary, models: Array[Dictionary]) -> void:
 	var camera := d.viewport().get_camera_3d()
-	var shown := _small_frame(d)
-	var place := await _cover_of(d, entry.model, shown)
+	var place := await _cover_of(d, entry.model)
 	var parts := {}
 	var measured := 1
 	for other: Dictionary in models:
@@ -239,7 +238,7 @@ func _check_cover(d: PlaytestDriver, entry: Dictionary, models: Array[Dictionary
 			continue
 		if _screen_share(camera, node) <= place:
 			continue
-		parts[other.id] = await _cover_of(d, node, shown)
+		parts[other.id] = await _cover_of(d, node)
 		measured += 1
 	await d.wait_frames(2)
 	var largest := ""
@@ -262,12 +261,13 @@ func _small_frame(d: PlaytestDriver) -> Image:
 	return image
 
 
-## The part of the frame where the pixels change when the node has one flat color
-## that no place has. Before plan 0037, step 2, the test hid the node: the blue
+## The part of the frame where the pixels change between the node with one flat
+## color that no place has and the hidden node: the node and its shade. Before
+## plan 0037, step 2, the test compared the node in its own colors: the blue
 ## Khách sạn Hải Âu in front of the blue sky then counted as too small. The node
-## has its own colors again at once: the next frame that the test reads comes
-## after the next change, or after the wait at the end of the check.
-func _cover_of(d: PlaytestDriver, node: Node3D, shown: Image) -> float:
+## shows again at once: the next frame that the test reads comes after the next
+## change, or after the wait at the end of the check.
+func _cover_of(d: PlaytestDriver, node: Node3D) -> float:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_color = COVER_COLOR
@@ -276,17 +276,21 @@ func _cover_of(d: PlaytestDriver, node: Node3D, shown: Image) -> float:
 	for g: GeometryInstance3D in parts:
 		g.material_overlay = paint
 	await d.wait_frames(3)
-	var hidden := _small_frame(d)
+	var painted := _small_frame(d)
 	for g: GeometryInstance3D in parts:
 		g.material_overlay = null
+	node.visible = false
+	await d.wait_frames(3)
+	var hidden := _small_frame(d)
+	node.visible = true
 	var changed := 0
-	for y in shown.get_height():
-		for x in shown.get_width():
-			var a := shown.get_pixel(x, y)
+	for y in painted.get_height():
+		for x in painted.get_width():
+			var a := painted.get_pixel(x, y)
 			var b := hidden.get_pixel(x, y)
 			if absf(a.r - b.r) > COVER_DIFFERENCE or absf(a.g - b.g) > COVER_DIFFERENCE or absf(a.b - b.b) > COVER_DIFFERENCE:
 				changed += 1
-	return float(changed) / maxf(float(shown.get_width() * shown.get_height()), 1.0)
+	return float(changed) / maxf(float(painted.get_width() * painted.get_height()), 1.0)
 
 
 ## The part of the frame in the box of the node on the screen (1 when a corner

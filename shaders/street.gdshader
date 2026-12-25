@@ -15,8 +15,8 @@ uniform sampler2D noise_smooth : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_detail : filter_linear_mipmap, repeat_enable;
 // The mean of the grain texture (linear).
 uniform float grain_mean = 0.105;
-// The asphalt in the photos of Trương Công Định: a neutral grey that dust makes lighter.
-uniform vec3 asphalt = vec3(0.134, 0.138, 0.141);
+// The asphalt in the photos of Trương Công Định (L 45 to 60 in the sun): a neutral grey that dust makes lighter.
+uniform vec3 asphalt = vec3(0.096, 0.099, 0.101);
 // The pale concrete of the curb and the gutter.
 uniform vec3 curb = vec3(0.36, 0.35, 0.32);
 // The ground of the houses (scenes/world/town_ground.gd): red is the look of the
@@ -71,8 +71,8 @@ void fragment() {
 		// UV is in parts of a texture of 4 m (RoadBuilder.TEXTURE_M).
 		float line = texture(noise_smooth, p * 0.11).r;
 		// The dust of the tires takes the warm color out of it, and makes it darker than a yard.
-		c = concrete_ground(UV * 4.0 + vec2(1.2, 0.0), 0.2, rough, line, fine, pixel) * (0.66 + 0.33 * line);
-		c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.12);
+		c = concrete_ground(UV * 4.0 + vec2(1.2, 0.0), 0.2, rough, line, fine, pixel) * (0.6 + 0.3 * line);
+		c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.25);
 		c = mix(c, c * 0.6, smoothstep(0.55, 0.76, fine * 0.6 + line * 0.4));
 		ROUGHNESS = 0.92;
 		SPECULAR = 0.2;
@@ -86,7 +86,7 @@ void fragment() {
 		float patched = step(street_hash(floor(g)), 0.05) * (1.0 - smoothstep(0.38, 0.4, f.x)) * (1.0 - smoothstep(0.34, 0.37, f.y));
 		c = mix(c, asphalt * 0.68, patched * 0.8);
 		// The dust.
-		c = mix(c, vec3(0.22, 0.217, 0.21), 0.2 * smoothstep(0.5, 0.75, texture(noise_detail, p * 0.05).r));
+		c = mix(c, vec3(0.17, 0.168, 0.163), 0.2 * smoothstep(0.5, 0.75, texture(noise_detail, p * 0.05).r));
 		if (look == LOOK_LINE) {
 			// Old paint: the tires took a part of it away.
 			float worn = smoothstep(0.35, 0.8, fine * 0.6 + rough * 0.35);
