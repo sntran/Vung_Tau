@@ -57,7 +57,7 @@ vec3 brick_ground(vec2 p, float wide, float fine, float pixel) {
 
 // Old concrete, poured in slabs, with stains.
 vec3 concrete_ground(vec2 p, float tone, float grain, float wide, float fine, float pixel) {
-	vec3 c = mix(vec3(0.215, 0.208, 0.192), vec3(0.32, 0.31, 0.285), tone) * mix(1.0, grain, 0.3);
+	vec3 c = mix(vec3(0.175, 0.173, 0.166), vec3(0.262, 0.258, 0.246), tone) * mix(1.0, grain, 0.3);
 	vec2 slab = p / vec2(2.4, 3.1);
 	vec2 f = (0.5 - abs(fract(slab) - 0.5)) * vec2(2.4, 3.1);
 	float joint = 1.0 - smoothstep(0.008, 0.028, min(f.x, f.y));
@@ -76,7 +76,7 @@ vec3 house_ground(vec2 p, float house, float grain, float wide, float fine, floa
 		vec2 q = p / (kind < 0.5 ? 0.3 : 0.4);
 		vec2 f = abs(fract(q) - 0.5);
 		vec3 tile = mix(vec3(0.27, 0.163, 0.125), vec3(0.235, 0.23, 0.22), smoothstep(0.38, 0.42, kind));
-		tile = mix(tile, vec3(0.37, 0.325, 0.255), smoothstep(0.7, 0.74, kind));
+		tile = mix(tile, vec3(0.27, 0.252, 0.22), smoothstep(0.7, 0.74, kind));
 		float near = shows(0.3, pixel);
 		tile *= mix(1.0, 0.88 + 0.24 * street_hash(floor(q)), near);
 		tile *= 1.0 - 0.4 * smoothstep(0.47, 0.488, max(f.x, f.y)) * shows(0.05, pixel);

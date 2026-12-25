@@ -79,6 +79,37 @@ uniform float paved_side = 1024.0;
 // street_ground.gdshaderinc), green the direction of its front (a quarter of a turn is 1).
 uniform sampler2D yard_mask : filter_linear, repeat_enable, hint_default_black;
 #include "res://shaders/street_ground.gdshaderinc"
+
+// The ground of the house that has the most of the 4 square meters round a point
+// (one square meter is one pixel): the line between two houses has no steps of 1 m.
+vec2 nearest_yard(vec2 at) {
+	ivec2 size = textureSize(yard_mask, 0);
+	vec2 q = at * (float(size.x) / paved_side) - 0.5;
+	ivec2 i = ivec2(floor(q));
+	vec2 f = q - floor(q);
+	vec2 best = vec2(0.0);
+	float most = 0.0;
+	vec2 v[4];
+	float w[4];
+	for (int k = 0; k < 4; k++) {
+		ivec2 step_to = ivec2(k % 2, k / 2);
+		ivec2 cell = i + step_to;
+		v[k] = texelFetch(yard_mask, ivec2(cell.x & (size.x - 1), cell.y & (size.y - 1)), 0).rg;
+		vec2 part = mix(1.0 - f, f, vec2(step_to));
+		w[k] = part.x * part.y * (v[k].r + v[k].g > 0.0 ? 1.0 : 0.02);
+	}
+	for (int k = 0; k < 4; k++) {
+		float sum = 0.0;
+		for (int m = 0; m < 4; m++) {
+			sum += v[m] == v[k] ? w[m] : 0.0;
+		}
+		if (sum > most) {
+			most = sum;
+			best = v[k];
+		}
+	}
+	return best;
+}
 // The air between the eye and the far land (report 0026, D-0026-15): from
 // far_haze_range.x to .y m, far_haze of the color of the land goes to
 // far_haze_color (the far forest of the photo of S1 is a pale blue green). The
@@ -322,10 +353,10 @@ void fragment() {
 	float grain = clamp(luminance(texture(town_texture, uv).rgb) * 7.7, 0.6, 1.4);
 	float pixel = max(length(dFdx(world_position.xz)), length(dFdy(world_position.xz)));
 	if (paved > 0.0) {
-		vec2 yard_uv = world_position.xz / paved_side;
-		float house = texture(yard_mask, yard_uv).r;
-		// The direction of the nearest square meter: a mean of two directions has no sense.
-		float turn = texelFetch(yard_mask, ivec2(fract(yard_uv) * vec2(textureSize(yard_mask, 0))), 0).g * 1.5708;
+		// The ground of one house: a mean of two houses has the look of a third one.
+		vec2 yard = nearest_yard(world_position.xz);
+		float house = yard.r;
+		float turn = yard.g * 1.5708;
 		vec2 along = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn))) * world_position.xz;
 		float wide_noise = value_noise(world_position.xz * 0.35) * 0.6 + value_noise(world_position.xz * 1.1) * 0.4;
 		float fine_noise = value_noise(world_position.xz * 2.7) * 0.6 + value_noise(world_position.xz * 6.0) * 0.4;
