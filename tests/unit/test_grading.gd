@@ -61,3 +61,16 @@ func test_the_shade_of_the_golden_hour_takes_the_blue_of_the_sky() -> void:
 	# and noon has the values of all renderers.
 	assert_lt(float(golden.saturation), float(Grading.at(17 * 60 + 10).saturation), "at 17:10 the Mobile renderer has less saturation")
 	assert_almost_eq(float(noon.saturation), float(Grading.at(12 * 60).saturation), 0.0001, "at noon the Mobile renderer has the saturation of the hour")
+
+
+func test_the_web_gets_less_sun_when_the_sun_makes_shade() -> void:
+	# The Compatibility renderer adds the picture of a sun with shade to the picture of the other light (plan 0037, step 1).
+	var plain := Grading.at(14 * 60, "mobile")
+	var with := Grading.at(14 * 60, "gl_compatibility", true)
+	var without := Grading.at(14 * 60, "gl_compatibility", false)
+	assert_between(float(with.sun) / float(plain.sun), 0.15, 0.35, "with shade")
+	assert_between(float(without.sun) / float(plain.sun), 0.9, 1.2, "without shade")
+	assert_eq(float(with.exposure), float(without.exposure), "the other light stays the same")
+	assert_almost_eq(float(plain.agx_white), Environment.new().tonemap_agx_white, 0.001, "the other renderers keep the values of the engine")
+	assert_eq(float(plain.agx_contrast), Environment.new().tonemap_agx_contrast)
+	assert_eq(float(plain.brightness), 1.0)

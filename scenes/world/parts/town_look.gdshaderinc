@@ -5,6 +5,8 @@
 //
 // data/geo/build/town/lots.png has two pixels for each lot (tools/geo/geodata/fronts.py).
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D lots : filter_nearest, repeat_disable;
 // The paints of the lots (HousePalette.town_paints()); alpha 0.5: with white stripes.
 uniform vec4 paints[32] : source_color;
@@ -109,14 +111,17 @@ uniform sampler2D plaster : source_color, filter_linear_mipmap, repeat_enable;
 // "under" the distance to the top (m), "age" from 0 (new) to 1.
 vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float seed) {
 	vec2 s = w + vec2(seed * 17.3, seed * 5.7);
-	vec3 rough = texture(plaster, s * 0.36).rgb;
+	vec3 rough = color_in(texture(plaster, s * 0.36).rgb);
 	float grain = dot(rough, vec3(0.299, 0.587, 0.114)) / 0.26;
 	float wide = smooth_noise(s * 0.3 + 1.7);
 	float tone = smooth_noise(s * 0.9);
 	float fine = detail_noise(s * 2.2);
 	// The sun takes the color away, more near the top.
 	float lum = dot(paint, vec3(0.299, 0.587, 0.114));
-	vec3 strong = max(mix(vec3(lum), paint, 1.35), vec3(0.0));
+	// The sun of some years takes a part of a strong color away: a pale paint keeps its color.
+	float most = max(paint.r, max(paint.g, paint.b));
+	float pure = 1.0 - min(paint.r, min(paint.g, paint.b)) / max(most, 0.001);
+	vec3 strong = max(mix(vec3(lum), paint, mix(1.35, 0.8, smoothstep(0.45, 0.95, pure))), vec3(0.0));
 	vec3 c = mix(strong, vec3(lum) * vec3(1.04, 1.0, 0.92), age * 0.12);
 	c *= 0.93 + (tone - 0.5) * 0.3 + (wide - 0.5) * 0.2;
 	c *= mix(1.0, grain, 0.32) * 0.74;

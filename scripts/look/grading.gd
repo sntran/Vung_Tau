@@ -23,6 +23,14 @@ const COLORS: Array[String] = ["sun_color", "sky_top", "sky_horizon", "ambient_c
 const SEA_ROUGHNESS := 0.06
 const SEA_SPECULAR := 0.6
 
+## The renderer of the web, and the renderer that has the same picture (see "web" in the data).
+const WEB := "gl_compatibility"
+const LIKE_WEB := "mobile"
+## The light of the frame with no correction: the values of Environment.
+const BRIGHTNESS := 1.0
+const AGX_CONTRAST := 1.25
+const AGX_WHITE := 16.29
+
 static var _data: Dictionary = {}
 static var _tints: Dictionary = {}
 
@@ -35,8 +43,9 @@ static func data() -> Dictionary:
 
 
 ## The values at the clock time (minutes after midnight) for the renderer
-## ("mobile", "forward_plus", or "gl_compatibility"). Empty with no data.
-static func at(minutes: float, renderer := "") -> Dictionary:
+## ("mobile", "forward_plus", or "gl_compatibility"). Empty with no data. "shade" is
+## true when the sun makes shade: only the web needs it (_for_web()).
+static func at(minutes: float, renderer := "", shade := true) -> Dictionary:
 	var hours: Array = data().get("hours", [])
 	if hours.is_empty():
 		return {}
@@ -44,7 +53,7 @@ static func at(minutes: float, renderer := "") -> Dictionary:
 	var result := _mix(hours, hour)
 	# The part of the renderer: values for all hours, and values for some hours
 	# (its own "hours", 0 out of them).
-	var extra: Dictionary = data().get("renderers", {}).get(renderer, {})
+	var extra: Dictionary = data().get("renderers", {}).get(LIKE_WEB if renderer == WEB else renderer, {})
 	var extra_hours: Dictionary = _mix(extra.get("hours", []), hour)
 	for key in NUMBERS:
 		result[key] = float(result[key]) + float(extra.get(key, 0.0)) + float(extra_hours.get(key, 0.0))
@@ -54,7 +63,24 @@ static func at(minutes: float, renderer := "") -> Dictionary:
 	# The gloss of the sea (report 0026, D-0026-06), with the part sea_mix of the hour.
 	result["sea_roughness"] = float(data().get("sea_roughness", SEA_ROUGHNESS))
 	result["sea_specular"] = float(data().get("sea_specular", SEA_SPECULAR))
+	result["brightness"] = BRIGHTNESS
+	result["agx_contrast"] = AGX_CONTRAST
+	result["agx_white"] = AGX_WHITE
+	if renderer == WEB:
+		_for_web(result, shade)
 	return result
+
+
+## Plan 0037, step 1: the Compatibility renderer draws a sun with shade in a second pass, and it adds the two
+## finished pictures, not their light. With no correction, each surface in the sun is almost white. These values
+## give the picture of the other renderers. tools/look/web_light.py finds them.
+static func _for_web(grade: Dictionary, shade: bool) -> void:
+	var web: Dictionary = data().get("web", {})
+	grade.sun *= float(web.get("sun_with_shade" if shade else "sun", 1.0))
+	for key: String in ["exposure", "ambient", "contrast", "saturation"]:
+		grade[key] *= float(web.get(key, 1.0))
+	for key: String in ["brightness", "agx_contrast", "agx_white"]:
+		grade[key] = float(web.get(key, grade[key]))
 
 
 ## The color correction of a tint (the environment: adjustment_color_correction):

@@ -32,10 +32,11 @@ void vertex() {
 }
 
 void fragment() {
-	Look look = plaster_look(local_pos, local_normal, paint_color, stripe_color, wall_info,
+	Look look = plaster_look(local_pos, local_normal, color_in_a(paint_color), color_in_a(stripe_color), wall_info,
 			paint_age, seed, bare, half_width);
 	ALBEDO = look.color;
 	ROUGHNESS = look.roughness;
 	METALLIC = look.metallic;
 	SPECULAR = look.specular;
+	ALBEDO = color_out(ALBEDO);
 }

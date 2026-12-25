@@ -44,4 +44,5 @@ void fragment() {
 	ROUGHNESS = look.roughness;
 	METALLIC = look.metallic;
 	SPECULAR = look.specular;
+	ALBEDO = color_out(ALBEDO);
 }

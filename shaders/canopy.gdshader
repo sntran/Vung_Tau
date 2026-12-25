@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform float near_hide = 280.0;
 // Low shows fewer clumps, each one larger, and larger again far away, so that
 // they cover the hills as the clumps of the other presets do (report 0005, D-0005-10).
@@ -76,20 +78,20 @@ void vertex() {
 	VERTEX.y *= near * min(grow, mix(height_scale_max, grow, smoothstep(height_cap_range.x, height_cap_range.y, distance_xz)));
 	float a = hash(origin.xz);
 	float b = hash(origin.xz + vec2(17.0, 5.0));
-	vec3 color = mix(leaf_dark, leaf_light, a);
+	vec3 color = mix(color_in(leaf_dark), color_in(leaf_light), a);
 	if (hash(origin.xz + vec2(7.0, 29.0)) < yellow_share) {
-		color = leaf_yellow * (0.8 + 0.4 * a);
+		color = color_in(leaf_yellow) * (0.8 + 0.4 * a);
 	}
 	if (b < bare_share * 0.6) {
-		color = bare_color;
+		color = color_in(bare_color);
 	} else if (b < dryness * 0.45 + brown_share) {
 		float kind = hash(origin.xz + vec2(3.0, 11.0));
-		color = kind < 0.4 ? dry_brown : (kind < 0.7 ? dry_red : dry_yellow);
+		color = kind < 0.4 ? color_in(dry_brown) : (kind < 0.7 ? color_in(dry_red) : color_in(dry_yellow));
 	}
 	// The mean of the colors of the clumps of the season.
 	// The same mean as the far canopy of the ground (shaders/terrain.gdshader), so
 	// that the far clumps do not stand out on it.
-	vec3 mean = mix(mix(leaf_dark, leaf_light, 0.5), (dry_brown + dry_red + dry_yellow) / 3.0 * 0.85, dryness * 0.4);
+	vec3 mean = mix(mix(color_in(leaf_dark), color_in(leaf_light), 0.5), (color_in(dry_brown) + color_in(dry_red) + color_in(dry_yellow)) / 3.0 * 0.85, dryness * 0.4);
 	color = mix(color, mean, far_even * smoothstep(far_range.x, far_range.y, distance_xz));
 	// The vertex color is the shade low on the crowns. Report 0026, D-0026-23:
 	// it stays far away (only the colors take their mean), so that the crowns
@@ -119,10 +121,12 @@ void fragment() {
 	// the crowns were one smooth green; the shade of the crown and its leaves
 	// take part of the haze too (the mean stays: the shade is about 0.6 and the
 	// leaves about 1.0).
-	vec3 haze_color = mix(vec3(dot(far_haze_color, vec3(0.2126, 0.7152, 0.0722))), far_haze_color, far_saturation);
+	vec3 haze_color = mix(vec3(dot(color_in(far_haze_color), vec3(0.2126, 0.7152, 0.0722))), color_in(far_haze_color), far_saturation);
 	EMISSION = haze_color * haze_part * far_haze_light * mix(1.0, rough * crown_shade / 0.6, haze_contrast);
 	ROUGHNESS = 0.9;
 	// Leaves have almost no shine: with the default specular, a low sun made
 	// the clumps pale tan on the Mobile renderer.
 	SPECULAR = 0.1;
+	ALBEDO = color_out(ALBEDO);
+	EMISSION = color_out(EMISSION);
 }

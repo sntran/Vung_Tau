@@ -36,4 +36,5 @@ void fragment() {
 	SPECULAR = 0.05;
 	// Thin leaves: light comes through them when the sun is behind (R4).
 	BACKLIGHT = color * 0.6;
+	ALBEDO = color_out(ALBEDO);
 }
