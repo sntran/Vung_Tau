@@ -61,6 +61,10 @@ func test_the_web_preset_leaves_out_the_files_of_step_1() -> void:
 	assert_true(_matches("data/geo/build/roads.json.gz", filters.include), "its gzip copy is in")
 	assert_true(_matches("data/geo/build/town/0_0.json.gz", filters.include), "the gzip copies of the town are in")
 	assert_false(_matches("data/geo/build/roads.json.gz", filters.exclude), "the gzip copy is not out")
+	# Plan 0037, section 6: the room for the street trees in the start pack.
+	assert_true(_matches("data/world/orders.json", filters.exclude), "the orders are out as JSON")
+	assert_true(_matches("data/world/orders.json.gz", filters.include), "the gzip copy of the orders is in")
+	assert_true(_matches("data/world/drawings/khach_san_palace.json", filters.exclude), "the drawings are out: only the tools read them")
 
 
 ## R3: a gzip copy (made by Python, as tools/web/prepare.py makes it) reads

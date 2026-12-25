@@ -87,7 +87,7 @@ var _spin_angle := 0.0
 ## The entry of an id in data/world/orders.json, or {}.
 static func order(model_id: String) -> Dictionary:
 	if _orders.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ORDERS))
+		var parsed: Variant = JSON.parse_string(GeoData.read_text(ORDERS))
 		if parsed is Dictionary:
 			for entry: Dictionary in parsed.get("models", []):
 				_orders[entry.id] = entry
@@ -104,7 +104,7 @@ func is_person() -> bool:
 ## The ids of data/world/orders.json, in their order.
 static func ids() -> Array[String]:
 	var result: Array[String] = []
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ORDERS))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(ORDERS))
 	if parsed is Dictionary:
 		for entry: Dictionary in parsed.get("models", []):
 			result.append(str(entry.id))

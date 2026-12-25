@@ -242,6 +242,7 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 
 - The new trees take a part of the room of step 1 on Low: see the table of the rides below. Each ride stays under the limits.
 - **The dark part of R5 does not hold yet:** it is larger than in step 2, but it is in the limits only on Trương Công Định (7.4 %; the limit is 7 % to 25 %). See R5, below.
+- **The web:** the middle frame with the shade is longer than on `main` before the plan (712 ms and 503 ms on this computer). The two limits of the web hold. On a phone, the setting "Sun shade" turns the shade off when the frames are slow.
 - On Ba Cu, the game has more trees than the tree map of 2019 (59 % against 33 %). The photos of 2025 show full rows on the two sides, so I keep them.
 - Trương Công Định and Lê Hồng Phong now have more trees than the map too (35 % against 28 %, and 32 % against 27 %). See the choice below.
 - Lý Thường Kiệt is 6 points under the map. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
@@ -333,7 +334,18 @@ I looked at each picture of the four hours. The 16 runs passed.
 
 **The record of PT-37** (run 51770067533, part 9, 2 frames in a second at that time): "chunk load times: 9 chunks, slowest 6832 ms (chunk (6, 1): 0 ms to a thread, 261 ms the build, 6571 ms to the main thread); the longest frame of the walk 6826 ms, at 80491 ms of the run". The build of the chunk was fast. Then the computer of CI stood for one frame of 6.8 s.
 
-@WEB3@
+**The web** (`ba_cu`, 14:00, the local build in the workspace, three starts of each page, in turns, with nothing else on the computer):
+
+| | `main` before the plan | Step 3, shade on | Step 3, shade off | Limit |
+|---|---|---|---|---|
+| Can move, the mean (s) | 28.4 | 29.5 (+3.9 %) | 26.8 | At most +10 % |
+| The middle frame time (ms) | 503 | 712 (+23 % over shade off) | 581 | At most +35 % over shade off |
+| The start pack (bytes) | 106 626 844 | 108 455 264 (+1.8 MB) | | At most +3 MB |
+
+- **The first form of step 3 was over two limits.** "Can move" came 16.5 % later than `main`, and the start pack was 3.4 MB larger.
+- **The time:** before "can move", each frame shared its time between the work of the start and a draw. With the shade and the trees, a draw takes longer. Now the work takes three times the time of the last draw, from the first picture until "can move". So there are fewer draws in that part, and I can ride earlier. On a phone with fast frames nothing changes.
+- **The start pack:** the drawings and the blueprints of World are not in the pack of the web now (no page reads them), and the list of the ordered models is a gzip file. This saves 1.6 MB. `tools/web/check_pack.py` now stops the build when the start pack is more than 3 MB larger than before the plan.
+- The computer was slower in this measure than in the measure of step 2, so compare only the numbers in the same table.
 
 ## To correct later
 

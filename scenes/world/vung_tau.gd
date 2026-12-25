@@ -203,6 +203,9 @@ const START_FRAME_MS := 100.0
 ## first frames of a run with no shader cache took 28 s to 37 s more with the
 ## time of the last frame (report 0031, round 4, run 492).
 const START_FRAME_MAX_MS := 1000.0
+## Plan 0037, step 3: between the first frame and "can move", the work of the web build takes this
+## many times the time of the last draw. The player cannot move yet, so fewer draws come before it.
+const START_DRAW_TIMES := 3.0
 ## The end of the work of the start in the last frame (Time.get_ticks_usec()), or -1.
 var _start_frame_usec := -1
 ## The end of the time of the start in this frame (Time.get_ticks_msec()).
@@ -1084,9 +1087,9 @@ func _build_start() -> void:
 ## START_FRAME_MAX_MS at most. On a computer: START_FRAME_MS, as before. With a
 ## limit of the frame rate the engine sleeps for the rest of each frame: the
 ## start takes that time too (80 % of a frame at least). The caller gives
-## takes_draw_time() for "web".
-static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> float:
-	var budget := clampf(last_frame_ms, START_FRAME_MS, START_FRAME_MAX_MS) if web else START_FRAME_MS
+## takes_draw_time() for "web", and START_DRAW_TIMES for "times" in the start of the web build.
+static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true, times := 1.0) -> float:
+	var budget := clampf(last_frame_ms * times, START_FRAME_MS, START_FRAME_MAX_MS * times) if web else START_FRAME_MS
 	if max_fps > 0:
 		budget = maxf(budget, 0.8 * 1000.0 / max_fps)
 	return budget
@@ -1155,7 +1158,8 @@ func _build_start_passes() -> void:
 	var now := Time.get_ticks_usec()
 	var last_frame_ms := (now - _start_frame_usec) / 1000.0 if _start_frame_usec >= 0 else 0.0
 	var web := GameState.web_start()
-	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, takes_draw_time(web, starting))
+	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, takes_draw_time(web, starting),
+			START_DRAW_TIMES if web and starting and Engine.get_frames_drawn() > 0 else 1.0)
 	var end := Time.get_ticks_msec() + budget
 	_start_end_msec = end
 	while true:
