@@ -354,6 +354,8 @@ I looked at each picture of the four hours. The 16 runs passed.
 
 **The record of PT-37** (run 51770067533, part 9, 2 frames in a second at that time): "chunk load times: 9 chunks, slowest 6832 ms (chunk (6, 1): 0 ms to a thread, 261 ms the build, 6571 ms to the main thread); the longest frame of the walk 6826 ms, at 80491 ms of the run". The build of the chunk was fast. Then the computer of CI stood for one frame of 6.8 s.
 
+**The run Test 51818056833** on the head `c3ce4696` (its Export 51818056853 was green) had two failures, in the parts 9 and 12: `scooter_ride` run 1 and `walkers_boids` run 6. Both are faults of the play tests, and I corrected them in step 1: see the table there. The other parts were green, also `geo_chunks` (PT-37) and `street_trees` (PT-105).
+
 **The web** (`ba_cu`, 14:00, the local build in the workspace, three starts of each page, in turns, with nothing else on the computer):
 
 | | `main` before the plan | Step 3, shade on | Step 3, shade off | Limit |
