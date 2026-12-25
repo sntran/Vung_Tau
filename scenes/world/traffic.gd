@@ -257,6 +257,14 @@ const WIDE_BEHIND := 1.2
 const WIDE_FREE_S := 3.0
 ## A wide vehicle knows the bodies within this distance (m).
 const WIDE_SEES := 80.0
+## Plan 0037, step 5: the vehicles that stand still show to this distance (m), at most this many. They are looked for again
+## after this way of the eye (m). A row of xích lô goes to its next place when I do not see it, or from this distance (m).
+const STILL_M := 160.0
+const STILL_MOST := 64
+const STILL_STEP_M := 8.0
+const STILL_CHANGE_M := 110.0
+## The number of the first of them.
+const STILL_ID := 1000000
 ## D9: the room to pass at the side of a body is the width of a vehicle and
 ## this gap (m), in the half of the road of its lane (all the road when it is
 ## one-way). With less room, the vehicle stops STOP_GAP m behind the body.
@@ -507,6 +515,13 @@ var ways: WideWays
 ## The wide vehicles of _cars.
 var _wide: Array[_Vehicle] = []
 var _rails: Array[WideVehicle] = []
+## Plan 0037, step 5: the places of the vehicles that stand still (null: none), the ones near the eye now
+## (the number of the row -> _Vehicle), and those of each lane.
+var standing: Standing
+var _still := {}
+var _still_on := {}
+var _still_eye := Vector2.INF
+var _still_minute := -1
 ## The kinds of data/traffic.json ("vehicles") in the order of TrafficView.VEHICLES, and the count of each now.
 var _rows: Array[Dictionary] = []
 var _of_kind := PackedInt32Array()
@@ -515,6 +530,10 @@ var _waiting_list: Array = []
 var _ids: Array = []
 var _values := PackedFloat64Array()
 var _next_id := 0
+## The kind of the next vehicle, for put(), or -1.
+var _forced := -1
+## True while a vehicle has only its far picture (a pack of the web build).
+var _files_wait := false
 var _eye := Vector3.INF
 ## The numbers of each class of lanes (_refresh_density()): the vehicles on each
 ## meter, and the vehicles each second.
@@ -585,6 +604,7 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 	rng.seed = int(options.get("seed", 0))
 	web = bool(options.get("web", OS.has_feature("web")))
 	ways = options.get("ways")
+	standing = options.get("standing")
 	for id: String in TrafficView.VEHICLES:
 		_rows.append(table.get("vehicles", {}).get(id, {}))
 	_of_kind.resize(_rows.size())
@@ -671,6 +691,7 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	c = _cost("finish", c)
 	if float(LEVELS.get(level, 1.0)) <= 0.0 or (view != null and not _view_ready()):
 		_clear()
+		_clear_still()
 		# PT-90, R11: the next frame with the traffic is a jump: the lanes fill
 		# at once, and the vehicles do not all come from the edge of reach().
 		_eye = Vector3.INF
@@ -691,6 +712,7 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	routes.warm(center, RADIUS + WARM)
 	if jumped:
 		_look_along_lanes(eye, look)
+	_update_still(eye, look, jumped)
 	_refresh_ring(center)
 	if jumped:
 		_fill(eye)
@@ -782,9 +804,15 @@ func _view_ready() -> bool:
 	# The game sets the preset after the start of the world (Quality): the view
 	# begins with the levels of the preset of the first frame with the traffic.
 	if view.vehicle_ids.is_empty():
-		view.begin(TrafficView.VEHICLES, TrafficView.RIDERS, WEB_MOST if web else int(MOST.ultra), preset)
+		view.begin(TrafficView.VEHICLES, TrafficView.RIDERS, (WEB_MOST if web else int(MOST.ultra)) + STILL_MOST, preset)
+	# Plan 0037, R16: the near files of the wide vehicles are in the pack "models" of the web build.
+	if view.built and _files_wait and not WebPacks.waiting("models"):
+		_files_wait = false
+		view.has_new_files()
 	if not view.built or not view.has_levels_of(preset):
 		view.build_step()
+		if view.built:
+			_files_wait = view.waits_for_files()
 	# On the web, each part draws one time first (D-0035-19).
 	_view_shown = _view_shown or (view.built and not (web and view.has_new_parts()))
 	return _view_shown
@@ -951,6 +979,9 @@ func _drive(v: _Vehicle, b: BoidsBoid, dt: float) -> void:
 	for other: _Vehicle in _cars.values():
 		if other != v and other.at.distance_squared_to(here) < WIDE_SEES * WIDE_SEES:
 			some.append([other.at, other.h_now, Vector2(other.size.x, other.size.z), other.vel, other.id, other.wide != null])
+	for other: _Vehicle in _still.values():
+		if other.at.distance_squared_to(here) < WIDE_SEES * WIDE_SEES:
+			some.append([other.at, other.h_now, Vector2(other.size.x, other.size.z), Vector2.ZERO, other.id, true])
 	if _step_player != Vector2.INF and _step_player.distance_squared_to(here) < WIDE_SEES * WIDE_SEES:
 		var forward := _step_forward if _step_riding and _step_forward != Vector2.ZERO else wide.heading
 		var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH) if _step_riding else Vector2.ONE * Player.RADIUS * 2.0
@@ -1481,7 +1512,7 @@ func _round_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float,
 	# [gap, from, to, its speed along the lane] each.
 	var some: Array = []
 	var nearest := INF
-	for w in _wide:
+	for w in _wide_near(v):
 		var to := w.at - pos
 		var reach_most := far + w.reach
 		if w.at == Vector2.INF or to.length_squared() > reach_most * reach_most:
@@ -1582,7 +1613,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		return pos
 	var some: Array[_Vehicle] = []
 	var waits: _Vehicle = null
-	for w in _wide:
+	for w in _wide_near(v):
 		var near := w.reach + WIDE_STEER_M
 		if w.at != Vector2.INF and w.at.distance_squared_to(v.at) < near * near:
 			some.append(w)
@@ -1617,6 +1648,9 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			# Two two-wheelers that are in each other (the rules of boids have no boxes) go apart.
 			if other.wide != null or WideVehicle.box_gap(v.at, v.h_now, box, other.at, other.h_now, box) > 0.0:
 				boxes.append([other.at, other.h_now, other.size.x / 2.0, other.size.z / 2.0, other.vel])
+	for other in some:
+		if _still.has(other.id - STILL_ID):
+			boxes.append([other.at, other.h_now, other.size.x / 2.0, other.size.z / 2.0, Vector2.ZERO])
 	if _step_player != Vector2.INF and _step_player.distance_squared_to(v.at) < 64.0:
 		if _step_riding and _step_forward != Vector2.ZERO:
 			boxes.append([_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, _step_vel])
@@ -2355,6 +2389,8 @@ func _add(edge: int, s: float, check_near := true, next := -1, spread := rng.ran
 		return false
 	if keep_out.is_valid() and keep_out.call(at) != at:
 		return false
+	if not _free_of_still(at, VEHICLE_REACH + 1.5):
+		return false
 	if _player != Vector3.INF and at.distance_to(Vector2(_player.x, _player.z)) < 15.0:
 		return false
 	var v := _Vehicle.new()
@@ -2408,8 +2444,18 @@ func _keep(v: _Vehicle) -> void:
 		v.wide.others = _rails
 
 
+## Puts one vehicle of a kind on a lane, for a play test (PT-106): its number, or -1 when it has no room there.
+func put(vehicle: String, edge: int, s: float) -> int:
+	_forced = TrafficView.VEHICLES.find(vehicle)
+	var ok := _forced >= 0 and _add(edge, s, true, -1, 0.0)
+	_forced = -1
+	return _next_id - 1 if ok else -1
+
+
 ## The kind of a new vehicle on a lane (R14).
 func _pick_kind(edge: int, s: float) -> int:
+	if _forced >= 0:
+		return _forced
 	var street := routes.name_of(edge)
 	var place := TrafficTable.place_of(table, routes.type_of(edge), routes.is_hem(edge), street)
 	var id := TrafficTable.pick_vehicle(table, rng.randf(), place, minute, _near_market(routes.point_at(edge, s)))
@@ -2472,6 +2518,8 @@ func _add_wide(v: _Vehicle, row: Dictionary, edge: int, s: float, check_near: bo
 			return false
 	if _player != Vector3.INF and wide.pos.distance_to(Vector2(_player.x, _player.z)) < 18.0:
 		return false
+	if not _free_of_still(wide.pos, v.reach + 1.0):
+		return false
 	v.id = _next_id
 	_next_id += 1
 	v.rider = rng.randi() % 1000
@@ -2512,6 +2560,117 @@ func _remove(v: _Vehicle) -> void:
 func _clear() -> void:
 	for id: int in _cars.keys():
 		_remove(_cars[id])
+
+
+# --- The vehicles that stand still (plan 0037, step 5) ---------------------------
+
+## Takes the parked vehicles and the waiting xích lô near the eye. A row of xích lô changes its place with the
+## sun only when I cannot see it, or when it is far.
+func _update_still(eye: Vector3, look: Vector2, jumped: bool) -> void:
+	if standing == null:
+		return
+	var at := Vector2(eye.x, eye.z)
+	var now := int(minute / 5.0)
+	if not jumped and at.distance_squared_to(_still_eye) < STILL_STEP_M * STILL_STEP_M and now == _still_minute:
+		return
+	_still_eye = at
+	_still_minute = now
+	var stays := {}  # the group -> the part of the day of its row that stays
+	for i: int in _still.keys():
+		var v: _Vehicle = _still[i]
+		var d := at.distance_to(v.at)
+		var goes := d > STILL_M + STILL_STEP_M * 2.0
+		if not goes and not standing.is_there(i, minute):
+			goes = jumped or d > STILL_CHANGE_M or not sees.is_valid() or not _in_sight(eye, look, standing.rows[i].at, standing.rows[i].heading)
+		if goes:
+			_still.erase(i)
+			(_still_on[standing.rows[i].edge] as Array).erase(v)
+		elif standing.rows[i].group >= 0:
+			stays[standing.rows[i].group] = standing.rows[i].part
+	for i in standing.near(at, STILL_M):
+		var row := standing.rows[i]
+		if _still.has(i) or _still.size() >= STILL_MOST or not standing.is_there(i, minute) \
+				or stays.get(row.group, row.part) != row.part or row.edge >= routes.count:
+			continue
+		var v := _new_still(i, row)
+		if v == null or not jumped and _touches_a_car(v):
+			continue
+		_still[i] = v
+		if not _still_on.has(row.edge):
+			_still_on[row.edge] = [] as Array[_Vehicle]
+		(_still_on[row.edge] as Array).append(v)
+
+
+func _new_still(i: int, row: Standing.Row) -> _Vehicle:
+	var v := _Vehicle.new()
+	v.kind = TrafficView.VEHICLES.find(row.kind)
+	if v.kind < 0 or not _rows[v.kind].has("size"):
+		return null
+	var numbers := RandomNumberGenerator.new()
+	numbers.seed = hash([row.kind, i])
+	var some: Array = _rows[v.kind].size
+	v.id = STILL_ID + i
+	v.size = Vector3(some[0], some[1], some[2])
+	v.reach = v.size.z / 2.0
+	v.edge = row.edge
+	v.s = row.s
+	v.at = Vector2(row.at.x, row.at.z)
+	v.h_now = row.heading
+	v.h_last = row.heading
+	v.h_show = row.heading
+	v.render = Vector3(row.at.x, routes.height_at(row.edge, row.s), row.at.z)
+	for tries in 8:
+		v.paint = TrafficTable.pick_paint(_rows[v.kind], numbers.randf(), numbers.randf())
+		# A taxi waits at its own places (plan 0038).
+		if v.paint.a > 0.9:
+			break
+	v.wide = WideVehicle.new()
+	v.wide.size = v.size
+	v.wide.pos = v.at
+	v.wide.heading = v.h_now
+	var h := v.h_now
+	var ahead := minf(row.s + 1.0, routes.length(row.edge))
+	var front := Vector3(h.x, (routes.height_at(row.edge, ahead) - routes.height_at(row.edge, maxf(ahead - 2.0, 0.0))) / 2.0, h.y).normalized()
+	var right := Vector3(h.y, 0.0, -h.x)
+	v.shown = {"kind": v.kind, "rider": numbers.randi() % 1000, "paint": v.paint, "longer": maxf(v.reach - VEHICLE_REACH, 0.0),
+			"at": Transform3D(Basis(right, front.cross(right), front), v.render), "wheel": numbers.randf() * 360.0,
+			"still": numbers.randi() % 1000}
+	return v
+
+
+func _touches_a_car(v: _Vehicle) -> bool:
+	for other: _Vehicle in _cars.values():
+		if other.at != Vector2.INF and other.at.distance_to(v.at) < v.reach + other.reach + 0.5:
+			return true
+	return false
+
+
+func _free_of_still(at: Vector2, reach_m: float) -> bool:
+	for other: _Vehicle in _still.values():
+		if other.at.distance_to(at) < other.reach + reach_m:
+			return false
+	return true
+
+
+## The wide vehicles that a two-wheeler can come near: the moving ones, and those that stand at its lane.
+func _wide_near(v: _Vehicle) -> Array[_Vehicle]:
+	return _wide + (_still_on[v.edge] as Array[_Vehicle]) if _still_on.has(v.edge) else _wide
+
+
+func _clear_still() -> void:
+	_still.clear()
+	_still_on.clear()
+	_still_eye = Vector2.INF
+
+
+## The vehicles that stand still near the eye now: "id", "pos", "heading", "kind", "size", "group", "part", "edge" (a play test).
+func still_vehicles() -> Array:
+	var out: Array = []
+	for i: int in _still:
+		var v: _Vehicle = _still[i]
+		out.append({"id": v.id, "pos": v.render, "heading": v.h_now, "kind": v.kind, "size": v.size, "group": standing.rows[i].group,
+				"part": standing.rows[i].part, "edge": v.edge, "s": v.s})
+	return out
 
 
 ## The lanes near the eye fill with the vehicles of the hour: each sample of
@@ -2829,6 +2988,14 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		_list.append(v.shown)
 		if d < BODY_RANGE:
 			near.append([d - v.reach, at, Vector3(v.vel.x, 0.0, v.vel.y), v.size])
+	for v: _Vehicle in _still.values():
+		var d := eye.distance_to(v.render)
+		var to := Vector2(v.render.x - eye.x, v.render.z - eye.z)
+		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length() - v.reach:
+			continue
+		_list.append(v.shown)
+		if d < BODY_RANGE:
+			near.append([d - v.reach, v.shown["at"], Vector3.ZERO, v.size])
 	if view != null and view.built:
 		var meshes := _meshes_now(delta)
 		view.show_vehicles(_list, eye, preset, triangle_budget, meshes)

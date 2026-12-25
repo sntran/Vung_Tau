@@ -25,6 +25,8 @@ var radius := 0.3
 var crank: Mesh
 var crank_at := Vector3.ZERO
 var drivers: Array[Mesh] = []
+## The driver in the front seat of a xích lô that waits (plan 0037, R18).
+var still: Array[Mesh] = []
 ## The place of the sign of a taxi.
 var roof := Vector3.ZERO
 
@@ -43,12 +45,25 @@ static func has(model_id: String) -> bool:
 	return not facts_of(model_id).is_empty()
 
 
+## Plan 0031, D14: true when the near file of a vehicle is in the game. On the web it is in the pack "models":
+## until that pack comes, the vehicle shows its far picture.
+static func near_is_there(model_id: String) -> bool:
+	var path := ROOT + model_id + ".low.glb"
+	return ResourceLoader.exists(path) and not WebPacks.hides(path)
+
+
+## The box of the body of a vehicle (m), also with no near file.
+static func size_of(model_id: String) -> Vector3:
+	var some: Array = facts_of(model_id).get("size", [1.0, 1.0, 1.0])
+	return Vector3(some[0], some[1], some[2])
+
+
 ## The meshes of a vehicle (made one time), or null with no file.
 static func of(model_id: String) -> WideModel:
 	if _models.has(model_id):
 		return _models[model_id]
 	var path := ROOT + model_id + ".low.glb"
-	if not has(model_id) or not ResourceLoader.exists(path):
+	if not has(model_id) or not near_is_there(model_id):
 		return null
 	var scene := (load(path) as PackedScene).instantiate()
 	var out := WideModel.new()
@@ -76,6 +91,9 @@ static func of(model_id: String) -> WideModel:
 		elif name.begins_with("driver_"):
 			mesh.surface_set_material(0, _driver_material(_has_crank(scene)))
 			out.drivers.append(mesh)
+		elif name.begins_with("still_"):
+			mesh.surface_set_material(0, _driver_material(false))
+			out.still.append(mesh)
 	scene.free()
 	_models[model_id] = out
 	return out
@@ -92,12 +110,6 @@ func _add_wheel(mesh: Mesh, at: Vector3) -> void:
 			row[1].append(at)
 			return
 	wheels.append([mesh, [at]])
-
-
-## The box of the vehicle with no driver (m).
-func size() -> Vector3:
-	var box := body.get_aabb()
-	return Vector3(box.size.x, box.end.y, box.size.z)
 
 
 func wheel_count() -> int:

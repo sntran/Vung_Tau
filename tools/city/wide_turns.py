@@ -258,9 +258,12 @@ def for_ever(used: dict[int, float], turns: dict[tuple[int, int], tuple], lanes:
     _, label = connected_components(coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n)), directed=True,
                                     connection="strong")
     long: dict[int, float] = defaultdict(float)
+    many: dict[int, int] = defaultdict(int)
     for i in used:
         long[label[i]] += lanes[i].length
-    return {i for i in used if long[label[i]] >= GROUP_M}
+        many[label[i]] += 1
+    # One long lane alone (a road out of the map) is not a group: it ends.
+    return {i for i in used if long[label[i]] >= GROUP_M and many[label[i]] > 1}
 
 
 def text(values, kind: str) -> str:

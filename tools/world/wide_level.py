@@ -17,10 +17,13 @@ tool puts the parts of World in the form that the game draws, in assets/world/ID
 - "driver_0", ...: a person with a skeleton of World, with the hands and the feet in their places, and with no
   skeleton. The feet of a person that pedals go around with the crank: a point is
   mean + cos(turn) * a + sin(turn) * b, with a and b in TEXCOORD_2 to TEXCOORD_5 (CUSTOM0 and CUSTOM1 in the game).
+- "load_0", "load_1", ...: the goods of the vehicle (R20): the loads of tools/world/loads.py in one arrangement,
+  with the straps that hold them. "body_open": the body with its roof folded, when the goods stand under it.
 - "roof": the place of the sign of a taxi.
 
 ID_card.png and ID_card_normal.png are the pictures of the vehicle far away, with its driver: 8 directions in
-the columns (column j is the view from the turn 360 * j / 8 of the front), and a row for each driver. The color
+the columns (column j is the view from the turn 360 * j / 8 of the front), and a row for each driver, and then
+one for each load with the first driver. The color
 is white where the game gives the paint. The normal is in the axes of the model, with the paint in its alpha
 (as tools/world/impostors.py). taxi_sign.png is the sign of a taxi: the word, and no name.
 
@@ -50,7 +53,7 @@ import low_level as ll  # noqa: E402
 ASSETS = ll.ASSETS
 CONFIG = ll.ROOT / "data" / "world" / "wide_level.json"
 MANIFEST = ASSETS / "wide_level.json"
-VERSION = 4
+VERSION = 6
 PHASES = 12
 VIEWS = 8
 #: The picture of a card has this many pixels for each pixel of its sides while the tool draws it.
@@ -116,7 +119,7 @@ class Surface:
         return sum(len(p) for p in self.points) // 3
 
 
-def surface_of(document: dict, blob: bytes, node: int, frame: np.ndarray, only: int = 0) -> Surface:
+def surface_of(document: dict, blob: bytes, node: int, frame: np.ndarray, leave_out=()) -> Surface:
     """The mesh of a node, in a frame. A body with a picture keeps its places in the picture."""
     out = Surface()
     for primitive in document["meshes"][document["nodes"][node]["mesh"]]["primitives"]:
@@ -125,6 +128,8 @@ def surface_of(document: dict, blob: bytes, node: int, frame: np.ndarray, only: 
         points = ll.moved(ll.accessor(document, blob, a["POSITION"]), frame)[faces]
         normals = (ll.accessor(document, blob, a["NORMAL"]) @ frame[:3, :3].T)[faces]
         material = document["materials"][primitive["material"]]
+        if material["name"] in leave_out:
+            continue
         surface = material.get("pbrMetallicRoughness", {})
         if "baseColorTexture" in surface:
             out.add(points, normals, [1.0, 1.0, 1.0, 1.0], ll.accessor(document, blob, a["TEXCOORD_0"])[faces])
@@ -283,7 +288,9 @@ def driver(rules: dict, crank: dict | None) -> tuple[Surface, dict]:
     person.move(game(rules["hips"]) - hips)
     lean = float(rules.get("lean", 0.0))
     person.turn("spine_01", turn_x(lean))
-    person.turn("neck_01", turn_x(-0.8 * lean + float(rules.get("look", 0.0))))
+    aside = math.radians(float(rules.get("aside", 0.0)))
+    aside = np.array([[math.cos(aside), 0, math.sin(aside)], [0, 1, 0], [-math.sin(aside), 0, math.cos(aside)]])
+    person.turn("neck_01", aside @ turn_x(-0.8 * lean + float(rules.get("look", 0.0))))
     away = 0.0
     left = 1.0 if person.place("thigh_l")[0] > 0 else -1.0
     for name, side in (("l", left), ("r", -left)):
@@ -378,6 +385,80 @@ def driver(rules: dict, crank: dict | None) -> tuple[Surface, dict]:
     return out, {"away_m": round(away, 3)}
 
 
+# --- the goods --------------------------------------------------------------------------------
+
+def rgb_of(color: str) -> np.ndarray:
+    return np.array([int(color[i:i + 2], 16) / 255.0 for i in (1, 3, 5)])
+
+
+def slab(low, high, color: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A box between two corners (the axes of World): its corners, normals, and color."""
+    a, b = np.array(low, dtype=float), np.array(high, dtype=float)
+    corners, normals = [], []
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        for side in (0, 1):
+            square = []
+            for su, sv in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                p = np.zeros(3)
+                p[axis], p[u], p[v] = (a, b)[side][axis], (a, b)[su][u], (a, b)[sv][v]
+                square.append(p)
+            n = np.zeros(3)
+            n[axis] = 1.0 if side else -1.0
+            order = (0, 1, 2, 0, 2, 3) if side else (0, 2, 1, 0, 3, 2)
+            corners += [game(square[i]) for i in order]
+            normals += [game(n)] * 6
+    return np.array(corners), np.array(normals), np.append(rgb_of(color), 0.0)
+
+
+def goods(rules: dict) -> Surface:
+    """One arrangement of loads (R20): each item with its place, its turn, and its paint, and the straps."""
+    out = Surface()
+    for item in rules["items"]:
+        document, blob = ll.read_glb(ASSETS / f"{item['load']}.far.glb")
+        at = ll.globals_of(document)
+        turn = np.eye(4)
+        # turn: around the vertical; lie: around the axis to the right (the front goes up); side: around the front.
+        for degrees, axis in ((item.get("side", 0.0), 2), (-item.get("lie", 0.0), 0), (item.get("turn", 0.0), 1)):
+            c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+            m = np.eye(4)
+            i, j = (axis + 1) % 3, (axis + 2) % 3
+            m[i, i], m[i, j], m[j, i], m[j, j] = c, -s, s, c
+            turn = m @ turn
+        turn[:3, 3] = game(item["at"])
+        paint = rgb_of(item.get("paint", "#ffffff"))
+        for i, node in enumerate(document["nodes"]):
+            if "mesh" not in node:
+                continue
+            part = surface_of(document, blob, i, turn @ at[i])
+            for points, normals, colors in zip(part.points, part.normals, part.colors):
+                color = np.append(colors[0][:3] * (paint if colors[0][3] > 0.5 else 1.0), 0.0)
+                out.add(points, normals, color)
+    for strap in rules.get("straps", []):
+        # A strap goes over the goods at a place y, from side to side: x0, x1, the bottom, and the top.
+        y, x0, x1, z0, z1 = strap[:5]
+        color, wide, thick = (strap[5] if len(strap) > 5 else "#1f1e1d"), 0.02, 0.008
+        for low, high in (((x0 - thick, y - wide, z0), (x0, y + wide, z1)), ((x1, y - wide, z0), (x1 + thick, y + wide, z1)),
+                          ((x0 - thick, y - wide, z1), (x1 + thick, y + wide, z1 + thick))):
+            out.add(*slab(low, high, color))
+    return out
+
+
+def folded(body: Surface, rules: dict) -> Surface:
+    """The body with its roof folded behind the seat: without the bars that hold the roof, and with a roll of its cloth."""
+    out = Surface()
+    low, high = (np.array(v, dtype=float) for v in rules["bars"])
+    for points, normals, colors in zip(body.points, body.normals, body.colors):
+        faces = points.reshape(-1, 3, 3)
+        world = np.stack([np.abs(faces[..., 0]), faces[..., 2], faces[..., 1]], axis=-1)
+        bar = ((world >= low) & (world <= high)).all(axis=(1, 2))
+        keep = np.repeat(~bar, 3)
+        if keep.any():
+            out.add(points[keep], normals[keep], colors[0])
+    out.add(*slab(*rules["roll"], rules["color"]))
+    return out
+
+
 # --- a vehicle --------------------------------------------------------------------------------
 
 def pedals_of(surface: Surface) -> list[np.ndarray]:
@@ -451,7 +532,33 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
         facts["drivers"].append({"model": one["model"], "triangles": surface.triangles(), **more})
         most = max(most, surface.triangles())
         rows.append([*still, (surface, np.zeros(3))])
+    # Plan 0037, R18: the same person in the front seat, while the vehicle waits.
+    for k, one in enumerate(rules.get("still", [])):
+        surface, more = driver(one, None)
+        file.node(f"still_{k}", np.zeros(3), surface, False)
+        facts.setdefault("still", []).append({"model": one["model"], "triangles": surface.triangles(), **more})
+    # Plan 0037, R20: the goods. With some of them the roof of a xích lô is folded.
+    fold = rules.get("fold")
+    bare = still
+    if fold:
+        document, blob = ll.read_glb(ASSETS / f"{model_id}{rules.get('body', '.mid')}.glb")
+        frames = ll.globals_of(document)
+        opened = folded(surface_of(document, blob, root, frames[root], (fold["material"],)), fold)
+        file.node("body_open", np.zeros(3), opened, False)
+        bare = [(opened, np.zeros(3)), *still[1:]]
+    for k, one in enumerate(rules.get("loads", [])):
+        surface = goods(one)
+        file.node(f"load_{k}", np.zeros(3), surface, False)
+        every = np.concatenate(surface.points)
+        around = np.concatenate([every, np.concatenate(body.points)])
+        facts.setdefault("loads", []).append({
+            "name": one["name"], "triangles": surface.triangles(), "open": bool(one.get("open")), "part": float(one.get("part", 1.0)),
+            # The box of the vehicle with its goods: its width, its height, and its two ends (the front is +).
+            "size": [round(2.0 * float(np.abs(around[:, 0]).max()), 3), round(float(around[:, 1].max()), 3), round(float(np.ptp(around[:, 2])), 3)],
+            "middle": round(float(around[:, 2].max() + around[:, 2].min()) / 2.0, 3)})
+        rows.append([*(bare if one.get("open") else still), (surface, np.zeros(3)), *(rows[0][len(still):] if rows else [])])
     points = np.concatenate(body.points)
+    facts["size"] = [round(float(v), 3) for v in (np.ptp(points[:, 0]), points[:, 1].max(), np.ptp(points[:, 2]))]
     middle = points[(np.abs(points[:, 0]) < 0.25)]
     top = middle[:, 1].max()
     over = middle[middle[:, 1] > top - 0.02]
@@ -462,6 +569,18 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
         files[f"{model_id}_body.png"] = picture
     files[f"{model_id}_card.png"], files[f"{model_id}_card_normal.png"], facts["card"] = card(rows or [still], picture, float(rules["card_px_per_m"]))
     return files, facts
+
+
+def people(rules: dict) -> tuple[dict[str, bytes], dict]:
+    """One file with some persons who stay in a place (plan 0037, R19): a node for each of them."""
+    file = File()
+    facts = {"people": []}
+    for one in rules["people"]:
+        surface, more = driver(one, None)
+        file.node(one["name"], np.zeros(3), surface, False)
+        facts["people"].append({"name": one["name"], "model": one["model"], "triangles": surface.triangles(), **more})
+    facts["triangles"] = sum(p["triangles"] for p in facts["people"])
+    return {f"{rules['file']}.low.glb": file.bytes()}, facts
 
 
 # --- the cards --------------------------------------------------------------------------------
@@ -645,8 +764,11 @@ class File:
 # --- the run ----------------------------------------------------------------------------------
 
 def sources(model_id: str, rules: dict) -> list[Path]:
+    if "people" in rules:
+        return [ASSETS / n for n in sorted({f"{one['model']}.far.glb" for one in rules["people"]})]
     names = {f"{model_id}{rules.get('body', '.mid')}.glb", f"{model_id}{rules.get('wheels', '.far')}.glb"}
-    names |= {f"{one['model']}.far.glb" for one in rules.get("drivers", [])}
+    names |= {f"{one['model']}.far.glb" for one in rules.get("drivers", []) + rules.get("still", [])}
+    names |= {f"{item['load']}.far.glb" for one in rules.get("loads", []) for item in one["items"]}
     return [ASSETS / n for n in sorted(names)]
 
 
@@ -663,7 +785,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
-    models = json.loads(CONFIG.read_text(encoding="utf-8"))["vehicles"]
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    models = config["vehicles"] | {i: {"file": i, "people": rows} for i, rows in config.get("people", {}).items()}
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {"models": {}}
     problems = []
     for model_id, rules in models.items():
@@ -680,7 +803,7 @@ def main(argv: list[str]) -> int:
             continue
         if not args.force and not old:
             continue
-        files, facts = make(model_id, rules)
+        files, facts = people(rules) if "people" in rules else make(model_id, rules)
         for name, data in files.items():
             (ASSETS / name).write_bytes(data)
             if name.endswith(".glb"):
@@ -690,6 +813,9 @@ def main(argv: list[str]) -> int:
             else:
                 fetch._write_import(ASSETS / name, PICTURE_PARAMS, HEAD)
         manifest["models"][model_id] = {"key": key, "files": {n: hashlib.sha256(d).hexdigest() for n, d in files.items()}, **facts}
+        if "people" in rules:
+            print(f"{model_id}: {facts['people']}", flush=True)
+            continue
         print(f"{model_id}: {facts['triangles']} triangles (body {facts['body']}, wheels {facts['wheels']}), "
               f"{', '.join(f'{len(d) / 1024:.0f}' for d in files.values())} KB, {facts['drivers']}, {facts['card']}", flush=True)
     sign = taxi_sign()
@@ -699,7 +825,7 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(problem, file=sys.stderr)
         if not problems:
-            print(f"The files of {len(models)} vehicles are what wide_level.py makes.")
+            print(f"The files of {len(config['vehicles'])} vehicles and of {len(config.get('people', {}))} groups of people are what wide_level.py makes.")
         return 1 if problems else 0
     manifest = {"note": "The files of the vehicles of the traffic (plan 0037, R16): tools/world/wide_level.py makes them.",
                 "models": {m: manifest["models"][m] for m in models if m in manifest["models"]}}

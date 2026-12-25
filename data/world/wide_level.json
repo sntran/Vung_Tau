@@ -1,22 +1,83 @@
 {
-	"note": "The numbers of tools/world/wide_level.py (plan 0037, R16): the file of each vehicle of the traffic that is not a motorbike. card_px_per_m: the pixels of the far picture for each m. body and wheels: the level of World that the part comes from. body_triangles and wheel_triangles: the most triangles of the body and of a wheel. drivers: the persons that can drive the vehicle (the game picks one). The places are in the axes of World in m (x to the right, y to the front, z up): hips (the middle of the two hips), hands (the wrist, the same on both sides), and feet (under the heel) or pedals (the feet go around with the crank). lean and look: how much the back and the head go to the front (degrees). hat: its form (bucket: a soft hat with a brim; non_la) and its color. colors: another color for a cloth (a part of the name of its material).",
+	"note": "The numbers of tools/world/wide_level.py (plan 0037, R16): the file of each vehicle of the traffic that is not a motorbike. card_px_per_m: the pixels of the far picture for each m. body and wheels: the level of World that the part comes from. body_triangles and wheel_triangles: the most triangles of the body and of a wheel. drivers: the persons that can drive the vehicle (the game picks one). The places are in the axes of World in m (x to the right, y to the front, z up): hips (the middle of the two hips), hands (the wrist, the same on both sides), and feet (under the heel) or pedals (the feet go around with the crank). lean and look: how much the back and the head go to the front (degrees). hat: its form (bucket: a soft hat with a brim; non_la) and its color. colors: another color for a cloth (a part of the name of its material). still: the same person in the front seat, while the vehicle waits (R18). aside: how much the head turns to the left (degrees). people: the seller and the guests of a quán cóc (R19), one file for each group.",
 	"vehicles": {
 		"xe_dap": {
-			"card_px_per_m": 64, "wheels": ".mid",
+			"card_px_per_m": 64,
+			"wheels": ".mid",
 			"drivers": [
 				{"model": "nguoi_xe_dap_1", "triangles": 1200, "hat": ["non_la", "#d8c79c"], "hips": [0, -0.27, 0.95], "lean": 12, "hands": [0.27, 0.1, 1.04], "pedals": true},
 				{"model": "nguoi_xe_dap_2", "triangles": 1200, "hips": [0, -0.27, 0.95], "lean": 10, "hands": [0.27, 0.1, 1.04], "pedals": true},
 				{"model": "nguoi_xe_dap_3", "triangles": 1200, "hips": [0, -0.27, 0.95], "lean": 14, "hands": [0.27, 0.1, 1.04], "pedals": true, "hat": ["bucket", "#6f6a58"]}
 			]
 		},
-		"xich_lo": {"card_px_per_m": 56, "wheels": ".mid", "drivers": [{"model": "nguoi_dap_xich_lo", "triangles": 1200, "hips": [0, -0.61, 1.15], "lean": 14, "hands": [0.39, -0.25, 1.08], "colors": {"flip_flop": "#4a4038"}, "pedals": true, "hat": ["bucket", "#7d785f"]}]},
-		"xe_ba_gac": {"card_px_per_m": 48, "wheels": ".mid", "wheel_triangles": 208, "drivers": [{"model": "nguoi_xe_ba_gac", "triangles": 1200, "hips": [0, 0.3, 0.86], "lean": 10, "hands": [0.33, 0.74, 1.05], "feet": [0.2, 0.45, 0.28], "hat": ["bucket", "#3f4a55"]}]},
-		"xe_lam": {"card_px_per_m": 48, "wheels": ".mid", "wheel_triangles": 208},
-		"xe_tai_nho": {"card_px_per_m": 44, "wheels": ".mid", "wheel_triangles": 208},
-		"xe_con_sedan": {"card_px_per_m": 40, "wheels": ".mid", "wheel_triangles": 208},
-		"xe_con_nho": {"card_px_per_m": 40, "wheels": ".mid", "wheel_triangles": 208},
-		"xe_7_cho": {"card_px_per_m": 40, "wheels": ".mid", "wheel_triangles": 208},
-		"xe_16_cho": {"card_px_per_m": 36, "wheels": ".mid", "wheel_triangles": 208},
-		"xe_dien_du_lich": {"card_px_per_m": 40, "wheels": ".mid", "wheel_triangles": 180, "body_triangles": 1080, "drivers": [{"model": "nguoi_xe_dien", "triangles": 700, "hips": [0, 0.9, 0.85], "lean": -4, "hands": [0.15, 1.24, 1.05], "feet": [0.13, 1.4, 0.45]}]}
+		"xich_lo": {
+			"card_px_per_m": 56,
+			"wheels": ".mid",
+			"drivers": [
+				{"model": "nguoi_dap_xich_lo", "triangles": 1200, "hips": [0, -0.61, 1.15], "lean": 14, "hands": [0.39, -0.25, 1.08], "colors": {"flip_flop": "#4a4038"}, "pedals": true, "hat": ["bucket", "#7d785f"]}
+			],
+			"still": [
+				{"model": "nguoi_dap_xich_lo", "triangles": 1000, "colors": {"flip_flop": "#4a4038"}, "hat": ["bucket", "#7d785f"], "hips": [0, 0.24, 0.72], "lean": -30, "look": 8, "hands": [0.07, 0.36, 0.92], "feet": [0.13, 0.86, 0.34]},
+				{"model": "nguoi_dap_xich_lo", "triangles": 1000, "colors": {"flip_flop": "#4a4038"}, "hat": ["bucket", "#7d785f"], "hips": [0, 0.2, 0.72], "lean": -4, "aside": 48, "hands": [0.17, 0.56, 0.78], "feet": [0.15, 0.78, 0.34]},
+				{"model": "nguoi_dap_xich_lo", "triangles": 1000, "colors": {"flip_flop": "#4a4038"}, "hat": ["bucket", "#7d785f"], "hips": [0, 0.2, 0.72], "lean": 14, "aside": -40, "hands": [0.12, 0.6, 0.74], "feet": [0.17, 0.74, 0.34]}
+			]
+		},
+		"xe_ba_gac": {
+			"card_px_per_m": 48,
+			"wheels": ".mid",
+			"wheel_triangles": 208,
+			"drivers": [
+				{"model": "nguoi_xe_ba_gac", "triangles": 1200, "hips": [0, 0.3, 0.86], "lean": 10, "hands": [0.33, 0.74, 1.05], "feet": [0.2, 0.45, 0.28], "hat": ["bucket", "#3f4a55"]}
+			]
+		},
+		"xe_lam": {
+			"card_px_per_m": 48,
+			"wheels": ".mid",
+			"wheel_triangles": 208
+		},
+		"xe_tai_nho": {
+			"card_px_per_m": 44,
+			"wheels": ".mid",
+			"wheel_triangles": 200
+		},
+		"xe_con_sedan": {
+			"card_px_per_m": 40,
+			"wheels": ".mid",
+			"wheel_triangles": 208
+		},
+		"xe_con_nho": {
+			"card_px_per_m": 40,
+			"wheels": ".mid",
+			"wheel_triangles": 208
+		},
+		"xe_7_cho": {
+			"card_px_per_m": 40,
+			"wheels": ".mid",
+			"wheel_triangles": 208
+		},
+		"xe_16_cho": {
+			"card_px_per_m": 36,
+			"wheels": ".mid",
+			"wheel_triangles": 208
+		},
+		"xe_dien_du_lich": {
+			"card_px_per_m": 40,
+			"wheels": ".mid",
+			"wheel_triangles": 180,
+			"body_triangles": 1080,
+			"drivers": [
+				{"model": "nguoi_xe_dien", "triangles": 700, "hips": [0, 0.9, 0.85], "lean": -4, "hands": [0.15, 1.24, 1.05], "feet": [0.13, 1.4, 0.45]}
+			]
+		}
+	},
+	"people": {
+		"quan_coc": [
+			{"name": "guest_0", "model": "walker_1", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": 12, "look": 14, "hands": [0.09, 0.34, 0.52], "feet": [0.16, 0.24, 0.0]},
+			{"name": "guest_1", "model": "walker_4", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": -4, "aside": 30, "hands": [0.2, 0.3, 0.46], "feet": [0.2, 0.36, 0.0]},
+			{"name": "guest_2", "model": "walker_3", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": 18, "look": -4, "hands": [0.06, 0.22, 0.74], "feet": [0.17, 0.2, 0.0]},
+			{"name": "guest_3", "model": "sitter_2", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": 6, "aside": -24, "hands": [0.12, 0.36, 0.5], "feet": [0.19, 0.3, 0.0]},
+			{"name": "guest_4", "model": "walker_2", "triangles": 800, "hips": [0, 0.0, 0.38], "lean": 10, "look": 20, "hands": [0.08, 0.3, 0.56], "feet": [0.11, 0.26, 0.0]},
+			{"name": "seller", "model": "sitter_1", "triangles": 800, "hips": [0, 0.0, 0.62], "lean": 10, "look": 10, "hands": [0.16, 0.34, 0.86], "feet": [0.12, 0.26, 0.2], "hat": ["non_la", "#d8c79c"]}
+		]
 	}
 }

@@ -12,7 +12,7 @@ extends RefCounted
 # vehicle comes toward the crossing: no vehicle touches me, the engines of the
 # vehicles near me sound (R9, D12), and their caption shows. In each frame the
 # run measures the gap between my body and the box of each vehicle
-# (Traffic.BODY_SIZE). It writes the frames of the ride (plan 0018, R9).
+# (its size). It writes the frames of the ride (plan 0018, R9).
 # Report 0035, D-0035-05: in each frame of run 1, no vehicle, no rider, and no
 # part of my scooter is in a box of the town that shows.
 # sizes: 1280x720
@@ -393,7 +393,7 @@ func _least_gap(w: VungTau, player: Player) -> Dictionary:
 		var c := Vector2(pos.x, pos.z)
 		for p in points:
 			var rel := p - c
-			var q := Vector2(absf(rel.dot(side)) - Traffic.BODY_SIZE.x / 2.0, absf(rel.dot(fwd)) - Traffic.BODY_SIZE.z / 2.0)
+			var q := Vector2(absf(rel.dot(side)) - (v.size as Vector3).x / 2.0, absf(rel.dot(fwd)) - (v.size as Vector3).z / 2.0)
 			var outside := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
 			var g := outside - radius
 			if best.is_empty() or g < float(best.gap):

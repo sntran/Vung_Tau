@@ -167,12 +167,15 @@ class _Level:
 
 ## The parts of a vehicle of WideModel (plan 0037, R16).
 class _Wide:
+	## Null while the near file is in a pack that is not there yet.
 	var body: _Part
+	var asked := false
 	## [part, [place of a wheel, ...]] for each mesh of a wheel.
 	var wheels: Array = []
 	var crank: _Part
 	var crank_at := Vector3.ZERO
 	var drivers: Array[_Part] = []
+	var still: Array[_Part] = []
 	var card: _Part
 	var rows := 1
 	var roof := Vector3.ZERO
@@ -266,6 +269,8 @@ func build_step() -> bool:
 			_box_shape = _new_part(SunShade.boxes_mesh([[Vector3(0.0, 0.57, 0.0), Vector3(0.92, 0.84, 0.95)]]), false, "shape")
 			SunShade.as_shape(_box_shape.node)
 			_taxi_sign = _new_part(WideModel.taxi_sign(), false, "mesh")
+		"wide_near":
+			_make_wide_near(_kinds[item[1]])
 		"kind_levels":
 			_add_kind_levels(_kinds[item[1]], item[2])
 		"rider_levels":
@@ -413,7 +418,7 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		var b := at.basis
 		var k := int(v.kind)
 		if _kind_wide[k] != null:
-			var near := with_mesh.has(i)
+			var near: bool = with_mesh.has(i) and (_kind_wide[k] as _Wide).body != null
 			_put_wide(_kind_wide[k], i, v, near, d_sq < shape_end_sq)
 			if near:
 				meshes += 1
@@ -517,7 +522,11 @@ func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) 
 	var crank_turn := deg_to_rad(degrees / WideModel.GEAR)
 	if wide.crank != null:
 		_put(wide.crank, at * Transform3D(Basis(Vector3.RIGHT, crank_turn), wide.crank_at), Color.WHITE)
-	if not wide.drivers.is_empty():
+	if v.has("still"):
+		# Plan 0037, R18: the driver of a xích lô that waits sleeps or sits in his front seat. A parked car is empty.
+		if not wide.still.is_empty():
+			_put(wide.still[int(v.still) % wide.still.size()], at, Color.WHITE)
+	elif not wide.drivers.is_empty():
 		_put(wide.drivers[int(v.rider) % wide.drivers.size()], at, Color(crank_turn, 0.0, 0.0, 0.0))
 	if paint.a < 0.9:
 		_put(_taxi_sign, at * Transform3D(Basis(), wide.roof), Color.WHITE)
@@ -720,13 +729,28 @@ func _new_part(mesh: Mesh, colors: bool, group: String, white := false, customs 
 	return part
 
 
-## The parts of a vehicle of WideModel (R16). {} when it has no files.
+## The parts of a vehicle of WideModel (R16). {} when it has no files. With its near file in a pack
+## of the web build that is not there yet, it has only its far picture: has_new_files() adds the rest.
 func _make_wide(id: String) -> Dictionary:
-	var model := WideModel.of(id)
-	if model == null:
+	if not WideModel.has(id):
 		push_error("TrafficView: the vehicle \"%s\" has no file of tools/world/wide_level.py." % id)
 		return {}
 	var wide := _Wide.new()
+	var kind := {"id": id, "wide": wide, "parts": {}, "card": null, "radius": 0.3, "seat_top": 0.0, "lift": 0.0}
+	wide.card = _new_part(WideModel.card(id), false, "card", false, true)
+	wide.rows = int(WideModel.facts_of(id).card.rows)
+	wide.size = WideModel.size_of(id)
+	wide.closed = CLOSED.has(id)
+	if WideModel.near_is_there(id):
+		_make_wide_near(kind)
+	return kind
+
+
+func _make_wide_near(kind: Dictionary) -> void:
+	var wide: _Wide = kind.wide
+	var model := WideModel.of(kind.id)
+	if model == null or wide.body != null:
+		return
 	wide.body = _new_part(model.body, false, "mesh", false, true)
 	wide.triangles = wide.body.triangles
 	for row: Array in model.wheels:
@@ -742,13 +766,32 @@ func _make_wide(id: String) -> Dictionary:
 		var part := _new_part(mesh, false, "mesh", false, true)
 		wide.drivers.append(part)
 		most = maxi(most, part.triangles)
+	for mesh in model.still:
+		wide.still.append(_new_part(mesh, false, "mesh", false, true))
 	wide.triangles += most
-	wide.card = _new_part(WideModel.card(id), false, "card", false, true)
-	wide.rows = int(WideModel.facts_of(id).card.rows)
 	wide.roof = model.roof
-	wide.size = model.size()
-	wide.closed = CLOSED.has(id)
-	return {"id": id, "wide": wide, "parts": {}, "card": null, "radius": model.radius, "seat_top": 0.0, "lift": 0.0}
+	kind.radius = model.radius
+
+
+## True while a vehicle has only its far picture.
+func waits_for_files() -> bool:
+	for wide: _Wide in _kind_wide.filter(func(one: Variant) -> bool: return one != null):
+		if wide.body == null and not wide.asked:
+			return true
+	return false
+
+
+## True when the near files of a vehicle came after the view was built (a pack of the web
+## build): build_step() makes their parts then.
+func has_new_files() -> bool:
+	var some := false
+	for i in _kinds.size():
+		var wide: _Wide = _kinds[i].get("wide")
+		if wide != null and wide.body == null and not wide.asked and WideModel.near_is_there(_kinds[i].id):
+			wide.asked = true
+			some = true
+			_pending.append(["wide_near", i])
+	return some
 
 
 func _make_kind(id: String) -> Dictionary:

@@ -2,7 +2,7 @@
 	"note": "The files of the vehicles of the traffic (plan 0037, R16): tools/world/wide_level.py makes them.",
 	"models": {
 		"xe_dap": {
-			"key": "b993bbd62439d1346c5fd0b545d628a9d52bdb3f97c12ddbef2d6329b7b21263",
+			"key": "bace2df869e1f3d342b5e72a124ed86ee8dae19bc98600b55afd690ddb1db953",
 			"files": {
 				"xe_dap.low.glb": "854700b0144851810caa720070914490652e6d57ab19eab0a33bade00049d853",
 				"xe_dap_card.png": "3c9f5dc260b686ab2053ca1e215a7d8782b364bf114b74bf716b941f89a0deef",
@@ -28,6 +28,11 @@
 				}
 			],
 			"crank": 68,
+			"size": [
+				0.58,
+				1.011,
+				1.616
+			],
 			"triangles": 2150,
 			"card": {
 				"size": [
@@ -39,9 +44,9 @@
 			}
 		},
 		"xich_lo": {
-			"key": "6cf6cacc59fb09e68f28abb88c839905b0d3c9b741c39626936feabbfcebb21d",
+			"key": "9e6c0fc4eb5f297a33a147e1f97738e00c3a06f6ea247022334fcefbee4c2f4a",
 			"files": {
-				"xich_lo.low.glb": "a25fcc6ba770bf35872a38e7d102c8e1b6eb77acd75dbb82d3a26cbe6904a26c",
+				"xich_lo.low.glb": "3baf404758a54fc1bea819690ed4542484d61c1f34d7fe0e95afb299e830158b",
 				"xich_lo_card.png": "71f7c45a537e1b479e526a2c87a841be7b08b6dda8803f18b83105d236538be8",
 				"xich_lo_card_normal.png": "d1d9328f494a82a79a7ec001797d88bad2bfa7a21093de7ddf243c85a91c3b42"
 			},
@@ -55,6 +60,28 @@
 				}
 			],
 			"crank": 80,
+			"still": [
+				{
+					"model": "nguoi_dap_xich_lo",
+					"triangles": 1000,
+					"away_m": 0.0
+				},
+				{
+					"model": "nguoi_dap_xich_lo",
+					"triangles": 1000,
+					"away_m": 0.071
+				},
+				{
+					"model": "nguoi_dap_xich_lo",
+					"triangles": 999,
+					"away_m": 0.047
+				}
+			],
+			"size": [
+				1.07,
+				1.554,
+				2.277
+			],
 			"triangles": 2735,
 			"card": {
 				"size": [
@@ -66,7 +93,7 @@
 			}
 		},
 		"xe_ba_gac": {
-			"key": "c4a2e6cb88f4e5aa38fb18c10f291881744fd1ab4f2740ee7c5c4468e6b7b747",
+			"key": "ecd2884d1d965b56ff65d7bab892534bb7bfee81ad34de9204507ba97f986bc3",
 			"files": {
 				"xe_ba_gac.low.glb": "5c1b14c90e376b766cdec733785b571c69855a751fa9d78e0b5b27560147f380",
 				"xe_ba_gac_card.png": "d1b262de7379529d0fde79588239ee9ff71266fddae1f62792f629b4cb52c793",
@@ -81,6 +108,11 @@
 					"away_m": 0.0
 				}
 			],
+			"size": [
+				1.206,
+				1.04,
+				2.967
+			],
 			"triangles": 2303,
 			"card": {
 				"size": [
@@ -92,7 +124,7 @@
 			}
 		},
 		"xe_lam": {
-			"key": "387b886e75a1d2dcab37196b6836a39f1a82b6ea45d1e60e21f4a6bb5b9d50b1",
+			"key": "f1f8396e331786a9e81ad241d7a83416d8a619642e7c7c97a0bce4647828e5af",
 			"files": {
 				"xe_lam.low.glb": "d69648853f57d5a57c9b6bbb52ffe7563c0cb5d7f444ffdc25dee6e6c623b198",
 				"xe_lam_body.png": "84a33f67b6747b0ff4c73b3b70317dbee43ee312c800fa19a2772358ace6089a",
@@ -102,6 +134,11 @@
 			"body": 1950,
 			"wheels": 612,
 			"drivers": [],
+			"size": [
+				1.363,
+				1.665,
+				2.955
+			],
 			"triangles": 2562,
 			"card": {
 				"size": [
@@ -113,17 +150,22 @@
 			}
 		},
 		"xe_tai_nho": {
-			"key": "cb2627d8da38701973a92e3b253753578d306cff00f95ef66f57a267f2dd109e",
+			"key": "ff4a178c4dfb14feb70a147086b04bf83abdbf74765b7b4da69696e97e7ba21a",
 			"files": {
-				"xe_tai_nho.low.glb": "750b6741fa3c82d5bb5f5e345e0d8d1bb755529551a8c2fa1abf7151a6d41a91",
+				"xe_tai_nho.low.glb": "5c0ba92f442bc2fe906a178c97332d52bfb4e097feef41a31a9a470b99b04414",
 				"xe_tai_nho_body.png": "400a02aa7deef089b35c966d32c4dd265517e78c6ad2e9583b706e07cd2a851c",
-				"xe_tai_nho_card.png": "f82191f758bd05c5145b5dc3de7c18ee23106177b0f835c46956206fd354efce",
-				"xe_tai_nho_card_normal.png": "0ac6b1e095fc6724dfcf6898b1f5d22a3f6febb21748f219659ca3a55a3af9c8"
+				"xe_tai_nho_card.png": "af925b1211491286d7c9e55972ba5cdf1aaa5defd309785edaf565a0945869d0",
+				"xe_tai_nho_card_normal.png": "c20ec28712828ecb925348a956c00a6ef5f2953b1505fe2c9a4cba5a6268ad76"
 			},
 			"body": 1700,
-			"wheels": 828,
+			"wheels": 796,
 			"drivers": [],
-			"triangles": 2528,
+			"size": [
+				1.629,
+				1.742,
+				3.235
+			],
+			"triangles": 2496,
 			"card": {
 				"size": [
 					3.6364,
@@ -134,7 +176,7 @@
 			}
 		},
 		"xe_con_sedan": {
-			"key": "36980ae36691952bfcdf99f9791eb02813e6003178ac51ec405d64e1504b0e9f",
+			"key": "14fcd82b932933124871c897832ef070f878d12d5e8bfc8f05a0b6fe20312a39",
 			"files": {
 				"xe_con_sedan.low.glb": "ff0d48854e63a23565e83a552d622fe7f0d204aa25b808da43df80a24ecb6bc1",
 				"xe_con_sedan_body.png": "39a54b6a018c855965bd3af2e240ab1925319ed691b8c820a96db44cdb13be99",
@@ -144,6 +186,11 @@
 			"body": 1650,
 			"wheels": 828,
 			"drivers": [],
+			"size": [
+				1.993,
+				1.478,
+				4.426
+			],
 			"triangles": 2478,
 			"card": {
 				"size": [
@@ -155,7 +202,7 @@
 			}
 		},
 		"xe_con_nho": {
-			"key": "da936cd7fb620d638491876822061c06123fe7fc2fd07fedc5f1dd2819d93c33",
+			"key": "1e7127b40f6d4d0608c5548ec7d630f71f736c22f30db8ce405a6f9c9b86017b",
 			"files": {
 				"xe_con_nho.low.glb": "9785ffcb2736dfc27fc807d5f7b424d393d9320e11d37ba15fae373f9e1b8579",
 				"xe_con_nho_body.png": "140fadf225eee93bdbcdebad13e4d63394a8d889ea0080782c5f831bf4f5f7d6",
@@ -165,6 +212,11 @@
 			"body": 1650,
 			"wheels": 828,
 			"drivers": [],
+			"size": [
+				1.87,
+				1.492,
+				3.569
+			],
 			"triangles": 2478,
 			"card": {
 				"size": [
@@ -176,7 +228,7 @@
 			}
 		},
 		"xe_7_cho": {
-			"key": "5f56266915879f3530473b41c3b3845eaf0eac4be789a758871ee67cec2199c7",
+			"key": "b69f7b8b1ee6035d9c40f2d95ade040e0fcada8976f19b16294aba34a4cc5c35",
 			"files": {
 				"xe_7_cho.low.glb": "f21cb205e4cb98b9cc16aa2890645235f36ea9e8f56adbcc95f5d5578949a4bb",
 				"xe_7_cho_body.png": "44b09789fbf478998d4953cb2030de118b82a7458f3780fe8686c2ed39f41822",
@@ -186,6 +238,11 @@
 			"body": 1650,
 			"wheels": 828,
 			"drivers": [],
+			"size": [
+				2.09,
+				1.781,
+				4.692
+			],
 			"triangles": 2478,
 			"card": {
 				"size": [
@@ -197,7 +254,7 @@
 			}
 		},
 		"xe_16_cho": {
-			"key": "3f53b301696e8b1c6bd802a9aa04b8f15e5a726e1f2fc393c4877fd7b909b670",
+			"key": "5e98dae25be029c83de0175e666f7d0a4a63dbd32689e6a72e78767bffcbfac8",
 			"files": {
 				"xe_16_cho.low.glb": "e0b8e237d469270113e2268e16bc8b700aebd4953288de3a52a21b57a37b588d",
 				"xe_16_cho_body.png": "f0eec3ea7ddaa4d8a10701324edcd942c94e7289bb30a9ae9c6b2a2948fadfee",
@@ -207,6 +264,11 @@
 			"body": 1650,
 			"wheels": 832,
 			"drivers": [],
+			"size": [
+				2.266,
+				2.356,
+				5.749
+			],
 			"triangles": 2482,
 			"card": {
 				"size": [
@@ -218,7 +280,7 @@
 			}
 		},
 		"xe_dien_du_lich": {
-			"key": "7c2f023d6476057417b0a8b209cca715ca0cdedf1e02158c05069e20afd39259",
+			"key": "0931957e297f2578f9efc7fe2ff29ea47f522adca9cd8adc0f681fdb54d18bab",
 			"files": {
 				"xe_dien_du_lich.low.glb": "ca4f9d4ae63ce91899b5496ea6f08180a52e98119b524e852ecce02cee480cfe",
 				"xe_dien_du_lich_card.png": "40be18bec4647f58089d3be01bacab31e6ce0ef4e322ab995cc1115a42674d9f",
@@ -233,6 +295,11 @@
 					"away_m": 0.0
 				}
 			],
+			"size": [
+				1.4,
+				1.99,
+				4.37
+			],
 			"triangles": 2499,
 			"card": {
 				"size": [
@@ -242,6 +309,51 @@
 				"views": 8,
 				"rows": 1
 			}
+		},
+		"quan_coc": {
+			"key": "c70d16b4e40f09fc7b8a8d0ca769493272de032bf78fbc4a7d48146ab6b55170",
+			"files": {
+				"quan_coc.low.glb": "4c4bf67f9eb099aabe8540cacf7ade4123779fce712fe4d019a22e8f924fbdb4"
+			},
+			"people": [
+				{
+					"name": "guest_0",
+					"model": "walker_1",
+					"triangles": 800,
+					"away_m": 0.0
+				},
+				{
+					"name": "guest_1",
+					"model": "walker_4",
+					"triangles": 800,
+					"away_m": 0.056
+				},
+				{
+					"name": "guest_2",
+					"model": "walker_3",
+					"triangles": 799,
+					"away_m": 0.0
+				},
+				{
+					"name": "guest_3",
+					"model": "sitter_2",
+					"triangles": 799,
+					"away_m": 0.0
+				},
+				{
+					"name": "guest_4",
+					"model": "walker_2",
+					"triangles": 799,
+					"away_m": 0.0
+				},
+				{
+					"name": "seller",
+					"model": "sitter_1",
+					"triangles": 800,
+					"away_m": 0.0
+				}
+			],
+			"triangles": 4797
 		}
 	}
 }
