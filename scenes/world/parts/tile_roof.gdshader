@@ -15,9 +15,10 @@ void vertex() {
 }
 
 void fragment() {
-	Look look = tile_roof_look(local_pos, roof_color, age, seed);
+	Look look = tile_roof_look(local_pos, color_in_a(roof_color), age, seed);
 	ALBEDO = look.color;
 	ROUGHNESS = look.roughness;
 	METALLIC = look.metallic;
 	SPECULAR = look.specular;
+	ALBEDO = color_out(ALBEDO);
 }

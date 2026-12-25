@@ -2,6 +2,8 @@
 // shader of each material (plaster, tiles, metal_roof, tile_roof) uses one of
 // them, with the values of the house in instance uniforms.
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D noise_smooth : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_detail : filter_linear_mipmap, repeat_enable;
 
@@ -47,12 +49,12 @@ vec3 brick(vec2 w, float holes, float seed) {
 	float joint = 0.07 + detail_noise(w * 0.8) * 0.06;
 	float mortar = 1.0 - step(joint, cell.x) * step(cell.x, 1.0 - joint * 0.5)
 			* step(joint * 1.6, cell.y) * step(cell.y, 1.0 - joint);
-	vec3 one = brick_color * (0.82 + 0.3 * hash(vec2(row, column) + seed));
+	vec3 one = color_in(brick_color) * (0.82 + 0.3 * hash(vec2(row, column) + seed));
 	// Four holes along each brick.
 	vec2 hole_cell = vec2(fract(cell.x * 4.0), cell.y);
 	float hole = step(0.25, hole_cell.x) * step(hole_cell.x, 0.75) * step(0.3, hole_cell.y) * step(hole_cell.y, 0.7);
 	one = mix(one, one * 0.25, hole * holes);
-	return mix(one, mortar_color * (0.9 + 0.2 * detail_noise(w * 0.3)), mortar);
+	return mix(one, color_in(mortar_color) * (0.9 + 0.2 * detail_noise(w * 0.3)), mortar);
 }
 
 // The place in the space of the house: x is along the front, y is up, z is the
@@ -69,7 +71,7 @@ Look plaster_look(vec3 at, vec3 facing, vec4 paint_color, vec4 stripe_color, vec
 		paint = mix(paint, stripe_color.rgb, step(0.5, fract(w.y / 0.9)));
 	}
 	if (bare > 0.5) {
-		paint = bare_color;
+		paint = color_in(bare_color);
 	}
 	// Small changes in tone.
 	paint *= 1.0 + (smooth_noise(s * 0.7) - 0.5) * 0.12;
@@ -138,7 +140,7 @@ Look metal_roof_look(vec3 at, vec4 roof_color, float rust, float seed, float rid
 	color = max(mix(vec3(lum), color, 1.4 + 0.9 * hash(vec2(floor(across / 1.0) + 7.0, seed))), vec3(0.0));
 	float streak = detail_noise(vec2(across * 26.0 + seed * 9.0, down * 1.5));
 	float rust_mask = smoothstep(0.75 - rust * 0.45, 0.95 - rust * 0.3, streak) * step(0.2, wave);
-	color = mix(color, rust_color * (0.8 + 0.4 * detail_noise(at.xz * 4.0)), rust_mask * (0.4 + 0.6 * rust));
+	color = mix(color, color_in(rust_color) * (0.8 + 0.4 * detail_noise(at.xz * 4.0)), rust_mask * (0.4 + 0.6 * rust));
 	// Painted sheets are almost matte. A shiny metal reflected the pale sky
 	// and made the colors grey from above (D-0004-03).
 	return Look(color, mix(0.65, 0.9, rust_mask), 0.1 * (1.0 - rust_mask), 0.3);
@@ -157,7 +159,7 @@ Look tile_roof_look(vec3 at, vec4 roof_color, float age, float seed) {
 	vec3 color = roof_color.rgb * curve * (0.85 + 0.25 * hash(vec2(floor(p.x / 0.2), row) + seed));
 	color *= 0.7 + 0.3 * smoothstep(0.0, 0.25, in_row);
 	float moss = smoothstep(0.65 - age * 0.25, 0.9, detail_noise(p * 1.3 + seed * 7.0)) * age;
-	color = mix(color, moss_color, moss * 0.7);
+	color = mix(color, color_in(moss_color), moss * 0.7);
 	return Look(color * (1.0 - age * 0.15), 0.85, 0.0, 0.5);
 }
 

@@ -12,6 +12,8 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D surface_mask : filter_linear, repeat_disable;
 uniform vec2 mask_origin = vec2(0.0);
 uniform vec2 mask_size = vec2(1.0);
@@ -65,7 +67,7 @@ void fragment() {
 	}
 	float distance_to_coast = inside ? max(0.0, -signed_distance) : coast_range;
 	float shallow = 1.0 - smoothstep(0.0, coast_range * 0.6, distance_to_coast);
-	vec3 color = mix(deep_color, shallow_color, shallow);
+	vec3 color = mix(color_in(deep_color), color_in(shallow_color), shallow);
 	// The thickness of the water along the view, from the depth of the ground behind it.
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -90,11 +92,12 @@ void fragment() {
 	float wave = 0.5 + 0.5 * sin(to_line * 2.0 - TIME * 1.4);
 	float edge = (1.0 - smoothstep(0.0, band, to_line + (noise - 0.5) * band * 0.8))
 			* (1.0 - smoothstep(foam_depth * 0.5, foam_depth, depth));
-	color = mix(color, shallow_color * 1.15, 1.0 - smoothstep(0.0, 3.0, thickness));
+	color = mix(color, color_in(shallow_color) * 1.15, 1.0 - smoothstep(0.0, 3.0, thickness));
 	float foam = edge * strength * smoothstep(0.35, 0.75, noise * 0.7 + wave * 0.5);
-	color = mix(color, foam_color, foam * 0.85);
+	color = mix(color, color_in(foam_color), foam * 0.85);
 	ALBEDO = color;
 	ROUGHNESS = mix(gloss_roughness, 0.6, foam);
 	SPECULAR = gloss_specular;
 	METALLIC = 0.0;
+	ALBEDO = color_out(ALBEDO);
 }

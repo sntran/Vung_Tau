@@ -21,9 +21,10 @@ void vertex() {
 }
 
 void fragment() {
-	Look look = tiles_look(local_pos, local_normal, tile_color, second_color, pattern, tile_size, seed);
+	Look look = tiles_look(local_pos, local_normal, color_in_a(tile_color), color_in_a(second_color), pattern, tile_size, seed);
 	ALBEDO = look.color;
 	ROUGHNESS = look.roughness;
 	METALLIC = look.metallic;
 	SPECULAR = look.specular;
+	ALBEDO = color_out(ALBEDO);
 }

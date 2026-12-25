@@ -15,6 +15,17 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 ## 1. Step 1: room, light, and shade (R1 to R4)
 
+**An error that I found late: the colors of the web.** I looked at the pictures of the plans 0036 and 0037 only in the Mobile renderer. The web uses another renderer (Compatibility), and there my colors were wrong. This is also true for the web of plan 0036, and for each older web build:
+
+- Each surface with a shader of my own was too dark: the road was almost black, the rooms of the shops were black, and the wooden doors of the far houses were orange. In that renderer, a shader gets and gives its colors in another form (sRGB, not linear light).
+- With the shade of the sun, it was worse: the renderer adds the picture of the sun to the picture of the shade, and not their light. The road in the sun was almost white (L 81, and L 66 in the other renderers).
+
+I corrected the two causes. All shaders now use the same two color functions, and the web has its own light values. `tools/look/web_light.py` finds these values: it compares ten paints at 7:00, 14:00, and 17:12 with the Forward+ renderer. The difference (ΔE) in the sun at 14:00 went from 17.0 to 5.4, and in the shade it is 1.1. PT-104 has two new runs in the renderer of the web, and a unit test looks at each shader. From now on, I look at the web pictures first.
+
+![The colors of the web](0037/step1_web_colors.jpg)
+
+The Mobile renderer of this computer has the opposite error: a plain material (the vehicles, the people, the plants in pots) gets no sun when the sun makes shade. The Mobile pictures of this report show these things too dark. I could not test a real phone with the app.
+
 **What is worse than before.**
 
 - The web needs more time for each frame with the shade: the middle frame of the ride on Ba Cu goes from 617 ms to 801 ms on this computer (+30 %; the limit is 35 % more than with the shade off). On a computer or a phone where that is too slow, the shade goes off by itself (R4).
@@ -121,6 +132,14 @@ The fourth run, Test 51756887765 on the head `7965f16a` (its Export 51756887768 
 | Longest frame of the ride | 1 217 ms | 1 347 ms | 1 126 ms | |
 | Most triangles | 235 610 | 184 645 | 164 006 | 300 000 |
 | Most draw calls | 361 | 332 | 318 | 600 |
+
+The fifth run, Test 51767202464 on the head `c8f1b03f` (its Export was green), had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160035858296 (part 12) | `traffic_budget` run 3, High | More than 300 s (577 s for the four runs) | A slow computer of CI | The run counts fewer frames with no traffic on High |
+
+The next head `d19ba168` (Test 51777939322) had the wrong colors on the web, so I did not merge it.
 
 The numbers of the pages of PT-85 are from the build after the merge: I write them in the table at the top.
 

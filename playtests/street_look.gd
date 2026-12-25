@@ -3,12 +3,18 @@ extends RefCounted
 # with a real photo of the same street (docs/reference/mapillary/), at 14:00 with the shade of
 # the sun and without it, and a street, the beach, and a hill at the other hours.
 # --looks=tcd,hem takes only some places. tools/look/street_look.py puts the photo and the
-# picture side by side and measures the colors.
+# picture side by side and measures the colors. The runs 4 and 5 use the renderer of the web:
+# its colors were wrong before (plan 0037, step 1), so the test also compares the two pictures.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=some --shade=on --looks=tcd,le_loi,le_hong_phong,thuy_van
 # phase: --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,ha_long,hem,bai_truoc
 # phase: --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,beach,hill --hours=360,540,1030,1200
+# phase: --renderer=compatibility --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=some --shade=on --looks=tcd,le_loi,ba_cu,hem
+# phase: --renderer=compatibility --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,beach --hours=420,1020,1200
 
+## The most that the picture with the shade can be lighter than the one without it (0 to 1). On the web, the low sun
+## of 17:00 makes the beach 0.035 lighter. With the error of the web, Trương Công Định was 0.09 lighter.
+const MORE_LIGHT := 0.05
 const LIMITS := {"draw_calls": 600, "triangles": 300000}
 ## id -> the eye (x, z), its height over the ground, the target (x, z), and its height.
 const VIEWS := {
@@ -56,6 +62,7 @@ func run(d: PlaytestDriver) -> void:
 			await d.wait_frames(3)
 			var name := id if hours.size() == 1 else "%s_%02d%02d" % [id, int(hour) / 60, int(hour) % 60]
 			var with := _cost()
+			var light := _light(w)
 			await d.screenshot(name)
 			d.expect_not_flat(name)
 			SunShade.mode = "off"
@@ -64,6 +71,9 @@ func run(d: PlaytestDriver) -> void:
 			w.get_tree().paused = true
 			await d.wait_frames(3)
 			var without := _cost()
+			# The shade takes light away. The web added light in the sun before.
+			d.expect(light <= _light(w) + MORE_LIGHT, "%s: the picture with the shade is not lighter than the one without it: %.3f and %.3f"
+					% [name, light, _light(w)])
 			if hours.size() == 1:
 				await d.screenshot(name + "_no_shade")
 			SunShade.mode = "on"
@@ -78,3 +88,16 @@ func run(d: PlaytestDriver) -> void:
 static func _cost() -> Array[int]:
 	return [int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
 			int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))]
+
+
+## The mean light of the picture that shows now, without the sky (0 to 1).
+static func _light(w: VungTau) -> float:
+	var picture := w.get_viewport().get_texture().get_image()
+	var size := picture.get_size()
+	var part := picture.get_region(Rect2i(0, size.y / 2, size.x, size.y / 2))
+	part.resize(64, 32, Image.INTERPOLATE_BILINEAR)
+	var sum := 0.0
+	for y in 32:
+		for x in 64:
+			sum += part.get_pixel(x, y).get_luminance()
+	return sum / 2048.0

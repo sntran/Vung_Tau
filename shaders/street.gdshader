@@ -30,6 +30,7 @@ uniform float brick_wide = 3.2;
 varying vec3 at;
 varying vec3 facing;
 
+#include "res://shaders/color_space.gdshaderinc"
 #include "res://shaders/street_ground.gdshaderinc"
 
 void vertex() {
@@ -41,7 +42,7 @@ void fragment() {
 	vec2 p = at.xz;
 	float wide = texture(noise_smooth, p * 0.035).r;
 	float fine = texture(noise_detail, p * 0.16).r;
-	float rough = clamp(dot(texture(grain_texture, p * 0.6).rgb, vec3(0.333)) / grain_mean, 0.4, 1.5);
+	float rough = clamp(dot(color_in(texture(grain_texture, p * 0.6).rgb), vec3(0.333)) / grain_mean, 0.4, 1.5);
 	float pixel = max(length(dFdx(p)), length(dFdy(p)));
 	vec3 c;
 	if (look == LOOK_WALK) {
@@ -96,4 +97,5 @@ void fragment() {
 		SPECULAR = 0.3;
 	}
 	ALBEDO = c;
+	ALBEDO = color_out(ALBEDO);
 }

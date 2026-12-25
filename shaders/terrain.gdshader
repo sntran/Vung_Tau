@@ -19,6 +19,8 @@
 shader_type spatial;
 render_mode cull_back;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D surface_mask : filter_linear, repeat_disable;
 uniform sampler2D cover_mask : filter_linear, repeat_disable;
 // The canopy heights (canopy.png): the trees of the town seen from far.
@@ -162,8 +164,14 @@ uniform float dry_patch_m = 60.0;
 
 varying vec3 world_position;
 varying vec3 world_normal;
+// The mean color of the roofs of the town with their shade.
+varying flat vec3 roof_mean;
 
 void vertex() {
+	roof_mean = vec3(0.0);
+	for (int k = 0; k < 8; k++) {
+		roof_mean += color_in(roof_colors[k]) * 0.53 / 8.0;
+	}
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -257,13 +265,14 @@ void crown_cells(vec2 p, vec2 spacing, vec2 radius_large, vec2 radius_small, out
 void fragment() {
 	vec4 mask = texture(surface_mask, (world_position.xz - mask_origin) / mask_size);
 	vec2 uv = world_position.xz * tiling;
-	vec3 grass = texture(grass_texture, uv).rgb;
+	vec3 town_floor = color_in(texture(town_texture, uv).rgb);
+	vec3 grass = color_in(texture(grass_texture, uv).rgb);
 	float grass_detail = luminance(grass) * 2.2;
-	vec3 color = grass_color * grass_detail;
+	vec3 color = color_in(grass_color) * grass_detail;
 	// In the dry season, the grass is dry in patches: brown and orange (R12a).
 	float patches = value_noise(world_position.xz * 0.02) * 0.7 + value_noise(world_position.xz * 0.15) * 0.3;
 	float dry = dryness * 0.75 * smoothstep(0.35, 0.65, patches + dryness * 0.2);
-	vec3 dry_color = mix(dry_grass_color, dry_orange_color, value_noise(world_position.xz * 0.05)) * grass_detail;
+	vec3 dry_color = mix(color_in(dry_grass_color), color_in(dry_orange_color), value_noise(world_position.xz * 0.05)) * grass_detail;
 	color = mix(color, dry_color, dry);
 	// The rock mask: 1 for boulders, about 0.55 for the low rocks with pebbles
 	// and shells (the Hòn Bà band and the flat rocks along the sea wall).
@@ -272,12 +281,12 @@ void fragment() {
 	float pebbles = bare_rock * (1.0 - smoothstep(0.7, 0.85, rock_value));
 	vec4 cover = texture(cover_mask, (world_position.xz - mask_origin) / mask_size);
 	cover.r *= tree_cover;
-	vec3 wood = wood_color * luminance(texture(wood_texture, uv * 0.7).rgb) * 2.2;
+	vec3 wood = color_in(wood_color) * luminance(color_in(texture(wood_texture, uv * 0.7).rgb)) * 2.2;
 	// Under the trees, the dry season shows less: half of the dry patches.
 	wood = mix(wood, dry_color * 0.75, dry * 0.5);
 	color = mix(color, wood, cover.r * 0.85);
 	// The bare ground: soil with the detail of the grass texture.
-	color = mix(color, bare_color * clamp(grass_detail, 0.6, 1.3), cover.a);
+	color = mix(color, color_in(bare_color) * clamp(grass_detail, 0.6, 1.3), cover.a);
 	// From far, the grass and the soil lose the light of the blade tips and show
 	// the shade between them: darker (D-0005-09, the land was grey from the hills).
 	float camera_distance = distance(world_position, CAMERA_POSITION_WORLD);
@@ -288,19 +297,19 @@ void fragment() {
 	// do not have the radar station there.
 	float wild = clamp(cover.r + cover.g, 0.0, 1.0);
 	float town_ground = 1.0 - smoothstep(0.3, 0.7, cover.r + cover.g + cover.b + cover.a);
-	color = mix(color, texture(town_texture, uv).rgb, town_ground);
+	color = mix(color, town_floor, town_ground);
 	// The ground with bushes: the bushes of the cover map, and the ground under the trees.
 	float hill_ground = smoothstep(0.25, 0.45, wild);
 	// The town seen from far: blocks of roofs, with streets and trees between them.
 	vec2 lot = world_position.xz / vec2(9.0, 11.0);
 	vec2 cell = floor(lot);
 	vec2 in_lot = fract(lot);
-	vec3 roof = roof_colors[int(floor(hash2(cell) * 7.99))];
+	vec3 roof = color_in(roof_colors[int(floor(hash2(cell) * 7.99))]);
 	// The shade between the houses makes the roofs darker from far.
 	roof *= in_lot.x < 0.5 ? 0.46 : 0.6;
 	float street = step(0.86, max(in_lot.x, in_lot.y));
 	// The streets are asphalt and the shade of the houses: darker than the concrete.
-	vec3 lot_color = mix(roof, texture(town_texture, uv).rgb * 0.55, street);
+	vec3 lot_color = mix(roof, town_floor * 0.55, street);
 	// The trees of the town where the canopy map has them (report 0005, D-0005-09).
 	// From far, a pixel covers many cells of the canopy map: five samples over
 	// the pixel give the part of it with trees.
@@ -311,19 +320,15 @@ void fragment() {
 		vec2 offset = k == 0 ? vec2(0.0) : vec2(k < 3 ? (k == 1 ? 1.0 : -1.0) : 0.0, k >= 3 ? (k == 3 ? 1.0 : -1.0) : 0.0);
 		town_tree += step(tree_min, texture(canopy_heights, canopy_uv + offset * spread).r * canopy_unit) * 0.2;
 	}
-	vec3 town_crowns = mix(canopy_dark, canopy_light, value_noise(world_position.xz * 0.4));
-	vec3 roof_mean = vec3(0.0);
-	for (int k = 0; k < 8; k++) {
-		roof_mean += roof_colors[k] * 0.53 / 8.0;
-	}
+	vec3 town_crowns = mix(color_in(canopy_dark), color_in(canopy_light), value_noise(world_position.xz * 0.4));
 	// Past the range of the boxes: the pattern of roofs and shade (D-0005-09)
 	// with its mean at the mean color of the boxes at the edge, so that no line
 	// shows (report 0009, D-0009-23: one flat color made a grey plain from the
 	// hills). The mean of the pattern: the roofs with their shade, and the
 	// streets (1 - 0.86 * 0.86 of a lot) with the mean of the town texture.
-	vec3 street_mean = textureLod(town_texture, vec2(0.5), 12.0).rgb * 0.55;
+	vec3 street_mean = color_in(textureLod(town_texture, vec2(0.5), 12.0).rgb) * 0.55;
 	vec3 pattern_mean = mix(roof_mean, street_mean, 1.0 - 0.86 * 0.86);
-	vec3 far_pattern = lot_color * town_box_color / max(pattern_mean, vec3(0.02));
+	vec3 far_pattern = lot_color * color_in(town_box_color) / max(pattern_mean, vec3(0.02));
 	lot_color = mix(lot_color, roof_mean, roof_far_even * smoothstep(roof_even_range.x, roof_even_range.y, camera_distance));
 	lot_color = mix(lot_color, far_pattern, smoothstep(town_box_range - 200.0, town_box_range, camera_distance));
 	lot_color = mix(lot_color, town_crowns, town_tree);
@@ -334,8 +339,8 @@ void fragment() {
 	// pattern is weaker (the shade under the bushes).
 	float blobs = value_noise(world_position.xz * 0.38) * 0.65 + value_noise(world_position.xz * 1.3) * 0.35;
 	float bush = smoothstep(0.38, 0.5, blobs);
-	vec3 bush_color = mix(bush_dark, bush_olive, value_noise(world_position.xz * 0.11 + 5.0));
-	bush_color = mix(bush_color, bush_dry, smoothstep(0.6, 0.68, value_noise(world_position.xz * 0.21 + 3.0)) * dryness * 0.8);
+	vec3 bush_color = mix(color_in(bush_dark), color_in(bush_olive), value_noise(world_position.xz * 0.11 + 5.0));
+	bush_color = mix(bush_color, color_in(bush_dry), smoothstep(0.6, 0.68, value_noise(world_position.xz * 0.21 + 3.0)) * dryness * 0.8);
 	bush_color *= mix(0.75, 1.1, smoothstep(0.5, 0.8, blobs));
 	float bush_strength = mix(0.8, 1.0, smoothstep(30.0, 90.0, camera_distance));
 	color = mix(color, bush_color, bush * hill_ground * bush_strength * (1.0 - mask.r));
@@ -346,11 +351,11 @@ void fragment() {
 	// the soil of an empty lot is not a straight line.
 	// The soil of an empty lot and of a yard has grass in patches.
 	float weeds = smoothstep(0.42, 0.62, value_noise(world_position.xz * 0.31 + vec2(7.0, 2.0)) * 0.65 + value_noise(world_position.xz * 1.7) * 0.35);
-	color = mix(color, mix(lawn_color, dry_grass_color, dryness * 0.5) * grass_detail, weeds * 0.8 * town * (1.0 - mask.r) * (1.0 - smoothstep(roof_near, roof_far, camera_distance)));
+	color = mix(color, mix(color_in(lawn_color), color_in(dry_grass_color), dryness * 0.5) * grass_detail, weeds * 0.8 * town * (1.0 - mask.r) * (1.0 - smoothstep(roof_near, roof_far, camera_distance)));
 	vec2 town_mask = texture(paved_mask, world_position.xz / paved_side).rg * (1.0 - smoothstep(roof_near, roof_far, camera_distance));
 	float paved = town_mask.r;
 	paved = smoothstep(0.3, 0.6, paved + (value_noise(world_position.xz * 1.9) - 0.5) * 0.25 * step(0.02, paved));
-	float grain = clamp(luminance(texture(town_texture, uv).rgb) * 7.7, 0.6, 1.4);
+	float grain = clamp(luminance(town_floor) * 7.7, 0.6, 1.4);
 	float pixel = max(length(dFdx(world_position.xz)), length(dFdy(world_position.xz)));
 	if (paved > 0.0) {
 		// The ground of one house: a mean of two houses has the look of a third one.
@@ -365,16 +370,16 @@ void fragment() {
 	// The grass of the medians, with low plants in patches.
 	float green = smoothstep(0.3, 0.6, town_mask.g);
 	float low_plants = smoothstep(0.5, 0.66, value_noise(world_position.xz * 1.1 + vec2(5.0, 1.0)) * 0.6 + value_noise(world_position.xz * 4.3) * 0.4);
-	vec3 median = mix(lawn_color * grass_detail * 1.15, bush_dark * mix(0.9, 1.7, value_noise(world_position.xz * 9.0)), low_plants * 0.8);
+	vec3 median = mix(color_in(lawn_color) * grass_detail * 1.15, color_in(bush_dark) * mix(0.9, 1.7, value_noise(world_position.xz * 9.0)), low_plants * 0.8);
 	color = mix(color, median, green);
-	color = mix(color, texture(sand_texture, uv).rgb * 1.15, mask.r);
+	color = mix(color, color_in(texture(sand_texture, uv).rgb) * 1.15, mask.r);
 	float rock = smoothstep(rock_normal_y + 0.04, rock_normal_y - 0.04, normalize(world_normal).y);
 	// Where the cover map has trees or bushes, they grow on the steep ground too:
 	// the granite shows only where the map has no cover.
 	rock *= 1.0 - smoothstep(0.3, 0.6, wild);
 	// The rock texture is dark (a mean linear brightness of 0.07), so the
 	// detail takes about 80 % of the rock color.
-	vec3 rock_detail = rock_color * clamp(luminance(texture(rock_texture, uv * 0.5).rgb) * 11.0, 0.45, 1.25);
+	vec3 rock_detail = color_in(rock_color) * clamp(luminance(color_in(texture(rock_texture, uv * 0.5).rgb)) * 11.0, 0.45, 1.25);
 	// The canopy: round crowns of 5 m to 12 m with dark shade between them
 	// (report 0026, D-0026-23: the photo of S1 shows one canopy of small crowns;
 	// a smooth noise of 8 m, made even far away, gave large dark patches on a
@@ -405,9 +410,9 @@ void fragment() {
 	float green_scale = (1.0 - dry_share) / max(crown_kinds.x + crown_kinds.y + crown_kinds.z, 0.001);
 	float edge_dark = crown_kinds.x * green_scale;
 	float edge_green = edge_dark + crown_kinds.y * green_scale;
-	vec3 canopy = kind < edge_dark ? canopy_dark : (kind < edge_green ? canopy_light : crown_yellow);
+	vec3 canopy = kind < edge_dark ? color_in(canopy_dark) : (kind < edge_green ? color_in(canopy_light) : color_in(crown_yellow));
 	float crown_dry = step(1.0 - dry_share, kind);
-	canopy = mix(canopy, canopy_dry * 0.7, crown_dry);
+	canopy = mix(canopy, color_in(canopy_dry) * 0.7, crown_dry);
 	canopy *= 0.55 + 0.9 * fract(crown_id * 3.71);
 	// The leaves of a crown: clusters of about 1 m with dark holes between them.
 	float leaves = value_noise(world_position.xz / 1.1) * 0.65 + value_noise(world_position.xz / 2.5 + vec2(3.1, 7.7)) * 0.35;
@@ -419,8 +424,8 @@ void fragment() {
 	float blur = smoothstep(crown_spacing.y * 0.5, crown_spacing.y, pixel_m);
 	float leaf_blur = smoothstep(0.6, 1.4, pixel_m);
 	canopy_rough = mix(canopy_rough, mix(0.3, 1.0, smoothstep(0.0, 0.5, crowns)) * 0.95, leaf_blur);
-	vec3 canopy_mean = (canopy_dark * crown_kinds.x + canopy_light * crown_kinds.y + crown_yellow * crown_kinds.z) * green_scale
-			+ canopy_dry * 0.7 * dry_share;
+	vec3 canopy_mean = (color_in(canopy_dark) * crown_kinds.x + color_in(canopy_light) * crown_kinds.y + color_in(crown_yellow) * crown_kinds.z) * green_scale
+			+ color_in(canopy_dry) * 0.7 * dry_share;
 	canopy = mix(canopy, canopy_mean, blur);
 	// The mean of the canopy where its crowns blur: the mean of the leaves and
 	// the gaps (0.8), times the mean light of a field of domes (crown_dome_mean:
@@ -456,14 +461,14 @@ void fragment() {
 		detail = texture(detail_mask, detail_uv);
 	}
 	float far_shade = mix(1.0, 0.8, smoothstep(150.0, 600.0, camera_distance));
-	vec3 lawn = lawn_color * grass_detail * far_shade;
+	vec3 lawn = color_in(lawn_color) * grass_detail * far_shade;
 	lawn = mix(lawn, dry_color * far_shade, dry * 0.25);
 	color = mix(color, lawn, detail.r);
 	// The bed: soil in clods of about 0.3 m, with low plants in a third of it.
 	float clods = value_noise(world_position.xz * 3.3) * 0.6 + value_noise(world_position.xz * 9.0) * 0.4;
 	float plants = smoothstep(0.55, 0.75, value_noise(world_position.xz * 1.7 + vec2(13.0, 7.0)));
-	vec3 bed = bed_color * mix(0.8, 1.15, clods);
-	bed = mix(bed, lawn_color * grass_detail * 0.85, plants * 0.6) * far_shade;
+	vec3 bed = color_in(bed_color) * mix(0.8, 1.15, clods);
+	bed = mix(bed, color_in(lawn_color) * grass_detail * 0.85, plants * 0.6) * far_shade;
 	color = mix(color, bed, detail.b);
 	// Square tiles in two tones with dark joints. From far, the pattern fades
 	// to its mean color (no moire).
@@ -472,11 +477,11 @@ void fragment() {
 	float near_pattern = 1.0 - smoothstep(15.0, 45.0, camera_distance);
 	float checker = mod(floor(tile_uv.x) + floor(tile_uv.y), 2.0);
 	float joint = step(0.93, max(in_tile.x, in_tile.y));
-	vec3 paving_mean = (paving_color + paving_color_b) * 0.5;
-	vec3 paving = mix(paving_color, paving_color_b, checker) * (0.94 + 0.12 * value_noise(world_position.xz * 3.0));
+	vec3 paving_mean = (color_in(paving_color) + color_in(paving_color_b)) * 0.5;
+	vec3 paving = mix(color_in(paving_color), color_in(paving_color_b), checker) * (0.94 + 0.12 * value_noise(world_position.xz * 3.0));
 	paving = mix(paving, paving * 0.72, joint);
 	if (paving_textured) {
-		vec3 slab = texture(paving_texture, world_position.xz / paving_size).rgb * paving_tint * paving_gain;
+		vec3 slab = color_in(texture(paving_texture, world_position.xz / paving_size).rgb) * color_in(paving_tint) * paving_gain;
 		paving = mix(slab, paving_mean, smoothstep(40.0, 120.0, camera_distance));
 	}
 	paving = mix(paving_mean, paving, paving_textured ? 1.0 : near_pattern) * far_shade;
@@ -485,14 +490,14 @@ void fragment() {
 	if (pebbles > 0.5 && world_position.y < 0.5) {
 		// The Hòn Bà rock path: pebbles and oyster shells on the rocks (R8h).
 		float speck = hash2(floor(world_position.xz * 20.0));
-		color = speck < 0.015 ? shell_color : (speck < 0.05 ? rock_detail * 0.7 : color);
+		color = speck < 0.015 ? color_in(shell_color) : (speck < 0.05 ? rock_detail * 0.7 : color);
 		// A thin, wet dark tone at the low edges.
 		float wet = smoothstep(sea_level + 0.5, sea_level + 0.05, world_position.y);
 		color *= mix(1.0, 0.6, wet);
 		roughness = mix(roughness, 0.4, wet);
 		// Tide pools: the low rocks hold water when the sea is lower.
 		if (world_position.y < pool_level && world_position.y > sea_level + 0.02) {
-			color = mix(color, pool_color, 0.85);
+			color = mix(color, color_in(pool_color), 0.85);
 			roughness = 0.05;
 		}
 	}
@@ -513,7 +518,7 @@ void fragment() {
 	// pool color), and a gloss of 0.05, the wet sand had white and dark patches.
 	float puddle = value_noise(world_position.xz * 0.5 + 11.0) * 0.7 + value_noise(world_position.xz * 1.7) * 0.3;
 	float in_puddle = smoothstep(0.74, 0.84, puddle) * smoothstep(0.5, 0.7, wet) * step(0.5, mask.r);
-	color = mix(color, pool_color, 0.3 * in_puddle);
+	color = mix(color, color_in(pool_color), 0.3 * in_puddle);
 	roughness = mix(roughness, 0.2, in_puddle);
 	// The ground under the water is darker and wet.
 	float under = smoothstep(sea_level + 0.2, sea_level - 0.6, world_position.y);
@@ -524,7 +529,7 @@ void fragment() {
 	float haze_part = far_haze * smoothstep(far_haze_range.x, far_haze_range.y, camera_distance)
 			* (1.0 - smoothstep(far_haze_fade.x, far_haze_fade.y, camera_distance)) * (1.0 - under);
 	ALBEDO = color * (1.0 - haze_part);
-	vec3 haze_color = mix(far_haze_color, mix(vec3(luminance(far_haze_color)), far_haze_color, far_saturation), forest * far);
+	vec3 haze_color = mix(color_in(far_haze_color), mix(vec3(luminance(color_in(far_haze_color))), color_in(far_haze_color), far_saturation), forest * far);
 	EMISSION = haze_color * haze_part * far_haze_light * forest_haze;
 	ROUGHNESS = mix(roughness, 0.6, under);
 	// The crowns of the forest have less shine than the open ground. With
@@ -534,4 +539,6 @@ void fragment() {
 	SPECULAR = mix(0.5, 0.42, forest);
 	// The domes of the crowns of the far forest (report 0026, D-0026-23).
 	NORMAL = normalize((VIEW_MATRIX * vec4(shaded_normal, 0.0)).xyz);
+	ALBEDO = color_out(ALBEDO);
+	EMISSION = color_out(EMISSION);
 }

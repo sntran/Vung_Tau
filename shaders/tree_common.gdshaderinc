@@ -6,6 +6,8 @@
 // fruit), and the shade inside the crown. TreeLibrary sets the uniforms from
 // data/trees/types.json and the season of the game date.
 
+#include "res://shaders/color_space.gdshaderinc"
+
 // The wind of the game (Wind): the direction on the ground, and the strength
 // (0 is calm air, 1 is a strong wind).
 global uniform vec2 wind_direction;
@@ -139,6 +141,7 @@ vec3 tree_leaf_albedo(float leaf_random, float kind, float shade, float tree_ran
 	}
 	// A little change from leaf to leaf.
 	float vary = 0.88 + 0.24 * fract(r * 13.7);
+	color = color_in(color);
 	if (kind > 0.25 && kind < 0.75) {
 		float town = clamp((crown_shade - 1.0) * 0.5, 0.0, 1.0);
 		color = mix(color, dot(color, vec3(0.2126, 0.7152, 0.0722)) * DUST_COLOR, LEAF_DUST * town) * mix(1.0, LEAF_SUN, town);

@@ -281,6 +281,18 @@
 			"note": "The computer presets (Forward+): 0.12 less saturation and 0.04 less exposure all day. far_saturation: with SDFGI the far forest of S1 at 12:00 had a saturation of 0.44 (the photo 0.26) and 0.25 at 17:10, so from 8:00 to 15:30 it takes 0.35 from the saturation of the far forest and its haze (report 0026, D-0026-23, audit 6). From 8:00 to 15:30 it gives back 0.06 of the saturation (a day of 1.02 to 1.06)."
 		}
 	},
+	"web": {
+		"note": "Plan 0037, step 1: the corrections for the renderer of the web (Compatibility). It draws a sun with shade in a second pass and adds the two finished pictures, so a surface in the sun was almost white. sun_with_shade and sun multiply the energy of the sun; exposure, ambient, contrast, and saturation multiply the values of the hour; brightness, agx_contrast, and agx_white are values of the environment. tools/look/web_light.py finds them: with them, ten colors of the town at 7:00, 14:00, and 17:12 look the same as in the Forward+ renderer. The web also takes the part of the renderer mobile.",
+		"sun_with_shade": 0.23,
+		"sun": 1.1,
+		"exposure": 0.79,
+		"ambient": 1.09,
+		"contrast": 0.98,
+		"saturation": 0.99,
+		"brightness": 1.063,
+		"agx_contrast": 1.17,
+		"agx_white": 13.5
+	},
 	"sea_deep": "#344E5C",
 	"sea_shallow": "#597680",
 	"sea_roughness": 0.35,

@@ -19,9 +19,10 @@ void vertex() {
 }
 
 void fragment() {
-	Look look = metal_roof_look(local_pos, roof_color, rust, seed, ridges_along_z);
+	Look look = metal_roof_look(local_pos, color_in_a(roof_color), rust, seed, ridges_along_z);
 	ALBEDO = look.color;
 	ROUGHNESS = look.roughness;
 	METALLIC = look.metallic;
 	SPECULAR = look.specular;
+	ALBEDO = color_out(ALBEDO);
 }

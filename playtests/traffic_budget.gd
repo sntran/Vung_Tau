@@ -6,7 +6,7 @@ extends RefCounted
 # High (run 4). One view in each run: in CI a run with two views on High took
 # more than 180 s of game time. In each view the run counts FRAMES frames with
 # the traffic (when at least IN_VIEW vehicles are in the view), then FRAMES
-# frames with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
+# frames (on High a quarter of them) with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
 # adds at most ADD_DRAW_CALLS draw calls and ADD_TRIANGLES triangles (the most
 # with the traffic, less the median with no traffic), and the view stays in
 # the budget of Low (plan 0009); on each preset the traffic takes at most
@@ -88,7 +88,9 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 	await d.screenshot("%s_traffic" % label)
 	w.traffic.level = "off"
 	await d.wait_frames(10)
-	var without := await _count(d, w)
+	# On High there is no check of the frames with no traffic: a part of them is enough (a slow computer of CI
+	# went past TIME_LIMIT in run 3).
+	var without := await _count(d, w, FRAMES if low else FRAMES / 4)
 	await d.screenshot("%s_no_traffic" % label)
 	w.traffic.level = "town"
 	var added_calls: int = int(with.most_calls) - int(without.median_calls)
@@ -113,8 +115,8 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 	file.close()
 
 
-## FRAMES frames: the draw calls, the triangles, and the time of the traffic.
-func _count(d: PlaytestDriver, w: VungTau) -> Dictionary:
+## Some frames: the draw calls, the triangles, and the time of the traffic.
+func _count(d: PlaytestDriver, w: VungTau, frames := FRAMES) -> Dictionary:
 	var calls: Array = []
 	var triangles: Array = []
 	var times: Array = []
@@ -122,7 +124,7 @@ func _count(d: PlaytestDriver, w: VungTau) -> Dictionary:
 	var frame_ms: Array = []
 	var last := Time.get_ticks_usec()
 	var most_vehicles := 0
-	for i in FRAMES:
+	for i in frames:
 		await d.wait_frames(1)
 		var now := Time.get_ticks_usec()
 		frame_ms.append((now - last) / 1000.0)
@@ -131,7 +133,7 @@ func _count(d: PlaytestDriver, w: VungTau) -> Dictionary:
 		triangles.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 		times.append(w.traffic.update_usec / 1000.0)
 		for part: String in w.traffic.cost_usec:
-			parts[part] = float(parts.get(part, 0.0)) + w.traffic.cost_usec[part] / 1000.0 / FRAMES
+			parts[part] = float(parts.get(part, 0.0)) + w.traffic.cost_usec[part] / 1000.0 / frames
 		most_vehicles = maxi(most_vehicles, w.traffic.vehicles().size())
 	frame_ms.sort()
 	calls.sort()
