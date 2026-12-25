@@ -53,6 +53,8 @@ FRONT_MIN_M = 2.0
 # A wall faces a road when the edge of the road is at most this far, and the
 # way to it is free.
 ROAD_GAP_M = 30.0
+# A shop with a strong color stands at most this far from its street (plan 0037, R8).
+STRONG_GAP_M = 12.0
 FACES = 0.6
 STOREY_M = 3.4
 # A front needs a door: no building is lower than this over the ground at its front.
@@ -455,7 +457,7 @@ class Chooser:
         of one owner, or the second front of a house). "corner": this wall is not
         the main front. "tower": a building of town.TALL_M or more has a paint of
         the towers of the photos (report 0009, D-0009-24). "strong": the share of the
-        fronts of this street with a strong color (plan 0037, R8)."""
+        fronts of this street with a strong color (plan 0037, R8); not on a tower."""
         near = self.near(at, normal)
         taken = {self.paints[r["paint"]]["color"] for r in near}
         row = {"flags": FLAG_ON}
@@ -470,7 +472,7 @@ class Chooser:
                 group = "muted"
             elif unit(seed + "b") < BOLD[rank] and kind != "office":
                 group = "bold"
-            if unit(seed + "s") < strong:
+            if not tower and unit(seed + "s") < strong:
                 group = "strong"
             row["paint"] = self.paint(group, seed, taken)
             row["upper"] = self.other(UPPERS_OF[kind], seed + "u", {r["upper"] for r in near}, UPPERS)
@@ -699,7 +701,8 @@ def make(records: list, sample, roads: list, places: list, palette: dict, signs:
             first = len(chooser.rows)
             of_wall = in_places.get((i, wall), [])
             before_wall = (walls.a[wall] + walls.b[wall]) / 2.0 + walls.normal[wall] * (gap + 1.5)
-            share = strong_share if strong is not None and rank >= RANK_NAME and strong.contains(shapely.Point(before_wall)) else 0.0
+            at_street = strong is not None and rank >= RANK_NAME and gap <= STRONG_GAP_M
+            share = strong_share if at_street and strong.contains(shapely.Point(before_wall)) else 0.0
             by_lot: dict = {}
             for at, sign in of_wall:
                 k = min(n - 1, int(at / length * n))
