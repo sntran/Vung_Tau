@@ -1805,7 +1805,7 @@ func lights_in_view() -> int:
 ## water and goes some seconds after. (A gap in real time between two messages
 ## did not work when the game runs faster: the caption went before the gap.)
 func _on_blocked() -> void:
-	subtitles.show_caption(Content.ui_text("water_too_deep"))
+	subtitles.show_caption(Content.ui_text("water_too_deep"), true)
 
 
 func _make_debug_overlay() -> void:

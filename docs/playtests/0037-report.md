@@ -86,11 +86,15 @@ The traffic is not the same in two rides. Thus a ride with the shade can have fe
 | 159886189669 (part 10) | `budget` run 1, Low, the test street | 662 and 636 draw calls (limit 600) | The shade of the test street also went to 45 m | The test street keeps 25 m. This computer: 492 and 341 |
 | 159886189669 (part 10) | `tree_budget` run 7, High | 2 118 482 triangles (limit 2 000 000) | The same as `showcase_budget` | The same. This computer: 1 078 891 |
 
-The second run, Test 51733105648 on the head `e4ed1fcf` (its Export 51733105740 was green), had one more failure:
+The second run, Test 51733105648 on the head `e4ed1fcf` (its Export 51733105740 was green), had five more failures:
 
 | Job | Play test | Value | Cause | Correction |
 |---|---|---|---|---|
 | 159926463120 (part 3) | `showcase_budget` run 2, High, S2 with the walkers near | 2 022 031 triangles (limit 2 000 000) | The sun drew the palms and the near people one time for each of its four maps | High has two maps: the near one goes to 16 m. At most six people cast their real shade. This computer, with the renderer of CI: 1 803 668 |
+| 159926463035 (part 4) | `quality_presets` run 1 | "the sun shadow distance is 25 m" | The test asked for the 45 m of the town in the test street, which keeps 25 m | The test asks for 25 m in the test street on Low |
+| 159926463008 (part 7) | `touch_controls` at 720 × 1280 | A tap on "Get off" at a speed shows "[bíp bíp]" | A horn sounded in the next frame, and its caption took the place of "Slow down to get off." | A message to me stays for its time: the caption of a sound does not replace it. A unit test does the same |
+| 159926463087 (part 12) | `traffic_budget` run 3, High | More than 300 s (on `main`: 411 s for the four runs; here 582 s, and 588 s in the next run) | The four maps of the shade on High | Two maps on High |
+| 159926463087 (part 12) | `landmark_sheet` run 2 | More than 180 s | A slow computer of CI: each test of this part took 1.4 to 2.7 times the time of `main`. The next run (51734992095, part 12) needed 319 s for the two runs, and passed | No change |
 
 **The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
 
