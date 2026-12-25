@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Plan | [0037](../plans/0037-the-look-and-the-vehicles.md) |
-| Steps | 1: room, light, and shade (2026-12-25) |
+| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25) |
 | Pictures | `docs/playtests/0037/`: the pictures of the game beside the real photos of `docs/reference/mapillary/`, and before beside after |
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
@@ -86,6 +86,23 @@ The traffic is not the same in two rides. Thus a ride with the shade can have fe
 | 159886189669 (part 10) | `budget` run 1, Low, the test street | 662 and 636 draw calls (limit 600) | The shade of the test street also went to 45 m | The test street keeps 25 m. This computer: 492 and 341 |
 | 159886189669 (part 10) | `tree_budget` run 7, High | 2 118 482 triangles (limit 2 000 000) | The same as `showcase_budget` | The same. This computer: 1 078 891 |
 
+The second run, Test 51733105648 on the head `e4ed1fcf` (its Export 51733105740 was green), had five more failures:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159926463120 (part 3) | `showcase_budget` run 2, High, S2 with the walkers near | 2 022 031 triangles (limit 2 000 000) | The sun drew the palms and the near people one time for each of its four maps | High has two maps: the near one goes to 16 m. At most six people cast their real shade. This computer, with the renderer of CI: 1 803 668 |
+| 159926463035 (part 4) | `quality_presets` run 1 | "the sun shadow distance is 25 m" | The test asked for the 45 m of the town in the test street, which keeps 25 m | The test asks for 25 m in the test street on Low |
+| 159926463008 (part 7) | `touch_controls` at 720 × 1280 | A tap on "Get off" at a speed shows "[bíp bíp]" | A horn sounded in the next frame, and its caption took the place of "Slow down to get off." | A message to me stays for its time: the caption of a sound does not replace it. A unit test does the same |
+| 159926463087 (part 12) | `traffic_budget` run 3, High | More than 300 s (on `main`: 411 s for the four runs; here 582 s, and 588 s in the next run) | The four maps of the shade on High | Two maps on High |
+| 159926463087 (part 12) | `landmark_sheet` run 2 | More than 180 s | A slow computer of CI: each test of this part took 1.4 to 2.7 times the time of `main`. The next run (51734992095, part 12) needed 319 s for the two runs, and passed | No change |
+
+The third run, Test 51744676170 on the head `cb8e6f61` (its Export 51744676146 was green), had two failures. The computers of these two jobs were about two times slower than in the run before: `hem_walk` at 2400 × 1080 needed 1 216 s, and 640 s with the same code in the run 51734992095.
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159963429457 (part 5) | `subtitle_rules` at 2400 × 1080, run 1 | More than 300 s; all its steps passed | Two settings in one run, on a slow computer | One setting in each run: 4 runs, and not 2 |
+| 159963429389 (part 11) | `geo_chunks` run 5 | The ground was not ready after 30 s: "1 stairs of the known places" | The same: a slow computer | The test waits 90 s, as other tests do. The limits of the test stay |
+
 **The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
 
 | Value | Before (`main`) | Step 1, shade on | Step 1, shade off | Limit |
@@ -98,6 +115,48 @@ The traffic is not the same in two rides. Thus a ride with the shade can have fe
 | Most draw calls | 361 | 332 | 318 | 600 |
 
 The numbers of the pages of PT-85 are from the build after the merge: I write them in the table at the top.
+
+## 2. Step 2: the ground and the walls (R5 to R9)
+
+**What is worse than before.**
+
+- The hills, the trees, and the plants are a little darker and greyer than before: the photos have dusty leaves (R5).
+- The walls of the houses have less clean white. This is what R8 asks for.
+- @WORSE@
+
+**What changed.**
+
+- **R5, the colors.** The road is a neutral grey, and not almost black. The leaves are dusty and dark, as in the photos. An open shop is dark inside by day.
+- **R6, the road.** One shader draws the asphalt, the few cracks, the old patches, and the painted lines. The gutter and the curb are pale concrete. A small road has no white lines along its edges, and a road with two ways has a yellow line of dashes in its middle, as in the photos.
+- **R7, the sidewalk.** Dusty red brick of 20 × 10 cm with dry leaves on Ba Cu, Trương Công Định, Lê Lợi, and the streets where a photo of 2017 to 2021 shows it (`data/look/streets.json`). In front of the houses, the ground is old concrete or tiles, and it changes from house to house.
+- **R8, the walls.** Each wall has stains from the top, small places with no paint, and moss at its foot. On Trương Công Định and Ba Cu, about one shop in five is yellow, red, or deep blue (status Check). The towers behind them have no strong color.
+- **R9, the far fronts.** Their pictures are made again with the same stains at the same place, so no line shows where the near parts end.
+- **An old fault, corrected: brown and black trees at 100 m.** The small pictures of the leaves were mixed with the empty pixels beside them, and the light came to the leaves from the wrong side. Now a tree at 100 m has the green of a near tree. In `tree_gallery_high`, the shape and the color of the far form of each tree type are nearer to its middle form: at most 4.7 % of the pixels are different (limit 8 %; before, 10.2 %).
+
+**The colors at 14:00 (PT-104).** The first two rows of R5 must hold after step 3.
+
+@TABLE@
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00:
+
+![The rides, beside the photos](0037/step2_photos.jpg)
+
+![Before and after](0037/step2_before_after.jpg)
+
+@RIDES@
+
+**The failures of CI in this step.** The run Test 51734992095 on the head `6b90b0e8`. I corrected the cause of each failure. I did not run a job again with no change. Its parts 1, 7, 8, 10, and 12 were green.
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159932467663 (part 2) | `tree_gallery_high` run 1 | 8.2 % of the far picture of the tree bàng was different (limit 8 %) | The two faults of the far leaves (above) | 1.9 % |
+| 159932467473 (part 3) and 159932467656 (part 4) | `showcase_budget` run 2 and `quality_presets` run 1 | 2 021 929 triangles; the distance of the shade | The same as in step 1 | The same as in step 1 |
+| 159932467532 (part 5) | `world_models` run 15, `den_vuon_thap` | The outline of the far level was 0.53 of the near level (0.70 to 1.30) | The test ground got the new grey, and the grey lamp was not visible in front of it | The test measures the outlines on a green ground |
+| 159932467425 (part 6) | `showcase_places` run 2 | Khách sạn Hải Âu covered 19 % and Cao ốc Sen Biển 20 % of the picture (at least 20 %) | The test counts the pixels that change when a building goes away. A blue wall in front of the new blue sky did not change enough | The test gives the building a strong color first. @PLACES@ |
+| 159932467683 (part 9) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.38 (0.40 to 0.55) | The leaves of the hill trees were too dark | @HILLS@ |
+| 159932467531 (part 11) | `showcase_walk` run 5 | 14 of 1 711 points of a sidewalk were in a junction | The new flat gutter counted as a sidewalk | The test does not count the gutter |
+
+@WEB@
 
 ## To correct later
 

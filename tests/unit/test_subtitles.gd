@@ -77,3 +77,18 @@ func test_tone_of_a_syllable() -> void:
 	assert_eq(ListenApp.tone_of("sáng"), "sắc")
 	assert_eq(ListenApp.tone_of("hả?"), "hỏi")
 	assert_eq(ListenApp.tone_of("Sữa"), "ngã")
+
+
+## A horn in the frame after a tap on "Get off" took the place of "Slow down to get off." (PT-13 in CI, 720 x 1280).
+func test_a_horn_does_not_replace_a_message_to_me() -> void:
+	var box: Subtitles = add_child_autofree(Subtitles.new())
+	box.show_caption("[tiếng xe]")
+	box.show_caption("[bíp bíp]")
+	assert_eq(box.current.lines[0], "[bíp bíp]", "a sound replaces a sound")
+	box.show_caption("Slow down to get off.", true)
+	assert_eq(box.current.lines[0], "Slow down to get off.")
+	box.show_caption("[bíp bíp]")
+	assert_eq(box.current.lines[0], "Slow down to get off.", "a sound does not replace a message")
+	box._process(Subtitles.CAPTION_SECONDS + 0.1)
+	box.show_caption("[bíp bíp]")
+	assert_eq(box.current.lines[0], "[bíp bíp]", "after its time, a sound shows again")

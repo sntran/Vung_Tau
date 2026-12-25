@@ -220,7 +220,7 @@ func _show_caption(sound_id: String) -> void:
 ## engine does not replace it while it shows (at 3 frames each second it did,
 ## in the frame after the tap).
 func _say(text: String) -> void:
-	_main.subtitles.show_caption(text)
+	_main.subtitles.show_caption(text, true)
 	_caption_left = maxf(_caption_left, Subtitles.CAPTION_SECONDS)
 
 

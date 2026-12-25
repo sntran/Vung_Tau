@@ -549,8 +549,9 @@
 			"leaders": 4,
 			"leaf_size": 0.9,
 			"wood": "#5A5048",
-			"leaf": "#35552E",
-			"leaf_young": "#53743E",
+			"crown_shade": 1.0,
+			"leaf": "#385A31",
+			"leaf_young": "#587B42",
 			"season": {
 				"rainy": {
 					"leaf": "#2F5A22"
@@ -602,8 +603,9 @@
 			"leaders": 3,
 			"leaf_size": 0.8,
 			"wood": "#6A6058",
-			"leaf": "#3F5D34",
-			"leaf_young": "#5A7A48",
+			"crown_shade": 1.0,
+			"leaf": "#436337",
+			"leaf_young": "#5F814C",
 			"season": {
 				"rainy": {
 					"leaf": "#3A6228"
@@ -655,8 +657,9 @@
 			"leaders": 4,
 			"leaf_size": 0.7,
 			"wood": "#5A4E42",
-			"leaf": "#425E33",
-			"leaf_young": "#5D7842",
+			"crown_shade": 1.0,
+			"leaf": "#466436",
+			"leaf_young": "#637F46",
 			"season": {
 				"rainy": {
 					"leaf": "#3E6326"
@@ -708,8 +711,9 @@
 			"leaders": 3,
 			"leaf_size": 1.6,
 			"wood": "#6E6457",
-			"leaf": "#637D52",
-			"leaf_young": "#798F5D",
+			"crown_shade": 1.0,
+			"leaf": "#698457",
+			"leaf_young": "#809863",
 			"season": {
 				"rainy": {
 					"leaf": "#507036"
@@ -749,6 +753,7 @@
 			"stems": 5,
 			"leaf_size": 0.55,
 			"wood": "#5A4E40",
+			"crown_shade": 1.0,
 			"leaf": "#3F5931",
 			"leaf_young": "#576A3B",
 			"season": {

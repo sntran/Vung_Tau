@@ -19,6 +19,10 @@
 #   # compatibility: 1280x720              With --all, also one run at this size
 #                                          with the Compatibility renderer (the
 #                                          renderer of the web build).
+#   # parts: N                             With --all, the runs of the scenario
+#                                          go in N parts, so that --shard can
+#                                          give them to different computers. A
+#                                          part starts with a new save file.
 #   # phase: ARGS                          One run with these arguments. Each
 #                                          phase line is one run, in order.
 #                                          The runs use the same save file.
@@ -101,9 +105,9 @@ renderer_args() {
   esac
 }
 
-# Runs one scenario at one size. Returns 0 when it passes.
+# Runs one scenario at one size, or its part K-N. Returns 0 when it passes.
 run_one() {
-  local scenario="$1" run_size="$2" renderer="${3:-mobile}"
+  local scenario="$1" run_size="$2" renderer="${3:-mobile}" part="${4:-1-1}"
   local file="$ROOT/playtests/$scenario.gd"
   local out="$ROOT/build/playtest/$scenario/$run_size"
   [[ "$renderer" == mobile ]] || out="$out-$renderer"
@@ -113,8 +117,12 @@ run_one() {
     echo "playtest.sh: no scenario $file" >&2
     return 1
   fi
-  rm -rf "$out"
+  local part_number="${part%-*}" part_count="${part#*-}"
+  if [[ "$part_number" == 1 ]]; then
+    rm -rf "$out"
+  fi
   mkdir -p "$out"
+  rm -f "$out/save.json"
   local phases=()
   while IFS= read -r line; do
     phases+=("${line#\# phase:}")
@@ -125,6 +133,9 @@ run_one() {
   for args in "${phases[@]}"; do
     n=$((n + 1))
     if [[ -n "$only_phase" && "$n" != "$only_phase" ]]; then
+      continue
+    fi
+    if (( (n - 1) * part_count / ${#phases[@]} + 1 != part_number )); then
       continue
     fi
     local log="$out/godot-$n.log"
@@ -226,8 +237,18 @@ for scenario in "${scenarios[@]}"; do
   else
     run_sizes="${size:-1280x720}"
   fi
+  parts=1
+  if [[ "$all" == 1 ]]; then
+    parts="$(grep -E '^# parts:' "$ROOT/playtests/$scenario.gd" | head -1 | tr -dc '0-9')"
+  fi
   for s in $run_sizes; do
-    runs+=("$scenario:$s:$renderer")
+    if [[ "${parts:-1}" == 1 ]]; then
+      runs+=("$scenario:$s:$renderer")
+      continue
+    fi
+    for part in $(seq "$parts"); do
+      runs+=("$scenario:$s:$renderer:$part-$parts")
+    done
   done
   if [[ "$all" == 1 ]]; then
     for s in $(grep -E '^# compatibility:' "$ROOT/playtests/$scenario.gd" | head -1 | sed 's/^# compatibility://'); do
@@ -250,11 +271,12 @@ if [[ -n "$shard" ]]; then
 fi
 
 for run in "${runs[@]}"; do
-  IFS=: read -r scenario s r <<<"$run"
+  IFS=: read -r scenario s r part <<<"$run"
   label="$scenario $s"
   [[ "$r" == mobile ]] || label="$label $r"
+  [[ -z "$part" ]] || label="$label part $part"
   start=$(date +%s)
-  if run_one "$scenario" "$s" "$r"; then
+  if run_one "$scenario" "$s" "$r" "${part:-1-1}"; then
     echo "PASS $label ($(( $(date +%s) - start )) s)"
     passed=$((passed + 1))
   else

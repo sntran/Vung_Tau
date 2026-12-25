@@ -28,6 +28,8 @@ const PEOPLE_MOST := 40
 ## On the presets that also see the real meshes, a person nearer than this casts its real shade, and a person farther
 ## away the shade of the simple shape (m): a person has 7 000 to 10 000 triangles in each split.
 const REAL_M := 12.0
+## The most people with their real shade, the nearest first.
+const REAL_MOST := 6
 const LOOK_S := 0.3
 ## R4: the middle frame time that is too slow (ms), the time of a measure (s),
 ## and the time after "can move" with no measure (s).
@@ -466,11 +468,13 @@ func _show_people(eye: Vector3) -> void:
 	var with_shapes: bool = _person_shapes.get_meta("use", false)
 	var real_m: float = _person_shapes.get_meta("real_m", 0.0)
 	var spot := SPOT_WITH_SHADE if is_on() else 1.0
+	var reals := 0
 	for node in _people:
 		if not is_instance_valid(node) or not node.is_visible_in_tree():
 			continue
 		var t := node.global_transform
-		var is_real := with_shapes and eye.distance_to(t.origin) < real_m
+		var is_real := with_shapes and reals < REAL_MOST and eye.distance_to(t.origin) < real_m
+		reals += int(is_real)
 		node.set_shade(is_real)
 		if with_shapes and not is_real:
 			shapes.append_array(TreeField._transform_floats(t))

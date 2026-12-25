@@ -5,14 +5,16 @@ extends RefCounted
 # least 31 px at the base height, fully on the screen, not under the phone or
 # the joystick zone. Check each subtitle language setting. The phone is up
 # for the first half of the lines. The parts play 4 times faster than the
-# audio. The scenario has 2 runs (2 settings in each run), so that each run is
-# shorter than 180 s at 2400×1080 under lavapipe.
+# audio. The scenario has 4 runs (one setting in each run), so that each run is
+# shorter than 300 s at 2400×1080 also on a slow computer of CI (report 0037).
 # sizes: 1280x720 2400x1080
+# phase: --start-time=06:00
+# phase: --start-time=06:00
 # phase: --start-time=06:00
 # phase: --start-time=06:00
 
 const SPEED := 4.0
-const MODES := {1: ["vi", "en"], 2: ["both", "off"]}
+const MODES := {1: ["vi"], 2: ["en"], 3: ["both"], 4: ["off"]}
 
 
 func run(d: PlaytestDriver) -> void:
