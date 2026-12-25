@@ -9,6 +9,9 @@ float street_hash(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
+// A dry leaf shows only where a pixel is smaller than this (m): shows() of 12 cm is 0 there.
+const float LEAF_PIXEL = 0.084;
+
 // Dry leaves on the ground: the color and the cover. "many" is the part of the
 // cells of 20 cm that have a leaf.
 vec4 dry_leaves(vec2 p, float many) {
@@ -51,6 +54,9 @@ vec3 brick_ground(vec2 p, float wide, float fine, float pixel) {
 	c = mix(c, vec3(0.37, 0.312, 0.262), 0.34 + 0.36 * smoothstep(0.35, 0.75, wide));
 	c *= 0.86 + 0.3 * wide;
 	c = mix(c, c * 0.66, smoothstep(0.58, 0.78, fine * 0.65 + wide * 0.35));
+	if (pixel > LEAF_PIXEL) {
+		return c;
+	}
 	vec4 leaf = dry_leaves(p, 0.02 + 0.14 * smoothstep(0.5, 0.8, wide));
 	return mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
 }
@@ -84,6 +90,9 @@ vec3 house_ground(vec2 p, float house, float grain, float wide, float fine, floa
 	}
 	c *= 0.82 + 0.36 * wide;
 	c = mix(c, c * 0.62, smoothstep(0.55, 0.76, fine * 0.6 + wide * 0.4));
+	if (pixel > LEAF_PIXEL) {
+		return c;
+	}
 	vec4 leaf = dry_leaves(p, 0.015 + 0.1 * smoothstep(0.5, 0.8, wide));
 	return mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
 }

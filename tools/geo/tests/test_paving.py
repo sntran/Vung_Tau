@@ -99,4 +99,4 @@ def test_the_ground_changes_from_house_to_house():
     assert picture[70, 65, 0] == picture[70, 60, 0] and picture[70, 90, 0] == 0
     files = {"0_0.json": {}}
     paving.add(files, list(shapes), of_houses=(shapes, values))
-    assert np.array_equal(paving.decoded(files["0_0.json"]["yards"]), picture)
+    assert np.array_equal(paving.decoded_yards(files["0_0.json"]["yards"]), picture)

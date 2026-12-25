@@ -86,12 +86,9 @@ func test_a_chunk_with_no_houses_has_all_the_parts() -> void:
 func test_the_ground_of_the_houses_has_its_own_texture() -> void:
 	var ground := TownGround.new()
 	var file := _chunk(255)
-	var values := PackedByteArray()
-	values.resize(SIDE * SIDE * 2)
-	for i in SIDE * SIDE:
-		values[i * 2] = 51
-		values[i * 2 + 1] = 102
-	file.yards = Marshalls.raw_to_base64(values.compress(FileAccess.COMPRESSION_DEFLATE))
+	var picture := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
+	picture.fill(Color8(51, 102, 0))
+	file.yards = Marshalls.raw_to_base64(picture.save_webp_to_buffer(false))
 	ground.update(Vector3.ZERO, func(key: Vector2i) -> Variant: return TownGround.parts_of(file if key == Vector2i.ZERO else {}))
 	assert_almost_eq(ground.yard_at(10.0, 10.0).x, 0.2, 0.01)
 	assert_almost_eq(ground.yard_at(10.0, 10.0).y, 0.4, 0.01)

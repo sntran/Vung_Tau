@@ -186,6 +186,10 @@ The numbers of the pages of PT-85 are from the build after the merge: I write th
 
 Bold is out of the limit. The road, the bricks, and the median are in their limits. The dark part is not: in the photos it is the under side of large trees, the cars, and the open shops.
 
+**The same places in the renderer of the web** (after the correction of its colors in step 1): the road in the sun has L 55 to 60 and the color 2.2, the road in the shade has L 33 to 43, the median of Trương Công Định is 57.1, and the dark part is 5.6 %, 4.8 %, 6.3 %, 3.1 %, 1.8 %, 0.3 %, 3.6 %, and 1.9 % (the order of the table). The strong paints were too bright there, as new paint. A strong color is now a little paler and darker, as old paint in the sun.
+
+![The renderer of the web](0037/step2_web.jpg)
+
 **The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00:
 
 ![The rides, beside the photos](0037/step2_photos.jpg)
@@ -209,7 +213,9 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 | 159932467683 (part 9) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.38 (0.40 to 0.55) | The leaves of the hill trees were too dark | The leaves of the four trees of the hills are 6 % lighter: 0.41 |
 | 159932467531 (part 11) | `showcase_walk` run 5 | 14 of 1 711 points of a sidewalk were in a junction | The new flat gutter counted as a sidewalk | The test does not count the gutter |
 
-**The next run, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
+**The run Test 51787495705** on the head `275d91d2` was green in all its parts the first time.
+
+**The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
 | Job | Play test | Value | Cause | Correction |
 |---|---|---|---|---|
@@ -218,7 +224,17 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 | 160002762053 (part 8) | `landmark_sheet` run 2 | More than 180 s, at the last of its nine pictures | A slow computer of CI (469 s for the two runs, and 285 s on `main`). It is the second time | Three runs with two places each |
 | 160002761986 (part 10) | `soak` run 10, 2400×1080 | More than 300 s | The computer of CI became slow at the end of the part: run 9 needed 175 s, and 63 s in the run 51756887765 | No change: the run needs 81 s on a usual computer |
 
-@WEB@
+**The web** (`ba_cu`, 14:00, the local build in the workspace, three starts of each page, one after the other):
+
+| Page | Can move | First frame | Middle frame | Most draw calls, triangles |
+|---|---|---|---|---|
+| `main` before plan 0037 | 26.1 s | 18.5 s | 452 ms | 361, 235 600 |
+| Step 1, shade on | 30.3 s (one start of 33.6 s) | 21.2 s | 572 ms | 331, 184 647 |
+| Step 2, shade on | 28.4 s (+8.8 %, limit 10 %) | 20.9 s | 559 ms | 331, 185 421 |
+| Step 2, shade off | 26.5 s | 19.0 s | 444 ms (with the shade: +26 %, limit 35 %) | 318, 164 790 |
+
+- **The first form of step 2 was over two limits:** 39 % longer frames with the shade, and "can move" 14.7 % later than `main`. In the renderer of the web, a surface in the sun is drawn two times when the sun makes shade, so each part of a shader costs two times. I measured the page with one part of the shaders changed at a time. The sharp (anisotropic) picture of the asphalt cost 8 % of a frame, and the dry leaves cost 7 %, also where they are too far to see. Now the web uses the usual filter for the asphalt, and no leaf is drawn where it is smaller than a part of a pixel.
+- **The start pack** was 3.07 MB larger than `main` (limit 3 MB). The pictures of the ground of the houses are now WebP with no loss, a third smaller. The start pack is 1.6 MB larger than `main`: 1.1 MB of it is the table of the hidden parts of step 1.
 
 ## To correct later
 

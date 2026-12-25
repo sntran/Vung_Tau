@@ -10,7 +10,7 @@ extends RefCounted
 ## green channel is the grass of the medians ("green" of the chunk file).
 ##
 ## A second texture has the ground of each house (plan 0037, R7; "yards" of the chunk
-## file: two bytes for each square meter): the look of the house, and the direction
+## file: a WebP picture with no loss, red and green): the look of the house, and the direction
 ## of its front. The sidewalks read it too (shaders/street.gdshader).
 
 ## The side of a chunk (m), the same as the pixels of its picture.
@@ -47,8 +47,8 @@ static func parts_of(chunk: Dictionary) -> Array[PackedByteArray]:
 
 
 ## The picture of a chunk, or an empty array.
-static func values_of(bytes: PackedByteArray, channels := 1) -> PackedByteArray:
-	return bytes.decompress(SIDE * SIDE * channels, FileAccess.COMPRESSION_DEFLATE) if not bytes.is_empty() else PackedByteArray()
+static func values_of(bytes: PackedByteArray) -> PackedByteArray:
+	return bytes.decompress(SIDE * SIDE, FileAccess.COMPRESSION_DEFLATE) if not bytes.is_empty() else PackedByteArray()
 
 
 ## The chunks of the texture for a camera at this place.
@@ -84,8 +84,11 @@ static func picture_of(parts: Array) -> Image:
 
 ## The picture of the ground of the houses of a chunk, or null.
 static func yards_of(parts: Array) -> Image:
-	var values := values_of(parts[2], 2)
-	return Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RG8, values) if values.size() == SIDE * SIDE * 2 else null
+	var out := Image.new()
+	if parts[2].is_empty() or out.load_webp_from_buffer(parts[2]) != OK or out.get_size() != Vector2i(SIDE, SIDE):
+		return null
+	out.convert(Image.FORMAT_RG8)
+	return out
 
 
 ## Writes the chunks that are new. paved_of(chunk) gives parts_of() its file, or null when the chunk is not loaded yet.
