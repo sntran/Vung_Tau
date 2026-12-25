@@ -1657,15 +1657,17 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		if check.is_valid():
 			check.call()
 	_tree.process_frame.connect(hook)
-	var start := await _free_point("stick")
-	var s_start := to_screen(start)
-	var press := InputEventScreenTouch.new()
-	press.index = 0
-	press.position = s_start
-	press.pressed = true
-	Input.parse_input_event(press)
-	await wait_frames(1)
-	var last := s_start
+	if _ride_finger.is_empty():
+		var free := await _free_point("stick")
+		var press := InputEventScreenTouch.new()
+		press.index = 0
+		press.position = to_screen(free)
+		press.pressed = true
+		Input.parse_input_event(press)
+		await wait_frames(1)
+		_ride_finger = [free, press.position]
+	var start: Vector2 = _ride_finger[0]
+	var last: Vector2 = _ride_finger[1]
 	var timer := _tree.create_timer(max_s, false, true)
 	var best := route_distance(route, state().player)
 	var still_s := 0.0
@@ -1683,8 +1685,11 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 			reached = true
 			if shot != "":
 				# The screenshot while the thumb still holds the stick (a turn
-				# shows its lean: report 0018, D-0018-04).
+				# shows its lean: report 0018, D-0018-04). The game stands still for the picture: it takes a
+				# second or more, and the scooter went into a tree beside a narrow street (PT-99, plan 0037, R10).
+				_tree.paused = true
 				await screenshot(shot)
+				_tree.paused = false
 			break
 		var v: float = s.speed_kmh / 3.6
 		var front := Basis(Vector3.UP, deg_to_rad(s.heading)) * Vector3(0, 0, -1)
@@ -1757,14 +1762,32 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		if timer.time_left <= 0.0:
 			fail("ride_along: the ride takes more than %.0f s" % max_s)
 			break
-	var release := InputEventScreenTouch.new()
-	release.index = 0
-	release.position = last
-	release.pressed = false
-	Input.parse_input_event(release)
-	await wait_frames(1)
+	_ride_finger[1] = last
+	if not reached or not ride_goes_on:
+		await end_ride()
 	_tree.process_frame.disconnect(hook)
 	return reached
+
+
+## The finger that holds the stick of the scooter: its place, and where it is now (on the screen); empty for no finger.
+var _ride_finger: Array = []
+## True: ride_along() leaves the finger on the stick at the end of its part, and the next one goes on with it. To let go and
+## to touch again takes 8 frames, and the scooter rolled on with no steering: 10 m at 4 frames in a second. It came 1.4 m
+## from its line after a corner, and touched a house (PT-99 in CI, 2026-12-25).
+var ride_goes_on := false
+
+
+## Lets go of the stick of the scooter.
+func end_ride() -> void:
+	if _ride_finger.is_empty():
+		return
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.position = _ride_finger[1]
+	release.pressed = false
+	_ride_finger = []
+	Input.parse_input_event(release)
+	await wait_frames(1)
 
 
 ## The turn of the route between two distances: the change of its direction

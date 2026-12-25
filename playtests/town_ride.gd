@@ -53,6 +53,9 @@ const FOLLOW_SIDE := 1.4
 const FOLLOW_M := 25.0
 const FOLLOW_GAP := 2.5
 const FOLLOW_S := 1.5
+## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line.
+const OFF_M := 0.9
+const OFF_LINES := 8
 ## The scooter stands this long at a step of the ground (s of game time), and the
 ## rider goes on this far behind it (m).
 const STANDS_S := 1.5
@@ -106,6 +109,7 @@ func run(d: PlaytestDriver) -> void:
 		(record.vehicle_bumps if near < VEHICLE_M else record.ground if ground else record.bumps).append("(%.1f, %.1f): %s" % [me.x, me.z, player.hit_note])
 	player.bumped.connect(on_bump)
 	var watch := func() -> void:
+		_watch_the_lane(w, player, route, record)
 		record.most_us = maxi(record.most_us, houses_us(w.town.fronts, player.get_viewport().get_camera_3d()))
 		if PlaytestDriver.route_distance(route, player.ride_middle()) >= record.next:
 			record.next += EACH_M
@@ -120,9 +124,11 @@ func run(d: PlaytestDriver) -> void:
 		var shot := "%s_%04d" % [part.id, roundi(at)]
 		var kmh := HEM_KMH if hem else RIDE_KMH
 		var stands := func() -> bool: return _stands_at_a_step(player, record)
+		d.ride_goes_on = at < end
 		ok = await d.ride_along(route, at, kmh, watch, at >= end, 170.0, stands, shot, false, most)
 		var here := PlaytestDriver.route_distance(route, player.ride_middle())
 		if ok and here < at - 1.0:
+			await d.end_ride()
 			# The scooter stands at a step of the ground: the rider goes on behind it.
 			record.over.append("%s at %.0f m" % [player.ride_middle(), here])
 			var behind := minf(here + OVER_M, end - 1.0)
@@ -132,6 +138,8 @@ func run(d: PlaytestDriver) -> void:
 			record.stands_from = INF
 		elif ok:
 			d.expect_not_flat(shot)
+	d.ride_goes_on = false
+	await d.end_ride()
 	d.set_time_scale(1.0)
 	player.bumped.disconnect(on_bump)
 	d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end])
@@ -144,6 +152,26 @@ func run(d: PlaytestDriver) -> void:
 			part.id, PLAIN_OF, WALL_M, record.plain, record.walls, record.where.slice(0, 5)])
 	d.expect(record.most_us <= HOUSES_US, "%s: the houses take at most %.1f ms in a frame: %.2f ms" % [part.id, HOUSES_US / 1000.0, record.most_us / 1000.0])
 	_print(part.id, record, end)
+
+
+## How far I am from my line, and what is near me then (the first OFF_LINES frames with more than OFF_M).
+static func _watch_the_lane(w: VungTau, player: Player, route: PackedVector3Array, record: Dictionary) -> void:
+	var me := player.ride_middle()
+	var on := PlaytestDriver.route_point(route, PlaytestDriver.route_distance(route, me))
+	var off := Vector2(me.x - on.x, me.z - on.z).length()
+	record.off = maxf(float(record.get("off", 0.0)), off)
+	if off < OFF_M or (record.get("off_at", []) as Array).size() >= OFF_LINES:
+		return
+	var near := ""
+	var least := INF
+	if w.traffic != null:
+		for v: Dictionary in w.traffic.vehicles():
+			var gap := me.distance_to(v.pos)
+			if gap < least:
+				least = gap
+				near = "%s at (%.1f, %.1f), %.1f m/s" % [v.kind, v.pos.x, v.pos.z, (v.vel as Vector2).length()]
+	record.off_at = (record.get("off_at", []) as Array) + ["%.2f m at (%.1f, %.1f), %.0f km/h, a frame of %d ms; %.1f m from %s" % [
+			off, me.x, me.z, player.ride_speed_kmh(), roundi(player.get_process_delta_time() * 1000.0), least, near]]
 
 
 ## The most speed (m/s) behind the vehicles ahead that go my way in my lane. At 38 km/h I
@@ -210,9 +238,10 @@ static func _print(id: String, record: Dictionary, end: float) -> void:
 		print("town_ride: %s (%.0f, %.0f) draw calls %d triangles %d heap %.0f MB video %.0f MB parts %d chunks %d walls %d plain %d" % [
 				id, place.x, place.z, place.draw_calls, place.triangles, place.heap_mb, place.video_mb, place.parts, place.chunks,
 				place.walls.fronts + place.walls.sides, place.walls.plain])
-	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s, over %d %s" % [
+	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s, over %d %s; at most %.2f m from my line %s" % [
 			id, end, most.draw_calls, most.triangles, most.heap_mb, most.video_mb, record.plain, record.walls, record.most_us / 1000.0,
-			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground, record.over.size(), record.over])
+			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground, record.over.size(), record.over,
+			float(record.get("off", 0.0)), record.get("off_at", [])])
 
 
 ## The way of a part on the right side of the roads: the shortest way on the roads

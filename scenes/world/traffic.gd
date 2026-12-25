@@ -646,9 +646,12 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	if sounds:
 		sounds.update(_heard, eye)
 	c = _cost("show", c)
-	# The steps see me where I am now.
 	_step_player = Vector2(_player.x, _player.z) if _player != Vector3.INF else Vector2.INF
 	_step_vel = Vector2(_player_vel.x, _player_vel.z)
+	# The end of these steps shows in the next frame, up to one step late, and I ride on in that time. PT-91, 2026-12-25: at 3
+	# frames each second, 3 of 64 rides on Ba Cu touched a vehicle that stood, because the steps held me at the old place.
+	if _step_player != Vector2.INF:
+		_step_player += _step_vel * (delta + maxf(delta, TICK)) / 2.0
 	_step_radius = RIDING_RADIUS if _riding else PLAYER_RADIUS
 	_step_reach = RIDING_REACH if _riding else PLAYER_RADIUS
 	_step_riding = _riding
