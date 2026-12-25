@@ -34,11 +34,12 @@ void fragment() {
 			smoothstep(0.0, 1.0, fract(along)));
 	float ring = smoothstep(0.35, 0.5, abs(fract(UV.y * 3.0) - 0.5)) * rings;
 	float shade = wood_data.a * mix(0.82, 1.08, stripes) * (1.0 - 0.35 * ring);
-	vec3 color = wood_color;
+	vec3 color = color_in(wood_color);
 	if (wood_data.b > 0.25) {
 		// Leaf-colored parts on the wood surface (none at present).
-		color = leaf_color;
+		color = color_in(leaf_color);
 	}
 	ALBEDO = color * shade;
 	ROUGHNESS = 0.9;
+	ALBEDO = color_out(ALBEDO);
 }

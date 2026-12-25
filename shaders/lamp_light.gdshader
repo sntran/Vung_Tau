@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform vec3 color : source_color = vec3(1.0, 0.72, 0.42);
 uniform float pool = 0.27;
 uniform float lamp = 1.6;
@@ -28,5 +30,6 @@ void vertex() {
 void fragment() {
 	float r = length(UV);
 	float soft = max(1.0 - r * r, 0.0);
-	ALBEDO = color * mix(pool * soft * soft * fade, lamp, UV2.x);
+	ALBEDO = color_in(color) * mix(pool * soft * soft * fade, lamp, UV2.x);
+	ALBEDO = color_out(ALBEDO);
 }

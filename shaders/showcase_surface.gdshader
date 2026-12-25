@@ -9,6 +9,8 @@
 // mean color (no moire).
 shader_type spatial;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D roughness_texture : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 uniform float size_m = 2.0;
@@ -41,13 +43,14 @@ void fragment() {
 	w /= (w.x + w.y + w.z);
 	vec3 p = world_position / size_m;
 	bool on_line = along > 0.5;
-	vec3 color = on_line ? texture(albedo_texture, UV / size_m).rgb : triplanar(albedo_texture, p, w).rgb;
+	vec3 color = on_line ? color_in(texture(albedo_texture, UV / size_m).rgb) : color_in(triplanar(albedo_texture, p, w).rgb);
 	if (tones) {
 		float l = dot(color, vec3(0.2126, 0.7152, 0.0722));
-		color = mix(tone_dark, tone_light, smoothstep(tone_range.x, tone_range.y, l));
+		color = mix(color_in(tone_dark), color_in(tone_light), smoothstep(tone_range.x, tone_range.y, l));
 	}
 	float far = smoothstep(fade_near, fade_far, distance(world_position, CAMERA_POSITION_WORLD));
-	ALBEDO = mix(color, mean_color, far) * tint;
+	ALBEDO = mix(color, color_in(mean_color), far) * color_in(tint);
 	float rough = on_line ? texture(roughness_texture, UV / size_m).r : triplanar(roughness_texture, p, w).r;
 	ROUGHNESS = mix(rough, 0.85, far);
+	ALBEDO = color_out(ALBEDO);
 }

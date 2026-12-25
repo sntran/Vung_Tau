@@ -59,8 +59,8 @@ void fragment() {
 		float number = clamp(floor(y / high), 0.0, wall_size.z - 1.0);
 		vec2 in_cell = vec2(UV.x / wide - k, y / high - number);
 		vec2 scale = vec2(1.0 / wide, -1.0 / high);
-		vec4 paint = paints[int(a.r + 0.5)];
-		vec3 accent = accents[int(b.g + 0.5) % 16].rgb;
+		vec4 paint = color_in_a(paints[int(a.r + 0.5)]);
+		vec3 accent = color_in(accents[int(b.g + 0.5) % 16].rgb);
 		float seed = float(lot % 251);
 		int part = int(a.g + 0.5);
 		// At night a shop with its shutter down (TownFronts.closed()).
@@ -69,7 +69,7 @@ void fragment() {
 		}
 		int layer = number < 0.5 ? part : UPPER_LAYER + int(a.b + 0.5);
 		vec3 at = vec3(clamp(in_cell.x, 0.004, 0.996), clamp(1.0 - in_cell.y, 0.004, 0.996), float(layer));
-		vec4 own = textureGrad(fronts, at, dx * scale, dy * scale);
+		vec4 own = color_in_a(textureGrad(fronts, at, dx * scale, dy * scale));
 		vec3 more = textureGrad(fronts_more, at, dx * scale, dy * scale).rgb;
 		vec3 wall = paint.rgb;
 		if (paint.a < 0.9 && far < 160.0) {
@@ -88,7 +88,7 @@ void fragment() {
 				vec2 to_sign = scale / (SIGN_AT.zw - SIGN_AT.xy);
 				int pair = int(floor(b.g / 16.0));
 				float text = far < 220.0 ? letters(sign_number, vec2(s.x, 1.0 - s.y), dx * to_sign, dy * to_sign) : 0.25;
-				color = mix(sign_backs[pair].rgb, sign_letters[pair].rgb, text);
+				color = mix(color_in(sign_backs[pair].rgb), color_in(sign_letters[pair].rgb), text);
 				glow = color * night * open_now * 0.7;
 			}
 		}
@@ -103,7 +103,7 @@ void fragment() {
 		}
 	} else if (count == 0) {
 		int lot = int(first_count.x + 0.5);
-		vec3 paint = first_count.x < -0.5 ? color : paints[int(lot_a(max(lot, 0)).r + 0.5)].rgb;
+		vec3 paint = first_count.x < -0.5 ? color : color_in(paints[int(lot_a(max(lot, 0)).r + 0.5)].rgb);
 		float seed = float(max(lot, 0) % 251) + floor(wall_size.x * 7.0);
 		paint = mix(paint, BARE, first_count.w);
 		float over = UV.y - wall_size.w;
@@ -124,7 +124,7 @@ void fragment() {
 			vec2 in_cell = vec2((UV.x / wide - cell.x - 0.5) * (wide / SIDE_M) + 0.5, over / high - cell.y);
 			vec2 scale = vec2(1.0 / SIDE_M, -1.0 / high);
 			vec3 at = vec3(clamp(in_cell.x, 0.004, 0.996), clamp(1.0 - in_cell.y, 0.004, 0.996), float(SIDE_LAYER + (h < 0.5 ? 0 : 1)));
-			vec4 own = textureGrad(fronts, at, dx * scale, dy * scale);
+			vec4 own = color_in_a(textureGrad(fronts, at, dx * scale, dy * scale));
 			vec3 more = textureGrad(fronts_more, at, dx * scale, dy * scale).rgb;
 			color = own.rgb + own.a * color + more.b * color * 0.8;
 			glow = more.g * night * step(h, 0.2) * vec3(0.7, 0.5, 0.26);
@@ -143,4 +143,6 @@ void fragment() {
 	EMISSION = glow;
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;
+	ALBEDO = color_out(ALBEDO);
+	EMISSION = color_out(EMISSION);
 }

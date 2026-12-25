@@ -275,6 +275,8 @@ func _apply() -> void:
 	var on := is_on()
 	if sun.shadow_enabled != on:
 		sun.shadow_enabled = on
+		# The web needs another light for a sun with shade (Grading).
+		world.update_time(world.time_shown.x, world.time_shown.y)
 	var low := VungTau.ground_preset == "low"
 	sun.shadow_caster_mask = LAYER if low else 0xFFFFFFFF
 	_person_shapes.set_meta("use", on)

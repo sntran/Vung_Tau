@@ -5,6 +5,8 @@
 //
 // data/geo/build/town/lots.png has two pixels for each lot (tools/geo/geodata/fronts.py).
 
+#include "res://shaders/color_space.gdshaderinc"
+
 uniform sampler2D lots : filter_nearest, repeat_disable;
 // The paints of the lots (HousePalette.town_paints()); alpha 0.5: with white stripes.
 uniform vec4 paints[32] : source_color;

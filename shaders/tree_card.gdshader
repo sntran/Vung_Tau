@@ -46,4 +46,5 @@ void fragment() {
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.3;
 	BACKLIGHT = color * 0.6;
+	ALBEDO = color_out(ALBEDO);
 }

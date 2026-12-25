@@ -110,6 +110,8 @@ var sea: MeshInstance3D
 ## The tide model (D12), or null when tide.json is not there.
 var tide: TideModel
 ## The highest sea level of the last 12 hours.
+## The clock time (minutes) and the day of the last update_time().
+var time_shown := Vector2i(0, 1)
 var last_high := -100.0
 ## The sea level now, in meters above mean sea level.
 var sea_level := 0.0
@@ -783,6 +785,7 @@ func loaded_counts() -> Dictionary:
 
 ## Sets the sun and the sky for the clock time (D9, R14).
 func update_time(minutes: int, day: int) -> void:
+	time_shown = Vector2i(minutes, day)
 	if tide:
 		var now := GameCalendar.unix_time(day, minutes)
 		sea_level = tide.level(now)
@@ -845,7 +848,7 @@ func update_time(minutes: int, day: int) -> void:
 				each.set_shader_parameter("far_haze_light", haze_light)
 	var colors := sky_colors(elevation)
 	# The beauty pass (plan 0026, R13): the grading of the hour.
-	var grade := Grading.at(minutes, Quality.current_renderer())
+	var grade := Grading.at(minutes, Quality.current_renderer(), sun.shadow_enabled)
 	if not grade.is_empty():
 		environment.tonemap_exposure *= float(grade.exposure)
 		# Plan 0037, R3: the sun is strong and almost white, and the shade is dark and cool.
@@ -861,6 +864,9 @@ func update_time(minutes: int, day: int) -> void:
 		environment.adjustment_enabled = true
 		environment.adjustment_saturation = float(grade.saturation)
 		environment.adjustment_contrast = float(grade.contrast)
+		environment.adjustment_brightness = float(grade.brightness)
+		environment.tonemap_agx_contrast = float(grade.agx_contrast)
+		environment.tonemap_agx_white = float(grade.agx_white)
 		environment.adjustment_color_correction = Grading.tint_texture(grade)
 		sun.light_color = sun.light_color.lerp(grade.sun_color, clampf(float(grade.sun_warmth), 0.0, 1.0))
 		var mix := clampf(float(grade.sky_mix), 0.0, 1.0)
