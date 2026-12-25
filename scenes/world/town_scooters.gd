@@ -153,7 +153,7 @@ func _make_near() -> void:
 			model.set_pose({"stand": Parked.stand_angle(model_id), "fork": STEER})
 			var groups: Dictionary = TrafficView._bake(model, some[0], [], false).groups
 			for key: String in groups:
-				nodes.append(_node("Near_%s_%s" % [model_id, key], groups[key], preset != "low"))
+				nodes.append(_node("Near_%s_%s" % [model_id, key], groups[key], false))
 		if model != null:
 			model.free()
 		_near[model_id] = nodes
