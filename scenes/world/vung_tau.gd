@@ -863,7 +863,9 @@ func update_time(minutes: int, day: int) -> void:
 		colors[1] = colors[1].lerp(grade.sky_horizon, mix)
 		# The shade of the golden hour takes the blue of the sky (with no SDFGI).
 		environment.ambient_light_color = ambient.lerp(grade.ambient_color, clampf(float(grade.ambient_mix), 0.0, 1.0))
-		environment.glow_enabled = float(grade.glow) > 0.0
+		# Low has no glow by day: with the renderer of the web it takes 11 % of a frame, and the
+		# picture stays almost the same (plan 0037, step 1).
+		environment.glow_enabled = float(grade.glow) > 0.0 and (ground_preset != "low" or high < 0.5)
 		environment.glow_intensity = float(grade.glow)
 		environment.fog_density = float(grade.haze)
 		# The far forest keeps the saturation of the day in the golden hour of the

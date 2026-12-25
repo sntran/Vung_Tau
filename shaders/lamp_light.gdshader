@@ -10,11 +10,19 @@ uniform float pool = 0.27;
 uniform float lamp = 1.6;
 // The pool fades out before the end of the range of its mesh (m).
 uniform float far_m = 150.0;
+// The pool also shows on a thing that is at most this high over the road: the curb and the sidewalk (m).
+uniform float over_m = 0.24;
 
 varying float fade;
 
 void vertex() {
-	fade = 1.0 - smoothstep(0.6 * far_m, 0.95 * far_m, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z);
+	vec3 seen = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	fade = 1.0 - smoothstep(0.6 * far_m, 0.95 * far_m, -seen.z);
+	// Each point of the pool goes toward the eye until it is over_m over the road. Its place
+	// in the picture does not change, but the sidewalk does not hide it.
+	float eye = CAMERA_POSITION_WORLD.y - (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	float nearer = clamp((eye - over_m) / max(eye, 0.01), 0.5, 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(seen * mix(nearer, 1.0, UV2.x), 1.0);
 }
 
 void fragment() {
