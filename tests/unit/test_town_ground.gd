@@ -74,6 +74,14 @@ func test_the_grass_of_a_median() -> void:
 	assert_almost_eq(ground.color_at(-10.0, 10.0).g, 0.5, 0.01)
 
 
+## town_field.gd gives these parts for a chunk that has no file (the sea, a hill).
+func test_a_chunk_with_no_houses_has_all_the_parts() -> void:
+	var parts := TownGround.parts_of({})
+	assert_eq(parts.size(), 3, "the paved ground, the grass, and the ground of the houses")
+	assert_null(TownGround.picture_of(parts), "no picture of the paved ground")
+	assert_null(TownGround.yards_of(parts), "no picture of the ground of the houses")
+
+
 ## Plan 0037, R7: the ground of each house.
 func test_the_ground_of_the_houses_has_its_own_texture() -> void:
 	var ground := TownGround.new()

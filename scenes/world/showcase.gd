@@ -1658,6 +1658,8 @@ func _place(place: Dictionary, ranges: Dictionary) -> void:
 	if not _forced and not WorldModel.is_loaded(str(place.id), ranges):
 		_waiting = true
 		return
+	if place.has("footing_m"):
+		WorldModel.grounds[str(place.id)] = float(place.get("own_road_m", INF))
 	# Report 0026, Q24: with the ranges of the place, a level that the preset
 	# does not show (the near level on Low, D6) is not loaded.
 	var model := WorldModel.make(str(place.id), WorldMaterials.DEFAULT_PAINT, "", ranges)

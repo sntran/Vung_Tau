@@ -43,7 +43,7 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = color;
-	ROUGHNESS = 0.7;
-	SPECULAR = 0.3;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.05;
 	BACKLIGHT = color * 0.6;
 }

@@ -358,7 +358,7 @@ func _process(delta: float) -> void:
 ## The paved ground of a chunk (TownGround.parts_of()), or null when the chunk is not loaded.
 func paved_of(key: Vector2i) -> Variant:
 	if not counts.has(key):
-		return [PackedByteArray(), PackedByteArray()]
+		return TownGround.parts_of({})
 	return _chunks[key].paved if _state(key) == 2 else null
 
 

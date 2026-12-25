@@ -1,5 +1,5 @@
 {
-	"note": "The place of each model of World in the showcase of Bãi Trước (plan 0026, D3). \"front\" is the middle of the front of the model (x and z of the game), \"facing\" the direction that its front looks to (x and z), and \"front_middle_x\" the x of that point in the model, \"box\" the box of the model in its own frame (x from, x to, z from, z to; the front is at z = 0), \"street\" the street that the front looks to (a model of World has its front at z = 0 and looks to +z in Godot), or \"along\" the walk that a thing with no street of its own is along (a raised lawn). The model stands on the ground at its front. \"ranges\" gives the end of the near, the mid, and the far level for each preset (D6: on Low the near level of a building is its mid level, so the near level has no range). The sources of each place are with it. tools/geo/build.py makes the ground level under the box of each model, at the height of the ground at its front (plan 0009, R8). \"outline\" (x and z of the game) is the outline of the ground to make level, in place of the box, and \"keep_higher\" keeps the ground that is higher than the level, under the model and round it (a model against a hill).",
+	"note": "The place of each model of World in the showcase of Bãi Trước (plan 0026, D3). \"front\" is the middle of the front of the model (x and z of the game), \"facing\" the direction that its front looks to (x and z), and \"front_middle_x\" the x of that point in the model, \"box\" the box of the model in its own frame (x from, x to, z from, z to; the front is at z = 0), \"street\" the street that the front looks to (a model of World has its front at z = 0 and looks to +z in Godot), or \"along\" the walk that a thing with no street of its own is along (a raised lawn). The model stands on the ground at its front. \"footing_m\" is the depth of the footing of a building below its y = 0, which is the ground: the footing goes into the ground. \"own_road_m\" is the z where the piece of road of a model starts: the game takes it away. \"ranges\" gives the end of the near, the mid, and the far level for each preset (D6: on Low the near level of a building is its mid level, so the near level has no range). The sources of each place are with it. tools/geo/build.py makes the ground level under the box of each model, at the height of the ground at its front (plan 0009, R8). \"outline\" (x and z of the game) is the outline of the ground to make level, in place of the box, and \"keep_higher\" keeps the ground that is higher than the level, under the model and round it (a model against a hill).",
 	"status": "check",
 	"ranges": {
 		"low": [
@@ -26,6 +26,8 @@
 	"places": [
 		{
 			"id": "quang_trung_4_10",
+			"footing_m": 0.38,
+			"own_road_m": 5.8,
 			"front": [
 				116.44,
 				163.88
@@ -51,6 +53,8 @@
 		},
 		{
 			"id": "quang_trung_12_18",
+			"footing_m": 0.38,
+			"own_road_m": 5.8,
 			"front": [
 				121.74,
 				139.23
@@ -77,6 +81,8 @@
 		},
 		{
 			"id": "quang_trung_20_26",
+			"footing_m": 0.38,
+			"own_road_m": 5.8,
 			"front": [
 				125.58,
 				114.96
@@ -125,6 +131,7 @@
 		},
 		{
 			"id": "khach_san_grand_canh_nam",
+			"footing_m": 1.0,
 			"front": [
 				129.4,
 				56.96
@@ -154,6 +161,7 @@
 		},
 		{
 			"id": "khach_san_grand",
+			"footing_m": 1.0,
 			"front": [
 				154.48,
 				-2.5
@@ -224,6 +232,7 @@
 		},
 		{
 			"id": "khach_san_hai_au",
+			"footing_m": 1.0,
 			"front": [
 				-207.81,
 				506.3
@@ -251,6 +260,7 @@
 		},
 		{
 			"id": "khach_san_buu_dien",
+			"footing_m": 1.0,
 			"front": [
 				17.32,
 				271.38
@@ -278,6 +288,7 @@
 		},
 		{
 			"id": "cao_oc_sen_bien",
+			"footing_m": 1.0,
 			"front": [
 				-27.87,
 				335.91
