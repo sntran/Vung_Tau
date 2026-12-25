@@ -11,9 +11,11 @@ extends RefCounted
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=12:00
 # phase: --world=vung_tau --start-time=12:00
+# phase: --world=vung_tau --start-time=12:00
 
 const DISTANCES := [200.0, 50.0, 10.0]
-const PER_RUN := 3
+## Two places in each run: three of them need more than 180 s on a slow computer.
+const PER_RUN := 2
 const FAR_TRIANGLES := 300
 
 
