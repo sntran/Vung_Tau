@@ -122,7 +122,8 @@ The numbers of the pages of PT-85 are from the build after the merge: I write th
 
 - The hills, the trees, and the plants are a little darker and greyer than before: the photos have dusty leaves (R5).
 - The walls of the houses have less clean white. This is what R8 asks for.
-- @WORSE@
+- The sunny leaves of the near street trees are a little yellow. Step 3 corrects them.
+- The dark part of the pictures is still too small at each place (R5, below). The large dark trees of the photos come in step 3, and the cars in step 4.
 
 **What changed.**
 
@@ -135,7 +136,18 @@ The numbers of the pages of PT-85 are from the build after the merge: I write th
 
 **The colors at 14:00 (PT-104).** The first two rows of R5 must hold after step 3.
 
-@TABLE@
+| Place | Dark part, L < 20 (7 to 25 %) | Median L | Road in the sun: L (50 to 68), color (at most 6) | Road in the shade: L (28 to 45), color (at most 8) | The photo: dark part, median L |
+|---|---|---|---|---|---|
+| Trương Công Định | **5.5 %** | 58.4 (45 to 60) | 58.1, 3.7 | none in the picture | 12.0 %, 52.3 |
+| Lê Lợi | **3.9 %** | 35.9 | 56.0, 3.7 | 32.9, 3.7 | none |
+| Lê Hồng Phong | **6.0 %** | 62.3 | 61.9, 3.9 | 41.8, 1.0 | 31.9 %, 32.8 |
+| Thùy Vân | **2.1 %** | 46.4 | 59.2, 3.7 | 36.0, 3.5 | 4.7 %, 50.2 |
+| Ba Cu | **1.3 %** | 59.2 | 57.6, 3.7 | 36.8, 1.6 | 15.4 %, 46.1 |
+| Hạ Long | **0.2 %** | 59.9 | 58.8, 3.7 | none in the picture | 0.6 %, 63.1 |
+| The hẻm | **1.9 %** | 65.2 | 65.8, 5.8 | none in the picture | none |
+| Quang Trung, Bãi Trước | **1.5 %** | 58.8 | 58.0, 3.7 | 33.4, 3.7 | 27.0 %, 41.4 |
+
+Bold is out of the limit. The road, the bricks, and the median are in their limits. The dark part is not: in the photos it is the under side of large trees, the cars, and the open shops.
 
 **The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00:
 
@@ -143,7 +155,11 @@ The numbers of the pages of PT-85 are from the build after the merge: I write th
 
 ![Before and after](0037/step2_before_after.jpg)
 
-@RIDES@
+I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Thùy Vân, and Trương Công Định, on the scooter, at the curb, and on the other side of the street. The runs passed.
+
+- **What is right now.** The road is grey and has soft shade on it. The gutter and the curb are pale. The sidewalk is dusty red. No two houses side by side are the same, and the walls look old. At 17:00 the sun is low and warm, and at 07:00 the shade is long.
+- **The largest difference from the photos** at each place is what is missing: the dense, dark trees and the cars. Steps 3 to 5 add them.
+- **Smaller differences.** Some large grey blocks at Quang Trung have small windows and few details. In the photo of Hạ Long the sky has clouds, and the game has none.
 
 **The failures of CI in this step.** The run Test 51734992095 on the head `6b90b0e8`. I corrected the cause of each failure. I did not run a job again with no change. Its parts 1, 7, 8, 10, and 12 were green.
 
@@ -152,8 +168,8 @@ The numbers of the pages of PT-85 are from the build after the merge: I write th
 | 159932467663 (part 2) | `tree_gallery_high` run 1 | 8.2 % of the far picture of the tree bàng was different (limit 8 %) | The two faults of the far leaves (above) | 1.9 % |
 | 159932467473 (part 3) and 159932467656 (part 4) | `showcase_budget` run 2 and `quality_presets` run 1 | 2 021 929 triangles; the distance of the shade | The same as in step 1 | The same as in step 1 |
 | 159932467532 (part 5) | `world_models` run 15, `den_vuon_thap` | The outline of the far level was 0.53 of the near level (0.70 to 1.30) | The test ground got the new grey, and the grey lamp was not visible in front of it | The test measures the outlines on a green ground |
-| 159932467425 (part 6) | `showcase_places` run 2 | Khách sạn Hải Âu covered 19 % and Cao ốc Sen Biển 20 % of the picture (at least 20 %) | The test counts the pixels that change when a building goes away. A blue wall in front of the new blue sky did not change enough | The test gives the building a strong color first. @PLACES@ |
-| 159932467683 (part 9) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.38 (0.40 to 0.55) | The leaves of the hill trees were too dark | @HILLS@ |
+| 159932467425 (part 6) | `showcase_places` run 2 | Khách sạn Hải Âu covered 19 % and Cao ốc Sen Biển 20 % of the picture (at least 20 %) | The test counts the pixels that change when a building goes away. A blue wall in front of the new blue sky did not change enough | The test gives the building a strong color first. The hotels cover the same part of the picture as on `main`. The eye stands at a better place now: Hải Âu covers 41 %, and Sen Biển 22 % |
+| 159932467683 (part 9) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.38 (0.40 to 0.55) | The leaves of the hill trees were too dark | The leaves of the four trees of the hills are 6 % lighter: 0.41 |
 | 159932467531 (part 11) | `showcase_walk` run 5 | 14 of 1 711 points of a sidewalk were in a junction | The new flat gutter counted as a sidewalk | The test does not count the gutter |
 
 @WEB@
