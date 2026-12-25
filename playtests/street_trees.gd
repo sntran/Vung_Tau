@@ -36,8 +36,11 @@ const TRUNK_M := 0.15
 const TIMES := 4.0
 ## Where a house, a high curb, or a parked motorbike is in my way, I go around it as a person does: this far toward the
 ## road (m), for AROUND_M, and at most AROUND_MOST times. A trunk is never such a thing.
-const ASIDE := [0.65, 1.8]
+const ASIDE := [0.65, 1.8, -0.8]
 const AROUND_M := 12.0
+## I go past a trunk with this room from its middle (m). I look this far ahead on my way (m).
+const FROM_TRUNK := 0.8
+const AHEAD_M := 5.0
 const AROUND_MOST := 3
 
 
@@ -92,6 +95,7 @@ func run(d: PlaytestDriver) -> void:
 			if gap < float(nearest[0]):
 				nearest[0] = gap
 				nearest[1] = trunk
+	line = _past_trunks(line, way.toward, trunks)
 	d.set_time_scale(TIMES)
 	var shots: Array = SHOTS[part]
 	for i in shots.size():
@@ -112,7 +116,7 @@ var _arounds := 0
 
 func _walk(d: PlaytestDriver, line: PackedVector3Array, toward: PackedVector2Array, to: float, look: Callable, trunks: PackedVector2Array) -> bool:
 	while true:
-		if await d.stick_along(line, to, look, 12.0, true):
+		if await d.stick_along(line, to, look, AHEAD_M, true):
 			return true
 		var player: Player = d.main().player
 		var at := Vector2(player.global_position.x, player.global_position.z)
@@ -170,6 +174,19 @@ static func _line(w: VungTau, middle: PackedVector3Array, side: float) -> Dictio
 		line.append(Vector3(p.x, here.y, p.y))
 		toward.append(-Vector2(-along.y, along.x) * side)
 	return {"line": line, "toward": toward, "walks": walks}
+
+
+## The same line, but beside a trunk it leaves FROM_TRUNK m, as a person does.
+static func _past_trunks(line: PackedVector3Array, toward: PackedVector2Array, trunks: PackedVector2Array) -> PackedVector3Array:
+	var out := line.duplicate()
+	for i in line.size():
+		for trunk in trunks:
+			var to := Vector2(line[i].x, line[i].z) - trunk
+			var off := to.dot(toward[i])
+			if to.length() < STEP_M + 0.5 and absf(off) < FROM_TRUNK:
+				var more := (FROM_TRUNK if off >= 0.0 else -FROM_TRUNK) - off
+				out[i] = line[i] + Vector3(toward[i].x, 0.0, toward[i].y) * more
+	return out
 
 
 static func _direction(road: Dictionary, p: Vector2, along: Vector2) -> float:

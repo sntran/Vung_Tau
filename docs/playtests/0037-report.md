@@ -225,7 +225,7 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 **What is worse than before.**
 
 - The new trees take a part of the room of step 1 on Low: see the table of the rides below. Each ride stays under the limits.
-- The dark part of the pictures is larger than in step 2, but it is still under 7 % at each place (R5, below). It does not hold yet.
+- **The dark part of R5 does not hold yet:** it is larger than in step 2, but it is in the limits only on Trương Công Định (7.4 %; the limit is 7 % to 25 %). See R5, below.
 - On Ba Cu, the game has more trees than the tree map of 2019 (59 % against 33 %). The photos of 2025 show full rows on the two sides, so I keep them.
 - Trương Công Định and Lê Hồng Phong now have more trees than the map too (35 % against 28 %, and 32 % against 27 %). See the choice below.
 - Lý Thường Kiệt is 6 points under the map. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
@@ -259,27 +259,63 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 
 | Place | Dark part, L < 20: step 2, now (7 to 25 %) | Median L now | Leaves in the sun: distance from #698656 (at most 12) | The photo: dark part |
 |---|---|---|---|---|
-| Trương Công Định | 5.5 %, **6.0 %** | 58.1 (45 to 60) | 12 | 12.0 % |
-| Lê Lợi | 3.9 %, **6.3 %** | 36.1 | in the shade | none |
-| Lê Hồng Phong | 6.0 %, **6.3 %** | 62.1 | 9 | 31.9 % |
-| Thùy Vân | 2.1 %, **2.6 %** | 45.8 | in the shade | 4.7 % |
-| Ba Cu | 1.3 %, **3.4 %** | 58.4 | none near me | 15.4 % |
-| Hạ Long | 0.2 %, **2.4 %** | 59.9 | none near me | 0.6 % |
-| The hẻm | 1.9 %, **3.6 %** | 64.7 | none near me | none |
-| Quang Trung, Bãi Trước | 1.5 %, **3.3 %** | 58.9 | none near me | 27.0 % |
+| Trương Công Định | 5.6 %, 7.4 % | 55.9 (45 to 60) | 12 | 12.0 % |
+| Lê Lợi | 4.8 %, **6.7 %** | 36.3 | in the shade | none |
+| Lê Hồng Phong | 6.3 %, **6.6 %** | 60.6 | 9 | 31.9 % |
+| Thùy Vân | 3.1 %, **3.7 %** | 45.6 | in the shade | 4.7 % |
+| Ba Cu | 1.8 %, **3.3 %** | 57.1 | none near me | 15.4 % |
+| Hạ Long | 0.3 %, **1.1 %** | 58.6 | none near me | 0.6 % |
+| The hẻm | 3.6 %, **2.0 %** | 62.9 | none near me | none |
+| Quang Trung, Bãi Trước | 1.9 %, **3.6 %** | 56.3 | none near me | 27.0 % |
 | Núi Lớn, Núi Nhỏ, the road to the lighthouse | | | 5, 11, 10 | |
 
-Bold is out of the limit of 7 %. In the photos, the dark parts are the under side of the trees, and the cars and trucks along the curb. I do not make the leaves darker than in the photos to reach the number. I measure it again with the vehicles of steps 4 and 5.
+These are the pictures of the web renderer. Bold is out of the limit of 7 %. The median L of Trương Công Định, the road in the sun (L 55 to 65), and the road in the shade (L 33 to 44) hold. In the photos, the dark parts are the under side of the trees, and the cars and trucks along the curb. I do not make the leaves darker than in the photos to reach the number. I measure it again with the vehicles of steps 4 and 5.
 
 **PT-105 (new), the walk of 200 m on six streets**: Trương Công Định, Lê Hồng Phong, Hoàng Hoa Thám, Nguyễn An Ninh, Ba Cu, and Thùy Vân. I bump into no tree in the middle of the sidewalk. The nearest trunk leaves 0.47 m from my line, on Ba Cu, and I am 0.3 m wide to each side.
 
-@PT99@
+**The rides of PT-99** (Low, with the shade, in CI and in the workspace): the most draw calls and triangles on each way. The limit is 600 and 300 000.
 
-@RIDES@
+| Way | Step 1: draw calls, triangles | Step 3: draw calls, triangles | Heap (MB) |
+|---|---|---|---|
+| Bãi Trước to Ba Cu | 346, 223 845 | 375, 232 939 | 607 |
+| Ba Cu to Lê Hồng Phong | 298, 149 252 | 330, 150 865 | 626 |
+| Trương Công Định | 300, 139 810 | 315, 151 436 | 624 |
+| Six hẻm | 270, 139 693 | 285, 144 509 | 616 |
+| Nguyễn An Ninh to Bình Giã | 345, 141 800 | 366, 170 898 | 618 |
+| Bình Giã to Đường 2 Tháng 9 | 280, 161 324 | 310, 176 838 | 606 |
+| Thùy Vân | 290, 176 642 | 306, 180 278 | 586 |
+| Thùy Vân to Hạ Long | 222, 178 326 | 245, 182 593 | 587 |
+| Hạ Long, south | 325, 199 946 | 369, 206 337 | 575 |
+| Hạ Long to Bãi Trước | 368, 205 483 | 398, 226 156 | 596 |
+
+The trees add at most 44 draw calls and 29 100 triangles. The rides Nguyễn Hữu Cảnh and Nguyễn An Ninh to Thùy Vân did not run in that run of CI.
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00, in the renderer of the web:
+
+![The rides at four hours](0037/step3_ride.jpg)
+
+From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
+
+![Beside the photos](0037/step3_photos.jpg)
+
+I looked at each picture of the four hours. The 16 runs passed.
+
+- **What is right now.** Trương Công Định has its two rows of dark trees with a clear trunk, and they close the view, as in the photo. Lê Lợi and Ba Cu are cool and in the shade. The spots of light between the leaves lie on the road and go over my hands when I ride. The leaves are dark and not bright yellow-green.
+- **The largest difference from the photos** is now the empty road: each photo has cars, vans, and trucks, some of them along the curb. Steps 4 and 5 add them.
+- **Smaller differences.** The park of Bãi Trước has old rain trees with a dense, dark crown in the photo. In the game, the trees there are lighter, and I see through them. The trees of Lê Hồng Phong are younger than in the photo.
+- **An error that I found here and corrected in step 1:** at 17:00 the sun was a brown spot in the sky of the web.
 
 **The failures of CI in this step.** The run Test 51770067533 on the head `964bd252`.
 
-@CI3@
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160045030396 | Geodata pipeline tests | Two test files had the same name | My error | One of them has a new name |
+| 160045030934 (part 6) | `town_ride_north` run 2 (PT-99) | At 526 m on Bình Giã my scooter rode into the trunk of an old bàng tree | The test takes a picture of the ride. On the slow computer of CI this took more than one second of the game, and the thumb held a small turn all that time. So the scooter left its way and rode into the tree beside the narrow street | The game stands still while the test takes the picture |
+| 160045030915 (part 9) | `geo_chunks` run 2 (PT-37) | One chunk took 6 832 ms (limit 2 000 ms) | See the record below. I found no cause in my change: the same run needed 900 ms at most on this computer | No change of the limit. The next runs of CI show if it comes back |
+| 160045031036 (part 8) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.39 (0.40 to 0.55) | The leaves were too dark on the hill | The leaves of the hill trees are lighter |
+| 160045031000 (part 3) | `street_trees` run 3 (PT-105) | At (578.0, −852.4) on Ba Cu I walked into a trunk | The test looked at a point 12 m ahead, so it went across the inner side of a turn, and it came to the trunk | The way of the test keeps 0.8 m from the middle of a trunk, and it looks 5 m ahead |
+
+**The record of PT-37** (run 51770067533, part 9, 2 frames in a second at that time): "chunk load times: 9 chunks, slowest 6832 ms (chunk (6, 1): 0 ms to a thread, 261 ms the build, 6571 ms to the main thread); the longest frame of the walk 6826 ms, at 80491 ms of the run". The build of the chunk was fast. Then the computer of CI stood for one frame of 6.8 s.
 
 @WEB3@
 
