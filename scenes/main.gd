@@ -324,6 +324,7 @@ func _start_vung_tau() -> void:
 	environment = world.environment
 	player.use_navigation = false
 	player.walk_limit = world.can_stand
+	player.ground_at = world.ground_height
 	# The land of the mainland on the horizon is 15 km to 32 km away (report 0009, Q14).
 	player.camera.far = 40000.0
 	var start := world.spawn(GameState.arg_value("start"))

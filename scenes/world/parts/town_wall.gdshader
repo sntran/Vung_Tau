@@ -139,7 +139,7 @@ void fragment() {
 	}
 	// A far house has no eaves, no balconies, and no shade of its neighbor: its mean
 	// is darker than its paint (plan 0037, R3).
-	shade *= mix(1.0, 0.88, smoothstep(250.0, 600.0, far));
+	shade *= mix(1.0, 0.82, smoothstep(250.0, 600.0, far));
 	ALBEDO = color * shade;
 	EMISSION = glow;
 	ROUGHNESS = rough;
