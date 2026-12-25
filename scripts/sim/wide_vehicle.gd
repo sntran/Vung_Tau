@@ -68,6 +68,14 @@ const BACK_SPEED := 0.6
 const GIVE_S := 4.0
 const SAME_M := 4.0
 const BACKS_MOST := 3
+## It waits this long (s) after a vehicle that came toward it went back for it.
+const FRONT_S := 6.0
+## It lets a vehicle that stands beside the line this long (s) come into the line before it, and waits at most this long for it.
+const LET_IN_S := 3.0
+const LET_IN_MOST_S := 20.0
+## When it goes back beside a body, it goes to the other side at most this fast (m/s), and at most this far from its line (m).
+const BACK_ASIDE := 0.4
+const BACK_ASIDE_M := 0.35
 ## Two ways come near each other when the bodies on them have less than this room (m).
 const ZONE_ROOM := 0.35
 const ZONE_STEP := 1.0
@@ -226,6 +234,10 @@ func drive(dt: float, bodies: Array) -> void:
 	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and blocker != ME and (not _is_wide(bodies, blocker) or _yields())):
 		if _go_back(dt, bodies):
 			return
+	if _is_given_way():
+		_holds = maxf(_holds, FRONT_S)
+	elif _lets_in():
+		_holds = maxf(_holds, 0.5)
 	if _holds > 0.0:
 		_holds -= dt
 		most = 0.0
@@ -270,17 +282,24 @@ func _go_back(dt: float, bodies: Array) -> bool:
 			_backs = BACK_M * _gives
 		_passes = -2
 		shift_to = 0.0
-	var keep := [_u, pos, heading, edge, s]
+	var keep := [_u, pos, heading, edge, s, shift]
 	_u = maxf(_u - BACK_SPEED * dt, 0.0)
 	_backs -= BACK_SPEED * dt
 	_place()
 	speed = 0.0
-	if _u <= 0.0 or _touches(bodies, keep[1], keep[2]) != -3:
+	var touched := _touches(bodies, keep[1], keep[2])
+	if touched != -3:
+		# A body beside it: in a turn, its corner comes nearer to it. It goes a little to the other side.
+		shift = clampf(shift - _side_of(bodies, touched) * BACK_ASIDE * dt, minf(shift, -BACK_ASIDE_M), maxf(shift, BACK_ASIDE_M))
+		_place()
+		touched = _touches(bodies, keep[1], keep[2])
+	if _u <= 0.0 or touched != -3:
 		_u = keep[0]
 		pos = keep[1]
 		heading = keep[2]
 		edge = keep[3]
 		s = keep[4]
+		shift = keep[5]
 		_backs = 0.0
 		stands = 0.0
 		_holds = GIVE_S if _gives > 0 else 0.0
@@ -289,6 +308,37 @@ func _go_back(dt: float, bodies: Array) -> bool:
 		stands = 0.0
 		_holds = GIVE_S if _gives > 0 else 0.0
 	return true
+
+
+## True when a wide vehicle in front of it, that comes toward it, goes back for it (_yields()). It waits then, so that the other
+## one has the room to come back to its own half of the road.
+func _is_given_way() -> bool:
+	for other in others:
+		if other._backs > 0.0 and other.blocker == id and other.heading.dot(heading) < -0.5:
+			return true
+	return false
+
+
+## True when a wide vehicle stands beside its front, on the other half of the road, and wants to come back into the line
+## (test_wide_traffic, 2026-12-25: a truck stood 55 s beside a line of cars). It lets that one go first.
+func _lets_in() -> bool:
+	for other in others:
+		if other.stands < LET_IN_S or absf(other.shift - other.shift_to) < 0.8 or other.heading.dot(heading) < 0.7:
+			continue
+		var to := other.pos - pos
+		var along := to.dot(heading)
+		if along > 0.5 and along < (size.z + other.size.z) / 2.0 + 2.0 and to.length_squared() < 100.0 \
+				and absf(to.cross(heading)) < 5.0 and absf(shift - shift_to) < 0.3 and stands < LET_IN_MOST_S:
+			return true
+	return false
+
+
+## 1 when a body is at its right, -1 at its left.
+func _side_of(bodies: Array, id: int) -> float:
+	for body: Array in bodies:
+		if body[4] == id:
+			return 1.0 if ((body[0] as Vector2) - pos).dot(Vector2(-heading.y, heading.x)) > 0.0 else -1.0
+	return 0.0
 
 
 ## The most speed for the zones: it stops before a zone that it does not have, and before its way comes near the
@@ -535,6 +585,10 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 	var needs := (float(before[1]) + size.z + (body[2] as Vector2).y + 5.0) * want / maxf(want - its, 0.5)
 	if needs > PASS_MOST_M or not _straight(_u, _u + base + needs):
 		return
+	# It needs a gap in front of that body to come back: it does not pass a line of vehicles that wait.
+	var past := _d[k] + ((body[0] as Vector2) - _p[k]).dot(way) + (body[2] as Vector2).y / 2.0
+	if not _gap_after(bodies, past, body[4]):
+		return
 	var other_half := _o[k] + to - size.x / 2.0 < -half
 	if not _free(bodies, to, needs, needs / maxf(want, 1.0) if other_half else 0.0, body[4]):
 		return
@@ -562,6 +616,23 @@ func _free(bodies: Array, to: float, far: float, time: float, but := -3) -> bool
 		if its > cruise and along > _u + base:
 			continue
 		if absf(side - to) < size.x / 2.0 + (body[2] as Vector2).x / 2.0 + 0.3:
+			return false
+	return true
+
+
+## True when it can come back to its line after the place "past" of its way (m): no body that goes its way is there.
+func _gap_after(bodies: Array, past: float, but: int) -> bool:
+	for body: Array in bodies:
+		if body[4] == but or (body[1] as Vector2).dot(heading) < 0.3:
+			continue
+		var k := _nearest(body[0])
+		var way := _t[k]
+		var rel := (body[0] as Vector2) - _p[k]
+		var along := _d[k] + rel.dot(way)
+		var half := (body[2] as Vector2).y / 2.0
+		if along + half < past or along - half > past + size.z + 2.0 * STOP_GAP + 1.0:
+			continue
+		if absf(rel.dot(Vector2(-way.y, way.x))) < size.x / 2.0 + (body[2] as Vector2).x / 2.0 + 0.2:
 			return false
 	return true
 
