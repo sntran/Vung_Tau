@@ -66,6 +66,8 @@ static func at(minutes: float, renderer := "", shade := true) -> Dictionary:
 	result["brightness"] = BRIGHTNESS
 	result["agx_contrast"] = AGX_CONTRAST
 	result["agx_white"] = AGX_WHITE
+	# The energy of the sun that shows in the sky (VungTau.sun_in_sky): with and without shade, the same sky.
+	result["sun_in_sky"] = result.sun
 	if renderer == WEB:
 		_for_web(result, shade)
 	return result
@@ -76,6 +78,7 @@ static func at(minutes: float, renderer := "", shade := true) -> Dictionary:
 ## give the picture of the other renderers. tools/look/web_light.py finds them.
 static func _for_web(grade: Dictionary, shade: bool) -> void:
 	var web: Dictionary = data().get("web", {})
+	grade.sun_in_sky *= float(web.get("sun", 1.0))
 	grade.sun *= float(web.get("sun_with_shade" if shade else "sun", 1.0))
 	for key: String in ["exposure", "ambient", "contrast", "saturation"]:
 		grade[key] *= float(web.get(key, 1.0))

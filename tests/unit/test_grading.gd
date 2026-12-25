@@ -71,6 +71,8 @@ func test_the_web_gets_less_sun_when_the_sun_makes_shade() -> void:
 	assert_between(float(with.sun) / float(plain.sun), 0.15, 0.35, "with shade")
 	assert_between(float(without.sun) / float(plain.sun), 0.9, 1.2, "without shade")
 	assert_eq(float(with.exposure), float(without.exposure), "the other light stays the same")
+	assert_eq(float(with.sun_in_sky), float(without.sun_in_sky), "the sky shows the same sun: with 0.23 of its energy, it was a dark spot at 17:00")
+	assert_eq(float(plain.sun_in_sky), float(plain.sun), "the other renderers have one energy of the sun")
 	assert_almost_eq(float(plain.agx_white), Environment.new().tonemap_agx_white, 0.001, "the other renderers keep the values of the engine")
 	assert_eq(float(plain.agx_contrast), Environment.new().tonemap_agx_contrast)
 	assert_eq(float(plain.brightness), 1.0)

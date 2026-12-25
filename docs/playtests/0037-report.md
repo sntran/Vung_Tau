@@ -19,6 +19,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 - Each surface with a shader of my own was too dark: the road was almost black, the rooms of the shops were black, and the wooden doors of the far houses were orange. In that renderer, a shader gets and gives its colors in another form (sRGB, not linear light).
 - With the shade of the sun, it was worse: the renderer adds the picture of the sun to the picture of the shade, and not their light. The road in the sun was almost white (L 81, and L 66 in the other renderers).
+- At 17:00 the sun itself was a brown spot in the bright sky above Cầu Đá: the sky took the small energy of that second picture. Now the sky has a sun light of its own (`SunInSky`), with the same energy with and without shade. I found it in the pictures of the rides of step 3 (2026-12-25), and I corrected it here, before the first merge.
 
 I corrected the two causes. All shaders now use the same two color functions, and the web has its own light values. `tools/look/web_light.py` finds these values: it compares ten paints at 7:00, 14:00, and 17:12 with the Forward+ renderer. The difference (ΔE) in the sun at 14:00 went from 17.0 to 5.4, and in the shade it is 1.1. PT-104 has two new runs in the renderer of the web, and a unit test looks at each shader. From now on, I look at the web pictures first.
 

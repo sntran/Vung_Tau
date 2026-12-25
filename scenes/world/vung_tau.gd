@@ -99,6 +99,8 @@ const TEXTURE_COLORS := {"sand": Color("#D9C79E"), "grass": Color("#6E8A47"), "r
 
 var data: GeoData
 var sun: DirectionalLight3D
+## The sun that the sky shows. It gives no light to the land.
+var sun_in_sky: DirectionalLight3D
 var moon: DirectionalLight3D
 var environment: Environment
 var sea: MeshInstance3D
@@ -890,6 +892,12 @@ func update_time(minutes: int, day: int) -> void:
 			_sea_material.set_shader_parameter("shallow_color", SEA_SHALLOW.lerp(grade.sea_shallow, sea))
 			_sea_material.set_shader_parameter("gloss_roughness", lerpf(Grading.SEA_ROUGHNESS, float(grade.sea_roughness), sea))
 			_sea_material.set_shader_parameter("gloss_specular", lerpf(Grading.SEA_SPECULAR, float(grade.sea_specular), sea))
+	sun_in_sky.visible = sun.visible
+	sun_in_sky.global_basis = sun.global_basis
+	sun_in_sky.light_color = sun.light_color
+	# In the renderer of the web, the sun with shade has little energy (Grading._for_web()): the low sun was
+	# a dark spot in the bright sky at 17:00 (2026-12-25).
+	sun_in_sky.light_energy = sun.light_energy if grade.is_empty() else lerpf(float(grade.sun_in_sky) * sun_up, sun.light_energy, high)
 	var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color = colors[0]
 	sky_material.sky_horizon_color = colors[1]
@@ -2008,8 +2016,13 @@ func _make_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = SunShade.is_on()
-	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sun)
+	sun_in_sky = DirectionalLight3D.new()
+	sun_in_sky.name = "SunInSky"
+	sun_in_sky.shadow_enabled = false
+	sun_in_sky.sky_mode = DirectionalLight3D.SKY_MODE_SKY_ONLY
+	add_child(sun_in_sky)
 	moon = DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.light_color = Color("#9DB4E8")
