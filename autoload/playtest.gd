@@ -112,6 +112,10 @@ func _run() -> void:
 ## more in the same time. A SceneTreeTimer with ignore_time_scale counts the
 ## real time, which is longer than the game time at a low frame rate.
 func _process(delta: float) -> void:
+	if driver != null:
+		var long := _long_frames.frame(driver.my_place)
+		if long != "":
+			driver.step(long)
 	# The driver stops the game for a picture in a ride: then the clock stops too (PT-80, CI run 51818056833).
 	if not get_tree().paused:
 		frame_s += delta
@@ -126,6 +130,8 @@ func _process(delta: float) -> void:
 		_finish()
 
 
+## Each frame of more than 1.5 s gives a line in the log of the run.
+var _long_frames := LongFrames.new()
 var _limit_on := false
 var _limit_time := 0.0
 var _last_scale := 1.0

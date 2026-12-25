@@ -348,11 +348,18 @@ I looked at each picture of the four hours. The 16 runs passed.
 |---|---|---|---|---|
 | 160045030396 | Geodata pipeline tests | Two test files had the same name | My error | One of them has a new name |
 | 160045030934 (part 6) | `town_ride_north` run 2 (PT-99) | At 526 m on Bình Giã my scooter rode into the trunk of an old bàng tree | The test takes a picture of the ride. On the slow computer of CI this took more than one second of the game, and the thumb held a small turn all that time. So the scooter left its way and rode into the tree beside the narrow street | The game stands still while the test takes the picture |
-| 160045030915 (part 9) | `geo_chunks` run 2 (PT-37) | One chunk took 6 832 ms (limit 2 000 ms) | See the record below. I found no cause in my change: the same run needed 900 ms at most on this computer | No change of the limit. The next runs of CI show if it comes back |
+| 160045030915 (part 9) | `geo_chunks` run 2 (PT-37) | One chunk took 6 832 ms (limit 2 000 ms) | See the record below. The graphics driver of CI compiled shaders in one frame. It is an old fault: it is also in the runs of `main` before this plan | CI keeps the shader cache of the driver. No change of the limit |
 | 160045031036 (part 8) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.39 (0.40 to 0.55) | The leaves were too dark on the hill | The leaves of the hill trees are lighter |
 | 160045031000 (part 3) | `street_trees` run 3 (PT-105) | At (578.0, −852.4) on Ba Cu I walked into a trunk | The test looked at a point 12 m ahead, so it went across the inner side of a turn, and it came to the trunk | The way of the test keeps 0.8 m from the middle of a trunk, and it looks 5 m ahead |
 
-**The record of PT-37** (run 51770067533, part 9, 2 frames in a second at that time): "chunk load times: 9 chunks, slowest 6832 ms (chunk (6, 1): 0 ms to a thread, 261 ms the build, 6571 ms to the main thread); the longest frame of the walk 6826 ms, at 80491 ms of the run". The build of the chunk was fast. Then the computer of CI stood for one frame of 6.8 s.
+**The record of PT-37** (run 51770067533, part 9, 2 frames in a second at that time): "chunk load times: 9 chunks, slowest 6832 ms (chunk (6, 1): 0 ms to a thread, 261 ms the build, 6571 ms to the main thread); the longest frame of the walk 6826 ms, at 80491 ms of the run". The build of the chunk was fast, but the picture of that frame took 6.8 s.
+
+**The cause of the long frames.** The run Test 51829772046 on the head `8d5f4e29` had one failure of the same kind: job 160235648151 (part 1), `old_center_streets` run 4 (PT-69), "no frame of the ride is more than 400 ms over the median: the worst 7493 ms". The other 17 jobs were green. So I looked for the cause:
+
+- The graphics driver of the play tests compiles a shader when the game draws a new thing for the first time. In CI its cache is empty at the start of each part. When I make my own cache empty, PT-37 has the same long frames here: 3.1 s for one new shader form in the walk, and 6 s to 13 s after a jump to a new place. All of this time is in the draw, and not in the scripts. With the full cache, the longest frame is 0.6 s.
+- It is not new. The run of `main` before this plan (Test 51699898338) has frames of 4.8 s, 11.3 s, and 3.8 s in PT-37, and the run of step 1 (Test 51767202464) one of 11.9 s. They did not come in a frame that a test measures.
+- **The correction:** CI keeps the shader cache of the driver from one run to the next. Each play test now writes a line for each frame of more than 1.5 s, with the time of the scripts and of the draw and the count of new shaders. I did not change a limit.
+- The open finding D-0036-01 (one frame of 2.3 s to 2.6 s on the web) is probably the same thing: a browser also compiles a shader at its first use. It stays open, because I have no such record from the web.
 
 **The run Test 51818056833** on the head `c3ce4696` (its Export 51818056853 was green) had two failures, in the parts 9 and 12: `scooter_ride` run 1 and `walkers_boids` run 6. Both are faults of the play tests, and I corrected them in step 1: see the table there. The other parts were green, also `geo_chunks` (PT-37) and `street_trees` (PT-105).
 
@@ -374,4 +381,4 @@ I looked at each picture of the four hours. The 16 runs passed.
 - **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
-- **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25.
+- **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.

@@ -1074,6 +1074,15 @@ func expect_not_flat(what: String) -> bool:
 			what, part * 100.0, FLAT_LIMIT * 100.0])
 
 
+## My place, for the record of the long frames (LongFrames).
+func my_place() -> String:
+	var m := main()
+	var player: Node3D = m.player if m != null else null
+	if player == null or not player.is_inside_tree():
+		return ""
+	return " at (%.0f, %.0f)" % [player.global_position.x, player.global_position.z]
+
+
 # --- Read-only state -------------------------------------------------------
 
 ## Returns a read-only copy of the game state for the scenario.

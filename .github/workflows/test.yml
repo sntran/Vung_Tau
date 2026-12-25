@@ -183,8 +183,26 @@ jobs:
       - name: Set up the tools
         run: tools/setup.sh
 
+      # Plan 0037, step 3 (D-0036-01): the graphics driver compiles a shader when the game draws a new thing for the first
+      # time. With an empty cache, one frame took 3 s to 12 s (PT-37 and PT-69 failed with it). So the cache of the driver
+      # stays from one run to the next. Each run keeps at most 64 MB for each part.
+      - name: Keep the shader cache of the graphics driver
+        uses: actions/cache@v4
+        with:
+          path: /tmp/mesa-cache
+          key: mesa-26.0.8-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            mesa-26.0.8-${{ matrix.shard }}-
+            mesa-26.0.8-
+
       - name: Play tests
-        run: tools/playtest.sh --all --shard=${{ matrix.shard }}/12
+        env:
+          MESA_SHADER_CACHE_DIR: /tmp/mesa-cache
+          MESA_SHADER_CACHE_MAX_SIZE: 64M
+        run: |
+          mkdir -p "$MESA_SHADER_CACHE_DIR"
+          tools/playtest.sh --all --shard=${{ matrix.shard }}/12
+          du -sh "$MESA_SHADER_CACHE_DIR"
 
       - name: Upload the play-test output
         if: always()
