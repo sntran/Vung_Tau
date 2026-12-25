@@ -159,6 +159,23 @@ func test_the_goods_have_their_size_and_few_triangles() -> void:
 	assert_gt(longer, 1, "some goods are 1 m longer than the vehicle")
 
 
+## R21: the shares of the vehicles with goods.
+func test_the_shares_of_the_goods() -> void:
+	var numbers := RandomNumberGenerator.new()
+	numbers.seed = 7
+	var parts := WideModel.goods_of("xich_lo").map(func(one: Dictionary) -> float: return one.part)
+	for market: bool in [false, true]:
+		var count := 0
+		var seen := {}
+		for i in 4000:
+			var goods := TrafficTable.pick_goods(Content.traffic.vehicles.xich_lo, parts, market, numbers.randf(), numbers.randf())
+			count += 1 if goods >= 0 else 0
+			seen[goods] = true
+		assert_almost_eq(count / 4000.0, 0.67 if market else 0.33, 0.03, "a xích lô near a market: %s" % market)
+		assert_eq(seen.size(), parts.size() + 1, "each load comes")
+	assert_eq(TrafficTable.pick_goods(Content.traffic.vehicles.xe_con_sedan, [], false, 0.0, 0.0), -1, "a car has no goods")
+
+
 ## R13: two people on about one motorbike in four, and more school children at the hours of the school.
 func test_the_persons_with_the_rider_of_a_motorbike() -> void:
 	var numbers := RandomNumberGenerator.new()
