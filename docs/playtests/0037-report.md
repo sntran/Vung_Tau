@@ -217,12 +217,14 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 - The new trees take a part of the room of step 1 on Low: see the table of the rides below. Each ride stays under the limits.
 - The dark part of the pictures is larger than in step 2, but it is still under 7 % at each place (R5, below). It does not hold yet.
 - On Ba Cu, the game has more trees than the tree map of 2019 (59 % against 33 %). The photos of 2025 show full rows on the two sides, so I keep them.
-- Trương Công Định is 6 points under the map, and Lý Thường Kiệt too. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
+- Trương Công Định and Lê Hồng Phong now have more trees than the map too (35 % against 28 %, and 32 % against 27 %). See the choice below.
+- Lý Thường Kiệt is 6 points under the map. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
 
 **What changed.**
 
 - **R10, the trees of the map.** A new tool (`tools/city/street_trees.py`) reads the tree map of 2019 along each street with a name and adds 21 328 trees where the map has a crown and the game had none. A tree stands on the sidewalk, on the free ground in front of a house, or in a yard behind a wall. No tree stands on the asphalt, in a house, in front of a hẻm or a door, or on a pole. No tree of the game before went away.
 - **R11, the tree of Trương Công Định and Lê Hồng Phong.** A new type, `street`: 6 m to 9 m high, a clear trunk of 2.5 m to 4 m, an open crown, and small dark leaves. I took the shape from the photos of the two streets. I do not know its kind (status Check).
+- **My choice, the rows of trees.** The map of 2019 has few trees on Lê Hồng Phong and on the north part of Trương Công Định, but the photos of 2025 show a row on each sidewalk there. I took the photos, because they are nearer to the real street. A tree stands each 13 m to 14 m where the sidewalk has room: 331 more trees, 21 659 in all. The south part of Trương Công Định has few trees in the photos, so it has no row.
 - **The leaves of all the trees** are darker and greyer, as in the photos. A crown makes a broken shade on the road, with light between the leaves, and not one dark block.
 - **The trunks are solid.** I walk around a tree, and I cannot go through it.
 - **The hidden parts** (step 1) are computed again with the new trees.
@@ -235,12 +237,12 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 | Thống Nhất | 62 % | 24 % | 59 % |
 | Hoàng Hoa Thám | 57 % | 38 % | 57 % |
 | Nguyễn An Ninh | 32 % | 22 % | 28 % |
-| Trương Công Định | 28 % | 10 % | 22 % |
+| Trương Công Định | 28 % | 10 % | 35 % |
 | Lê Lợi | 64 % | 61 % | 65 % |
 | Trần Hưng Đạo | 75 % | 67 % | 75 % |
 | Ba Cu | 33 % | 58 % | 59 % |
 | Thùy Vân | 17 % | 21 % | 21 % |
-| Lê Hồng Phong | 27 % | 19 % | 27 % |
+| Lê Hồng Phong | 27 % | 19 % | 32 % |
 | The small streets together | 41 % | 1 % | **32 %** |
 
 **The colors at 14:00 (PT-104), again.** The first two rows of R5 must hold after step 3.

@@ -5,17 +5,28 @@ extends RefCounted
 # has room for a person; I walk the 200 m and touch no trunk.
 # The numbers of R10 (the part of each street under the crowns) are in
 # tools/city/tests/test_street_trees.py: they are for the whole of each street.
+# The walk of each street has two runs of 100 m: 200 m takes too long on a slow computer.
 # sizes: 1280x720
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=truong_cong_dinh
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=le_hong_phong
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=ba_cu
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=nguyen_an_ninh
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van
+# parts: 2
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=truong_cong_dinh --walk=0
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=truong_cong_dinh --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=le_hong_phong --walk=0
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=le_hong_phong --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=ba_cu --walk=0
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=ba_cu --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=nguyen_an_ninh --walk=0
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=nguyen_an_ninh --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham --walk=0
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van --walk=0
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van --walk=1
 
 const FILE := "res://data/geo/town_streets.json"
 const BUILD := "res://data/geo/build/"
 const WALK_M := 200.0
+## The part of the walk of one run (m), and where it takes its pictures in each run (m).
+const PART_M := 100.0
+const SHOTS := [[60.0, 100.0], [130.0, 200.0]]
 const STEP_M := 2.0
 ## I walk this far from the curb (m), and beside a road with no sidewalk this far from the asphalt.
 const FROM_CURB := 1.2
@@ -50,9 +61,11 @@ func run(d: PlaytestDriver) -> void:
 	var way: Dictionary = sides[0] if sides[0].walks >= sides[1].walks else sides[1]
 	var line: PackedVector3Array = way.line
 	var trunks := _of_data(line)
-	w.prepare_at(line[0], VungTau.ground_detail.mid)
-	w.town.prepare_at(line[0], TownField.range_end)
-	await d.start_at(line[0], 0.0)
+	var part := int(GameState.arg_value("walk"))
+	var from := PlaytestDriver.route_point(line, PART_M * part)
+	w.prepare_at(from, VungTau.ground_detail.mid)
+	w.town.prepare_at(from, TownField.range_end)
+	await d.start_at(from, 0.0)
 	await d.wait_ground(120.0)
 	d.expect(trunks.size() >= 2, "%s: %d trees stand beside the %.0f m of my way, %d of 100 steps are on a sidewalk" % [
 			id, trunks.size(), WALK_M, roundi(100.0 * way.walks / line.size())])
@@ -80,13 +93,13 @@ func run(d: PlaytestDriver) -> void:
 				nearest[0] = gap
 				nearest[1] = trunk
 	d.set_time_scale(TIMES)
-	var shots := [60.0, 130.0, WALK_M]
+	var shots: Array = SHOTS[part]
 	for i in shots.size():
 		var there := await _walk(d, line, way.toward, float(shots[i]), look, trunks)
 		if not d.expect(there, "%s: I walk %.0f m on the sidewalk" % [id, shots[i]]):
 			d.set_time_scale(1.0)
 			return
-		await d.screenshot("%s_%d" % [id, i + 1])
+		await d.screenshot("%s_%d" % [id, part * 2 + i + 1])
 	d.set_time_scale(1.0)
 	d.expect(float(nearest[0]) >= Player.RADIUS, "%s: I touch no trunk: the nearest one was %.2f m from me, at (%.1f, %.1f)" % [
 			id, nearest[0], (nearest[1] as Vector2).x, (nearest[1] as Vector2).y])
