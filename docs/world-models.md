@@ -60,6 +60,16 @@ World has no motorbike with gears. Until it has one, this game makes two such mo
 - After a change, run `python tools/bikes/build.py`, then `python tools/world/impostors.py --only cub_50 dream_100`. `python tools/bikes/build.py --check` makes them again and compares them with the lock.
 - When World has a blueprint for these motorbikes, I ask World for the tool (section 5) and remove `tools/bikes/`.
 
+### The vehicles and their loads (plan 0037, R12 to R21)
+
+The cars, the trucks, the three-wheelers, the persons on them, and the goods are drawings and persons of World. The game puts them together, so that one set of goods makes many different vehicles:
+
+1. **The drawings.** `data/world/drawings/` has one drawing for each vehicle and for each thing that a vehicle carries (`hang_*`: a wardrobe, a mattress, a refrigerator, pipes, sacks of rice, crates, gas bottles, baskets of fish, vegetables, foam boxes, chairs, and cages). `tools/world/loads.py` writes the drawings of the goods, because their shapes repeat.
+2. **The models.** `python tools/world/drawings.py sync ID...` writes the orders, and `python tools/world/fetch.py --only ID...` gets the files from World.
+3. **One light file for the traffic.** `python tools/world/wide_level.py GROUP` joins the parts: the body with one picture, the wheels, the persons in their pose with their hats, and the goods with their ropes (`loads` in `data/world/wide_level.json`). It also makes the far picture from 8 directions. `--check` (CI) makes the files again and compares them.
+
+A new load is an entry in `loads`: the things, their places, and the vehicles that carry it. It needs no new model when the things exist. A load has at most 800 triangles.
+
 ## 7. What World does
 
 - It keeps its tools working: the evaluator of the edits, the shapes, the finishes, the levels, the maps, the people, the checks, and the factory.
