@@ -18,7 +18,8 @@ room:
 No tree stands on the asphalt of a way, in or near a house, in the opening of a hẻm or
 of another street, or on a pole. The trees of trees.json stay: the map misses some trees
 that the photos show, so it can add a tree and not take one away. A street that has as
-many crowns as the map gets no more trees.
+many crowns as the map gets no more trees. On the streets of "rows", the photos show a
+row of trees that the map misses: there, a tree stands at each "each_m" where there is room.
 
 It writes data/geo/build/street_trees.json. The game reads it with trees.json
 (scenes/world/street_trees.gd). Run it after tools/city/poles.py and before
@@ -63,6 +64,8 @@ YARD_M = 5.0
 YARD_STEP_M = 0.5
 # Two trees are at least this far apart (m).
 APART_M = 5.0
+# A tree of a row stands at most this far from the point of the measure (m).
+ROW_OUT_M = 3.0
 TYPES = poles_tool.TYPES + ("service",)
 
 
@@ -277,6 +280,35 @@ def add_trees(roads: list[dict], canopy: Canopy, crowns: Crowns, obstacles: Obst
     return out
 
 
+def add_rows(roads: list[dict], crowns: Crowns, obstacles: Obstacles, streets: road_shapes.Roads, spec: dict,
+             radius_of, ground) -> list[tuple[str, float, float, float]]:
+    """The trees of the rows that the photos show ("rows"): (type, x, z, size)."""
+    out = []
+    for road in roads:
+        row = spec.get("rows", {}).get(road["name"])
+        if not row:
+            continue
+        for side, s, points, normals in curb_points(road):
+            for k in range(len(s)):
+                if points[k][1] > float(row.get("z_below", math.inf)):
+                    continue
+                key = f"row {road['name']} {road['id']} {side} {s[k]:.0f}"
+                gap = float(row["each_m"]) * (0.8 + 0.4 * poles_tool.unit("gap " + key))
+                for x, z in places(road, side, points[k], normals[k], streets):
+                    # The other side of the street has a row of its own.
+                    if math.hypot(x - points[k][0], z - points[k][1]) > ROW_OUT_M or not crowns.free(x, z, gap):
+                        continue
+                    if not ground.is_there(x, z) or not obstacles.free(Point(x, z), road["name"]):
+                        continue
+                    kind = kind_of(road["name"], 0.0, key, spec)
+                    low, high = spec.get("size_on", {}).get(road["name"]) or spec["size"][kind]
+                    size = low + (high - low) * poles_tool.unit("size " + key)
+                    crowns.add(x, z, radius_of(kind) * size)
+                    out.append((kind, float(x), float(z), round(size, 2)))
+                    break
+    return out
+
+
 def pole_places(build: Path) -> list[tuple[float, float]]:
     import base64
     data = json.loads((build / "street_poles.json").read_text(encoding="utf-8"))
@@ -302,7 +334,10 @@ def main() -> int:
     streets = named(roads)
     before = shares(streets, canopy, crowns)
     obstacles = Obstacles(roads, outlines, pole_places(BUILD), [shapely.Polygon(showcase)])
-    new = add_trees(streets, canopy, crowns, obstacles, road_shapes.Roads(roads), spec, radius_of, ground)
+    shapes = road_shapes.Roads(roads)
+    new = add_trees(streets, canopy, crowns, obstacles, shapes, spec, radius_of, ground)
+    rows = add_rows(streets, crowns, obstacles, shapes, spec, radius_of, ground)
+    new += rows
     after = shares(streets, canopy, crowns)
     out: dict[str, list] = {kind: [] for kind in sorted({t[0] for t in new})}
     for kind, x, z, size in sorted(new):
@@ -312,6 +347,7 @@ def main() -> int:
               "count": len(new), "types": out}
     text = json.dumps(record, ensure_ascii=False, separators=(",", ":")).replace("]],", "]],\n")
     (BUILD / "street_trees.json").write_text(text + "\n", encoding="utf-8")
+    print(f"{len(rows)} trees of the rows of the photos")
     print(f"{len(new)} trees: " + ", ".join(f"{kind} {len(some)}" for kind, some in out.items()))
     print("The part of the curbs under a crown: the map of 2019, the game before, the game now")
     for name in ["", "small"] + spec["report"]:

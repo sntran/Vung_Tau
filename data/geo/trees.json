@@ -368,7 +368,7 @@
 		"default": "shade"
 	},
 	"map_streets": {
-		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). hill_streets: the roads through the forest of the two hills: their trees are trees of the forest (hill_kinds: a type and the least height on the map, the tall one first). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. size_on: the same for one street (in the photos, the trees of Trương Công Định are large, and make a roof over the street). crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
+		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). hill_streets: the roads through the forest of the two hills: their trees are trees of the forest (hill_kinds: a type and the least height on the map, the tall one first). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. size_on: the same for one street (in the photos, the trees of Trương Công Định are large, and make a roof over the street). rows: the streets where the photos of 2025 show a row of trees on the two sidewalks, that the map of 2019 misses: one tree each each_m, and on Trương Công Định only north of Ngã Năm (z_below). crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
 		"streets": {
 			"Trương Công Định": "street",
 			"Lê Hồng Phong": "street"
@@ -446,6 +446,15 @@
 				1.04,
 				1.16
 			]
+		},
+		"rows": {
+			"Trương Công Định": {
+				"each_m": 13.0,
+				"z_below": -150.0
+			},
+			"Lê Hồng Phong": {
+				"each_m": 14.0
+			}
 		},
 		"crown_radius_m": {
 			"coconut": 5.0,
