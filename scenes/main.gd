@@ -1415,6 +1415,8 @@ func _apply_settings() -> void:
 	player.camera.fov = float(GameState.settings.fov)
 	subtitles.apply_settings(float(GameState.settings.subtitle_size), float(GameState.settings.subtitle_box))
 	Quality.apply(GameState.settings.quality, environment, sun, get_viewport())
+	if vung_tau == null and Quality.valid(GameState.settings.quality) == "low":
+		sun.directional_shadow_max_distance = Quality.LANE_SHADE
 	_apply_window_mode()
 	_apply_traffic()
 	SunShade.set_mode(str(GameState.settings.get("sun_shade", "auto")))

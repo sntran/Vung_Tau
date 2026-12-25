@@ -55,6 +55,8 @@ func _apps(d: PlaytestDriver) -> void:
 	await d.tap_phone_id("settings.subtitles")
 	# Plan 0004: the quality preset and the mouse speed. Fullscreen is in PT-16.
 	await d.tap_phone_id("settings.quality")
+	# Plan 0037, R4: the shade of the sun.
+	await d.tap_phone_id("settings.sun_shade")
 	for id: String in ["settings.subtitle_size", "settings.subtitle_box", "settings.sensitivity", "settings.fov",
 			"settings.mouse_sensitivity"]:
 		await d.show_in_phone(id)
