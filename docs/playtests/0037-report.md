@@ -86,6 +86,12 @@ The traffic is not the same in two rides. Thus a ride with the shade can have fe
 | 159886189669 (part 10) | `budget` run 1, Low, the test street | 662 and 636 draw calls (limit 600) | The shade of the test street also went to 45 m | The test street keeps 25 m. This computer: 492 and 341 |
 | 159886189669 (part 10) | `tree_budget` run 7, High | 2 118 482 triangles (limit 2 000 000) | The same as `showcase_budget` | The same. This computer: 1 078 891 |
 
+The second run, Test 51733105648 on the head `e4ed1fcf` (its Export 51733105740 was green), had one more failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159926463120 (part 3) | `showcase_budget` run 2, High, S2 with the walkers near | 2 022 031 triangles (limit 2 000 000) | The sun drew the palms and the near people one time for each of its four maps | High has two maps: the near one goes to 16 m. At most six people cast their real shade. This computer, with the renderer of CI: 1 803 668 |
+
 **The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
 
 | Value | Before (`main`) | Step 1, shade on | Step 1, shade off | Limit |

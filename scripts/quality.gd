@@ -12,6 +12,8 @@ const NAMES: Array[String] = ["low", "medium", "high", "ultra"]
 ## The shade of the sun on Low in the test street (m): its models cast their real shade, and it has 565 draw calls
 ## without more (PT-32). The real town has simple shapes (SunShade) and goes to the shadow_distance of the preset.
 const LANE_SHADE := 25.0
+## The end of the near split of the shade, as a part of the shadow distance, with two splits.
+const NEAR_SPLIT := 0.2
 const PRESETS := {
 	"low": {"renderer": "forward_plus", "shadow_distance": 45.0, "ssao": false, "ssil": false, "sdfgi": false,
 			"fog": false, "scale": 0.75},
@@ -88,9 +90,14 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 	environment.volumetric_fog_density = 0.004
 	sun.directional_shadow_max_distance = float(values.shadow_distance)
 	# Low: one shadow split and hard shadows, the cost of a phone. The other
-	# presets: more splits and soft shadows.
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if preset == "low" \
-			else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if preset == "medium" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
+	# presets: more splits and soft shadows. High has two since plan 0037: the sun draws
+	# the trees and the people one time for each split, and with four splits the shade of the
+	# park at Bãi Trước used 0.4 million triangles more (the limit of a frame is 2 million).
+	var splits := {"low": DirectionalLight3D.SHADOW_ORTHOGONAL, "ultra": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS}
+	sun.directional_shadow_mode = splits.get(preset, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
+	# The near split goes to 16 m on High: the shade of a person beside me has sharp edges.
+	sun.directional_shadow_split_1 = NEAR_SPLIT if preset in ["medium", "high"] else 0.1
+	sun.directional_shadow_blend_splits = preset in ["medium", "high"]
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 			RenderingServer.SHADOW_QUALITY_SOFT_LOW if preset == "low" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 	# Low goes to 45 m with one split (plan 0037, R2): a map of 2048 has 4 cm for each pixel.
