@@ -148,6 +148,10 @@ const CORNER := 15.0
 ## when the direction to its lane is at most about 60° from the curb
 ## (CURB_TO_LANE: the cosine of that angle).
 const OFF_LANE := 1.0
+## PT-99 (CI run 51802021720): a vehicle that is more than this past the half of the road of its lane (m) takes the lane at its
+## place. Near me, one went along with the others for 23 m away from its lane. Then I was between it and its lane, and it stood
+## in front of me for ever.
+const LOST_M := 6.0
 const CURB_TO_LANE := 0.5
 ## PT-92: slower than this along the curb (m/s), a vehicle stands, as PT-92
 ## counts it.
@@ -864,6 +868,13 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	# D-0035-14 (D11): the point of the lane, its direction, the side of the
 	# vehicle, and the height, one time for the step.
 	var frame := routes.frame_at(v.edge, pos, s)
+	if pos.distance_squared_to(frame[0]) > (half + LOST_M) * (half + LOST_M):
+		var here := routes.lane_at(pos, v.h_now)
+		if here >= 0 and here != v.edge:
+			_enter(v, b, here, pos, near_player)
+			s = v.s
+			half = routes.half_of(here)
+			frame = routes.frame_at(here, pos, s)
 	if pos.distance_squared_to(frame[0]) > half * half:
 		on = routes.road_point(pos)
 	if keep_out.is_valid():

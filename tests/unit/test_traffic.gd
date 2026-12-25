@@ -171,6 +171,39 @@ func test_a_vehicle_that_a_curb_holds_off_its_lane_goes_to_its_lane() -> void:
 		t.close()
 
 
+func test_a_vehicle_far_from_its_lane_takes_the_lane_where_it_is() -> void:
+	# PT-99, CI run 51802021720: at the junction of Lê Hồng Phong and 2 Tháng 9 a scooter came 23 m away from its lane. I stood
+	# on my scooter 2.4 m behind it, between it and its lane, and it stood there for ever.
+	var lane := -1
+	for e in routes.edges.size():
+		if routes.name_of(e).to_lower() == "2 tháng 9" and routes.point_at(e, 0.0).distance_to(Vector2(1383.0, -1084.0)) < 2.0 \
+				and routes.tangent_at(e, 0.0).y < -0.5:
+			lane = e
+	assert_gt(lane, -1, "the lane of 2 Tháng 9 from the junction")
+	var empty := {"levels": {"none": {}}, "hours": [{"from": 0, "before": 1440, "level": "none"}],
+			"mix": {"scooter_tay_ga_1": 1.0}, "speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]}}
+	var t := _traffic(570.0, "town", routes, empty)
+	var me := Vector3(1401.1, 7.0, -1073.9)
+	var forward := Vector3(0.82, 0.0, 0.57)
+	t.set_player(me, Vector3.ZERO, true, forward)
+	t.update(me, forward, DT)
+	assert_true(t._add(lane, 2.4, false), "a vehicle on the lane")
+	t.sim.finish()
+	var id: int = t._cars.keys()[0]
+	var v = t._cars[id]
+	var place := Vector2(1403.4, -1073.0)
+	v.h_now = Vector2(0.94, 0.33).normalized()
+	t.sim.update(id, {"pos": place, "vel": Vector2.ZERO, "rules": t._rules(v)})
+	for f in int(10.0 / DT):
+		t.set_player(me, Vector3.ZERO, true, forward)
+		t.update(me, forward, DT)
+	t.sim.finish()
+	var gone := not t._cars.has(id)
+	var far: float = INF if gone else (t._cars[id].at as Vector2).distance_to(place)
+	assert_gt(far, 15.0, "after 10 s the vehicle is %.1f m from the place where it stood" % far)
+	t.close()
+
+
 func test_no_two_vehicles_stay_nearer_than_half_a_meter() -> void:
 	var t := _traffic(17.0 * 60.0)
 	var near_since := {}
