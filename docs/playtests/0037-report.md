@@ -180,6 +180,15 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 | 159932467683 (part 9) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.38 (0.40 to 0.55) | The leaves of the hill trees were too dark | The leaves of the four trees of the hills are 6 % lighter: 0.41 |
 | 159932467531 (part 11) | `showcase_walk` run 5 | 14 of 1 711 points of a sidewalk were in a junction | The new flat gutter counted as a sidewalk | The test does not count the gutter |
 
+**The next run, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160002761959 (part 1) | `parked_motorbikes` run 1 | More than 300 s | The same as in step 1 | Four runs (step 1) |
+| 160002762069 (part 4) | `world_models_high` part 2 | A sheet with no pictures | The same as in step 1 | Step 1 |
+| 160002762053 (part 8) | `landmark_sheet` run 2 | More than 180 s, at the last of its nine pictures | A slow computer of CI (469 s for the two runs, and 285 s on `main`). It is the second time | Three runs with two places each |
+| 160002761986 (part 10) | `soak` run 10, 2400×1080 | More than 300 s | The computer of CI became slow at the end of the part: run 9 needed 175 s, and 63 s in the run 51756887765 | No change: the run needs 81 s on a usual computer |
+
 @WEB@
 
 ## To correct later
