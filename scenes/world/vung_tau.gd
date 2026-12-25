@@ -2085,7 +2085,7 @@ func _make_materials() -> void:
 		var material := ShaderMaterial.new()
 		material.shader = load("res://shaders/street.gdshader")
 		material.set_shader_parameter("look", STREET_LOOKS[kind])
-		material.set_shader_parameter("grain", _texture_or_color("asphalt", "asphalt"))
+		material.set_shader_parameter("grain_texture", _texture_or_color("asphalt", "asphalt"))
 		material.set_shader_parameter("noise_smooth", noise[0])
 		material.set_shader_parameter("noise_detail", noise[1])
 		_road_materials[kind] = material

@@ -10,7 +10,7 @@ const int LOOK_LINE = 2;
 const int LOOK_WALK = 3;
 
 uniform int look = 0;
-uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_smooth : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_detail : filter_linear_mipmap, repeat_enable;
 // The mean of the grain texture (linear).
@@ -41,7 +41,7 @@ void fragment() {
 	vec2 p = at.xz;
 	float wide = texture(noise_smooth, p * 0.035).r;
 	float fine = texture(noise_detail, p * 0.16).r;
-	float rough = clamp(dot(texture(grain, p * 0.6).rgb, vec3(0.333)) / grain_mean, 0.4, 1.5);
+	float rough = clamp(dot(texture(grain_texture, p * 0.6).rgb, vec3(0.333)) / grain_mean, 0.4, 1.5);
 	float pixel = max(length(dFdx(p)), length(dFdy(p)));
 	vec3 c;
 	if (look == LOOK_WALK) {
