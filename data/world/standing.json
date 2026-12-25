@@ -1,0 +1,21 @@
+{
+	"note": "Plan 0037, step 5 (R17 to R19): the settings of tools/city/standing.py and of the things that stand still (scenes/world/standing.gd). cars: the streets of street_m or more get a parked vehicle each each_m on a main street and each others_each_m on the others, with a house within house_m; corner_m and way_gap_m keep the corners, the hẻm, and the gates free. xich_lo: streets gives the most groups on each street; a group waits corner_m from a junction, and each of its rows (parts) is deep_m deep in the shade at the hours of that part. beach: the row at Bãi Sau, from the minute \"from\". quan_coc: radius_m is the room of a stall, way_m the free way along the curb. The shade is that of day_of_year. All the values are builder values: check.",
+	"status": "check",
+	"day_of_year": 20,
+	"hours": ["09", "11", "13", "15"],
+	"cars": {
+		"street_m": 8.0, "main": ["primary", "secondary"], "each_m": [25.0, 40.0], "others_each_m": [50.0, 95.0],
+		"corner_m": 14.0, "way_gap_m": 2.5, "to_curb_m": 0.22, "house_m": 18.0,
+		"mix": {"xe_con_sedan": 0.27, "xe_con_nho": 0.17, "xe_7_cho": 0.22, "xe_tai_nho": 0.22, "xe_16_cho": 0.12}
+	},
+	"xich_lo": {
+		"streets": {"Lê Lợi": 8, "Lý Thường Kiệt": 6, "Trần Hưng Đạo": 6, "Ba Cu": 6, "Trương Công Định": 5, "Lê Hồng Phong": 4, "Hoàng Hoa Thám": 4, "Nguyễn An Ninh": 4, "Thống Nhất": 4, "Thùy Vân": 4, "Quang Trung": 3, "Hạ Long": 3, "Nguyễn Trãi": 3, "Đồ Chiểu": 3, "Lê Quý Đôn": 3, "Nguyễn Văn Trỗi": 3, "Phan Chu Trinh": 3, "Trần Phú": 2},
+		"street_m": 6.0, "corner_m": [10.0, 35.0], "deep_m": 0.6, "to_curb_m": 0.15, "gap_m": 0.55, "groups": 52, "apart_m": 60.0,
+		"parts": {"morning": ["09"], "noon": ["11", "13"], "afternoon": ["15"]}
+	},
+	"beach": {"street": "Thùy Vân", "at": [1848.0, 769.0], "within_m": 260.0, "count": 5, "gap_m": 0.55, "from": 360},
+	"quan_coc": {
+		"radius_m": 1.7, "way_m": 1.3, "corner_m": [9.0, 60.0], "flat_m": 0.25, "count": 42, "most_on_a_street": 4, "apart_m": 90.0,
+		"streets": {"Lê Lợi": 0.8, "Ba Cu": 0.8, "Trương Công Định": 0.8, "Trần Hưng Đạo": 0.5, "Lý Thường Kiệt": 0.5, "Quang Trung": 0.3, "Nguyễn An Ninh": 0.3, "Lê Hồng Phong": 0.3}
+	}
+}
