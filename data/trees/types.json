@@ -550,14 +550,14 @@
 			"leaf_size": 0.9,
 			"wood": "#5A5048",
 			"crown_shade": 1.0,
-			"leaf": "#385A31",
-			"leaf_young": "#587B42",
+			"leaf": "#3B5E33",
+			"leaf_young": "#5C8145",
 			"season": {
 				"rainy": {
-					"leaf": "#2F5A22"
+					"leaf": "#315E24"
 				},
 				"dry": {
-					"leaf": "#455B35",
+					"leaf": "#486038",
 					"red": "#8C6A2A",
 					"orange": "#9A7A30",
 					"red_share": 0.15,
@@ -604,14 +604,14 @@
 			"leaf_size": 0.8,
 			"wood": "#6A6058",
 			"crown_shade": 1.0,
-			"leaf": "#436337",
-			"leaf_young": "#5F814C",
+			"leaf": "#46683A",
+			"leaf_young": "#648750",
 			"season": {
 				"rainy": {
-					"leaf": "#3A6228"
+					"leaf": "#3D672A"
 				},
 				"dry": {
-					"leaf": "#56623C",
+					"leaf": "#5A673F",
 					"red": "#9A6A2C",
 					"orange": "#A88434",
 					"red_share": 0.2,
@@ -658,14 +658,14 @@
 			"leaf_size": 0.7,
 			"wood": "#5A4E42",
 			"crown_shade": 1.0,
-			"leaf": "#466436",
-			"leaf_young": "#637F46",
+			"leaf": "#4A6939",
+			"leaf_young": "#68854A",
 			"season": {
 				"rainy": {
-					"leaf": "#3E6326"
+					"leaf": "#416828"
 				},
 				"dry": {
-					"leaf": "#556139",
+					"leaf": "#59663C",
 					"red": "#8A6A2C",
 					"orange": "#9C8032",
 					"red_share": 0.15,
