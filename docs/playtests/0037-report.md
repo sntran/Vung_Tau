@@ -28,8 +28,8 @@ The Mobile renderer of this computer has the opposite error: a plain material (t
 
 **What is worse than before.**
 
-- The web needs more time for each frame with the shade: the middle frame of the ride on Ba Cu goes from 617 ms to 801 ms on this computer (+30 %; the limit is 35 % more than with the shade off). On a computer or a phone where that is too slow, the shade goes off by itself (R4).
-- The web can move 1.9 s later than before (34.9 s to 36.8 s, +5.4 %; the limit is 10 %).
+- The web needs more time for each frame with the shade: the middle frame of the ride on Ba Cu goes from 462 ms to 571 ms on this computer (+24 %; the limit is 35 % more than with the shade off). On a computer or a phone where that is too slow, the shade goes off by itself (R4).
+- The web can move 2.1 s later than before (26.7 s to 28.8 s, +7.9 %; the limit is 10 %).
 - High has more triangles than before in the center: 1 027 029 to 1 520 246 at Quang Trung (limit 2 000 000), because the sun had no shade there before.
 - On High, a person farther than 12 m, a parked motorbike, a house, and a low wall cast the shade of a simple shape and not of the real model. The plants of the park cast no shade.
 - PT-55 (`tree_wind`) turns the shade of the sun off: the shade of the leaves moves over the trunk, and the test looks for a trunk that does not move.
@@ -122,15 +122,15 @@ The fourth run, Test 51756887765 on the head `7965f16a` (its Export 51756887768 
 
 `parked_motorbikes` run 1 took more than 300 s on a slow computer of CI, on the branch of step 2 (Test 51756920591, job 160002761959, part 1). All its steps passed. It has four runs now, and not three.
 
-**The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
+**The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 3 starts of each, in turns, with the correct colors):
 
 | Value | Before (`main`) | Step 1, shade on | Step 1, shade off | Limit |
 |---|---|---|---|---|
-| First frame | 23.2 s | 25.2 s | 23.0 s | |
-| Can move | 34.9 s | 36.8 s (+5.4 %) | 33.3 s | +10 % |
-| Middle frame of the ride | 617 ms | 801 ms (+30.2 % against the shade off) | 615 ms | +35 % |
-| Longest frame of the ride | 1 217 ms | 1 347 ms | 1 126 ms | |
-| Most triangles | 235 610 | 184 645 | 164 006 | 300 000 |
+| First frame | 19.1 s | 21.1 s | 18.9 s | |
+| Can move | 26.7 s | 28.8 s (+7.9 %) | 26.6 s | +10 % |
+| Middle frame of the ride | 461 ms | 571 ms (+23.6 % against the shade off) | 462 ms | +35 % |
+| Longest frame of the ride | 1 003 ms | 1 075 ms | 938 ms | |
+| Most triangles | 235 621 | 184 647 | 164 016 | 300 000 |
 | Most draw calls | 361 | 332 | 318 | 600 |
 
 The fifth run, Test 51767202464 on the head `c8f1b03f` (its Export was green), had one failure:
@@ -140,6 +140,12 @@ The fifth run, Test 51767202464 on the head `c8f1b03f` (its Export was green), h
 | 160035858296 (part 12) | `traffic_budget` run 3, High | More than 300 s (577 s for the four runs) | A slow computer of CI | The run counts fewer frames with no traffic on High |
 
 The next head `d19ba168` (Test 51777939322) had the wrong colors on the web, so I did not merge it.
+
+The run Test 51785287946 on the head `a103d249` (its Export 51785287932 was green) had this failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160093930311 (part 3) | `town_ride` run 2 (PT-99) | At 1 166 m, on Lê Hồng Phong at Đường 2 Tháng 9, my scooter was 0.7 m under the ground. It fell to 78 m under the street | An old fault (PT-91, plan 0032): a vehicle that comes into my body can push it down through the ground | The player goes back up when the body is under the ground and no floor is below it, on foot and on the scooter. A new unit test falls through the ground without this correction |
 
 The numbers of the pages of PT-85 are from the build after the merge: I write them in the table at the top.
 
