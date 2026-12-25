@@ -53,9 +53,9 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0033 | [The game takes the new World: people who walk, and light that follows the hour](0033-new-world.md) | In progress (2026-12-13). Approved (2026-12-12). Q1 has my answer: the new file, and a request to World. R1 to R6 are built (section 9, 2026-12-14): the lock of World `e22e001`, the clips at the speed of the boid (PT-96), the sets of people with one atlas, the light of the hour (PT-97), and the budgets. Report 0033, D-0033-01: the corrections of the slide of PT-96 (section 9, 2026-12-15). In `main` since 2026-12-15 (the merge `525f2f89`); CI was green two times on the head of the branch before the merge. Five requests to World (W1 to W5, `docs/world/new-world.md`). Acceptance 2 (the walkers on my phone) waits for me. |
 | 0034 | [The game moves to Godot 4.8](0034-godot-4-8.md) | Done (2026-12-19), but for D-0034-04 (report 0034, audit 2: one frame of PT-37 with no ground under the eye in one CI run; the cause is not known). In `main` since 2026-12-19, with the correction of D-0034-01: the merge `82f797e6` of `chore/0034-godot-4-8`; CI was green two times on the head of the branch before the merge. Approved (2026-12-14). R1 to R4 are built, with the corrections F1, F2, and F3 (`docs/engine/godot-4-8.md`). Two numbers of D2 are worse by more than 15 % (PT-96 and R16 on Bãi Trước). My decision (2026-12-18): I accept the two numbers (report 0034, D-0034-02 and D-0034-03). |
 | 0035 | [The game takes World plan 0022](0035-world-plan-0022.md) | Done (2026-12-20). In `main` since 2026-12-20: the merge `014939e7` of `feat/0035-world-plan-0022`, after my look at the pictures of R4 (report 0035, audit 1). Approved (2026-12-19): the lock to World `82a4a77` (the colors of the clothes, `mix world.set`, one file for each photo of a set) |
-| 0036 | [The whole town has streets](0036-whole-town.md) | Approved (2026-12-23) |
-| 0037 | [The look of the streets, and more vehicles](0037-the-look-and-the-vehicles.md) | Draft (2026-12-24) |
-| 0038 | [How people use the street](0038-how-people-use-the-street.md) | Draft (2026-12-24) |
+| 0036 | [The whole town has streets](0036-whole-town.md) | Built (2026-12-24): steps 1 to 5 (report 0036). Approved (2026-12-23) |
+| 0037 | [The look of the streets, and more vehicles](0037-the-look-and-the-vehicles.md) | Approved (2026-12-24) |
+| 0038 | [How people use the street](0038-how-people-use-the-street.md) | Approved (2026-12-24) |
 
 ## Proposed order of the next plans
 

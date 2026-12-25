@@ -289,3 +289,44 @@ def test_the_picture_of_the_signs_is_new():
     import subprocess
     done = subprocess.run([sys.executable, str(ROOT / "tools/town/signs.py"), "--check"], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def heaps_of_the_town() -> tuple[int, list]:
+    """The cells of paved ground, and the heaps on it: ground more than 0.6 m, and less
+    than 1.6 m, over the ground around it (a round window of 26 m), 4 m or more from an
+    asphalt, 24 m² or more."""
+    from scipy import ndimage
+    from geodata import paving, road_ground, terrain
+    import fronts as town_fronts
+
+    grid = town_fronts.ground(BUILD)
+    paved = np.zeros(grid.shape, dtype=bool)
+    per = int(round(paving.CHUNK_M / grid.step))
+    for path in (BUILD / "town").glob("*_*.json"):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if "paved" not in data:
+            continue
+        x, z = (int(v) for v in path.stem.split("_"))
+        share = paving.decoded(data["paved"]).reshape(per, 2, per, 2).mean(axis=(1, 3))
+        row, col = (int(round((v * paving.CHUNK_M - at) / grid.step)) for v, at in ((z, grid.z0), (x, grid.x0)))
+        paved[row:row + per, col:col + per] |= share >= 128
+    asphalt = terrain.rasterize(grid, [LineString([(p[0], -p[2]) for p in r["points"]]).buffer(float(r["width"]) / 2.0 + 4.0)
+                                       for r in json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))["roads"]
+                                       if len(r["points"]) > 1 and r["type"] not in road_ground.NOT_ASPHALT])
+    window = np.hypot(*np.mgrid[:13, :13] - 6) <= 6.5
+    hump = grid.heights - ndimage.grey_opening(grid.heights, footprint=window)
+    marks, count = ndimage.label((hump > 0.6) & paved & ~asphalt)
+    size = np.bincount(marks.ravel(), minlength=count + 1)[1:]
+    top = ndimage.maximum(hump, marks, range(1, count + 1))
+    middle = ndimage.center_of_mass(marks > 0, marks, range(1, count + 1))
+    return int(paved.sum()), [(round(float(t), 1), round(grid.x0 + c * grid.step), round(grid.z0 + r * grid.step))
+                              for t, n, (r, c) in zip(top, size, middle) if n >= 6 and t < 1.6]
+
+
+def test_no_heap_on_the_paved_ground():
+    """Plan 0036, step 5: the pictures of step 4 have concrete heaps near Bãi Trước."""
+    paved, heaps = heaps_of_the_town()
+    assert paved > 2_000_000
+    # 154 in step 4. The others are at a hill, or far from a house.
+    assert len(heaps) < 50, f"{len(heaps)} heaps: {heaps[:20]}"
+    assert not [h for h in heaps if h[1] > -100 and h[1] < 700 and h[2] > -850 and h[2] < 350], "none at Bãi Trước and Ba Cu"

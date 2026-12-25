@@ -59,8 +59,8 @@ The streets of `routes.json` and their junctions, 38.8 ha of asphalt with a poin
 | Grid of the ground | Ground over the asphalt before | After |
 |---|---|---|
 | 2 m | 244 m², at most 0.73 m | 0 m², at most 0.00 m |
-| 4 m | 2150 m², at most 0.78 m | 0 m², at most 0.00 m |
-| 8 m | 29070 m², at most 2.10 m | 0 m², at most 0.00 m |
+| 4 m | 2165 m², at most 0.78 m | 0 m², at most 0.00 m |
+| 8 m | 29312 m², at most 2.10 m | 0 m², at most 0.00 m |
 
 ## Blocks and buildings
 
@@ -147,7 +147,7 @@ None.
 
 | Hill | Area (km²) | Tree cover | Bushes | Grass | Bare | Trees | WorldCover classes |
 |---|---|---|---|---|---|---|---|
-| Núi Lớn | 2.28 | 74 % | 7 % | 8 % | 0 % | 15761 | tree cover 89 %, built-up 10 %, grassland 1 %, bare or sparse 0 %, water 0 % |
+| Núi Lớn | 2.28 | 74 % | 7 % | 8 % | 0 % | 15764 | tree cover 89 %, built-up 10 %, grassland 1 %, bare or sparse 0 %, water 0 % |
 | Núi Nhỏ | 0.88 | 78 % | 8 % | 6 % | 0 % | 6706 | tree cover 94 %, built-up 5 %, grassland 1 %, bare or sparse 0 % |
 
 The hills: the land within 1.1 km of the top of Núi Lớn and 0.7 km of the top of Núi Nhỏ, higher than 20 m.

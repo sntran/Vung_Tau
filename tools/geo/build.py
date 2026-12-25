@@ -291,12 +291,17 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     terrain.limit_road_sides(grid, level)
     log(f"steps on the roads: {step_numbers}")
     # Plan 0036, step 3 (R10): the ground from a street to its houses has the level of the street.
-    roadside_numbers = roadside.make(
-        grid, road_steps.surface(grid, level),
-        terrain.rasterize(grid, [shapely.LineString(r.points).buffer(max(r.width / 2.0, 1.0)) for r in level]),
-        building_mask | terrain.rasterize(grid, [shapely.Polygon([(float(x), -float(z)) for x, z in b["outline"]])
-                                                 for b in streets.buildings if len(b["outline"]) >= 3]), in_showcase)
+    on_road = road_steps.surface(grid, level)
+    built = building_mask | terrain.rasterize(grid, [shapely.Polygon([(float(x), -float(z)) for x, z in b["outline"]])
+                                                     for b in streets.buildings if len(b["outline"]) >= 3])
+    stairs_ground = roadside.beside_stairs(grid, roads)
+    log("the heaps between the houses: "
+        f"{roadside.level_heaps(grid, on_road, built, stairs_ground if in_showcase is None else in_showcase | stairs_ground)}")
+    asphalt = terrain.rasterize(grid, [shapely.LineString(r.points).buffer(max(r.width / 2.0, 1.0)) for r in level])
+    roadside_numbers = roadside.make(grid, on_road, asphalt, built, in_showcase)
     log(f"the ground beside the streets: {roadside_numbers}")
+    # This one works in the showcase too: the heaps of the pictures of step 4 are beside its houses.
+    log(f"the heaps behind that: {roadside.level_heaps(grid, on_road, built, stairs_ground, asphalt)}")
     for road in roads:
         road.heights = grid.sample(road.points[:, 0], -road.points[:, 1]).tolist()
     # Report 0009, D-0009-16: the water of the land, flat at its level; a road keeps its ground.
@@ -421,6 +426,7 @@ def build(raw: Path, out: Path, geo: Path) -> int:
             groundreport.write_town_profile(out, town_profile)
     # Plan 0008, R2 and D7: the ground under each known place is level, at the
     # lowest point of its outline; the base of the place is 0.1 m over it.
+    before_bases = grid.heights.copy()
     level_places(grid, config.landmarks, found_by_id)
     level_approaches(grid, config.landmarks, found_by_id, roads)
     # Report 0026, D-0026-11: the ground under and beside the sidewalks and the
@@ -435,7 +441,15 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         log(f"showcase walks: {walks['cells']} cells of ground at the tops of the walk parts")
     # Plan 0026, D3 (and plan 0009, R8): the ground under each model of World
     # of data/world/places/ is level, at the height of the ground at its front.
-    level_world_places(grid, ROOT / "data" / "world" / "places", roads, walk_cells)
+    bases = grid.heights != before_bases
+    del before_bases
+    floors = level_world_places(grid, ROOT / "data" / "world" / "places", roads, walk_cells)
+    if floors is not None:
+        # Plan 0036, step 5: the ground round these floors had humps of up to 1 m of concrete.
+        keep = bases | floors | stairs_ground | (ndimage.distance_transform_edt(~floors) * grid.step > FLOOR_HEAPS_M)
+        if walk_cells is not None:
+            keep |= walk_cells
+        log(f"the heaps round the models of World: {roadside.level_heaps(grid, on_road, built, keep, asphalt)}")
     # Report 0026, D-0026-25: the walk is level to the low wall of the beach.
     if showcase_path.exists():
         lines = beach_wall_lines(data.areas, roads, buildings, projection, showcase_path)
@@ -571,6 +585,8 @@ def build(raw: Path, out: Path, geo: Path) -> int:
     if house_numbers is not None:
         log(f"houses: {house_numbers['houses']} on {house_numbers['streets']} streets "
             f"({house_numbers['check']} of Q12, status Check), {house_numbers['replaced']} boxes of the town replaced")
+    # The fronts read the known places, for the stand-ins (plan 0036, R14).
+    write_json(out / "landmarks.json", {"landmarks": found})
     if town_numbers is not None:
         write_fronts(grid, out)
     write_json(out / "blocks.json", {"blocks": [
@@ -579,7 +595,6 @@ def build(raw: Path, out: Path, geo: Path) -> int:
         for i, b in enumerate(block_list)]}, None)
     write_json(out / "buildings.json", {"buildings": [dict(blocks_module.polygon_to_game(b.simplify(0.2)), **tags)
                                                       for b, tags in zip(buildings, building_tags)]}, None)
-    write_json(out / "landmarks.json", {"landmarks": found})
     write_json(out / "homestay.json", homestay_record(home))
     write_json(out / "roadworks.json", {"note": "Made by tools/geo/build.py from overrides.json (R11a). Do not change by hand.",
                                         "roadworks": works})
@@ -751,6 +766,8 @@ BASE_SIDE_M = 6.0
 STAIRS_BLEND_CELLS = 2.0
 # The level ground round the box of a model of World (plan 0026, D3).
 LEVEL_MARGIN_M = 2.5
+# The ground this near to such a level (m) has no heap (roadside.level_heaps()).
+FLOOR_HEAPS_M = 24.0
 # Under a model against a hill, the cells within this distance of the edge of
 # another road keep their height (one cell of the grid).
 ROAD_KEEP_M = 2.0
@@ -1340,7 +1357,7 @@ def world_place_footprint(place: dict) -> list[tuple[float, float]]:
     return [(ox + x * ax + z * fx, oz + x * az + z * fz) for x, z in ((x0, z0), (x1, z0), (x1, front), (x0, front))]
 
 
-def level_world_places(grid, folder, roads=(), walk_cells=None) -> None:
+def level_world_places(grid, folder, roads=(), walk_cells=None) -> np.ndarray | None:
     """Makes the ground level under each model of World of the places files
     (plan 0026, D3), at the height of the ground at the middle of its front,
     and LEVEL_MARGIN_M round its box. Where the margins of two models meet,
@@ -1351,7 +1368,7 @@ def level_world_places(grid, folder, roads=(), walk_cells=None) -> None:
     its level, also under it: the level only fills the lower ground. The hill
     and the lane behind it stay (the grid of 2 m mixes the cells under a
     model into a lane next to its wall), and the walls of the model hide the
-    hill inside it."""
+    hill inside it. Returns the cells of the level ground, or None."""
     from shapely.geometry import Polygon
 
     places = []
@@ -1361,7 +1378,7 @@ def level_world_places(grid, folder, roads=(), walk_cells=None) -> None:
     road_lines = [LineString([(float(q[0]), float(q[1])) for q in r.points]).buffer(r.width / 2.0)
                   for r in roads if len(r.points) >= 2 and r.type not in ("footway", "path", "steps", "pedestrian")]
     if not places:
-        return
+        return None
     cores = [Polygon([(x, -z) for x, z in world_place_footprint(p)]) for p in places]
     # The level is the ground at the front, or at "level_at" (a point of the
     # sidewalk of its street, report 0026, D-0026-13: Hải Âu stood 9.8 m over Hạ
@@ -1421,6 +1438,7 @@ def level_world_places(grid, folder, roads=(), walk_cells=None) -> None:
             change = np.clip(grid.heights[rows, cols] - levels[i], -BASE_SIDE_GRADE * d, high)
             grid.heights[rows, cols] = levels[i] + change
         log(f"{place['id']}: the ground under it is level at {levels[i]:.2f} m ({int(level_masks[i].sum())} cells)")
+    return all_level
 
 
 def forecourt_ramp(grid, place: dict, mask, level: float, before) -> None:

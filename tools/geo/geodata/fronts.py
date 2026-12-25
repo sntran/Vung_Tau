@@ -35,7 +35,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.strtree import STRtree
 
-from . import paving, town, town_lots
+from . import paving, stand_ins, town, town_lots
 
 COLUMNS = ["fronts", "kind", "floors"]
 KINDS = ("tube", "low", "villa", "hotel", "office", "school", "warehouse")
@@ -714,9 +714,11 @@ def read_town(folder: Path) -> tuple[dict, dict]:
 
 
 def write(folder: Path, sample, roads: list, places: list, palette: dict, signs: dict, streets: list | None = None,
-          lot_paints: dict | None = None) -> dict:
+          lot_paints: dict | None = None, known: tuple[dict, dict] | None = None) -> dict:
     """Adds the fronts to the files of the town, and writes lots.png. streets: the
-    pieces of lots.json, whose lots stand in the place of the boxes under them."""
+    pieces of lots.json, whose lots stand in the place of the boxes under them.
+    known: data/city/stand_ins.json, and the landmarks of the build by id: the
+    stand-ins of the known places also take the place of their boxes (stand_ins.json)."""
     from PIL import Image
 
     files, index = read_town(folder)
@@ -724,10 +726,17 @@ def write(folder: Path, sample, roads: list, places: list, palette: dict, signs:
     of_lots: dict = {}
     if streets:
         given, of_lots = town_lots.make(files, streets, sample, palette, [p["color"] for p in paints(palette)], lot_paints or {})
+    islands: list = []
     paved: list = []
+    beds = paving.surfaces(roads)
+    if known is not None:
+        record = stand_ins.make(known[0], files, roads, known[1], sample)
+        (folder.parent / "stand_ins.json").write_text(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        islands = stand_ins.islands(record, beds)
+        paved += stand_ins.paved(record)
     chooser, numbers = make(town_lots.shown(files), sample, roads, places, palette, signs, given, paved=paved)
-    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads), paving.surfaces(roads))
-    if streets:
+    numbers["paved"] = paving.add(files, paved + paving.beside_hem(roads), paving.medians(roads) + islands, beds)
+    if streets or known is not None:
         # The boxes under the lots show with --look=old.
         gone = {id(group["buildings"][i]) for data in files.values() for group in town_lots.groups_of(data) for i in group.get("replaced", [])}
         make(town_lots.shown(files, False), sample, roads, places, palette, signs, None, chooser, gone)

@@ -3179,7 +3179,7 @@
 			"metal": 25942,
 			"tiles": 2073
 		},
-		"hidden_walls": 7455,
+		"hidden_walls": 7457,
 		"walls": 229533,
 		"chunks": 633,
 		"tall": 176,
@@ -3899,30 +3899,30 @@
 		"written": 46507
 	},
 	"fronts": {
-		"buildings": 47399,
-		"with_front": 47254,
-		"fronts": 88669,
-		"corners": 24265,
+		"buildings": 47389,
+		"with_front": 47244,
+		"fronts": 88629,
+		"corners": 24244,
 		"raised": 3,
-		"lots": 188483,
+		"lots": 188316,
 		"kinds": {
-			"tube": 30854,
-			"low": 9176,
-			"villa": 5118,
-			"hotel": 834,
-			"office": 680,
-			"school": 384,
-			"warehouse": 353
+			"tube": 30857,
+			"low": 9167,
+			"villa": 5121,
+			"hotel": 832,
+			"office": 675,
+			"school": 383,
+			"warehouse": 354
 		},
 		"share": 0.9969,
 		"width_ok": 0.9391,
-		"signs": 34761,
-		"places": 12179,
+		"signs": 34737,
+		"places": 12178,
 		"paved": {
 			"chunks": 632,
-			"hectares": 1158.3,
-			"green_hectares": 18.4,
-			"kilobytes": 3277
+			"hectares": 1161.0,
+			"green_hectares": 20.6,
+			"kilobytes": 3279
 		},
 		"streets": {
 			"lots": 1383,

@@ -13,6 +13,13 @@ real: the change is full to HILL_M[0] and zero from HILL_M[1] (the largest chang
 within HILL_NEAR_M counts). Then the ground between the streets and the unchanged
 cells becomes smooth. The cells of the roads, of "keep", and of the water do not
 change.
+
+level_heaps() runs before make() and after it: the elevation model also has small humps
+and hollows between the houses, farther from the street than the paved ground of make()
+(step 5: 154 heaps of paved ground, 0.7 m to 1.5 m high, for example on the way from the
+beach road to the first houses near Bãi Trước). Near a house, the ground is at most HEAP_M
+over the ground around it, or under it. A slope and a wide terrace stay as they are. The
+second time is for the ground behind the paved ground of make(), which is lower now.
 """
 
 from __future__ import annotations
@@ -38,6 +45,61 @@ SMOOTH = 12
 SMOOTH_FREE = 4
 # No ground under this height changes: the beach and the water (m).
 LEAST_M = 1.0
+# A hump or a hollow that is narrower than this (m) is a heap, and this much of it stays (m).
+HEAP_WIDE_M = 26.0
+HEAP_M = 0.2
+# A heap has a house this near (m).
+HEAP_HOUSE_M = 24.0
+# A hump of this height (m) is a rock or a bank: it changes less, and not at all from the second value.
+HEAP_ROCK_M = (2.4, 4.0)
+# The ground this near to a flight of stairs (m) keeps its humps and its hollows: the stairs of the statue are on a hill.
+STAIRS_M = 16.0
+
+
+def beside_stairs(grid, roads) -> np.ndarray:
+    """The cells of the ground within STAIRS_M of a way of the type "steps" (level_heaps() keeps them)."""
+    on_stairs = np.zeros(grid.heights.shape, dtype=bool)
+    for road in roads:
+        if road.type != "steps" or road.points is None:
+            continue
+        for a, b in zip(road.points[:-1], road.points[1:]):
+            t = np.linspace(0.0, 1.0, int(np.hypot(*(b - a)) / (grid.step / 2.0)) + 2)
+            cols = np.round((a[0] + (b[0] - a[0]) * t - grid.x0) / grid.step).astype(int)
+            rows = np.round((-(a[1] + (b[1] - a[1]) * t) - grid.z0) / grid.step).astype(int)
+            inside = (rows >= 0) & (rows < on_stairs.shape[0]) & (cols >= 0) & (cols < on_stairs.shape[1])
+            on_stairs[rows[inside], cols[inside]] = True
+    if not on_stairs.any():
+        return on_stairs
+    return ndimage.distance_transform_edt(~on_stairs) * grid.step <= STAIRS_M
+
+
+def level_heaps(grid, on_road: np.ndarray, built: np.ndarray, keep: np.ndarray | None = None, asphalt: np.ndarray | None = None) -> dict:
+    """Takes the small humps and hollows between the houses away. The arguments are of make().
+    With "asphalt", the ground to PAVED_M from a street goes to the level of the street at
+    the most, and not past it."""
+    if not built.any():
+        return {"cells": 0, "over_1_m": 0, "most_m": 0.0}
+    h = grid.heights
+    size = 2 * int(round(HEAP_WIDE_M / grid.step / 2.0)) + 1
+    round_window = np.hypot(*np.mgrid[:size, :size] - size // 2) <= size / 2.0
+    free = ~on_road & (h > LEAST_M) & (ndimage.distance_transform_edt(~built) * grid.step <= HEAP_HOUSE_M)
+    if keep is not None:
+        free &= ~keep
+    before = h.copy()
+    near, street = np.zeros(h.shape, dtype=bool), before
+    if asphalt is not None:
+        row, col = ndimage.distance_transform_edt(~asphalt, return_distances=False, return_indices=True)
+        near = ndimage.distance_transform_edt(~on_road) * grid.step <= PAVED_M
+        street = before[row, col]
+    # First the hollows, then the humps: a strip between a street and a hollow is no hump.
+    # The closing and the opening of a plane are the plane: a slope has no hollow and no hump.
+    for sign, around in ((1.0, ndimage.grey_closing), (-1.0, ndimage.grey_opening)):
+        heap = np.abs(around(h, footprint=round_window) - h)
+        share = np.clip((HEAP_ROCK_M[1] - ndimage.maximum_filter(heap, size)) / (HEAP_ROCK_M[1] - HEAP_ROCK_M[0]), 0.0, 1.0)
+        wanted = h + np.where(free, sign * share * np.maximum(heap - HEAP_M, 0.0), 0.0)
+        h[:] = np.where(near, np.clip(wanted, np.minimum(h, street), np.maximum(h, street)), wanted)
+    moved = np.abs(h - before)
+    return {"cells": int((moved > 0.02).sum()), "over_1_m": int((moved > 1.0).sum()), "most_m": round(float(moved.max()), 2)}
 
 
 def make(grid, on_road: np.ndarray, asphalt: np.ndarray, built: np.ndarray, keep: np.ndarray | None = None) -> dict:
