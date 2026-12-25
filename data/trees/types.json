@@ -404,7 +404,7 @@
 			"crown_width": 5.0,
 			"crown_height": 6.2,
 			"leaders": 3,
-			"leaf_size": 0.95,
+			"leaf_size": 1.15,
 			"wood": "#6A6055",
 			"leaf": "#2B431D",
 			"leaf_young": "#4A6128",

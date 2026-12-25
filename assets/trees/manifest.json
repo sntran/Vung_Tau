@@ -480,6 +480,66 @@
 			},
 			"source_hash": "0f0f2d0792d7e9b11763a1a91bfc242e9782ad98e23b6f4d7e5e63e8525cfaa5"
 		},
+		"street": {
+			"generator": "broadleaf",
+			"variants": [
+				{
+					"file": "street_1.glb",
+					"near_triangles": 2508,
+					"mid_triangles": 226,
+					"cards": 75,
+					"height": 8.43,
+					"radius": 3.6,
+					"impostor_size": 8.68,
+					"sha256": "2fa95a74c19f875b120515527f4b83ddde648a834fa2aa3d95d1807d3955de9f"
+				},
+				{
+					"file": "street_2.glb",
+					"near_triangles": 2802,
+					"mid_triangles": 190,
+					"cards": 57,
+					"height": 9.69,
+					"radius": 3.95,
+					"impostor_size": 9.984,
+					"sha256": "ca4d3d44020aa0ff73ee341d1bf7339d94e978ccac75755197a81eadcaae9bd3"
+				},
+				{
+					"file": "street_3.glb",
+					"near_triangles": 2802,
+					"mid_triangles": 190,
+					"cards": 57,
+					"height": 8.9,
+					"radius": 3.94,
+					"impostor_size": 9.167,
+					"sha256": "bf4add082e69d5fc12a9ce7551d926ab09c99f8b2f81761c938f97a2084ef51d"
+				}
+			],
+			"templates": 3,
+			"cards": {
+				"file": "street_cards.png",
+				"cells": 3,
+				"mean": [
+					0.9997,
+					0.4901,
+					0.5
+				],
+				"sha256": "bcba24bbfa468509580e15ca62f8043b1879b07b259a24b18f3c054f38991fda"
+			},
+			"impostor": {
+				"file": "street_impostor.png",
+				"normal": "street_impostor_normal.png",
+				"views": 8,
+				"rows": 3,
+				"mean": [
+					0.9426,
+					0.4127,
+					0.4117
+				],
+				"sha256": "3ef39a6306471c2f91481bf4534de9e063f162d99cfcf19dc95034e31c6048a6",
+				"normal_sha256": "fc838b6e65ecee9015ca05151dfd0ebeb8a37524e307eb5a1762b5c6a182ceeb"
+			},
+			"source_hash": "3a6be5bb59f93c9ac879ceb5a0373a3d0bdff19afc5111fe5558ee2400e4dfde"
+		},
 		"tall_shade": {
 			"generator": "broadleaf",
 			"variants": [
