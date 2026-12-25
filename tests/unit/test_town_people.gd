@@ -122,8 +122,8 @@ func test_the_ways_go_around_the_motorbikes() -> void:
 	assert_lte(near, points / 100)
 
 
-## Two walkers that come toward each other do not stop, and pass side by side. A walker stops in front of me.
-func test_the_walkers_pass_each_other_and_stop_in_front_of_me() -> void:
+## Two walkers that come toward each other do not stop, and pass side by side. A walker goes around me, and does not touch me.
+func test_the_walkers_pass_each_other_and_go_around_me() -> void:
 	var line := PackedVector2Array()
 	var lifts := PackedFloat32Array()
 	for i in 30:
@@ -146,9 +146,15 @@ func test_the_walkers_pass_each_other_and_stop_in_front_of_me() -> void:
 	assert_gt(float(_people.people[0].at), 15.0)
 	var before := float(_people.people[0].at)
 	var at: Vector3 = _people.people[0].model.position
-	for i in 20:
-		_people.step(0.1, at + Vector3(1.4, 1.6, 0.0))
-	assert_almost_eq(float(_people.people[0].at), before, 0.2, "it stops in front of me")
+	var me := at + Vector3(2.0, 1.6, 0.0)
+	least = INF
+	for i in 80:
+		_people.step(0.1, me)
+		var place: Vector3 = _people.people[0].model.position
+		least = minf(least, Vector2(place.x - me.x, place.z - me.z).length())
+	assert_gt(float(_people.people[0].at), before + 4.0, "it goes around me")
+	assert_gt(least, 0.5, "it does not touch me")
+	assert_almost_eq(float(_people.people[0].aside), 0.0, 0.05, "it goes back to its line")
 	_people.people.clear()
 
 

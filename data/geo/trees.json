@@ -368,7 +368,7 @@
 		"default": "shade"
 	},
 	"map_streets": {
-		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
+		"comment": "Plan 0037, R10: the trees of the tree map of 2019 on the streets with a name (tools/city/street_trees.py). The map has no kinds of trees. streets: the photos show the kind (the new type \"street\", R11). mix: the kinds of the other streets, and same_share the part of the trees of one street that are of one kind. height_m: the height of a type at size 1. size: the least and the greatest size of a type; the height of the map gives the size. size_on: the same for one street (in the photos, the trees of Trương Công Định are large, and make a roof over the street). crown_radius_m: the crowns of the types with no crown_width. report: the streets of the table of the plan. All the values are builder values: check.",
 		"streets": {
 			"Trương Công Định": "street",
 			"Lê Hồng Phong": "street"
@@ -405,6 +405,12 @@
 			"frangipani": [
 				0.85,
 				1.15
+			]
+		},
+		"size_on": {
+			"Trương Công Định": [
+				1.04,
+				1.16
 			]
 		},
 		"crown_radius_m": {

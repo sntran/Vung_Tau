@@ -31,5 +31,6 @@ void fragment() {
 	}
 	// The light of the day from above: the faces that look down are dark.
 	float light = facing.y < -0.5 ? 0.55 : 1.0;
+	light *= look == LOOK_ROOM && channel == 0 ? ROOM_SHADE : 1.0;
 	ALBEDO = channel == 0 ? s.own * light : vec3((channel == 1 ? s.paint : channel == 2 ? s.accent : channel == 3 ? s.trim : s.light) * (channel == 4 ? 1.0 : light));
 }

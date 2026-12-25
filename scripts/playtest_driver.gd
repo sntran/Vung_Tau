@@ -1813,6 +1813,33 @@ static func route_distance(route: PackedVector3Array, point: Vector3) -> float:
 	return best
 
 
+## The bodies within 0.25 m of me at the height of my body, each with its place: what stops me on a walk.
+func things_beside(player: Player) -> PackedStringArray:
+	var shape := CylinderShape3D.new()
+	shape.radius = Player.RADIUS + 0.25
+	shape.height = 1.0
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(), player.global_position + Vector3(0.0, 0.95, 0.0))
+	query.collision_mask = player.collision_mask
+	query.exclude = [player.get_rid()]
+	var names := PackedStringArray()
+	for hit: Dictionary in player.get_world_3d().direct_space_state.intersect_shape(query, 8):
+		var body: Node = hit.collider
+		var part := ""
+		if body is CollisionObject3D and hit.shape >= 0:
+			var owner := (body as CollisionObject3D).shape_find_owner(hit.shape)
+			var at: Vector3 = ((body as Node3D).global_transform * (body as CollisionObject3D).shape_owner_get_transform(owner)).origin
+			part = " shape %d at (%.1f, %.1f, %.1f)" % [hit.shape, at.x, at.y, at.z]
+		names.append("%s%s" % [body.get_path(), part])
+	var ahead := -player.camera.global_basis.z
+	var hit := player.move_and_collide(Vector3(ahead.x, 0.0, ahead.z).normalized() * 0.4, true)
+	if hit != null:
+		names.append("in front of me %s, %.2f m over my feet, normal %s" % [(hit.get_collider() as Node).get_path(),
+				hit.get_position().y - player.global_position.y, hit.get_normal()])
+	return names
+
+
 ## Walks along the route with the joystick from "from" to "to" meters: it turns
 ## the view to a point "ahead" meters further on the route, then holds the
 ## joystick forward. "check" runs each frame of the walk. With "may_stop", a
@@ -1874,8 +1901,8 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 			if not may_stop:
 				var at: Vector3 = state().player
 				var player: Player = main().player
-				fail("the player does not move on the route at %.0f m: it stops at (%.1f, %.1f, %.1f), on the floor %s, floor normal %s, wall %s" % [
-						here, at.x, at.y, at.z, player.is_on_floor(), player.get_floor_normal(), player.is_on_wall()])
+				fail("the player does not move on the route at %.0f m: it stops at (%.1f, %.1f, %.1f), on the floor %s, floor normal %s, wall %s, beside me: %s" % [
+						here, at.x, at.y, at.z, player.is_on_floor(), player.get_floor_normal(), player.is_on_wall(), ", ".join(things_beside(player))])
 				await screenshot("stops_on_route")
 			break
 	_tree.process_frame.disconnect(hook)

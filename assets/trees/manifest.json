@@ -480,6 +480,66 @@
 			},
 			"source_hash": "dda919989a1d9d25f025101c4e86835420a27e0d6c47d00a3dbb29689b44b802"
 		},
+		"street": {
+			"generator": "broadleaf",
+			"variants": [
+				{
+					"file": "street_1.glb",
+					"near_triangles": 2508,
+					"mid_triangles": 226,
+					"cards": 75,
+					"height": 8.43,
+					"radius": 3.6,
+					"impostor_size": 8.68,
+					"sha256": "2fa95a74c19f875b120515527f4b83ddde648a834fa2aa3d95d1807d3955de9f"
+				},
+				{
+					"file": "street_2.glb",
+					"near_triangles": 2802,
+					"mid_triangles": 190,
+					"cards": 57,
+					"height": 9.69,
+					"radius": 3.95,
+					"impostor_size": 9.984,
+					"sha256": "ca4d3d44020aa0ff73ee341d1bf7339d94e978ccac75755197a81eadcaae9bd3"
+				},
+				{
+					"file": "street_3.glb",
+					"near_triangles": 2802,
+					"mid_triangles": 190,
+					"cards": 57,
+					"height": 8.9,
+					"radius": 3.94,
+					"impostor_size": 9.167,
+					"sha256": "bf4add082e69d5fc12a9ce7551d926ab09c99f8b2f81761c938f97a2084ef51d"
+				}
+			],
+			"templates": 3,
+			"cards": {
+				"file": "street_cards.png",
+				"cells": 3,
+				"mean": [
+					0.9997,
+					0.4901,
+					0.5
+				],
+				"sha256": "4f34eb6b1ba17a7b030702a2c644b1c92d0cd706c5320e9a89b253d0e463c508"
+			},
+			"impostor": {
+				"file": "street_impostor.png",
+				"normal": "street_impostor_normal.png",
+				"views": 8,
+				"rows": 3,
+				"mean": [
+					0.9426,
+					0.4127,
+					0.4117
+				],
+				"sha256": "7857828775d4ee75703682413fef315d777b030c614550206882c937173a1289",
+				"normal_sha256": "c6d895872062eb4d17b1ac3d0a4bd2a71e896c51f0e5cad8d2fc6b39b1b3be18"
+			},
+			"source_hash": "2683f0df11aa91097b5831ef00e349ce7322c084dea26ed20230dacfd0cd40c4"
+		},
 		"tall_shade": {
 			"generator": "broadleaf",
 			"variants": [
@@ -658,7 +718,7 @@
 				"sha256": "8ed05187382e6b26bb7806c5ed64d8766922d983047bfb1014dda5131cbfe0c8",
 				"normal_sha256": "c63fbed592aff511f65e20d987612f75a57ec8311668e21d6c4aee2148aa2ba1"
 			},
-			"source_hash": "a42e0607dadfa42646c0c4c95768428ec98654277ab3ca01c85deb7f5dac3202"
+			"source_hash": "4e800e7ba0f762e79fa053e744b88f15fdf97cc54ce84cbd67abe2c66db8d890"
 		},
 		"hill_b": {
 			"generator": "broadleaf",
@@ -718,7 +778,7 @@
 				"sha256": "df791c25ead9f4211dd50684912e9cf03c08dccf364e33d4125c5a4848810353",
 				"normal_sha256": "c0f548de0c4b93271d075a8e0c0beaa50110601e16ed1e3a306fb95eae9d4486"
 			},
-			"source_hash": "32eae1c5aaab48f24b0d06f6cc6fc76112c285959b656fd10f66cd6e8146b353"
+			"source_hash": "3a604931c3a932b61b9b1af484c0b48d3e873985721e14a23521961924d70cdd"
 		},
 		"hill_c": {
 			"generator": "broadleaf",
@@ -778,7 +838,7 @@
 				"sha256": "1eec7bd56fa58411261bdaa573e17cdfb0b880a281fe43a29cceb0527323beda",
 				"normal_sha256": "1cee7c18e43d1d550ea7c54112419f1e0c82e60333393dd01851e829cf1581a2"
 			},
-			"source_hash": "dfb91fe0f654f0cf6102d23e511954df74c2dad7098e7c155beef3e3a5aa264d"
+			"source_hash": "97304427492d9282541d7691b0f769f9b9b3c6ebc2e343e96d0542358dbe0ad3"
 		},
 		"teak": {
 			"generator": "broadleaf",
@@ -838,7 +898,7 @@
 				"sha256": "fa1a821d542054b9ab91ea135f462b86a1541c53ecc064159171730d69a48cff",
 				"normal_sha256": "e55f89795dddb63760edb76e6b485677799176b37a23c9cf7995241ce6ab5974"
 			},
-			"source_hash": "1517f391fac08231f0ecd5e5ef277dc26214d9e89c26ec2e3dd7c6541a13b4ac"
+			"source_hash": "8393aecb93a4afb525f1ec8d5c34bde415962d84491c264d948a7da97ebc952d"
 		},
 		"scrub": {
 			"generator": "scrub",
@@ -898,7 +958,7 @@
 				"sha256": "84afa07f6c6a50a333f076c2ff7d8706cbe2ccccc12c5f823f96c287dfeebed9",
 				"normal_sha256": "3238d1e707601166113cbd6d7b45ac991f1b5c4fed7e8e8f882b678dc7c1e0a6"
 			},
-			"source_hash": "c1505499db1d686a9a230b15e63d97cd64d09c3d8d737238e212a38557983d89"
+			"source_hash": "bd9a8807782a0602635e3e7cce4b77f9e1b2795190b760d8a89af2c35d8ee53f"
 		}
 	},
 	"note": "Made by tools/trees/build.py from data/trees/types.json (plan 0020). Do not change by hand.",

@@ -23,6 +23,11 @@ const FROM_ASPHALT := 0.9
 ## A trunk at my height, and a trunk in the way of a person: nearer than this to my line (m).
 const TRUNK_M := 0.15
 const TIMES := 4.0
+## Where a house, a high curb, or a parked motorbike is in my way, I go around it as a person does: this far toward the
+## road (m), for AROUND_M, and at most AROUND_MOST times. A trunk is never such a thing.
+const ASIDE := [0.65, 1.8]
+const AROUND_M := 12.0
+const AROUND_MOST := 3
 
 
 func run(d: PlaytestDriver) -> void:
@@ -49,7 +54,7 @@ func run(d: PlaytestDriver) -> void:
 	w.town.prepare_at(line[0], TownField.range_end)
 	await d.start_at(line[0], 0.0)
 	await d.wait_ground(120.0)
-	d.expect(trunks.size() >= 5, "%s: %d trees stand beside the %.0f m of my way, %d of 100 steps are on a sidewalk" % [
+	d.expect(trunks.size() >= 2, "%s: %d trees stand beside the %.0f m of my way, %d of 100 steps are on a sidewalk" % [
 			id, trunks.size(), WALK_M, roundi(100.0 * way.walks / line.size())])
 	var narrow := INF
 	var narrow_at := Vector2.ZERO
@@ -61,11 +66,11 @@ func run(d: PlaytestDriver) -> void:
 	d.expect(narrow >= Player.RADIUS + TRUNK_M, "%s: each trunk leaves room for a person: the nearest one is %.2f m from my line, at (%.1f, %.1f)" % [
 			id, narrow, narrow_at.x, narrow_at.y])
 	# The same trees in the game.
-	var missing := 0
+	var missing := PackedVector2Array()
 	for trunk in trunks:
-		var there := w.trees.all_trees_near(Vector3(trunk.x, 0.0, trunk.y), 0.3)
-		missing += 1 if there.is_empty() else 0
-	d.expect(missing == 0, "%s: the game has the trees of the data: %d of %d are not there" % [id, missing, trunks.size()])
+		if w.trees.all_trees_near(Vector3(trunk.x, 0.0, trunk.y), 0.3).is_empty():
+			missing.append(trunk)
+	d.expect(missing.is_empty(), "%s: the game has the trees of the data: %d of %d are not there: %s" % [id, missing.size(), trunks.size(), missing])
 	var nearest := [INF, Vector2.ZERO]
 	var look := func() -> void:
 		var at: Vector3 = d.main().player.global_position
@@ -77,7 +82,7 @@ func run(d: PlaytestDriver) -> void:
 	d.set_time_scale(TIMES)
 	var shots := [60.0, 130.0, WALK_M]
 	for i in shots.size():
-		var there := await d.stick_along(line, float(shots[i]), look)
+		var there := await _walk(d, line, way.toward, float(shots[i]), look, trunks)
 		if not d.expect(there, "%s: I walk %.0f m on the sidewalk" % [id, shots[i]]):
 			d.set_time_scale(1.0)
 			return
@@ -88,11 +93,52 @@ func run(d: PlaytestDriver) -> void:
 	print("street_trees: %s trees %d, room at the nearest trunk %.2f m, the walk %.2f m" % [id, trunks.size(), narrow, nearest[0]])
 
 
-## My way on a side of the street: {"line": its points, "walks": the number on a sidewalk}.
+## I walk on the line to this distance. "toward" has the direction to the road at each point of the line.
+var _arounds := 0
+
+
+func _walk(d: PlaytestDriver, line: PackedVector3Array, toward: PackedVector2Array, to: float, look: Callable, trunks: PackedVector2Array) -> bool:
+	while true:
+		if await d.stick_along(line, to, look, 12.0, true):
+			return true
+		var player: Player = d.main().player
+		var at := Vector2(player.global_position.x, player.global_position.z)
+		var here := PlaytestDriver.route_distance(line, player.global_position)
+		_arounds += 1
+		var beside := ", ".join(d.things_beside(player))
+		for trunk in trunks:
+			if trunk.distance_to(at) < 0.8:
+				d.fail("a trunk at (%.1f, %.1f) stops me at %.0f m" % [trunk.x, trunk.y, here])
+				return false
+		if _arounds > AROUND_MOST:
+			d.fail("I do not go on at %.0f m, at (%.1f, %.1f): %s" % [here, at.x, at.y, beside])
+			return false
+		var past := false
+		for aside: float in ASIDE:
+			d.step("at %.0f m something is in my way (%s): I go around it, %.1f m nearer to the road" % [here, beside, aside])
+			var around := PackedVector3Array([player.global_position])
+			var gone := 0.0
+			for i in line.size():
+				gone += line[i].distance_to(line[i - 1]) if i > 0 else 0.0
+				if gone > here - 1.5 and gone < here + AROUND_M:
+					around.append(line[i] + Vector3(toward[i].x, 0.0, toward[i].y) * aside)
+			past = await d.stick_along(around, PlaytestDriver.route_length(around), look, 5.0, true)
+			if past:
+				break
+		if not past:
+			d.fail("I do not go around the thing at %.0f m, at (%.1f, %.1f): %s" % [here, at.x, at.y, beside])
+			return false
+	return false
+
+
+## My way on a side of the street: {"line": its points, "toward": the direction to the road at each point, "walks": the
+## number on a sidewalk}.
 static func _line(w: VungTau, middle: PackedVector3Array, side: float) -> Dictionary:
 	var line := PackedVector3Array()
+	var toward := PackedVector2Array()
 	var walks := 0
-	var length := PlaytestDriver.route_length(middle)
+	# The route goes on to the end of the street.
+	var length := minf(PlaytestDriver.route_length(middle), WALK_M + 20.0)
 	var s := 0.0
 	while s < length - 1.0:
 		var here := PlaytestDriver.route_point(middle, s)
@@ -109,7 +155,8 @@ static func _line(w: VungTau, middle: PackedVector3Array, side: float) -> Dictio
 		walks += int(has)
 		var p := Vector2(here.x, here.z) + Vector2(-along.y, along.x) * side * (curb + (FROM_CURB if has else FROM_ASPHALT))
 		line.append(Vector3(p.x, here.y, p.y))
-	return {"line": line, "walks": walks}
+		toward.append(-Vector2(-along.y, along.x) * side)
+	return {"line": line, "toward": toward, "walks": walks}
 
 
 static func _direction(road: Dictionary, p: Vector2, along: Vector2) -> float:

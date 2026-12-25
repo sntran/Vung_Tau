@@ -33,6 +33,8 @@ const int LOOK_LOUVER = 5;
 const int LOOK_BARS = 6;
 const int LOOK_SHUTTER = 7;
 const int LOOK_ROOM = 8;
+// The part of the light of the street that comes into a room by day.
+const float ROOM_SHADE = 0.32;
 const int LOOK_SIGN = 9;
 const int LOOK_SHEET = 10;
 const int LOOK_TILES = 11;
@@ -292,7 +294,7 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		frame = max(frame, 1.0 - step(0.02, uv.x) * step(uv.x, 0.98) * step(0.02, uv.y) * step(uv.y, 0.98));
 		// A curtain behind some panes, and the light of the sky on the glass.
 		float curtain = step(hash2(vec2(pane, seed + floor(at.y))), 0.4) * (0.75 + 0.25 * sin(uv.x * panes * 40.0) * step(fwidth(uv.x * panes), 0.06));
-		vec3 glass = mix(vec3(0.07, 0.1, 0.12), vec3(0.34, 0.42, 0.48), clamp(0.75 - uv.y * 0.8 - ray.y * 0.4, 0.0, 0.7));
+		vec3 glass = mix(vec3(0.05, 0.07, 0.085), vec3(0.24, 0.31, 0.36), clamp(0.75 - uv.y * 0.8 - ray.y * 0.4, 0.0, 0.7));
 		glass = mix(glass, vec3(0.5, 0.46, 0.4), curtain * 0.55);
 		s.own = mix(glass, hash1(seed + 1.0) < 0.55 ? vec3(0.62, 0.64, 0.64) : vec3(0.26, 0.17, 0.11), frame) * shade;
 		s.light = (1.0 - frame);

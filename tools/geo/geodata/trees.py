@@ -15,6 +15,7 @@ from scipy.spatial import cKDTree
 
 from . import blocks as blocks_module
 from .narrow_walks import width_at
+from .roads import MIN_SIDEWALK_ROAD_M, SIDEWALK_WIDTH_M
 from .street_lines import changed_shapes
 
 
@@ -49,6 +50,11 @@ NEAR_STREET_M = 2.5
 # A tree on a sidewalk needs this width (m).
 LEAST_WALK_M = 1.5
 SEAM_M = 4.0
+# Plan 0037, R10: a tree in the middle of a sidewalk (this far past the curb, m) moves to the curb: its trunk stands
+# CURB_IN_M past the curb, or TRUNK_IN_M more than its radius.
+MIDDLE_M = (0.75, 1.65)
+CURB_IN_M = 0.45
+TRUNK_IN_M = 0.15
 
 
 class _Place:
@@ -367,6 +373,41 @@ def _make(spec: dict, roads: list, land, beaches: list, parks: list, osm_trees: 
             rows.append(row)
         result["types"][kind] = rows
     return result, counts, groups, marks
+
+
+def to_curb(record: dict, streets: list, trunks: dict) -> int:
+    """Plan 0037, R10: moves each tree in the middle of a sidewalk to the curb, so that a person can walk past it.
+    record: the trees (_make()). streets: (line on the map, width, sidewalk) of each road. trunks: the radius of the
+    trunk of each kind. Returns the number of trees that it moved. A second call moves none."""
+    walks = [s for s in streets if s[1] >= MIN_SIDEWALK_ROAD_M and s[2]]
+    tree = STRtree([s[0] for s in walks])
+    moved = 0
+    for kind, rows in record["types"].items():
+        inside = max(CURB_IN_M, float(trunks.get(kind, 0.0)) + TRUNK_IN_M)
+        for row in rows:
+            p = Point(row[0], -row[2])
+            for i in tree.query(p, predicate="dwithin", distance=20.0):
+                line, width, sidewalk = walks[i]
+                curb = width / 2.0 - SIDEWALK_WIDTH_M
+                gap = line.distance(p)
+                if not curb + MIDDLE_M[0] <= gap <= curb + MIDDLE_M[1]:
+                    continue
+                s = line.project(p)
+                on = np.array(line.interpolate(s).coords[0])
+                ahead = np.array(line.interpolate(s + 0.5).coords[0]) - np.array(line.interpolate(max(s - 0.5, 0.0)).coords[0])
+                out = np.array([p.x, p.y]) - on
+                side = "left" if ahead[0] * out[1] - ahead[1] * out[0] > 0 else "right"
+                if sidewalk not in ("both", side):
+                    continue
+                to = on + out / gap * (curb + inside)
+                # Not onto another street at a corner.
+                if any(j != i and walks[j][0].distance(Point(*to)) < walks[j][1] / 2.0 - SIDEWALK_WIDTH_M + 0.3
+                       for j in tree.query(Point(*to), predicate="dwithin", distance=20.0)):
+                    continue
+                row[0], row[2] = round(float(to[0]), 2), round(-float(to[1]), 2)
+                moved += 1
+                break
+    return moved
 
 
 def _grove(grove: dict, place, found: dict, leans: dict, counts: dict, groups: dict) -> None:
