@@ -546,6 +546,9 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
         opened = folded(surface_of(document, blob, root, frames[root], (fold["material"],)), fold)
         file.node("body_open", np.zeros(3), opened, False)
         bare = [(opened, np.zeros(3)), *still[1:]]
+    if rules.get("loads"):
+        rows = rows or [still]
+    first_driver = rows[0][len(still):] if rows else []
     for k, one in enumerate(rules.get("loads", [])):
         surface = goods(one)
         file.node(f"load_{k}", np.zeros(3), surface, False)
@@ -556,7 +559,7 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
             # The box of the vehicle with its goods: its width, its height, and its two ends (the front is +).
             "size": [round(2.0 * float(np.abs(around[:, 0]).max()), 3), round(float(around[:, 1].max()), 3), round(float(np.ptp(around[:, 2])), 3)],
             "middle": round(float(around[:, 2].max() + around[:, 2].min()) / 2.0, 3)})
-        rows.append([*(bare if one.get("open") else still), (surface, np.zeros(3)), *(rows[0][len(still):] if rows else [])])
+        rows.append([*(bare if one.get("open") else still), (surface, np.zeros(3)), *first_driver])
     points = np.concatenate(body.points)
     facts["size"] = [round(float(v), 3) for v in (np.ptp(points[:, 0]), points[:, 1].max(), np.ptp(points[:, 2]))]
     middle = points[(np.abs(points[:, 0]) < 0.25)]

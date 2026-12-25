@@ -1,0 +1,203 @@
+{
+	"id": "hang_tu_ao",
+	"what": "Tủ áo: a wardrobe of two doors",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_tu_ao",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"part_02": {
+						"color": "#6e4a2f",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_03": {
+						"color": "#573820",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_04": {
+						"color": "#7d5637",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_05": {
+						"color": "#a9b8bd",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_06": {
+						"color": "#2f221a",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"box": {
+									"from": [
+										-0.55,
+										-0.25,
+										0.0
+									],
+									"to": [
+										0.55,
+										0.23,
+										0.08
+									]
+								},
+								"material": "part_06"
+							},
+							{
+								"box": {
+									"from": [
+										-0.55,
+										-0.25,
+										0.08
+									],
+									"to": [
+										0.55,
+										0.23,
+										1.78
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.57,
+										-0.27,
+										1.78
+									],
+									"to": [
+										0.57,
+										0.27,
+										1.82
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.53,
+										0.23,
+										0.1
+									],
+									"to": [
+										-0.008,
+										0.25,
+										1.76
+									]
+								},
+								"material": "part_04"
+							},
+							{
+								"box": {
+									"from": [
+										0.008,
+										0.23,
+										0.1
+									],
+									"to": [
+										0.53,
+										0.25,
+										1.76
+									]
+								},
+								"material": "part_04"
+							},
+							{
+								"box": {
+									"from": [
+										0.08,
+										0.25,
+										0.35
+									],
+									"to": [
+										0.46,
+										0.256,
+										1.6
+									]
+								},
+								"material": "part_05"
+							},
+							{
+								"box": {
+									"from": [
+										-0.06,
+										0.25,
+										0.86
+									],
+									"to": [
+										-0.035,
+										0.275,
+										1.0
+									]
+								},
+								"material": "part_06"
+							},
+							{
+								"box": {
+									"from": [
+										0.035,
+										0.25,
+										0.86
+									],
+									"to": [
+										0.06,
+										0.275,
+										1.0
+									]
+								},
+								"material": "part_06"
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 1.14,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 0.54,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 1.82,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}

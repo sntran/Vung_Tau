@@ -98,6 +98,23 @@ static func pick_paint(kind: Dictionary, r: float, t: float) -> Color:
 	return last
 
 
+## Plan 0037, R21: the number of the goods of a new vehicle, or -1 for none. r and t are random numbers.
+## "parts" has how often each arrangement of its goods comes (WideModel.goods_of()).
+static func pick_goods(kind: Dictionary, parts: Array, near_market: bool, r: float, t: float) -> int:
+	var share: Array = kind.get("goods", [])
+	if share.size() != 2 or parts.is_empty() or r >= float(share[1 if near_market else 0]):
+		return -1
+	var total := 0.0
+	for part: float in parts:
+		total += part
+	t *= total
+	for i in parts.size():
+		t -= parts[i]
+		if t < 0.0:
+			return i
+	return parts.size() - 1
+
+
 ## The most vehicles of a kind that drive at the same time (-1: no limit).
 static func most_of(traffic: Dictionary, vehicle: String) -> int:
 	var kind: Dictionary = traffic.get("vehicles", {}).get(vehicle, {})

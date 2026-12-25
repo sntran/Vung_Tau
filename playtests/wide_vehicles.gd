@@ -45,6 +45,13 @@ const SHOWS := [
 	[["xe_ba_gac", 0, 4.6, 0.6, "#48617a"], ["xe_lam", 0, 8.6, -1.6, "#6f8b78"], ["xe_tai_nho", 0, 9.0, 1.9, "#e9e7dd"]],
 	[["xe_16_cho", 0, 8.0, 0.9, "#e4e4e0"], ["xe_dien_du_lich", 0, 8.0, -2.1, "#f1f1ed"]],
 ]
+## The same with their goods (R20): the kind, the driver, the place, the paint, and the name of the goods.
+const GOODS := [
+	[["xich_lo", 0, 4.2, 0.9, "#7c8a92", "wardrobe"], ["xich_lo", 0, 6.4, -1.5, "#7c8a92", "mattress and chairs"],
+		["xich_lo", 0, 9.0, 1.4, "#7c8a92", "chickens and vegetables"], ["xich_lo", 0, 11.0, -1.6, "#7c8a92", "fish"]],
+	[["xe_ba_gac", 0, 5.6, 0.7, "#48617a", "pipes"], ["xe_ba_gac", 0, 7.4, -1.9, "#83402f", "house"], ["xe_ba_gac", 0, 11.0, 1.2, "#6c7a66", "gas"]],
+	[["xe_tai_nho", 0, 6.4, 1.0, "#e9e7dd", "house"], ["xe_lam", 0, 7.4, -1.6, "#6f8b78", "vegetables"], ["xe_tai_nho", 0, 12.0, -1.2, "#3c5f8c", "rice"]],
+]
 
 
 func run(d: PlaytestDriver) -> void:
@@ -88,8 +95,17 @@ static func _of(w: VungTau, id: int) -> Dictionary:
 	return {}
 
 
+## The number of the goods with a name, or -1.
+static func _goods_of(id: String, name: String) -> int:
+	var some := WideModel.goods_of(id)
+	for i in some.size():
+		if some[i].name == name:
+			return i
+	return -1
+
+
 ## Puts a vehicle on the lane at a place of the road that goes to "along"; its number, or -1.
-static func _put(w: VungTau, id: String, at: Vector3, along: Vector2) -> int:
+static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -1) -> int:
 	var routes := w.traffic.routes
 	var best := INF
 	var place := [-1, 0.0]
@@ -100,7 +116,7 @@ static func _put(w: VungTau, id: String, at: Vector3, along: Vector2) -> int:
 		if far < best and routes.tangent_at(edge, s).dot(along) > 0.8:
 			best = far
 			place = [edge, s]
-	return w.traffic.put(id, place[0], place[1]) if int(place[0]) >= 0 else -1
+	return w.traffic.put(id, place[0], place[1], goods) if int(place[0]) >= 0 else -1
 
 
 func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, lane: PackedVector3Array, id: String) -> void:
@@ -113,7 +129,8 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var number := [-1]
 	var ahead := PlaytestDriver.route_point(lane, FROM_M + PUT_AHEAD)
 	if not await d.wait_until(func() -> bool:
-			number[0] = _put(w, id, ahead, Vector2(along.x, along.z))
+			# The xe ba gác carries long pipes.
+			number[0] = _put(w, id, ahead, Vector2(along.x, along.z), _goods_of(id, "pipes") if id == "xe_ba_gac" else -1)
 			return number[0] >= 0, 60.0, "%s: a free place for the vehicle" % id):
 		return
 	var touch := {"least": INF, "where": [], "count": 0}
@@ -271,11 +288,15 @@ func _show(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 	var view := TrafficView.new()
 	w.add_child(view)
 	view.setup()
-	for i in SHOWS.size() + 1:
-		var far := i == SHOWS.size()
+	var shows := SHOWS + GOODS
+	for i in shows.size() + 2:
+		var far := i >= shows.size()
+		var all: Array = []
+		for one: Array in (SHOWS if i == shows.size() else GOODS):
+			all += one
 		for turned in 2:
 			var list: Array = []
-			var rows: Array = SHOWS[i] if not far else SHOWS[0] + SHOWS[1] + SHOWS[2] + SHOWS[3]
+			var rows: Array = shows[i] if not far else all
 			for k in rows.size():
 				var row: Array = rows[k]
 				var ahead: float = float(row[2]) if not far else 14.0 + 3.4 * (k / 2)
@@ -288,12 +309,14 @@ func _show(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 					paint = Color(1.0, 1.0, 1.0, 0.6)
 				elif str(row[4]).begins_with("#"):
 					paint = Color(str(row[4]))
-				list.append({"kind": TrafficView.VEHICLES.find(row[0]), "rider": int(row[1]), "paint": paint,
+				var goods := _goods_of(row[0], row[5]) if row.size() > 5 else -1
+				d.expect(row.size() < 6 or goods >= 0, "%s has the goods \"%s\"" % [row[0], row[-1]])
+				list.append({"kind": TrafficView.VEHICLES.find(row[0]), "rider": int(row[1]), "paint": paint, "goods": goods,
 						"at": Transform3D(Basis(Vector3.UP.cross(h), Vector3.UP, h), p), "wheel": 220.0 * k})
 			for frame in 4:
 				view.show_vehicles(list, d.viewport().get_camera_3d().global_position, "low", -1, 0 if far else 5)
 				await d.wait_frames(1)
-			var name := "%s_%s" % ["far" if far else str((rows[0] as Array)[0]), "back" if turned == 0 else "front"]
+			var name := "%s_%s" % [("far" if i == shows.size() else "far_goods") if far else str((rows[0] as Array)[0]) + ("_goods" if (rows[0] as Array).size() > 5 else ""), "back" if turned == 0 else "front"]
 			await d.screenshot(name)
 			d.expect_not_flat(name)
 	for id: String in PASS + ["xe_16_cho", "xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_lam", "xe_dap", "xe_dien_du_lich"]:

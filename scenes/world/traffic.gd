@@ -265,6 +265,8 @@ const STILL_STEP_M := 8.0
 const STILL_CHANGE_M := 110.0
 ## The number of the first of them.
 const STILL_ID := 1000000
+## Plan 0037, R21: goods that make a vehicle longer than this (m) take the ways of the class "long".
+const LONG_GOODS_M := 0.1
 ## D9: the room to pass at the side of a body is the width of a vehicle and
 ## this gap (m), in the half of the road of its lane (all the road when it is
 ## one-way). With less room, the vehicle stops STOP_GAP m behind the body.
@@ -378,6 +380,8 @@ class _Vehicle:
 	var follow_end := INF
 	var kind := 0
 	var rider := 0
+	## Plan 0037, R20: the number of its goods (WideModel.goods_of()), or -1.
+	var goods := -1
 	var paint := Color.WHITE
 	var edge := 0
 	var next := -1
@@ -532,6 +536,7 @@ var _values := PackedFloat64Array()
 var _next_id := 0
 ## The kind of the next vehicle, for put(), or -1.
 var _forced := -1
+var _forced_goods := -2
 ## True while a vehicle has only its far picture (a pack of the web build).
 var _files_wait := false
 var _eye := Vector3.INF
@@ -2445,10 +2450,13 @@ func _keep(v: _Vehicle) -> void:
 
 
 ## Puts one vehicle of a kind on a lane, for a play test (PT-106): its number, or -1 when it has no room there.
-func put(vehicle: String, edge: int, s: float) -> int:
+## goods: the number of its goods, -1 for none, or -2 for the shares of data/traffic.json.
+func put(vehicle: String, edge: int, s: float, goods := -2) -> int:
 	_forced = TrafficView.VEHICLES.find(vehicle)
+	_forced_goods = goods
 	var ok := _forced >= 0 and _add(edge, s, true, -1, 0.0)
 	_forced = -1
+	_forced_goods = -2
 	return _next_id - 1 if ok else -1
 
 
@@ -2500,8 +2508,25 @@ func _add_wide(v: _Vehicle, row: Dictionary, edge: int, s: float, check_near: bo
 	wide.base = float(table.wide[wide.kind_class].wheelbase)
 	wide.chance = rng.randf
 	var id := TrafficView.VEHICLES[v.kind]
+	# Plan 0037, R21: the box has the size of the goods, and the vehicle goes slower with them.
+	var parts := WideModel.goods_of(id).map(func(one: Dictionary) -> float: return one.part)
+	v.goods = TrafficTable.pick_goods(row, parts, _near_market(routes.point_at(edge, s)), rng.randf(), rng.randf())
+	if _forced_goods > -2:
+		v.goods = _forced_goods
+	if v.goods >= 0:
+		var with_goods := WideModel.size_with(id, size, v.goods)
+		var longer := with_goods.z > size.z + LONG_GOODS_M
+		if longer and not ways.allows(table["long"], edge):
+			v.goods = -1
+		else:
+			size = with_goods
+			wide.size = size
+			if longer:
+				wide.kind_class = table["long"]
+				wide.base = float(table.wide[wide.kind_class].wheelbase)
+	var slower := float(table.get("goods_speed", 1.0)) if v.goods >= 0 else 1.0
 	for hem in 2:
-		var speeds := TrafficTable.speed_range(table, hem == 1, id)
+		var speeds := TrafficTable.speed_range(table, hem == 1, id) * slower
 		if hem == 1:
 			wide.cruise_hem = lerpf(speeds.x, speeds.y, v.pace)
 		else:
@@ -2624,6 +2649,13 @@ func _new_still(i: int, row: Standing.Row) -> _Vehicle:
 		# A taxi waits at its own places (plan 0038).
 		if v.paint.a > 0.9:
 			break
+	# Plan 0037, R20: some of the mini trucks along the curb have goods that are not longer than the truck.
+	if row.group < 0:
+		var facts := WideModel.goods_of(row.kind)
+		var goods := TrafficTable.pick_goods(_rows[v.kind], facts.map(func(one: Dictionary) -> float: return one.part), false,
+				numbers.randf(), numbers.randf())
+		if goods >= 0 and WideModel.size_with(row.kind, v.size, goods).z <= v.size.z + LONG_GOODS_M:
+			v.goods = goods
 	v.wide = WideVehicle.new()
 	v.wide.size = v.size
 	v.wide.pos = v.at
@@ -2634,7 +2666,7 @@ func _new_still(i: int, row: Standing.Row) -> _Vehicle:
 	var right := Vector3(h.y, 0.0, -h.x)
 	v.shown = {"kind": v.kind, "rider": numbers.randi() % 1000, "paint": v.paint, "longer": maxf(v.reach - VEHICLE_REACH, 0.0),
 			"at": Transform3D(Basis(right, front.cross(right), front), v.render), "wheel": numbers.randf() * 360.0,
-			"still": numbers.randi() % 1000}
+			"goods": v.goods, "still": numbers.randi() % 1000}
 	return v
 
 
@@ -2982,7 +3014,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 			v.wheel = fmod(v.wheel + rad_to_deg(v.render.distance_to(at.origin) / view.wheel_radius(v.kind)), WHEEL_TURNS * 360.0)
 		v.render = at.origin
 		if v.shown.is_empty():
-			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint, "longer": maxf(v.reach - VEHICLE_REACH, 0.0)}
+			v.shown = {"kind": v.kind, "rider": v.rider, "paint": v.paint, "goods": v.goods, "longer": maxf(v.reach - VEHICLE_REACH, 0.0)}
 		v.shown["at"] = at
 		v.shown["wheel"] = v.wheel
 		_list.append(v.shown)

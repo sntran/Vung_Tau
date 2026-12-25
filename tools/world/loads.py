@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Writes the drawings of the goods that the vehicles carry (plan 0037, step 6, R20).
+
+    python tools/world/loads.py               # data/world/drawings/ID.json of each load
+    python tools/world/drawings.py sync       # then the orders in data/world/orders.json
+
+Each load is a drawing of World (docs/world-models.md, way 3) of few flat shapes. Its origin is
+under its center, and the front is +y. tools/world/wide_level.py puts the loads on the vehicles
+in different ways ("loads" in data/world/wide_level.json), with the straps that hold them.
+The material "paint" is white: an arrangement gives its color.
+
+No load has a name, a brand, or a logo.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from vehicles import APPROVED, DRAWINGS, box, size, tube  # noqa: E402
+
+USES = "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+MEMORY = "The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20)."
+
+
+def cylinder(radius, length, at, material, sides=8, axis=(0, 0, 1)):
+    return {"cylinder": {"radius": radius, "length": length}, "sides": sides, "material": material, "at": list(at), "axis": list(axis)}
+
+
+def lathe(profile, material, sides=8, at=(0, 0, 0), axis=(0, 0, 1)):
+    return {"lathe": {"profile": [list(p) for p in profile]}, "sides": sides, "material": material, "at": list(at), "axis": list(axis)}
+
+
+def loft(rows, material, sides=8, x=0.0):
+    return {"loft": {"rows": [list(r) for r in rows], "x": x}, "sides": sides, "material": material}
+
+
+def load(ID, what, shapes, sizes, **colors):
+    # A role of World for each color: the paint keeps its name, the others are part_02, part_03, ...
+    roles = {"paint": "paint"} | {name: f"part_{i + 2:02d}" for i, name in enumerate(colors)}
+    shapes = [shape | {"material": roles[shape["material"]]} for shape in shapes]
+    used = {shape["material"] for shape in shapes}
+    materials = {roles[name]: {"color": color, "roughness": 0.8, "metalness": 0.0} for name, color in ({"paint": "#ffffff"} | colors).items() if roles[name] in used}
+    order = {"name": ID, "kind": "prop", "sources": [MEMORY, "No name and no brand on the model."], "materials": materials,
+             "parts": {"goods": {"shapes": shapes}}, "nodes": [{"name": "goods", "part": "goods"}]}
+    return {"id": ID, "what": what, "way": "drawing", "order": {"blueprint": "drawing", "options": {"drawing": order}}, "sources": [],
+            "sizes": {k: size(v) for k, v in zip(("width", "length", "height"), sizes)}, "looks": [], "status": "Check",
+            "approved": APPROVED, "levels": ["far"], "impostor": False, "uses": USES}
+
+
+def wardrobe():
+    """A wardrobe of two doors, one with a mirror."""
+    shapes = [box((-0.55, -0.25, 0.0), (0.55, 0.23, 0.08), "dark"), box((-0.55, -0.25, 0.08), (0.55, 0.23, 1.78), "wood"),
+              box((-0.57, -0.27, 1.78), (0.57, 0.27, 1.82), "edge"), box((-0.53, 0.23, 0.1), (-0.008, 0.25, 1.76), "door"),
+              box((0.008, 0.23, 0.1), (0.53, 0.25, 1.76), "door"), box((0.08, 0.25, 0.35), (0.46, 0.256, 1.6), "mirror"),
+              box((-0.06, 0.25, 0.86), (-0.035, 0.275, 1.0), "dark"), box((0.035, 0.25, 0.86), (0.06, 0.275, 1.0), "dark")]
+    return load("hang_tu_ao", "Tủ áo: a wardrobe of two doors", shapes, (1.14, 0.54, 1.82), wood="#6e4a2f", edge="#573820", door="#7d5637", mirror="#a9b8bd", dark="#2f221a")
+
+
+def mattress():
+    """A foam mattress that lies flat, in a cloth with stripes."""
+    shapes = [box((-0.5, -0.95, 0.0), (0.5, 0.95, 0.16), "cloth", round=0.06)]
+    shapes += [box((-0.505, y - 0.045, -0.004), (0.505, y + 0.045, 0.164), "stripe") for y in (-0.72, -0.36, 0.0, 0.36, 0.72)]
+    return load("hang_nem", "Nệm: a foam mattress", shapes, (1.01, 1.9, 0.17), cloth="#c7cbd0", stripe="#6f86a8")
+
+
+def refrigerator():
+    """A refrigerator of two doors with no name."""
+    shapes = [box((-0.28, -0.3, 0.0), (0.28, 0.24, 1.48), "back"), box((-0.29, 0.24, 0.05), (0.29, 0.3, 0.98), "door"),
+              box((-0.29, 0.24, 1.0), (0.29, 0.3, 1.47), "door"), box((-0.25, 0.3, 0.7), (-0.225, 0.33, 0.95), "dark"),
+              box((-0.25, 0.3, 1.03), (-0.225, 0.33, 1.22), "dark"), box((-0.22, -0.33, 0.25), (0.22, -0.3, 1.3), "dark")]
+    return load("hang_tu_lanh", "Tủ lạnh: a refrigerator", shapes, (0.58, 0.66, 1.48), back="#b9bfc0", door="#d5d9d8", dark="#3b3e40")
+
+
+def pipes():
+    """A bundle of plastic pipes of 3.4 m, with a red cloth at the back end."""
+    r, shapes = 0.055, []
+    places = [(-0.165, r), (-0.055, r), (0.055, r), (0.165, r), (-0.11, r * 2.75), (0.0, r * 2.75), (0.11, r * 2.75), (-0.055, r * 4.5), (0.055, r * 4.5)]
+    for i, (x, z) in enumerate(places):
+        shift = 0.05 * ((i * 7) % 5 - 2)
+        shapes.append(cylinder(r, 3.4, (x, -1.7 + shift, z), "blue" if i in (1, 5, 8) else "grey", 6, (0, 1, 0)))
+        shapes.append(cylinder(r * 0.78, 3.404, (x, -1.702 + shift, z), "hole", 5, (0, 1, 0)))
+    for y in (-1.05, 0.0, 1.05):
+        shapes.append({"tube": {"line": [[-0.225, y, 0.0], [-0.225, y, 0.1], [-0.12, y, 0.3], [0.12, y, 0.3], [0.225, y, 0.1], [0.225, y, 0.0]], "radius": 0.008},
+                       "sides": 3, "material": "rope"})
+    shapes.append({"rings": {"rings": [[[-0.1, -1.75, 0.26], [0.12, -1.75, 0.28], [0.12, -1.73, 0.28], [-0.1, -1.73, 0.26]],
+                                       [[-0.13, -1.8, 0.02], [0.1, -1.81, 0.0], [0.1, -1.79, 0.0], [-0.13, -1.78, 0.02]]]}, "material": "cloth"})
+    return load("hang_ong_nuoc", "Ống nước: long plastic pipes in a bundle", shapes, (0.45, 3.6, 0.31), grey="#a3a8a8", blue="#4e7fa6", hole="#2f3335", rope="#c9a54a", cloth="#b8322a")
+
+
+def sack():
+    """A sack of rice that lies flat."""
+    shapes = [loft([[-0.37, 0.05, 0.12, 0.15, 3], [-0.28, 0.0, 0.17, 0.215, 3], [0.0, 0.0, 0.19, 0.23, 3], [0.28, 0.0, 0.17, 0.215, 3], [0.37, 0.05, 0.12, 0.15, 3]], "cloth", 10),
+              loft([[-0.075, -0.003, 0.194, 0.234, 3], [0.075, -0.003, 0.194, 0.234, 3]], "paint", 10)]
+    return load("hang_bao_gao", "Bao gạo: a sack of rice", shapes, (0.47, 0.74, 0.19), cloth="#d9d3bf")
+
+
+def crates():
+    """Three plastic crates one over the other, with the bottles in the top one."""
+    shapes = []
+    for i in range(3):
+        z = 0.27 * i
+        shapes += [box((-0.21, -0.15, z), (0.21, 0.15, z + 0.262), "paint")]
+        shapes += [box((-0.14, -0.153, z + 0.1), (0.14, 0.153, z + 0.2), "dark"), box((-0.213, -0.09, z + 0.1), (0.213, 0.09, z + 0.2), "dark")]
+    shapes.append(box((-0.19, -0.13, 0.79), (0.19, 0.13, 0.805), "dark"))
+    for x in (-0.14, -0.047, 0.047, 0.14):
+        for y in (-0.075, 0.075):
+            shapes.append(box((x - 0.022, y - 0.022, 0.8), (x + 0.022, y + 0.022, 0.87), "glass"))
+    return load("hang_ket_nuoc", "Két chai: three crates of bottles in a stack", shapes, (0.43, 0.31, 0.91), dark="#33302c", glass="#4c5b2c")
+
+
+def gas_bottle():
+    """A gas bottle for a kitchen, with its collar."""
+    shapes = [lathe([[0.0, 0.0], [0.125, 0.0], [0.125, 0.04], [0.15, 0.07], [0.15, 0.4], [0.11, 0.475], [0.0, 0.5]], "paint", 10),
+              lathe([[0.085, 0.47], [0.095, 0.58]], "paint", 8), cylinder(0.03, 0.1, (0, 0, 0.48), "metal", 5)]
+    return load("hang_binh_ga", "Bình ga: a gas bottle for a kitchen", shapes, (0.3, 0.3, 0.58), metal="#8d8a80")
+
+
+def fish_basket():
+    """A plastic basket with fish on ice."""
+    shapes = [lathe([[0.0, 0.0], [0.24, 0.0], [0.31, 0.3], [0.325, 0.3], [0.325, 0.325], [0.29, 0.325], [0.28, 0.27]], "paint", 12),
+              lathe([[0.29, 0.285], [0.15, 0.35], [0.0, 0.365]], "ice", 12)]
+    for i, (x, y, turn) in enumerate(((-0.12, 0.05, 20), (0.0, -0.1, 65), (0.1, 0.09, -30), (0.03, 0.02, 100), (-0.08, -0.13, -15))):
+        a = math.radians(turn)
+        c, s = math.cos(a), math.sin(a)
+
+        def at(along, side, up, x=x, y=y, c=c, s=s, i=i):
+            return [x + along * s + side * c, y + along * c - side * s, 0.35 + 0.012 * (i % 3) + up]
+        shapes.append({"rings": {"rings": [[at(-0.13, -0.03, 0.02), at(-0.13, 0.03, 0.02), at(-0.13, 0.03, 0.028), at(-0.13, -0.03, 0.028)],
+                                           [at(-0.085, -0.008, 0.01), at(-0.085, 0.008, 0.01), at(-0.085, 0.008, 0.03), at(-0.085, -0.008, 0.03)],
+                                           [at(0.02, -0.035, 0.0), at(0.02, 0.035, 0.0), at(0.02, 0.02, 0.045), at(0.02, -0.02, 0.045)],
+                                           [at(0.13, -0.006, 0.012), at(0.13, 0.006, 0.012), at(0.13, 0.006, 0.025), at(0.13, -0.006, 0.025)]]},
+                       "material": "fish" if i % 2 else "fish_dark"})
+    return load("hang_ro_ca", "Rổ cá: a basket of fish on ice", shapes, (0.65, 0.65, 0.4), ice="#dfe7ea", fish="#a9b2b4", fish_dark="#66747c")
+
+
+def vegetables():
+    """Bundles of green vegetables in a low pile."""
+    shapes = []
+    for i, (x, z, way) in enumerate(((-0.23, 0.11, 1), (0.0, 0.11, -1), (0.23, 0.11, 1), (-0.12, 0.29, -1), (0.12, 0.29, 1))):
+        profile = [[0.0, -0.3], [0.055, -0.29], [0.05, -0.1], [0.125, 0.2], [0.07, 0.34], [0.0, 0.35]]
+        shapes.append(lathe(profile, "leaf" if i % 3 else "leaf_dark", 6, (x, 0.0, z), (0, way, 0)))
+        shapes.append(lathe([[0.058, -0.17], [0.058, -0.12]], "tie", 6, (x, 0.0, z), (0, way, 0)))
+    return load("hang_rau", "Bó rau: bundles of green vegetables", shapes, (0.71, 0.7, 0.42), leaf="#4a692f", leaf_dark="#39542a", tie="#c8b98a")
+
+
+def foam_box():
+    """A white foam box with its lid and a tape around it."""
+    shapes = [box((-0.29, -0.2, 0.0), (0.29, 0.2, 0.27), "foam"), box((-0.305, -0.215, 0.27), (0.305, 0.215, 0.35), "foam"),
+              box((-0.03, -0.218, -0.001), (0.03, 0.218, 0.353), "tape")]
+    return load("hang_thung_xop", "Thùng xốp: a white foam box", shapes, (0.61, 0.44, 0.35), foam="#dcdeda", tape="#b99a63")
+
+
+def chairs():
+    """Fourteen plastic chairs, one in the other."""
+    shapes = [box((x - 0.018, y - 0.018, 0.0), (x + 0.018, y + 0.018, 0.4), "paint") for x in (-0.19, 0.19) for y in (-0.19, 0.19)]
+    for i in range(14):
+        z = 0.4 + 0.055 * i
+        shapes.append(box((-0.21, -0.21, z), (0.21, 0.21, z + 0.022), "paint" if i % 2 == 0 else "shade"))
+        shapes.append({"rings": {"rings": [[[-0.2, -0.21, z], [0.2, -0.21, z], [0.2, -0.185, z], [-0.2, -0.185, z]],
+                                           [[-0.18, -0.29, z + 0.38], [0.18, -0.29, z + 0.38], [0.18, -0.272, z + 0.38], [-0.18, -0.272, z + 0.38]]]},
+                       "material": "paint" if i % 2 == 0 else "shade"})
+    return load("hang_ghe_nhua", "Ghế nhựa: a high stack of plastic chairs", shapes, (0.42, 0.5, 1.5), shade="#c9c9c9")
+
+
+def chicken_cage():
+    """A low cage of bamboo with two chickens."""
+    w, d, h = 0.42, 0.26, 0.3
+    shapes = [box((-w, -d, 0.0), (w, d, 0.02), "bamboo"), *[box((-w, y - 0.012, h - 0.02), (w, y + 0.012, h), "bamboo") for y in (-d, -0.09, 0.09, d)]]
+    shapes += [box((x - 0.012, -d, h - 0.02), (x + 0.012, d, h), "bamboo") for x in (-w, w)]
+    shapes += [tube([[x, y, 0.01], [x, y, h - 0.01]], 0.007, "bamboo", 3) for y in (-d, d) for x in (-0.42, -0.21, 0.0, 0.21, 0.42)]
+    shapes += [tube([[x, y, 0.01], [x, y, h - 0.01]], 0.007, "bamboo", 3) for x in (-w, w) for y in (-0.1, 0.1)]
+    for x, y, way in ((-0.18, 0.03, 1), (0.16, -0.04, -1)):
+        color = "hen" if way > 0 else "hen_dark"
+        shapes.append(loft([[y - way * 0.13, 0.16, 0.19, 0.012, 2], [y - way * 0.05, 0.05, 0.18, 0.06, 2], [y + way * 0.05, 0.05, 0.17, 0.06, 2],
+                            [y + way * 0.09, 0.13, 0.25, 0.028, 2], [y + way * 0.13, 0.21, 0.23, 0.008, 2]], color, 6, x))
+        shapes.append(box((x - 0.006, y + way * 0.09 - 0.02, 0.245), (x + 0.006, y + way * 0.09 + 0.02, 0.27), "comb"))
+    return load("hang_long_ga", "Lồng gà: a cage with chickens", shapes, (0.86, 0.54, 0.3), bamboo="#a98d5a", hen="#9a5a2c", hen_dark="#4d3324", comb="#a8231f")
+
+
+MADE = [wardrobe, mattress, refrigerator, pipes, sack, crates, gas_bottle, fish_basket, vegetables, foam_box, chairs, chicken_cage]
+
+
+def main(argv=None) -> int:
+    names = set(argv if argv is not None else sys.argv[1:])
+    for make in MADE:
+        made = make()
+        if names and made["id"] not in names:
+            continue
+        text = json.dumps(json.loads(json.dumps(made), parse_float=lambda x: round(float(x), 4)), ensure_ascii=False, indent="\t") + "\n"
+        (DRAWINGS / f"{made['id']}.json").write_text(text, encoding="utf-8")
+        print(made["id"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,567 @@
+{
+	"id": "hang_long_ga",
+	"what": "Lồng gà: a cage with chickens",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_long_ga",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"part_02": {
+						"color": "#a98d5a",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_03": {
+						"color": "#9a5a2c",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_04": {
+						"color": "#4d3324",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_05": {
+						"color": "#a8231f",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"box": {
+									"from": [
+										-0.42,
+										-0.26,
+										0.0
+									],
+									"to": [
+										0.42,
+										0.26,
+										0.02
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.42,
+										-0.272,
+										0.28
+									],
+									"to": [
+										0.42,
+										-0.248,
+										0.3
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.42,
+										-0.102,
+										0.28
+									],
+									"to": [
+										0.42,
+										-0.078,
+										0.3
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.42,
+										0.078,
+										0.28
+									],
+									"to": [
+										0.42,
+										0.102,
+										0.3
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.42,
+										0.248,
+										0.28
+									],
+									"to": [
+										0.42,
+										0.272,
+										0.3
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										-0.432,
+										-0.26,
+										0.28
+									],
+									"to": [
+										-0.408,
+										0.26,
+										0.3
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"box": {
+									"from": [
+										0.408,
+										-0.26,
+										0.28
+									],
+									"to": [
+										0.432,
+										0.26,
+										0.3
+									]
+								},
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.42,
+											-0.26,
+											0.01
+										],
+										[
+											-0.42,
+											-0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.21,
+											-0.26,
+											0.01
+										],
+										[
+											-0.21,
+											-0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.0,
+											-0.26,
+											0.01
+										],
+										[
+											0.0,
+											-0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.21,
+											-0.26,
+											0.01
+										],
+										[
+											0.21,
+											-0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.42,
+											-0.26,
+											0.01
+										],
+										[
+											0.42,
+											-0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.42,
+											0.26,
+											0.01
+										],
+										[
+											-0.42,
+											0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.21,
+											0.26,
+											0.01
+										],
+										[
+											-0.21,
+											0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.0,
+											0.26,
+											0.01
+										],
+										[
+											0.0,
+											0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.21,
+											0.26,
+											0.01
+										],
+										[
+											0.21,
+											0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.42,
+											0.26,
+											0.01
+										],
+										[
+											0.42,
+											0.26,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.42,
+											-0.1,
+											0.01
+										],
+										[
+											-0.42,
+											-0.1,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											-0.42,
+											0.1,
+											0.01
+										],
+										[
+											-0.42,
+											0.1,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.42,
+											-0.1,
+											0.01
+										],
+										[
+											0.42,
+											-0.1,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"tube": {
+									"line": [
+										[
+											0.42,
+											0.1,
+											0.01
+										],
+										[
+											0.42,
+											0.1,
+											0.29
+										]
+									],
+									"radius": 0.007
+								},
+								"sides": 3,
+								"material": "part_02"
+							},
+							{
+								"loft": {
+									"rows": [
+										[
+											-0.1,
+											0.16,
+											0.19,
+											0.012,
+											2
+										],
+										[
+											-0.02,
+											0.05,
+											0.18,
+											0.06,
+											2
+										],
+										[
+											0.08,
+											0.05,
+											0.17,
+											0.06,
+											2
+										],
+										[
+											0.12,
+											0.13,
+											0.25,
+											0.028,
+											2
+										],
+										[
+											0.16,
+											0.21,
+											0.23,
+											0.008,
+											2
+										]
+									],
+									"x": -0.18
+								},
+								"sides": 6,
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.186,
+										0.1,
+										0.245
+									],
+									"to": [
+										-0.174,
+										0.14,
+										0.27
+									]
+								},
+								"material": "part_05"
+							},
+							{
+								"loft": {
+									"rows": [
+										[
+											0.09,
+											0.16,
+											0.19,
+											0.012,
+											2
+										],
+										[
+											0.01,
+											0.05,
+											0.18,
+											0.06,
+											2
+										],
+										[
+											-0.09,
+											0.05,
+											0.17,
+											0.06,
+											2
+										],
+										[
+											-0.13,
+											0.13,
+											0.25,
+											0.028,
+											2
+										],
+										[
+											-0.17,
+											0.21,
+											0.23,
+											0.008,
+											2
+										]
+									],
+									"x": 0.16
+								},
+								"sides": 6,
+								"material": "part_04"
+							},
+							{
+								"box": {
+									"from": [
+										0.154,
+										-0.15,
+										0.245
+									],
+									"to": [
+										0.166,
+										-0.11,
+										0.27
+									]
+								},
+								"material": "part_05"
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 0.86,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 0.54,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 0.3,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}

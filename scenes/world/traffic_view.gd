@@ -73,6 +73,11 @@ const SEAT_POINT := Vector2(0.0, -0.33)
 
 ## The dark patch under a wide vehicle: its size as a part of the box of the vehicle, and its darkness.
 const WIDE_PATCH := Vector2(1.16, 1.08)
+## Plan 0037, R20: the shade of the goods of an open vehicle: a box from this height (m), with this part of its
+## length, and this far (m) from its middle: to the front on a xích lô, and to the back on a xe ba gác.
+const GOODS_FROM := 0.6
+const GOODS_LONG := 0.4
+const GOODS_AHEAD := 0.45
 const WIDE_PATCH_ALPHA := 0.72
 ## The vehicles whose shade is a box. The others have the shape of a two-wheeler with its rider.
 const CLOSED: Array[String] = ["xe_lam", "xe_tai_nho", "xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_16_cho", "xe_dien_du_lich"]
@@ -176,6 +181,10 @@ class _Wide:
 	var crank_at := Vector3.ZERO
 	var drivers: Array[_Part] = []
 	var still: Array[_Part] = []
+	## Plan 0037, R20: the goods, the facts of each one (WideModel.goods_of()), and the body with its roof folded.
+	var loads: Array[_Part] = []
+	var goods: Array = []
+	var body_open: _Part
 	var card: _Part
 	var rows := 1
 	var roof := Vector3.ZERO
@@ -491,21 +500,39 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) -> void:
 	var at: Transform3D = v.at
 	var paint: Color = v.paint
-	var flat := Vector3(wide.size.x * WIDE_PATCH.x, 1.0, wide.size.z * WIDE_PATCH.y)
+	var size := wide.size
+	var goods := int(v.get("goods", -1))
+	if goods >= wide.goods.size():
+		goods = -1
+	if goods >= 0:
+		# Plan 0037, R21: "at" is the middle of the box of the vehicle with its goods.
+		size = Vector3(wide.goods[goods].size[0], wide.goods[goods].size[1], wide.goods[goods].size[2])
+	var flat := Vector3(size.x * WIDE_PATCH.x, 1.0, size.z * WIDE_PATCH.y)
 	if shade:
 		if wide.closed:
-			_put(_box_shape, at * Transform3D(Basis.from_scale(wide.size), Vector3.ZERO), Color.WHITE)
+			_put(_box_shape, at * Transform3D(Basis.from_scale(size), Vector3.ZERO), Color.WHITE)
 		else:
-			_put(_shape, at * Transform3D(Basis.from_scale(Vector3(maxf(wide.size.x / 0.75, 1.0), 1.0, wide.size.z / 1.9)), Vector3.ZERO),
+			_put(_shape, at * Transform3D(Basis.from_scale(Vector3(maxf(size.x / 0.75, 1.0), 1.0, size.z / 1.9)), Vector3.ZERO),
 					Color.WHITE)
+			if goods >= 0:
+				# The goods over the seat or over the bed.
+				_put(_box_shape, at * Transform3D(Basis.from_scale(Vector3(size.x * 0.85, size.y - GOODS_FROM, size.z * GOODS_LONG)),
+						Vector3(0.0, GOODS_FROM, GOODS_AHEAD if wide.crank != null else -GOODS_AHEAD)), Color.WHITE)
 	if not near or not _shadows:
 		_put(_wide_patch, at * Transform3D(Basis.from_scale(flat), Vector3(0.0, 0.03, 0.0)), Color.WHITE)
+	if goods >= 0:
+		at = at * Transform3D(Basis(), Vector3(0.0, 0.0, -float(wide.goods[goods].middle)))
 	if not near:
 		if wide.rows > 1:
-			paint.a = (float(int(v.rider) % wide.rows) + 0.5) / float(wide.rows)
+			# The first rows are the drivers, and then there is one for each arrangement of the goods.
+			var drivers := wide.rows - wide.goods.size()
+			var row := drivers + goods if goods >= 0 else int(v.rider) % drivers
+			paint.a = (float(row) + 0.5) / float(wide.rows)
 		_put(wide.card, at, paint)
 		return
-	_put(wide.body, at, paint)
+	_put(wide.body_open if goods >= 0 and wide.goods[goods].open and wide.body_open != null else wide.body, at, paint)
+	if goods >= 0:
+		_put(wide.loads[goods], at, Color.WHITE)
 	var degrees := float(v.get("wheel", 0.0))
 	var turned := Basis(Vector3.RIGHT, deg_to_rad(degrees))
 	var first := Transform3D()
@@ -740,6 +767,7 @@ func _make_wide(id: String) -> Dictionary:
 	wide.card = _new_part(WideModel.card(id), false, "card", false, true)
 	wide.rows = int(WideModel.facts_of(id).card.rows)
 	wide.size = WideModel.size_of(id)
+	wide.goods = WideModel.goods_of(id)
 	wide.closed = CLOSED.has(id)
 	if WideModel.near_is_there(id):
 		_make_wide_near(kind)
@@ -768,6 +796,14 @@ func _make_wide_near(kind: Dictionary) -> void:
 		most = maxi(most, part.triangles)
 	for mesh in model.still:
 		wide.still.append(_new_part(mesh, false, "mesh", false, true))
+	wide.triangles += most
+	if model.body_open != null:
+		wide.body_open = _new_part(model.body_open, false, "mesh", false, true)
+	most = 0
+	for mesh in model.loads:
+		var part := _new_part(mesh, false, "mesh", false, true)
+		wide.loads.append(part)
+		most = maxi(most, part.triangles)
 	wide.triangles += most
 	wide.roof = model.roof
 	kind.radius = model.radius

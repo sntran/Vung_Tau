@@ -27,6 +27,9 @@ var crank_at := Vector3.ZERO
 var drivers: Array[Mesh] = []
 ## The driver in the front seat of a xích lô that waits (plan 0037, R18).
 var still: Array[Mesh] = []
+## Plan 0037, R20: the goods, and the body with its roof folded (a xích lô with high goods).
+var loads: Array[Mesh] = []
+var body_open: Mesh
 ## The place of the sign of a taxi.
 var roof := Vector3.ZERO
 
@@ -58,6 +61,21 @@ static func size_of(model_id: String) -> Vector3:
 	return Vector3(some[0], some[1], some[2])
 
 
+## Plan 0037, R20: the arrangements of the goods of a vehicle: "name", "triangles", "part" (how often it comes),
+## "open" (the roof is folded), "size" (the box of the vehicle with its goods), and "middle" (how far the middle
+## of that box is in front of the middle of the vehicle, m).
+static func goods_of(model_id: String) -> Array:
+	return facts_of(model_id).get("loads", [])
+
+
+## The box of a vehicle (its width, its height, and its length) with some goods: the box "size" of
+## data/traffic.json, larger where the goods are larger than the body.
+static func size_with(model_id: String, size: Vector3, goods: int) -> Vector3:
+	var body := size_of(model_id)
+	var some: Array = goods_of(model_id)[goods].size
+	return Vector3(size.x + maxf(some[0] - body.x, 0.0), maxf(size.y, some[1]), size.z + maxf(some[2] - body.z, 0.0))
+
+
 ## The meshes of a vehicle (made one time), or null with no file.
 static func of(model_id: String) -> WideModel:
 	if _models.has(model_id):
@@ -81,6 +99,12 @@ static func of(model_id: String) -> WideModel:
 		if name == "body":
 			mesh.surface_set_material(0, _body_material(model_id if pictured else ""))
 			out.body = mesh
+		elif name == "body_open":
+			mesh.surface_set_material(0, _body_material(""))
+			out.body_open = mesh
+		elif name.begins_with("load_"):
+			mesh.surface_set_material(0, _body_material(""))
+			out.loads.append(mesh)
 		elif name == "crank":
 			mesh.surface_set_material(0, _body_material(""))
 			out.crank = mesh

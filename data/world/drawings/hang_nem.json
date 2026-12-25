@@ -1,0 +1,159 @@
+{
+	"id": "hang_nem",
+	"what": "Nệm: a foam mattress",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_nem",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"part_02": {
+						"color": "#c7cbd0",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_03": {
+						"color": "#6f86a8",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"box": {
+									"from": [
+										-0.5,
+										-0.95,
+										0.0
+									],
+									"to": [
+										0.5,
+										0.95,
+										0.16
+									]
+								},
+								"material": "part_02",
+								"round": 0.06
+							},
+							{
+								"box": {
+									"from": [
+										-0.505,
+										-0.765,
+										-0.004
+									],
+									"to": [
+										0.505,
+										-0.675,
+										0.164
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.505,
+										-0.405,
+										-0.004
+									],
+									"to": [
+										0.505,
+										-0.315,
+										0.164
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.505,
+										-0.045,
+										-0.004
+									],
+									"to": [
+										0.505,
+										0.045,
+										0.164
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.505,
+										0.315,
+										-0.004
+									],
+									"to": [
+										0.505,
+										0.405,
+										0.164
+									]
+								},
+								"material": "part_03"
+							},
+							{
+								"box": {
+									"from": [
+										-0.505,
+										0.675,
+										-0.004
+									],
+									"to": [
+										0.505,
+										0.765,
+										0.164
+									]
+								},
+								"material": "part_03"
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 1.01,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 1.9,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 0.17,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}
