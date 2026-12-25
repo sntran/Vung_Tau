@@ -194,3 +194,32 @@ func test_the_body_of_a_vehicle_that_crossed_my_line_does_not_stop_my_scooter() 
 				t.queue_free()
 	assert_gt(counted, cases / 2, "the cases with a true gap of 0.1 m: %d of %d" % [counted, cases])
 	assert_eq(bad.size(), 0, "%d of %d cases: %s" % [bad.size(), counted, bad])
+
+
+## PT-99, CI run 51785287946: at Lê Hồng Phong, my scooter was 0.7 m under the ground beside a vehicle, and it fell 78 m. The
+## player goes back up on the ground, on foot and on the scooter. In a cut of the ground with a floor, the player stays.
+func test_the_player_does_not_fall_through_the_ground() -> void:
+	var pit := StaticBody3D.new()
+	pit.collision_layer = Layers.FLOOR
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(4.0, 0.2, 4.0)
+	pit.add_child(shape)
+	add_child_autofree(pit)
+	pit.global_position = Vector3(40.0, -1.6, 40.0)
+	for rides: bool in [false, true]:
+		var me := Player.new()
+		add_child_autofree(me)
+		me.ground_at = func(_x: float, _z: float) -> float: return 0.0
+		me.place(Vector3(0.0, 0.05, 0.0), 0.0)
+		if rides:
+			me.start_ride(WorldModel.new(), Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, 0.0)))
+		await wait_physics_frames(10)
+		me.global_position.y = -0.7
+		await wait_physics_frames(40)
+		assert_between(me.global_position.y, -0.05, 0.1, "the player is on the ground again (on the scooter: %s)" % rides)
+		me.global_position = Vector3(40.0, -1.45, 40.0)
+		await wait_physics_frames(40)
+		assert_between(me.global_position.y, -1.6, -1.4, "in a cut with a floor the player stays there (on the scooter: %s)" % rides)
+		me.queue_free()
+		await wait_physics_frames(2)
