@@ -281,8 +281,8 @@
 			"note": "The computer presets (Forward+): 0.12 less saturation and 0.04 less exposure all day. far_saturation: with SDFGI the far forest of S1 at 12:00 had a saturation of 0.44 (the photo 0.26) and 0.25 at 17:10, so from 8:00 to 15:30 it takes 0.35 from the saturation of the far forest and its haze (report 0026, D-0026-23, audit 6). From 8:00 to 15:30 it gives back 0.06 of the saturation (a day of 1.02 to 1.06)."
 		}
 	},
-	"sea_deep": "#3A5766",
-	"sea_shallow": "#63838F",
+	"sea_deep": "#344E5C",
+	"sea_shallow": "#597680",
 	"sea_roughness": 0.35,
 	"sea_specular": 0.25,
 	"tint_highlights": "#FFF9F2",
