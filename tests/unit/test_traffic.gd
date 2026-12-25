@@ -635,7 +635,8 @@ func test_the_view_has_no_far_vehicle_out_of_the_sight_of_the_eye() -> void:
 			var at: Vector3 = v.pos
 			var to := Vector2(at.x - eye.x, at.z - eye.z)
 			var ahead := to.dot(Vector2(forward.x, forward.z))
-			if eye.distance_to(at) > Traffic.BODY_RANGE and ahead < cos_half * to.length():
+			# A long vehicle (plan 0037, R12) is in the view when a part of it is.
+			if eye.distance_to(at) > Traffic.BODY_RANGE and ahead < cos_half * to.length() - float(v.size.z) / 2.0:
 				behind += 1 if ahead < 0.0 else 0
 				side += 1 if ahead >= 0.0 else 0
 			elif eye.distance_to(at) <= TrafficView.CARD_END:
