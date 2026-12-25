@@ -240,6 +240,15 @@ const WIDE_AHEAD_S := 0.8
 const CLOSE_AHEAD := 6.0
 const CLOSE_SPEED := 5.0
 const WIDE_BACK_S := 1.5
+## A rider that a wide vehicle blocks for this time (s) can go round it on the edge of the sidewalk, at most
+## CURB_M m from the asphalt, as on a real narrow street.
+const CURB_S := 8.0
+const CURB_M := 0.7
+## A vehicle that cannot go on for this time (s) goes away when I do not see it, at least STUCK_M m from me.
+const STUCK_S := 25.0
+const STUCK_M := 25.0
+## With no eye (a test), it goes away at this distance (m).
+const STUCK_BLIND_M := 60.0
 const WIDE_ASIDE_S := 2.0
 const WIDE_BEHIND := 1.2
 ## The free way that it needs on the other half of the road to pass there (s).
@@ -438,6 +447,8 @@ class _Vehicle:
 	var wide_speed := INF
 	## How long a wide vehicle blocks it (s; _steer_near_wide()).
 	var blocked := 0.0
+	## True while it goes round a wide vehicle on the edge of the sidewalk.
+	var curb := false
 	## Its rider looks for a way between vehicles now.
 	var close := false
 
@@ -807,6 +818,9 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 		if (v.gone and not _ends_in_sight(v, eye, look_to)) or (is_past and not _stays(v, eye, look_to)):
 			_remove(v)
 			continue
+		if (v.blocked > STUCK_S or (v.wide != null and v.wide.stands > STUCK_S)) and _goes_away(v, eye, look_to):
+			_remove(v)
+			continue
 		past += 1 if is_past else 0
 		if v.wide != null:
 			_sound_at_me(v, pos, player, delta)
@@ -860,6 +874,19 @@ func _ends_in_sight(v: _Vehicle, eye: Vector3, look: Vector2) -> bool:
 		return false
 	v.seen_until = clock + SIGHT_S
 	return true
+
+
+## Plan 0037, R15: true when a vehicle that cannot go on can go away: I do not see it, and it is not near me.
+func _goes_away(v: _Vehicle, eye: Vector3, look: Vector2) -> bool:
+	if v.render == Vector3.INF:
+		return false
+	var far := Vector2(v.render.x - eye.x, v.render.z - eye.z).length_squared()
+	if not sees.is_valid():
+		return far > STUCK_BLIND_M * STUCK_BLIND_M
+	if far < STUCK_M * STUCK_M or _looks <= 0:
+		return false
+	_looks -= 1
+	return not _in_sight(eye, look, v.render, v.h_show)
 
 
 ## D-0035-05: true when I see a vehicle at a place along a heading: it is in
@@ -1578,6 +1605,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 				easy = false
 				break
 	if easy:
+		v.held = v.h_now.rotated(turn)
 		return pos
 	var boxes: Array = []
 	var near_reach := WIDE_STEER_M + VEHICLE_REACH
@@ -1593,7 +1621,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		else:
 			boxes.append([_step_player, v.h_now, Player.RADIUS + 0.2, Player.RADIUS + 0.2, _step_vel])
 	var goal := _close_goal(v, waits)
-	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < 0.01
+	var past := CURB_M * CURB_M if v.blocked > CURB_S or v.curb else 0.01
+	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < past
 	var speed := v.vel.dot(v.h_now)
 	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt)
 	for other: Array in boxes:
@@ -1603,6 +1632,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			to = [v.at, v.h_now, 0.0]
 			break
 	v.blocked = v.blocked + dt if absf(to[2]) < 0.15 or (to[2] < 0.0 and v.blocked < WIDE_BACK_S * 2.0) else 0.0
+	# On the edge of the sidewalk it goes on, until it is on the asphalt again.
+	v.curb = (v.curb or v.blocked > CURB_S) and routes.road_point(to[0]).distance_squared_to(to[0]) > 0.01
 	# It goes on so until its way is clear and it goes along its lane.
 	v.close = absf(v.h_now.angle_to(want)) > 0.3 or fast < 0.5 or not easy and to[2] < 1.0
 	b.vel = (to[1] as Vector2) * to[2]

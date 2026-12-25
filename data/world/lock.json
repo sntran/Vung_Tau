@@ -605,6 +605,96 @@
 				"walker_6.parts.json": "39f9f5166ce702052b12d0b30087d8e786892b8dc44129a7a2b05e2f577844d2",
 				"walker_6.receipt.json": "e8ec3ddb615fc028df6b48d1648577f589910dbadfe15758724559bd600d4eea"
 			}
+		},
+		"xe_16_cho": {
+			"hash": "3e3d50e16fbf512a61036e1ed642c4de",
+			"files": {
+				"xe_16_cho.far.glb": "f901f1cfa3700b851c734f0b29bceb42cc2e70f584b401cbc3b662ba684473dd",
+				"xe_16_cho.mid.glb": "8d82d34d1c66cedccbaa172b78c9d85de527882ce3f2f5bdbee63e7fde7dffa2",
+				"xe_16_cho.parts.json": "a69a5c800c5f77f98b03d3bfd740a502d36fd496e86211f1f79ca59681b80dce",
+				"xe_16_cho.receipt.json": "ed19135ba6773f1aed9345b14700b99bea388f947593b9c6bd082fd9f9a086e2"
+			}
+		},
+		"xe_7_cho": {
+			"hash": "573f9982d1f7b76bf0f74e835e95a21e",
+			"files": {
+				"xe_7_cho.far.glb": "e0c0ee310f1c6b4861eea588228e0266eb883e43bda6f6b815fd4632df8cb62b",
+				"xe_7_cho.mid.glb": "976a6f241d3eba4e761906d54b97e6b378f923025fc4afb44492568dd726f48e",
+				"xe_7_cho.parts.json": "47cf900a2a901fb15f9670e0e080183e3ef787edb1582e4e8dc93ec766f27faf",
+				"xe_7_cho.receipt.json": "58e26f40d6985481087df0787d445d9bc84854c3363ee57c466cc8896982ca39"
+			}
+		},
+		"xe_ba_gac": {
+			"hash": "3c9d056d247d5d87a9238fa63b07ed05",
+			"files": {
+				"xe_ba_gac.far.glb": "0780339186daa813bb789e7823f56a8b945a7f8597d2bd9cfeae01754716c948",
+				"xe_ba_gac.mid.glb": "5455a6e2b5368e1e0ca987d661329b1f50363063bd001bd20d7417e70824b6d5",
+				"xe_ba_gac.parts.json": "0dd86def8ce1d819482119cbc00adb49ea228e0ba4ae4de1218a88384248d987",
+				"xe_ba_gac.receipt.json": "13650e3fadfb13bab6f5ff1cc34a1c84bb82cd3c408f0a3cdc635fef880e9069"
+			}
+		},
+		"xe_con_nho": {
+			"hash": "c01647e533d0f663e6af5b5305be9ad1",
+			"files": {
+				"xe_con_nho.far.glb": "e6245538d1b24979ad537245a1c846744440515cbfc67d3f15f3e8775186f821",
+				"xe_con_nho.mid.glb": "ab37a247afd5523fa1a42b1760b2a1760311c90ffeea3fa0c1c28fe25d9f1fb4",
+				"xe_con_nho.parts.json": "9cea4b477630284c2b662f078cf11db3e2296043290f7dd59bde68fd55806fa8",
+				"xe_con_nho.receipt.json": "d7e1afc5cc69e4671594e9325f23e20b8f0dd09844e5461bd9e260ffd71c3a11"
+			}
+		},
+		"xe_con_sedan": {
+			"hash": "1cf37805aa0311ea3d931fe151c6c7a4",
+			"files": {
+				"xe_con_sedan.far.glb": "e768e43f0a0fdf3832a3d152fb83ce3cbf1a458fe90b32020df9000c1949d8dd",
+				"xe_con_sedan.mid.glb": "cdb371676e853b9e6d67dfef5cc6a1b9bc61ddb33e7e7698e64d5bfb59bb72b2",
+				"xe_con_sedan.parts.json": "970dc6607081535ce9ffd677a2c8f0149002a1e81d9a00d750603c0b743a883c",
+				"xe_con_sedan.receipt.json": "acd12ee5dfacf877f647a9f5ce76128f8875062d7ae431f5e5b75c7c90cea847"
+			}
+		},
+		"xe_dap": {
+			"hash": "ef569a86c0a722a2e02872d9018c3ba7",
+			"files": {
+				"xe_dap.far.glb": "ff5ee9fa88af22899d370e4a0cf58fd3a196f55f89636c66767c2d6dd24036f4",
+				"xe_dap.mid.glb": "9a946383f149411c1867208ac52ce0def65ce69ff8638345769ba516b5498347",
+				"xe_dap.parts.json": "3ffbbae23d064dcf163d239c7c5ac8dc9bd521f5aa10a687669d5a24fc0e6e40",
+				"xe_dap.receipt.json": "e87c8aa0b06ab08410ca26f6a65c7371ed93fdbdcc24e0f604b9bee94ab5ff85"
+			}
+		},
+		"xe_dien_du_lich": {
+			"hash": "dc08cdba6a8124e21fc3d42a5ea9a3c1",
+			"files": {
+				"xe_dien_du_lich.far.glb": "24085c3befd2ed41d383f2b0008f3c80ab2a6782a836ce5b728384dce008fd6b",
+				"xe_dien_du_lich.mid.glb": "76a9b93980dd67b792a7a544df42a2272b1d31ec8eae45bdf90acb30af811ed3",
+				"xe_dien_du_lich.parts.json": "db283005cc4ebda4de9cda06f69b2c9387543dff6d6ad1d3bdb5a7ce7b4f4eb6",
+				"xe_dien_du_lich.receipt.json": "91f38d560a82e85f85396d9d8b1df8faa18153299997ea1d62055c06162d00f0"
+			}
+		},
+		"xe_lam": {
+			"hash": "4b2a73247a7d005a599dc0bdb598fa67",
+			"files": {
+				"xe_lam.far.glb": "9745058e8525aa2d4d5ad0066995258782dd3d8a497a5d3d88cbc3a6c173ee3f",
+				"xe_lam.mid.glb": "b4c0cb3b760a7a0292abb0bec597fcac4bb4ea4ee9b5a0b66849e9a0726eac7e",
+				"xe_lam.parts.json": "62270c727c368e637e83a83d96432e3590ce509cd9e64cca47545c3ebea47bf9",
+				"xe_lam.receipt.json": "0c3fcd1565c93d34deffa10478b187123fa474c364738e679f16f3b3d548cc16"
+			}
+		},
+		"xe_tai_nho": {
+			"hash": "2d250093628623889c73d800973625b8",
+			"files": {
+				"xe_tai_nho.far.glb": "d0a8c1d7b26434b04ae65ba1e891d718ddd5f7dcabcf941af5af0d7e1a140855",
+				"xe_tai_nho.mid.glb": "484b417d26d91b4def92eab04d164eacc9b3b23bf2229d4e7830e55618f6fdc2",
+				"xe_tai_nho.parts.json": "05579b8918a2c3900bb4cc2637a8ec9f0a42e0a05b36bfbae690bda0713c673f",
+				"xe_tai_nho.receipt.json": "c5e1856089add7d91ec33c9b62fb5599cd68f065d920aee09d7aa8aed0069b01"
+			}
+		},
+		"xich_lo": {
+			"hash": "7bdd43ce1e75cc7b727c9d95aeb5d90a",
+			"files": {
+				"xich_lo.far.glb": "00fe8ecf90c3515cd1c236182a934707d94b8abf8fc2bb790025d7d459ff8855",
+				"xich_lo.mid.glb": "67b1066f55a887452f8bb28681ac46be12c027f4025df1a03d624fb049d20fb9",
+				"xich_lo.parts.json": "136f75bce5d949ea323ff928f9cabf6ce5b8c5569019c87d7a04389615e5fcfc",
+				"xich_lo.receipt.json": "e1064838d1fd110652210077afc5b71d50aa3869ff058cb2d783321096a219c6"
+			}
 		}
 	},
 	"sets": {

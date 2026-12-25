@@ -48,10 +48,14 @@ const PASS_GAP := 0.6
 const PASS_ME_GAP := 0.9
 const PASS_MOST_M := 65.0
 ## It keeps this gap to the box of a body (m).
-const LEAST_GAP := 0.06
+const LEAST_GAP := 0.08
 ## After this time at rest (s) it goes on between bodies that are beside its way.
 const PUSH_S := 4.0
 const ME := -1
+## After this time behind a two-wheeler that does not go (s) it goes back this far (m), at this speed (m/s).
+const BACK_AFTER_S := 7.0
+const BACK_M := 1.6
+const BACK_SPEED := 0.6
 ## Two ways come near each other when the bodies on them have less than this room (m).
 const ZONE_ROOM := 0.35
 const ZONE_STEP := 1.0
@@ -122,6 +126,8 @@ var _lane_from := 0.0
 var _lane_side := 0.0
 var _behind := 0.0
 var _passes := -2
+## How far it still goes back (m).
+var _backs := 0.0
 
 
 ## Puts the vehicle on a lane with its middle at the distance "at". False when it has no way there.
@@ -196,12 +202,48 @@ func drive(dt: float, bodies: Array) -> void:
 	waits_for_me = blocker == ME
 	last_why = "" if before.is_empty() else "%d in %.1f m at %.1f m/s" % [blocker, before[1], before[2]]
 	_go_around(dt, bodies, before, want)
+	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and blocker != ME and not _is_wide(bodies, blocker)):
+		if _go_back(dt, bodies):
+			return
 	speed = minf(speed + SPEED_UP * dt, most) if most > speed else maxf(most, speed - BRAKE * dt)
 	if speed < 0.05 and most < 0.05:
 		speed = 0.0
 	stands = stands + dt if speed < 0.2 else 0.0
 	_leave_zone()
 	_move(dt, bodies)
+
+
+static func _is_wide(bodies: Array, id: int) -> bool:
+	for body: Array in bodies:
+		if body[4] == id:
+			return body[5]
+	return false
+
+
+## A two-wheeler blocks it for a time: it goes back a little on its way, and then it goes on in its lane. False when it
+## cannot go back.
+func _go_back(dt: float, bodies: Array) -> bool:
+	if _backs <= 0.0:
+		_backs = BACK_M
+		_passes = -2
+		shift_to = 0.0
+	var keep := [_u, pos, heading, edge, s]
+	_u = maxf(_u - BACK_SPEED * dt, 0.0)
+	_backs -= BACK_SPEED * dt
+	_place()
+	speed = 0.0
+	if _u <= 0.0 or _touches(bodies, keep[1], keep[2]) != -3:
+		_u = keep[0]
+		pos = keep[1]
+		heading = keep[2]
+		edge = keep[3]
+		s = keep[4]
+		_backs = 0.0
+		stands = 0.0
+		return false
+	if _backs <= 0.0:
+		stands = 0.0
+	return true
 
 
 ## The most speed for the zones: it stops before a zone that it does not have, and before its way comes near the
@@ -428,6 +470,11 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 	if _behind < PASS_WAIT_S:
 		return
 	var body: Array = before[0]
+	# A wide vehicle that stands before a junction waits there: the others stay behind it.
+	if body[5] and float(before[2]) < 0.5:
+		for zone: Array in _zones:
+			if zone[1] > _u and zone[0] < _u + REST_M:
+				return
 	var k := _nearest(body[0])
 	var way := _t[k]
 	var side := ((body[0] as Vector2) - _p[k]).dot(Vector2(-way.y, way.x))

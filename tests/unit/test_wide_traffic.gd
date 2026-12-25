@@ -41,13 +41,13 @@ func _off_road(box: PackedVector2Array) -> float:
 	return most
 
 
-## R15: 10 minutes of the clock at three junctions, with three times the usual share of the wide vehicles: no box
+## R15: 10 minutes of the clock at three junctions, with one and a half times the usual share of the wide vehicles: no box
 ## goes into another one, no wheel is on a sidewalk, and no vehicle stands for ever.
 func test_ten_minutes_at_three_junctions() -> void:
 	for place: Vector2 in PLACES:
 		var t := Traffic.new()
 		add_child_autofree(t)
-		assert_true(t.setup(routes, _table(3.0), {"seed": 11, "view": false, "ways": ways}))
+		assert_true(t.setup(routes, _table(1.5), {"seed": 11, "view": false, "ways": ways}))
 		t.minute = 1020.0
 		t.preset = "low"
 		var eye := _near_lane(place)

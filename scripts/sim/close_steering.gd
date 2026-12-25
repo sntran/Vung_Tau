@@ -14,7 +14,7 @@ const ALONG := 0.6
 const RADIUS := 0.36
 ## The gap that it keeps to a box when it can (m), and the least one.
 const ROOM := 0.22
-const LEAST := 0.02
+const LEAST := 0.04
 ## Beside a box, the first part of an arc can come this much nearer to it (m).
 const EASE := 0.04
 ## The rear axle behind the middle (m): it follows, and the front turns out.

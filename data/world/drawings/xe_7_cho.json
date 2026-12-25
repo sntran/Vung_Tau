@@ -1,0 +1,1262 @@
+{
+	"id": "xe_7_cho",
+	"what": "Xe con: a car with 7 seats, also a taxi",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "xe_7_cho",
+				"kind": "vehicle",
+				"sources": [
+					"Xe con: a car with 7 seats, also a taxi",
+					"The photos of Trương Công Định and Lê Hồng Phong of 2025 (Mapillary, CC BY-SA 4.0, docs/reference/mapillary/) show these vehicles.",
+					"No badge and no name on the model."
+				],
+				"materials": {
+					"part_01": {
+						"color": "#ffffff",
+						"roughness": 0.6,
+						"metalness": 0.0
+					},
+					"tire": {
+						"color": "#1a1a1b",
+						"roughness": 0.95,
+						"metalness": 0.0
+					},
+					"rim": {
+						"color": "#8f9396",
+						"roughness": 0.5,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"wheel": {
+						"shapes": [
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.2046,
+											0.0855
+										],
+										[
+											0.3069,
+											0.095
+										],
+										[
+											0.33,
+											0.057
+										],
+										[
+											0.33,
+											-0.057
+										],
+										[
+											0.3069,
+											-0.095
+										],
+										[
+											0.2046,
+											-0.0855
+										]
+									]
+								},
+								"ring": true,
+								"sides": 28,
+								"material": "tire",
+								"axis": [
+									1,
+									0,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.2112,
+											-0.0855
+										],
+										[
+											0.165,
+											-0.0475
+										],
+										[
+											0.066,
+											-0.0713
+										],
+										[
+											0.0,
+											-0.0713
+										]
+									]
+								},
+								"sides": 20,
+								"material": "rim",
+								"axis": [
+									1,
+									0,
+									0
+								]
+							},
+							{
+								"lathe": {
+									"profile": [
+										[
+											0.0,
+											0.0713
+										],
+										[
+											0.066,
+											0.0713
+										],
+										[
+											0.165,
+											0.0475
+										],
+										[
+											0.2112,
+											0.0855
+										]
+									]
+								},
+								"sides": 20,
+								"material": "rim",
+								"axis": [
+									1,
+									0,
+									0
+								]
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "body",
+						"skill": {
+							"sculpt": {
+								"edits": [
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													2.22,
+													0.24
+												],
+												[
+													2.33,
+													0.4
+												],
+												[
+													2.36,
+													0.68
+												],
+												[
+													2.28,
+													0.88
+												],
+												[
+													1.98,
+													1.04
+												],
+												[
+													1.45,
+													1.12
+												],
+												[
+													0.78,
+													1.55
+												],
+												[
+													0.35,
+													1.74
+												],
+												[
+													-0.5,
+													1.79
+												],
+												[
+													-1.7,
+													1.77
+												],
+												[
+													-2.14,
+													1.68
+												],
+												[
+													-2.28,
+													1.2
+												],
+												[
+													-2.36,
+													0.95
+												],
+												[
+													-2.37,
+													0.44
+												],
+												[
+													-2.24,
+													0.26
+												]
+											],
+											"depth": 1.83,
+											"smooth": 2
+										},
+										"at": [
+											0,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#ffffff",
+										"metal": 1.0,
+										"roughness": 0.35,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													0.6,
+													-2.36
+												],
+												[
+													0.86,
+													-2.2
+												],
+												[
+													0.915,
+													-1.7
+												],
+												[
+													0.915,
+													1.7
+												],
+												[
+													0.82,
+													2.16
+												],
+												[
+													0.5,
+													2.36
+												],
+												[
+													-0.5,
+													2.36
+												],
+												[
+													-0.82,
+													2.16
+												],
+												[
+													-0.915,
+													1.7
+												],
+												[
+													-0.915,
+													-1.7
+												],
+												[
+													-0.86,
+													-2.2
+												],
+												[
+													-0.6,
+													-2.36
+												]
+											],
+											"depth": 5.0,
+											"smooth": 1
+										},
+										"at": [
+											0,
+											0,
+											0.9
+										],
+										"material": "part_01",
+										"color": "#ffffff",
+										"metal": 1.0,
+										"roughness": 0.35,
+										"mode": "crop",
+										"blend": 0.05
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													0.82,
+													0.14
+												],
+												[
+													0.915,
+													0.48
+												],
+												[
+													0.915,
+													1.02
+												],
+												[
+													0.88,
+													1.15
+												],
+												[
+													0.7,
+													1.68
+												],
+												[
+													0.35,
+													1.8
+												],
+												[
+													-0.35,
+													1.8
+												],
+												[
+													-0.7,
+													1.68
+												],
+												[
+													-0.88,
+													1.15
+												],
+												[
+													-0.915,
+													1.02
+												],
+												[
+													-0.915,
+													0.48
+												],
+												[
+													-0.82,
+													0.14
+												]
+											],
+											"depth": 8.0,
+											"smooth": 1
+										},
+										"at": [
+											0,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#ffffff",
+										"metal": 1.0,
+										"roughness": 0.35,
+										"mode": "crop",
+										"blend": 0.03,
+										"axis": [
+											0,
+											1,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													1.24,
+													1.17
+												],
+												[
+													0.62,
+													1.58
+												],
+												[
+													0.3,
+													1.68
+												],
+												[
+													-1.6,
+													1.68
+												],
+												[
+													-2.02,
+													1.6
+												],
+												[
+													-2.12,
+													1.2
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0.845,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#182028",
+										"metal": 0.0,
+										"roughness": 0.06,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.008,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													0.12,
+													1.1
+												],
+												[
+													0.0,
+													1.1
+												],
+												[
+													0.0,
+													1.75
+												],
+												[
+													0.1,
+													1.75
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0.845,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#ffffff",
+										"metal": 1.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.008,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													-0.94,
+													1.1
+												],
+												[
+													-1.06,
+													1.1
+												],
+												[
+													-1.06,
+													1.75
+												],
+												[
+													-0.94,
+													1.75
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0.845,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#ffffff",
+										"metal": 1.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.008,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													-0.76,
+													1.17
+												],
+												[
+													-0.62,
+													1.6
+												],
+												[
+													0.62,
+													1.6
+												],
+												[
+													0.76,
+													1.17
+												]
+											],
+											"depth": 0.9
+										},
+										"at": [
+											0,
+											0.95,
+											0
+										],
+										"material": "part_01",
+										"color": "#182028",
+										"metal": 0.0,
+										"roughness": 0.06,
+										"mode": "paint",
+										"blend": 0.008,
+										"axis": [
+											0,
+											1,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "ellipsoid",
+										"size": [
+											0.2,
+											0.35,
+											0.14
+										],
+										"at": [
+											-0.3935,
+											0.9,
+											1.19
+										],
+										"material": "part_01",
+										"color": "#7f8a78",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"blend": 0.02,
+										"opacity": 0.8
+									},
+									{
+										"shape": "ellipsoid",
+										"size": [
+											0.085,
+											0.35,
+											0.11
+										],
+										"at": [
+											-0.3935,
+											0.9,
+											1.4
+										],
+										"material": "part_01",
+										"color": "#8a6248",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"blend": 0.015,
+										"opacity": 0.85
+									},
+									{
+										"shape": "ellipsoid",
+										"size": [
+											0.09,
+											0.35,
+											0.05
+										],
+										"at": [
+											-0.3935,
+											0.9,
+											1.49
+										],
+										"material": "part_01",
+										"color": "#1c1815",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"blend": 0.015,
+										"opacity": 0.9
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													-0.7,
+													1.22
+												],
+												[
+													-0.6,
+													1.6
+												],
+												[
+													0.6,
+													1.6
+												],
+												[
+													0.7,
+													1.22
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0,
+											-2.2,
+											0
+										],
+										"material": "part_01",
+										"color": "#182028",
+										"metal": 0.0,
+										"roughness": 0.06,
+										"mode": "paint",
+										"blend": 0.008,
+										"axis": [
+											0,
+											1,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													1.067,
+													0.36
+												],
+												[
+													1.067,
+													1.12
+												],
+												[
+													1.053,
+													1.12
+												],
+												[
+													1.053,
+													0.36
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0.915,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#55575a",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.004,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													0.067,
+													0.36
+												],
+												[
+													0.067,
+													1.14
+												],
+												[
+													0.053,
+													1.14
+												],
+												[
+													0.053,
+													0.36
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0.915,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#55575a",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.004,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "extrude",
+										"size": {
+											"outline": [
+												[
+													-0.973,
+													0.3602
+												],
+												[
+													-0.993,
+													1.1402
+												],
+												[
+													-1.007,
+													1.1398
+												],
+												[
+													-0.987,
+													0.3598
+												]
+											],
+											"depth": 0.5
+										},
+										"at": [
+											0.915,
+											0,
+											0
+										],
+										"material": "part_01",
+										"color": "#55575a",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.004,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"up": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"shape": "ellipsoid",
+										"size": [
+											0.228,
+											0.3,
+											0.1
+										],
+										"at": [
+											0.7,
+											2.18,
+											0.86
+										],
+										"material": "part_01",
+										"color": "#2a2b2d",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.008
+									},
+									{
+										"shape": "ellipsoid",
+										"size": [
+											0.2,
+											0.3,
+											0.08
+										],
+										"at": [
+											0.7,
+											2.18,
+											0.86
+										],
+										"material": "part_01",
+										"color": "#e6ebee",
+										"metal": 0.0,
+										"roughness": 0.1,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.008,
+										"glow": 0.15
+									},
+									{
+										"shape": "round_box",
+										"size": [
+											0.08,
+											0.25,
+											0.22,
+											0.03
+										],
+										"at": [
+											0.7,
+											-2.3,
+											1.08
+										],
+										"material": "part_01",
+										"color": "#a01016",
+										"metal": 0.0,
+										"roughness": 0.2,
+										"mode": "paint",
+										"mirror": "x",
+										"blend": 0.008,
+										"glow": 0.15
+									},
+									{
+										"shape": "box",
+										"size": [
+											0.2,
+											0.12,
+											0.05
+										],
+										"at": [
+											0,
+											2.36,
+											0.44
+										],
+										"material": "part_01",
+										"color": "#f1f1ec",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"blend": 0.004
+									},
+									{
+										"shape": "box",
+										"size": [
+											0.16,
+											0.12,
+											0.09
+										],
+										"at": [
+											0,
+											-2.36,
+											0.84
+										],
+										"material": "part_01",
+										"color": "#f1f1ec",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"blend": 0.004
+									},
+									{
+										"shape": "round_box",
+										"size": [
+											0.45,
+											0.25,
+											0.12,
+											0.05
+										],
+										"at": [
+											0,
+											2.34,
+											0.6
+										],
+										"material": "part_01",
+										"color": "#17181a",
+										"metal": 0.0,
+										"roughness": 0.7,
+										"mode": "paint",
+										"blend": 0.01
+									},
+									{
+										"shape": "box",
+										"size": [
+											1.015,
+											2.365,
+											0.035
+										],
+										"at": [
+											0,
+											0,
+											0.23
+										],
+										"material": "part_01",
+										"color": "#17181a",
+										"metal": 0.0,
+										"roughness": 0.95,
+										"mode": "paint",
+										"blend": 0.02
+									},
+									{
+										"shape": "ellipsoid",
+										"size": [
+											0.075,
+											0.045,
+											0.06
+										],
+										"at": [
+											0.975,
+											1.02,
+											1.2
+										],
+										"material": "part_01",
+										"color": "#ffffff",
+										"metal": 1.0,
+										"roughness": 0.35,
+										"mirror": "x",
+										"blend": 0.02
+									},
+									{
+										"shape": "cylinder",
+										"size": [
+											0.396,
+											0.16
+										],
+										"at": [
+											0.885,
+											1.42,
+											0.3432
+										],
+										"material": "part_01",
+										"color": "#17181a",
+										"metal": 0.0,
+										"roughness": 0.95,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"mirror": "x",
+										"mode": "subtract",
+										"blend": 0.015
+									},
+									{
+										"shape": "cylinder",
+										"size": [
+											0.396,
+											0.16
+										],
+										"at": [
+											0.885,
+											-1.33,
+											0.3432
+										],
+										"material": "part_01",
+										"color": "#17181a",
+										"metal": 0.0,
+										"roughness": 0.95,
+										"axis": [
+											1,
+											0,
+											0
+										],
+										"mirror": "x",
+										"mode": "subtract",
+										"blend": 0.015
+									}
+								],
+								"dirt": 0.3,
+								"wear": 0.05,
+								"cells": {
+									"near": 0.028,
+									"mid": 0.032,
+									"far": 0.05
+								},
+								"budget": {
+									"near": 4000,
+									"mid": 1650,
+									"far": 460
+								},
+								"bake": {
+									"near": 512,
+									"mid": 512,
+									"far": 256
+								}
+							}
+						}
+					},
+					{
+						"name": "front_wheel_l",
+						"part": "wheel",
+						"to": "body",
+						"at": {
+							"at": [
+								-0.795,
+								1.42,
+								0.33
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"port": {
+							"at": [
+								0,
+								0,
+								0
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"joint": {
+							"kind": "hinge",
+							"role": "spin",
+							"limits": [
+								-180,
+								180
+							]
+						}
+					},
+					{
+						"name": "front_wheel_r",
+						"part": "wheel",
+						"to": "body",
+						"at": {
+							"at": [
+								0.795,
+								1.42,
+								0.33
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"port": {
+							"at": [
+								0,
+								0,
+								0
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"joint": {
+							"kind": "hinge",
+							"role": "spin",
+							"limits": [
+								-180,
+								180
+							]
+						}
+					},
+					{
+						"name": "rear_wheel_l",
+						"part": "wheel",
+						"to": "body",
+						"at": {
+							"at": [
+								-0.795,
+								-1.33,
+								0.33
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"port": {
+							"at": [
+								0,
+								0,
+								0
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"joint": {
+							"kind": "hinge",
+							"role": "spin",
+							"limits": [
+								-180,
+								180
+							]
+						}
+					},
+					{
+						"name": "rear_wheel_r",
+						"part": "wheel",
+						"to": "body",
+						"at": {
+							"at": [
+								0.795,
+								-1.33,
+								0.33
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"port": {
+							"at": [
+								0,
+								0,
+								0
+							],
+							"axis": [
+								1,
+								0,
+								0
+							],
+							"up": [
+								0,
+								0,
+								1
+							]
+						},
+						"joint": {
+							"kind": "hinge",
+							"role": "spin",
+							"limits": [
+								-180,
+								180
+							]
+						}
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"length": {
+			"value": 4.73,
+			"unit": "m",
+			"source": "the sheet of the maker (plan 0037, section 10)"
+		},
+		"width": {
+			"value": 1.83,
+			"unit": "m",
+			"source": "the sheet of the maker (plan 0037, section 10)"
+		},
+		"height": {
+			"value": 1.79,
+			"unit": "m",
+			"source": "the sheet of the maker (plan 0037, section 10)"
+		},
+		"wheelbase": {
+			"value": 2.75,
+			"unit": "m",
+			"source": "the sheet of the maker (plan 0037, section 10)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"mid",
+		"far"
+	],
+	"impostor": true,
+	"pictures": "compressed",
+	"uses": "Plan 0037, R12 and R17: the traffic, the taxis, and the cars along the curb."
+}
