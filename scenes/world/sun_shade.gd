@@ -25,6 +25,11 @@ const REACH_MOST := 80.0
 const HOUSE_M := 11.0
 const PEOPLE_M := 45.0
 const PEOPLE_MOST := 40
+## On the presets that also see the real meshes, a person nearer than this casts its real shade, and a person farther
+## away the shade of the simple shape (m): a person has 7 000 to 10 000 triangles in each split.
+const REAL_M := 12.0
+## The most people with their real shade, the nearest first.
+const REAL_MOST := 6
 const LOOK_S := 0.3
 ## R4: the middle frame time that is too slow (ms), the time of a measure (s),
 ## and the time after "can move" with no measure (s).
@@ -43,7 +48,7 @@ static var too_slow := false
 var world: VungTau
 var _houses: Dictionary = {}  # Vector2i -> MeshInstance3D, or null for a cell with no house
 var _sources := 0
-var _people: Array[Node3D] = []
+var _people: Array[WorldModel] = []
 var _person_shapes: MultiMeshInstance3D
 var _spots: MultiMeshInstance3D
 var _tree_spots: MultiMeshInstance3D
@@ -55,6 +60,7 @@ var _wait := 0.0
 var _frames := PackedFloat32Array()
 var _measured := 0.0
 var _rest := REST_S
+var _warm: ShadeWarm
 
 
 ## True when the sun makes shade now.
@@ -210,7 +216,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = LOOK_S
 		_find_people(camera.global_position)
-	_show_people()
+	_show_people(camera.global_position)
 	_show_tree_spots(camera.global_position)
 	_show_parked(camera.global_position)
 	if world.sun.shadow_enabled:
@@ -220,7 +226,7 @@ func _process(delta: float) -> void:
 ## R4: "auto" turns the shade off when the middle frame time of MEASURE_S is more
 ## than SLOW_MS. The first REST_S after "can move" do not count.
 func watch(delta: float) -> void:
-	if mode != "auto" or too_slow:
+	if mode != "auto" or too_slow or _warm != null:
 		return
 	if _rest > 0.0:
 		_rest -= delta
@@ -229,11 +235,30 @@ func watch(delta: float) -> void:
 	_measured += delta
 	if _measured < MEASURE_S:
 		return
-	too_slow = middle(_frames) > SLOW_MS
+	var slow := middle(_frames) > SLOW_MS
 	_frames.clear()
 	_measured = 0.0
-	if too_slow:
-		print("SunShade: the frames are slow, so the shade of the sun is off")
+	if slow:
+		_go_off()
+
+
+## Turns the shade off for the session. In a world, the shaders of a sun without shade
+## come first, some in each frame (ShadeWarm).
+func _go_off() -> void:
+	if world == null or not is_inside_tree():
+		_off()
+		return
+	_warm = ShadeWarm.new()
+	_warm.name = "ShadeWarm"
+	add_child(_warm)
+	_warm.start(world, world.environment, get_viewport().get_camera_3d().global_position)
+	_warm.done.connect(_off)
+
+
+func _off() -> void:
+	_warm = null
+	too_slow = true
+	print("SunShade: the frames are slow, so the shade of the sun is off")
 
 
 static func middle(values: PackedFloat32Array) -> float:
@@ -252,7 +277,8 @@ func _apply() -> void:
 		sun.shadow_enabled = on
 	var low := VungTau.ground_preset == "low"
 	sun.shadow_caster_mask = LAYER if low else 0xFFFFFFFF
-	_person_shapes.set_meta("use", on and low)
+	_person_shapes.set_meta("use", on)
+	_person_shapes.set_meta("real_m", 0.0 if low else REAL_M)
 	for cell: Vector2i in _houses:
 		if _houses[cell] != null:
 			(_houses[cell] as Node3D).visible = on
@@ -352,6 +378,8 @@ func _other_houses() -> Array:
 			var box: AABB = entry.box
 			if box.size.y > 2.5:
 				_others.append([entry.footprint, float(entry.base), float(entry.base) + box.end.y])
+				# On High, the sun sees the real meshes too: this house has its shape, and does not cast its shade two times.
+				(entry.model as WorldModel).set_shade(false)
 		for entry: Dictionary in world.showcase.stand_ins:
 			_others.append([entry.outline, (entry.center as Vector3).y, float(entry.top)])
 	if world.town.stand_ins:
@@ -426,22 +454,29 @@ func _find_people(eye: Vector3) -> void:
 		var d := eye.distance_to(model.global_position)
 		if d < PEOPLE_M:
 			near.append([d, model])
+		else:
+			model.set_shade(false)
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_people.clear()
 	for entry: Array in near.slice(0, PEOPLE_MOST):
 		_people.append(entry[1])
 
 
-func _show_people() -> void:
+func _show_people(eye: Vector3) -> void:
 	var shapes := PackedFloat32Array()
 	var spots := PackedFloat32Array()
 	var with_shapes: bool = _person_shapes.get_meta("use", false)
+	var real_m: float = _person_shapes.get_meta("real_m", 0.0)
 	var spot := SPOT_WITH_SHADE if is_on() else 1.0
+	var reals := 0
 	for node in _people:
 		if not is_instance_valid(node) or not node.is_visible_in_tree():
 			continue
 		var t := node.global_transform
-		if with_shapes:
+		var is_real := with_shapes and reals < REAL_MOST and eye.distance_to(t.origin) < real_m
+		reals += int(is_real)
+		node.set_shade(is_real)
+		if with_shapes and not is_real:
 			shapes.append_array(TreeField._transform_floats(t))
 		spots.append_array(TreeField._transform_floats(Transform3D(
 				Basis.from_scale(Vector3(0.8, 1.0, 0.8) * lerpf(0.8, 1.0, spot)), t.origin + Vector3(0, 0.025, 0))))
@@ -449,21 +484,19 @@ func _show_people() -> void:
 	_fill(_spots, spots)
 
 
-## The parked motorbikes near the eye: their shapes with the shade (on Low), and a soft
+## The parked motorbikes near the eye: their shapes with the shade, and a soft
 ## spot under each one without it.
 func _show_parked(eye: Vector3) -> void:
 	var on := is_on()
-	var low := VungTau.ground_preset == "low"
 	if _wait < LOOK_S and eye.distance_to(_parked_eye) < 3.0:
 		return
 	_parked_eye = eye
 	var places := PackedFloat32Array()
-	if low or not on:
-		if world.town and world.town.scooters:
-			places.append_array(world.town.scooters.places_near(eye, PEOPLE_M))
-		if world.parked:
-			places.append_array(_row_places(eye))
-	_fill(_parked_shapes, places.duplicate() if on and low else PackedFloat32Array())
+	if world.town and world.town.scooters:
+		places.append_array(world.town.scooters.places_near(eye, PEOPLE_M))
+	if world.parked:
+		places.append_array(_row_places(eye))
+	_fill(_parked_shapes, places.duplicate() if on else PackedFloat32Array())
 	var spots := PackedFloat32Array()
 	if not on:
 		for i in range(0, places.size(), 12):

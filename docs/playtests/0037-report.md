@@ -1,0 +1,116 @@
+# Report 0037: the look of the real streets, and the vehicles
+
+| Field | Value |
+|---|---|
+| Plan | [0037](../plans/0037-the-look-and-the-vehicles.md) |
+| Steps | 1: room, light, and shade (2026-12-25) |
+| Pictures | `docs/playtests/0037/`: the pictures of the game beside the real photos of `docs/reference/mapillary/`, and before beside after |
+
+All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
+
+**The merges and the deploys.** Each head had CI green two times before its merge, and `main` had CI green before its deploy to https://vung-tau.fifo.workers.dev. The live check opens this address one time on Ba Cu at 17:00 in a new browser, 1280 × 720.
+
+| Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
+|---|---|---|---|---|---|
+
+## 1. Step 1: room, light, and shade (R1 to R4)
+
+**What is worse than before.**
+
+- The web needs more time for each frame with the shade: the middle frame of the ride on Ba Cu goes from 617 ms to 801 ms on this computer (+30 %; the limit is 35 % more than with the shade off). On a computer or a phone where that is too slow, the shade goes off by itself (R4).
+- The web can move 1.9 s later than before (34.9 s to 36.8 s, +5.4 %; the limit is 10 %).
+- High has more triangles than before in the center: 1 027 029 to 1 520 246 at Quang Trung (limit 2 000 000), because the sun had no shade there before.
+- On High, a person farther than 12 m, a parked motorbike, a house, and a low wall cast the shade of a simple shape and not of the real model. The plants of the park cast no shade.
+- PT-55 (`tree_wind`) turns the shade of the sun off: the shade of the leaves moves over the trunk, and the test looks for a trunk that does not move.
+
+**What changed.**
+
+- **R1, room.** In a street, the houses hide most of the far ground and of the far town, but the game drew them. A new tool (`tools/geo/hidden.py`) finds, for each 32 m of each street, the parts that an eye not higher than 2.2 m cannot see. The game does not draw them. From a hill, a roof, or the beach, all the parts show.
+- **R2, the shade of the sun.** The houses, the trees, the poles, the vehicles, and the people near me (45 m) make a shade on the road and on the walls. Farther than that, each house has a soft shade in its colors, so that a street does not become flat at 45 m.
+- **R3, the light.** Each hour has its own numbers: a strong sun and a cool shade at noon, a low warm sun at 06:00 and at 17:10, and a dark blue night with warm lamps.
+- **R4, the switch.** "Sun shade" in the Settings app: automatic, on, and off. "Automatic" turns the shade off when the middle frame of 5 s takes more than 40 ms. It does not count the first 10 s after "can move", and it does not turn the shade on again in the same session. With the shade off, each thing keeps a soft dark spot under it, so nothing floats.
+
+**R1: the rides of PT-99, with the shade off.** The limit is 240 000 triangles. The step before had up to 288 110.
+
+| Ride | Triangles before | Triangles now | With the shade | Draw calls now, with the shade |
+|---|---|---|---|---|
+| Bãi Trước to Ba Cu | 285 166 | **227 805** | 223 845 | 323, 346 |
+| Ba Cu to Lê Hồng Phong | 212 488 | 146 126 | 149 252 | 283, 298 |
+| Trương Công Định | 183 343 | 141 395 | 139 810 | 297, 300 |
+| Six hẻm | 181 801 | 136 178 | 139 693 | 253, 270 |
+| Nguyễn An Ninh to Bình Giã | 189 667 | 138 877 | 141 800 | 328, 345 |
+| Bình Giã to Đường 2 Tháng 9 | 180 333 | 153 954 | 161 324 | 272, 280 |
+| Nguyễn Hữu Cảnh | 165 230 | 131 998 | 133 397 | 230, 228 |
+| Nguyễn An Ninh to Thùy Vân | 202 459 | 172 913 | 177 054 | 340, 351 |
+| Thùy Vân | 210 378 | 154 190 | 176 642 | 282, 290 |
+| Thùy Vân to Hạ Long | 209 059 | 154 371 | 178 326 | 219, 222 |
+| Hạ Long, south | 200 071 | 186 720 | 199 946 | 320, 325 |
+| Hạ Long to Bãi Trước | 288 110 | **225 594** | 205 483 | 367, 368 |
+
+The traffic is not the same in two rides. Thus a ride with the shade can have fewer triangles than the same ride without it.
+
+**R2: the cost of the shade** at the eight places of PT-104 is at most 16 draw calls (limit 45) and 9 778 triangles (limit 30 000).
+
+**PT-103, the hidden parts.** The picture with the table is the same as the picture with all the parts at 12 points. The table takes away 28 000 to 72 000 triangles in each picture.
+
+**The ride home (PT-108, new).** I rode each street of the plan and one hẻm at 07:00, 14:00, 17:00, and 20:00. I stopped, I looked at the street from the curb, and I crossed. I looked at each picture beside a photo of the same street, where one exists.
+
+![The ride home at four hours](0037/step1_ride.jpg)
+
+![The hours](0037/step1_hours.jpg)
+
+![Beside the photos](0037/step1_photos.jpg)
+
+![Bãi Trước from the hill, before and after](0037/step1_hills.jpg)
+
+- **What is right now:** the sun is strong, the shade is dark and cool, and it moves with the hour. The sky is blue. Nothing floats. At 20:00 the shops are warm and the street has pools of orange light.
+- **The largest differences from the photos,** and the step that corrects each one:
+
+| Difference | Where | Step |
+|---|---|---|
+| The road is almost black, with too many cracks and white lines | Each street | 2 |
+| The sidewalk is grey concrete, not red brick. The sidewalk with the pattern at Quang Trung and Cầu Đá is too white | Ba Cu, Trương Công Định, Lê Lợi, Quang Trung | 2 |
+| There are few trees. In the photo, the trees make a tunnel of shade | Trương Công Định, Lê Hồng Phong | 3 |
+| There are only motorbikes. No car, no truck, no xích lô | Each street | 4, 5 |
+| At 20:00 no vehicle has a light | Each street | 4 |
+
+- **Corrected in this step, from the rides:** the trunks and the crowns of trees near me had small holes for some frames; the road at Cầu Đá and on Quang Trung was black at 20:00. The high lamps and the posts with globes at Cầu Đá now stand where the photos of 2024 and 2025 show them (`docs/reference/mapillary/sheet_r18_ha_long_after_1.jpg`). I have no photo of these lamps from 2019.
+
+**The failures of CI in this step.** The run Test 51720628925 was on the head `52f7cc7d` (its Export 51720628946 was green). I corrected the cause of each failure. I did not run a job again with no change.
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159886189595 (part 3) | `showcase_budget` run 2, High | 2 506 598, 2 597 125, and 2 065 934 triangles (limit 2 000 000) | On High, the sun drew the real plants, people, houses, and parked motorbikes again for each of its four maps | Simple shapes, or no shade for the plants of the park. This computer: 1 520 246, 1 638 503, and 1 374 266 |
+| 159886189595 (part 3) | `tree_wind` run 1 | 18.23 % of the picture of the trunk changed | The shade of the leaves moved over the trunk | The test turns the shade off |
+| 159886189675 (part 4) and 159886189604 (part 5) | `phone_apps` at 2400 × 1080 and 1280 × 720 | "the setting sun_shade changed: auto" | The test did not tap the new setting | The test taps it |
+| 159886189669 (part 10) | `budget` run 1, Low, the test street | 662 and 636 draw calls (limit 600) | The shade of the test street also went to 45 m | The test street keeps 25 m. This computer: 492 and 341 |
+| 159886189669 (part 10) | `tree_budget` run 7, High | 2 118 482 triangles (limit 2 000 000) | The same as `showcase_budget` | The same. This computer: 1 078 891 |
+
+The second run, Test 51733105648 on the head `e4ed1fcf` (its Export 51733105740 was green), had five more failures:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 159926463120 (part 3) | `showcase_budget` run 2, High, S2 with the walkers near | 2 022 031 triangles (limit 2 000 000) | The sun drew the palms and the near people one time for each of its four maps | High has two maps: the near one goes to 16 m. At most six people cast their real shade. This computer, with the renderer of CI: 1 803 668 |
+| 159926463035 (part 4) | `quality_presets` run 1 | "the sun shadow distance is 25 m" | The test asked for the 45 m of the town in the test street, which keeps 25 m | The test asks for 25 m in the test street on Low |
+| 159926463008 (part 7) | `touch_controls` at 720 × 1280 | A tap on "Get off" at a speed shows "[bíp bíp]" | A horn sounded in the next frame, and its caption took the place of "Slow down to get off." | A message to me stays for its time: the caption of a sound does not replace it. A unit test does the same |
+| 159926463087 (part 12) | `traffic_budget` run 3, High | More than 300 s (on `main`: 411 s for the four runs; here 582 s, and 588 s in the next run) | The four maps of the shade on High | Two maps on High |
+| 159926463087 (part 12) | `landmark_sheet` run 2 | More than 180 s | A slow computer of CI: each test of this part took 1.4 to 2.7 times the time of `main`. The next run (51734992095, part 12) needed 319 s for the two runs, and passed | No change |
+
+**The web on this computer** (a local build, 1280 × 720, a software renderer; the ride on Ba Cu at 14:00 with some traffic; the mean of 4 starts of each, in turns):
+
+| Value | Before (`main`) | Step 1, shade on | Step 1, shade off | Limit |
+|---|---|---|---|---|
+| First frame | 23.2 s | 25.2 s | 23.0 s | |
+| Can move | 34.9 s | 36.8 s (+5.4 %) | 33.3 s | +10 % |
+| Middle frame of the ride | 617 ms | 801 ms (+30.2 % against the shade off) | 615 ms | +35 % |
+| Longest frame of the ride | 1 217 ms | 1 347 ms | 1 126 ms | |
+| Most triangles | 235 610 | 184 645 | 164 006 | 300 000 |
+| Most draw calls | 361 | 332 | 318 | 600 |
+
+The numbers of the pages of PT-85 are from the build after the merge: I write them in the table at the top.
+
+## To correct later
+
+- The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
+- The orange pools of light hide the pattern of a sidewalk below them.
+- **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25.

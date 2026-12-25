@@ -103,7 +103,7 @@ func run(d: PlaytestDriver) -> void:
 		if check_outlines:
 			_show_only(model, "")
 			await _look(d, model, VIEWS.side, _distance(model))
-			empty = d.viewport().get_texture().get_image()
+			empty = await _on_green(d)
 		var outlines := {}
 		for level: String in WorldModel.levels_of(model.id):
 			_show_only(model, level)
@@ -114,7 +114,7 @@ func run(d: PlaytestDriver) -> void:
 				d.expect(stats.pixels > 0, "%s %s %s: the model is on the screen" % [model.id, level, view])
 				await d.screenshot("%s_%s_%s_%s" % [model.id, preset, level, view])
 				if view == "side" and check_outlines:
-					outlines[level] = _outline_pixels(d.last_image, empty)
+					outlines[level] = _outline_pixels(await _on_green(d), empty)
 		if check_outlines:
 			_check_outlines(d, model, outlines)
 		_show_all(model)
@@ -283,6 +283,21 @@ static func _make_sheets(d: PlaytestDriver, quality: String) -> void:
 		d.step("sheet_%s.png: %d of %d screenshots (rows: %s; columns: %s)" % [model_id, found,
 				rows.size() * VIEW_ORDER.size(), ", ".join(rows), ", ".join(VIEW_ORDER)])
 		d.expect(found == rows.size() * VIEW_ORDER.size(), "sheet_%s.png has all its screenshots" % model_id)
+
+
+## The view now, with the test ground in a color that no model has. On the ground of the pictures (dry, light brown), a side
+## of the grey lamp den_vuon_thap did not count when the walls got their dust (plan 0037, step 2).
+static func _on_green(d: PlaytestDriver) -> Image:
+	var ground: MeshInstance3D = d.world().get_node("WorldModelGround")
+	var before: Material = ground.material_override
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.0, 0.9, 0.1)
+	green.roughness = 0.95
+	ground.material_override = green
+	await d.wait_frames(3)
+	var image := d.viewport().get_texture().get_image()
+	ground.material_override = before
+	return image
 
 
 ## The pixels of a view that differ from the same view with no level: the

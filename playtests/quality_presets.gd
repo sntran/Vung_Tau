@@ -28,8 +28,10 @@ func run(d: PlaytestDriver) -> void:
 	d.expect(environment.ssao_enabled == (forward and values.ssao), "%s: SSAO is %s" % [now, environment.ssao_enabled])
 	d.expect(environment.sdfgi_enabled == (forward and values.sdfgi), "%s: SDFGI is %s" % [now, environment.sdfgi_enabled])
 	d.expect(environment.volumetric_fog_enabled == (forward and values.fog), "%s: the fog is %s" % [now, environment.volumetric_fog_enabled])
-	d.expect(absf(d.main().sun.directional_shadow_max_distance - float(values.shadow_distance)) < 0.01,
-			"%s: the sun shadow distance is %.0f m" % [now, d.main().sun.directional_shadow_max_distance])
+	# The test street has a shorter shade on Low than the town (plan 0037, R2).
+	var shade := Quality.LANE_SHADE if now == "low" else float(values.shadow_distance)
+	d.expect(absf(d.main().sun.directional_shadow_max_distance - shade) < 0.01,
+			"%s: the sun shadow distance is %.0f m, it must be %.0f m" % [now, d.main().sun.directional_shadow_max_distance, shade])
 	d.expect(absf(d.main().get_viewport().scaling_3d_scale - float(values.scale)) < 0.01, "%s: the render scale is %.2f" % [now, d.main().get_viewport().scaling_3d_scale])
 	# The same view on each preset.
 	var view: Dictionary = d.hem_views()[0]

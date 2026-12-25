@@ -31,6 +31,8 @@
 #
 # The environment variable PLAYTEST_MAX_FPS limits the frame rate, so that a
 # fast computer can test like a slow one (for example PLAYTEST_MAX_FPS=3).
+# The environment variable PLAYTEST_ARGS comes before the arguments of a run, and the
+# first value of an argument counts (for example PLAYTEST_ARGS="--start-time=07:00").
 #
 # A play test fails when an expect() fails or a wait times out, when Godot
 # prints "SCRIPT ERROR" or "ERROR:" (not the audio driver lines), or when the
@@ -139,7 +141,7 @@ run_one() {
     timeout "$TIME_LIMIT" xvfb-run -a -s "-screen 0 2560x2560x24" \
       "$GODOT" --path "$ROOT" $phase_renderer_args --audio-driver Dummy ${PLAYTEST_MAX_FPS:+--max-fps "$PLAYTEST_MAX_FPS"} \
       --resolution "$run_size" -- \
-      --playtest="$scenario" --out="$out" --save-path="$out/save.json" --phase="$n" $args \
+      --playtest="$scenario" --out="$out" --save-path="$out/save.json" --phase="$n" ${PLAYTEST_ARGS:-} $args \
       >"$log" 2>&1 &
     local pid=$!
     # A script that does not parse never ends the run. Stop it at once.

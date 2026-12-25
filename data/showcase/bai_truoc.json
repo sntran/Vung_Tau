@@ -1040,6 +1040,25 @@
 			"from_end_m": 10.0,
 			"long_arm_over_way": true,
 			"note": "Report 0026, D-0026-19: the blue poles of the walk of the sea, 0.8 m in from the low wall of the beach. The photo of 2014-03-09 (Commons, CC BY-SA 3.0, beach_wall_2014.jpg) shows a pole by the wall with its long arm over the walk, and the photo from a drone of 2021-01-30 (Tuong Lam Photos, CC BY-SA 4.0, drone_2021_park.jpg) shows the poles at the beach edge of the walk. The spacing of 40 m is an estimate (no source): about four poles along the part of the walk in the photo from the drone."
+		},
+		{
+			"way": 235149400,
+			"side": "right",
+			"offset_m": 0.7,
+			"kind": "blue_double",
+			"every_m": 36.0,
+			"from_end_m": 14.0,
+			"long_arm_over_way": true,
+			"note": "Plan 0037, R3: the high lamps with orange light on the sidewalk of the houses at Cầu Đá (Mapillary 1266835807786994 of 2024-11-09 and 1329134841478357 of 2025-05-18, CC BY-SA 4.0, docs/reference/mapillary/sheet_r18_ha_long_after_1.jpg). The spacing is by eye from the photos. I have no photo of 2019 of these poles."
+		},
+		{
+			"way": 200554629,
+			"side": "left",
+			"offset_m": 1.2,
+			"kind": "globe_cast",
+			"every_m": 40.0,
+			"from_end_m": 20.0,
+			"note": "Plan 0037, R3: the posts with white globes on the median of Hạ Long at Cầu Đá (Mapillary 2507806569555204 of 2025-05-18, CC BY-SA 4.0, the same sheet). The spacing is by eye from the photos."
 		}
 	],
 	"path_lamps": {

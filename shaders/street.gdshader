@@ -70,7 +70,9 @@ void fragment() {
 	} else if (look == LOOK_HEM) {
 		// UV is in parts of a texture of 4 m (RoadBuilder.TEXTURE_M).
 		float line = texture(noise_smooth, p * 0.11).r;
-		c = concrete_ground(UV * 4.0 + vec2(1.2, 0.0), 0.2, rough, line, fine, pixel) * (0.74 + 0.36 * line);
+		// The dust of the tires takes the warm color out of it, and makes it darker than a yard.
+		c = concrete_ground(UV * 4.0 + vec2(1.2, 0.0), 0.2, rough, line, fine, pixel) * (0.66 + 0.33 * line);
+		c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.12);
 		c = mix(c, c * 0.6, smoothstep(0.55, 0.76, fine * 0.6 + line * 0.4));
 		ROUGHNESS = 0.92;
 		SPECULAR = 0.2;
