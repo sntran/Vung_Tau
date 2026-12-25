@@ -235,6 +235,14 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 | 160209698602 (part 6) | `world_models` run 7, `quang_trung_4_10` | The lowest point of the model was −0.38 m (limit ±1 cm) | The test needs the model on a flat floor. In this step a row of houses goes 0.38 m into the ground of its street, so that no strip of air shows below it. This time the place of the row was ready before the test made its models, and the model came as in the town | The test makes its models as they are, also when the place is ready |
 | 160209698856 (part 10) | `showcase_walk` run 1, the walk of the park | A person of the town was in me for 16 steps of the walk (limit 0), at (−65.7, −269.3) | The test walks at six times the usual speed. The computer drew three pictures in a second, so a person went 2 m from one picture to the next, and came to stand in me. All 16 steps are in one picture | The test goes at two times the speed when a person is less than 5 m from me |
 
+**The run Test 51833669983** on the head `170130e2` (its Export 51833669961 was green) was green the first time. The second time it had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160286200088 (part 6) | `town_ride_north` run 2 (PT-99), Trần Bình Trọng | My scooter touched a house at 18 km/h, two times (limit 0), at (2229.3, −1737.0). I was 1.7 m to the right of my line, on a street of 5 m | The test rides in parts of some hundred meters. Between two parts it let go of the stick and touched it again. This takes 8 frames. At two pictures in a second, the scooter rolled on for that time with no steering, just after a corner. At three pictures in a second I made the same error: 1.41 m from my line | The finger stays on the stick from one part to the next: at most 0.75 m from my line at three pictures in a second. The game stands still while the test takes its picture. The record of the ride has the largest distance from the line |
+
+I also corrected two errors of the branch of step 3 in this step, because they are not errors of the trees. The feet of a walker (`walk_feet`, PT-96): a walker that gave way to another one went up to 74° to the side of its way, but its body turned only 30°, and its foot slid. Now its body turns up to 60°, and it turns round the foot that is on the ground for the whole frame. In a unit test with four other walkers, 44 of 1 690 steps slid more than 3 cm before, and 7 now. The traffic at a low frame rate (`traffic_ride_bai_truoc`): the traffic saw me at the place where I was at the start of its step, and I rode on in that time. Its correction is in this step too: the traffic gets my place in the time of its step.
+
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
 | Job | Play test | Value | Cause | Correction |
@@ -362,6 +370,16 @@ I looked at each picture of the four hours. The 16 runs passed.
 - The open finding D-0036-01 (one frame of 2.3 s to 2.6 s on the web) is probably the same thing: a browser also compiles a shader at its first use. It stays open, because I have no such record from the web.
 
 **The run Test 51818056833** on the head `c3ce4696` (its Export 51818056853 was green) had two failures, in the parts 9 and 12: `scooter_ride` run 1 and `walkers_boids` run 6. Both are faults of the play tests, and I corrected them in step 1: see the table there. The other parts were green, also `geo_chunks` (PT-37) and `street_trees` (PT-105).
+
+**The run Test 51843586618** on the head `cecd326f` (its Export 51843586682 was green) had three failures, all in part 12 (job 160279785431). The other jobs were green. This part had 2 to 5 pictures in a second.
+
+| Play test | Value | Cause | Correction |
+|---|---|---|---|
+| `traffic_ride_bai_truoc` run 2 | A scooter that crossed touched mine at 3.5 km/h (limit 0), at (75.7, 203.2) | The traffic saw me at the place where I was at the start of its step. In a long frame I rode on in that time | The traffic gets my place in the time of its step (step 2) |
+| `walk_feet` run 2 (PT-96) | A foot slid 3.02 cm (limit 3 cm) | A walker that gave way to another one went to the side of its body. See step 2 | Its body turns more, round the foot on the ground (step 2) |
+| `walkers_boids` run 6 (PT-93) | "A walker holds me 6.0 s" (limit 3 s), at (−38, −181) | It was not a walker. The walker put me beside my way, and my test pressed me against the trunk of a tree until the end of a long hold of the stick | The test sees a trunk and goes past it, and lets go of the stick when it stands at one |
+
+In the workspace, at 3 or 4 pictures in a second and before the corrections, 3 of 64 rides on Ba Cu touched a vehicle, and a foot slid 4.7 cm. I did not get the third failure again, but its record shows the trunk.
 
 **The web** (`ba_cu`, 14:00, the local build in the workspace, three starts of each page, in turns, with nothing else on the computer):
 
