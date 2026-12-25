@@ -34,7 +34,7 @@ extends "res://playtests/world_models.gd"
 # phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
 # phase: --world=vung_tau --start-time=12:00 --quality=high --renderer=forward_plus
-# phase: --start-time=12:00
+# phase: --start-time=12:00 --each-part
 
 
 func _init() -> void:

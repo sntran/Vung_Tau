@@ -28,6 +28,9 @@
 #                                          The runs use the same save file.
 #                                          The argument --fresh-save deletes
 #                                          the save file before the run.
+#                                          The argument --each-part runs this
+#                                          phase in each of the parts (the
+#                                          sheets of the pictures of a part).
 #                                          The argument --renderer=NAME runs
 #                                          this phase with another renderer
 #                                          (mobile, forward_plus, or
@@ -135,7 +138,7 @@ run_one() {
     if [[ -n "$only_phase" && "$n" != "$only_phase" ]]; then
       continue
     fi
-    if (( (n - 1) * part_count / ${#phases[@]} + 1 != part_number )); then
+    if [[ " $args " != *" --each-part "* ]] && (( (n - 1) * part_count / ${#phases[@]} + 1 != part_number )); then
       continue
     fi
     local log="$out/godot-$n.log"
@@ -143,6 +146,8 @@ run_one() {
       rm -f "$out/save.json"
       args="${args/--fresh-save/}"
     fi
+    args="${args/--each-part/}"
+    [[ "$part_count" == 1 ]] || args="$args --run-part=$part"
     local phase_renderer_args="$RENDERER_ARGS"
     if [[ "$args" =~ --renderer=([a-z_]+) ]]; then
       phase_renderer_args="$(renderer_args "${BASH_REMATCH[1]}")"
