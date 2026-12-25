@@ -68,16 +68,16 @@
 			"dead_fronds": 3,
 			"nuts": 10,
 			"wood": "#6B5D4C",
-			"leaf": "#3A4B1A",
-			"leaf_young": "#556222",
+			"leaf": "#4E5A39",
+			"leaf_young": "#5E6742",
 			"dead": "#8F7448",
 			"flower": "#C9A23E",
 			"season": {
 				"rainy": {
-					"leaf": "#3A4B1A"
+					"leaf": "#405124"
 				},
 				"dry": {
-					"leaf": "#44511E",
+					"leaf": "#586240",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -105,14 +105,14 @@
 			"leaf_radius": 0.85,
 			"stem_length": 2.0,
 			"wood": "#7A6B58",
-			"leaf": "#3A5523",
-			"leaf_young": "#556E2C",
+			"leaf": "#516643",
+			"leaf_young": "#61734B",
 			"season": {
 				"rainy": {
-					"leaf": "#3A5523"
+					"leaf": "#415B2D"
 				},
 				"dry": {
-					"leaf": "#4A542E",
+					"leaf": "#5F664C",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -143,14 +143,14 @@
 			"leaders": 3,
 			"leaf_size": 0.65,
 			"wood": "#6F655A",
-			"leaf": "#395618",
-			"leaf_young": "#727E29",
+			"leaf": "#51673E",
+			"leaf_young": "#7C8455",
 			"season": {
 				"rainy": {
-					"leaf": "#395618"
+					"leaf": "#405C24"
 				},
 				"dry": {
-					"leaf": "#46551D",
+					"leaf": "#5B6742",
 					"red": "#A33A1C",
 					"orange": "#B8742A",
 					"red_share": 0.3,
@@ -185,14 +185,14 @@
 			"trunk_radius": 0.22,
 			"branches": 40,
 			"wood": "#61574C",
-			"leaf": "#46513B",
-			"leaf_young": "#57603F",
+			"leaf": "#4A5440",
+			"leaf_young": "#5B6446",
 			"season": {
 				"rainy": {
 					"leaf": "#46513B"
 				},
 				"dry": {
-					"leaf": "#52553D",
+					"leaf": "#565943",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -222,15 +222,15 @@
 			"crown_width": 14.0,
 			"crown_height": 4.0,
 			"wood": "#6E6A62",
-			"leaf": "#3B5615",
-			"leaf_young": "#576E22",
+			"leaf": "#52673D",
+			"leaf_young": "#627347",
 			"flower": "#D7261E",
 			"season": {
 				"rainy": {
-					"leaf": "#3B5615"
+					"leaf": "#425C22"
 				},
 				"dry": {
-					"leaf": "#5B5926",
+					"leaf": "#6F6E4C",
 					"red_share": 0.0,
 					"bare_share": 0.55
 				}
@@ -271,15 +271,15 @@
 			"trunk_radius": 0.16,
 			"forks": 4,
 			"wood": "#8A8378",
-			"leaf": "#405A22",
-			"leaf_young": "#5F732D",
+			"leaf": "#586C46",
+			"leaf_young": "#6A784F",
 			"flower": "#F4EFD9",
 			"season": {
 				"rainy": {
-					"leaf": "#405A22"
+					"leaf": "#47602D"
 				},
 				"dry": {
-					"leaf": "#505825",
+					"leaf": "#656C49",
 					"red_share": 0.0,
 					"bare_share": 0.45
 				}
@@ -318,14 +318,14 @@
 			"trunk_radius": 0.25,
 			"tiers": 14,
 			"wood": "#6A5D51",
-			"leaf": "#34522A",
-			"leaf_young": "#466635",
+			"leaf": "#465D40",
+			"leaf_young": "#576E4C",
 			"season": {
 				"rainy": {
-					"leaf": "#34522A"
+					"leaf": "#3B5832"
 				},
 				"dry": {
-					"leaf": "#3C522E",
+					"leaf": "#4D5D44",
 					"red_share": 0.0,
 					"bare_share": 0.0
 				}
@@ -358,14 +358,14 @@
 			"leaders": 4,
 			"leaf_size": 1.0,
 			"wood": "#6E6458",
-			"leaf": "#36521E",
-			"leaf_young": "#566E2A",
+			"leaf": "#4D633F",
+			"leaf_young": "#62734A",
 			"season": {
 				"rainy": {
-					"leaf": "#36521E"
+					"leaf": "#3D5828"
 				},
 				"dry": {
-					"leaf": "#465523",
+					"leaf": "#5C6745",
 					"red": "#9C7A2A",
 					"orange": "#A88C34",
 					"red_share": 0.12,
@@ -407,14 +407,14 @@
 			"leaders": 4,
 			"leaf_size": 1.1,
 			"wood": "#9A9284",
-			"leaf": "#385520",
-			"leaf_young": "#59702B",
+			"leaf": "#506641",
+			"leaf_young": "#65754C",
 			"season": {
 				"rainy": {
-					"leaf": "#385520"
+					"leaf": "#3F5B2A"
 				},
 				"dry": {
-					"leaf": "#4C5623",
+					"leaf": "#616846",
 					"red": "#B09A3A",
 					"orange": "#A88A30",
 					"red_share": 0.2,
@@ -444,15 +444,15 @@
 			"crown_width": 20.0,
 			"crown_height": 7.5,
 			"wood": "#4E463E",
-			"leaf": "#2D4818",
-			"leaf_young": "#496222",
+			"leaf": "#425636",
+			"leaf_young": "#556640",
 			"flower": "#D98AA8",
 			"season": {
 				"rainy": {
-					"leaf": "#2D4818"
+					"leaf": "#334D21"
 				},
 				"dry": {
-					"leaf": "#425020",
+					"leaf": "#566141",
 					"red_share": 0.0,
 					"bare_share": 0.15
 				}
@@ -500,14 +500,14 @@
 			"leaders": 4,
 			"leaf_size": 0.9,
 			"wood": "#5A5048",
-			"leaf": "#2F5A22",
-			"leaf_young": "#4E7A2C",
+			"leaf": "#35552E",
+			"leaf_young": "#53743E",
 			"season": {
 				"rainy": {
 					"leaf": "#2F5A22"
 				},
 				"dry": {
-					"leaf": "#43602A",
+					"leaf": "#455B35",
 					"red": "#8C6A2A",
 					"orange": "#9A7A30",
 					"red_share": 0.15,
@@ -553,14 +553,14 @@
 			"leaders": 3,
 			"leaf_size": 0.8,
 			"wood": "#6A6058",
-			"leaf": "#3A6228",
-			"leaf_young": "#56803A",
+			"leaf": "#3F5D34",
+			"leaf_young": "#5A7A48",
 			"season": {
 				"rainy": {
 					"leaf": "#3A6228"
 				},
 				"dry": {
-					"leaf": "#566630",
+					"leaf": "#56623C",
 					"red": "#9A6A2C",
 					"orange": "#A88434",
 					"red_share": 0.2,
@@ -606,14 +606,14 @@
 			"leaders": 4,
 			"leaf_size": 0.7,
 			"wood": "#5A4E42",
-			"leaf": "#3E6326",
-			"leaf_young": "#5A7E30",
+			"leaf": "#425E33",
+			"leaf_young": "#5D7842",
 			"season": {
 				"rainy": {
 					"leaf": "#3E6326"
 				},
 				"dry": {
-					"leaf": "#56652C",
+					"leaf": "#556139",
 					"red": "#8A6A2C",
 					"orange": "#9C8032",
 					"red_share": 0.15,
@@ -659,14 +659,14 @@
 			"leaders": 3,
 			"leaf_size": 1.6,
 			"wood": "#6E6457",
-			"leaf": "#47692A",
-			"leaf_young": "#6A8A34",
+			"leaf": "#637D52",
+			"leaf_young": "#798F5D",
 			"season": {
 				"rainy": {
-					"leaf": "#47692A"
+					"leaf": "#507036"
 				},
 				"dry": {
-					"leaf": "#7A6A34",
+					"leaf": "#918460",
 					"red": "#8E5A2A",
 					"orange": "#A0702E",
 					"red_share": 0.35,
@@ -700,14 +700,14 @@
 			"stems": 5,
 			"leaf_size": 0.55,
 			"wood": "#5A4E40",
-			"leaf": "#3B5E25",
-			"leaf_young": "#566F2A",
+			"leaf": "#3F5931",
+			"leaf_young": "#576A3B",
 			"season": {
 				"rainy": {
 					"leaf": "#3B5E25"
 				},
 				"dry": {
-					"leaf": "#4F6228",
+					"leaf": "#4F5E36",
 					"red": "#7E6A34",
 					"orange": "#8C7838",
 					"red_share": 0.2,

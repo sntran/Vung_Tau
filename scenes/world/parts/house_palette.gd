@@ -143,7 +143,7 @@ static func town_accents() -> PackedColorArray:
 static func town_signs() -> Array[PackedColorArray]:
 	var pairs := [["#C4362C", "#FFFFFF"], ["#C4362C", "#F2C33C"], ["#1F5FA8", "#FFFFFF"], ["#2E8B57", "#FFFFFF"], ["#F2C33C", "#C4362C"],
 			["#FFFFFF", "#C4362C"], ["#FFFFFF", "#1F5FA8"], ["#1F4A3C", "#F2C33C"], ["#1F5FA8", "#F2C33C"], ["#3A3A3A", "#FFFFFF"],
-			["#6B3E2E", "#F0EEE8"], ["#E07B2A", "#FFFFFF"], ["#C4362C", "#FFFFFF"], ["#1F4A3C", "#FFFFFF"], ["#F0EEE8", "#1F4A3C"],
+			["#6B3E2E", "#F0EEE8"], ["#C4773F", "#FFFFFF"], ["#C4362C", "#FFFFFF"], ["#1F4A3C", "#FFFFFF"], ["#F0EEE8", "#1F4A3C"],
 			["#1F5FA8", "#FFFFFF"]]
 	var out: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray()]
 	for pair: Array in pairs:

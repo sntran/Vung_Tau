@@ -43,6 +43,10 @@ static var _orders: Dictionary = {}
 static var _scenes: Dictionary = {}
 static var _requested: Dictionary = {}  # the paths in the load of request()
 static var _dropped: Dictionary = {}  # the paths whose load of request() is not used
+## The buildings whose y = 0 is the ground, with their footing below it (id: the z where
+## their own piece of road starts, or INF). Each other model stands on its lowest point.
+static var grounds := {}
+static var _cut := {}
 static var _lowest: Dictionary = {}  # id/level -> the lowest point of the level at rest
 static var _merged: Dictionary = {}  # id/paint/set -> the far mesh of a person with one opaque surface
 static var _merged_material: StandardMaterial3D
@@ -259,7 +263,10 @@ func _add_level(level: String) -> bool:
 	# R7: the model stands on y = 0. A mid or far level of World can be
 	# a little higher or lower (the soles of the shoes of a person are
 	# 1 to 2 cm higher at the mid level): the level moves to the ground.
-	node.position.y = -_lowest_of(level, node)
+	if grounds.has(id):
+		_cut_road(node, level, float(grounds[id]))
+	else:
+		node.position.y = -_lowest_of(level, node)
 	if not _apply_materials(node, level):
 		return false
 	if level == "far" and not node.find_children("*", "Skeleton3D", true, false).is_empty():
@@ -440,6 +447,48 @@ static func _map_mean(texture: Texture2D, uvs: Variant = null) -> Color:
 		mean = Color(sum.r / count, sum.g / count, sum.b / count, 1.0)
 	_map_means[key] = mean
 	return mean
+
+
+## Takes away the piece of road that a row of houses brings with it: the faces past
+## z that are lower than its sidewalk. The road of the game is there.
+func _cut_road(root: Node, level: String, z: float) -> void:
+	if not is_finite(z):
+		return
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var mesh := mi.mesh as ArrayMesh
+		if mesh == null or mesh.get_aabb().end.z < z:
+			continue
+		var key := "%s/%s/%s" % [id, level, mi.name]
+		if not _cut.has(key):
+			_cut[key] = cut_mesh(mesh, z)
+		mi.mesh = _cut[key]
+
+
+## The mesh without the faces that go past z and are lower than y.
+static func cut_mesh(mesh: ArrayMesh, z: float, y := -0.1) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: Variant = arrays[Mesh.ARRAY_INDEX]
+		if index != null:
+			var all: PackedInt32Array = index
+			var kept := PackedInt32Array()
+			for k in range(0, all.size(), 3):
+				var a := points[all[k]]
+				var b := points[all[k + 1]]
+				var c := points[all[k + 2]]
+				if maxf(a.z, maxf(b.z, c.z)) <= z or maxf(a.y, maxf(b.y, c.y)) > y:
+					kept.append(all[k])
+					kept.append(all[k + 1])
+					kept.append(all[k + 2])
+			arrays[Mesh.ARRAY_INDEX] = kept
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(i), arrays)
+		out.surface_set_material(i, mesh.surface_get_material(i))
+		out.surface_set_name(i, mesh.surface_get_name(i))
+	out.resource_name = mesh.resource_name
+	return out
 
 
 # The lowest point of the meshes of a level at rest, one time for each model.
