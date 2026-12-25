@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Plan | [0037](../plans/0037-the-look-and-the-vehicles.md) |
-| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25) |
+| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25). 3: the trees (2026-12-25) |
 | Pictures | `docs/playtests/0037/`: the pictures of the game beside the real photos of `docs/reference/mapillary/`, and before beside after |
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
@@ -191,8 +191,70 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 
 @WEB@
 
+## 3. Step 3: the trees (R10, R11)
+
+**What is worse than before.**
+
+- The new trees take a part of the room of step 1 on Low: see the table of the rides below. Each ride stays under the limits.
+- The dark part of the pictures is larger than in step 2, but it is still under 7 % at each place (R5, below). It does not hold yet.
+- On Ba Cu, the game has more trees than the tree map of 2019 (59 % against 33 %). The photos of 2025 show full rows on the two sides, so I keep them.
+- Trương Công Định is 6 points under the map, and Lý Thường Kiệt too. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
+
+**What changed.**
+
+- **R10, the trees of the map.** A new tool (`tools/city/street_trees.py`) reads the tree map of 2019 along each street with a name and adds 21 328 trees where the map has a crown and the game had none. A tree stands on the sidewalk, on the free ground in front of a house, or in a yard behind a wall. No tree stands on the asphalt, in a house, in front of a hẻm or a door, or on a pole. No tree of the game before went away.
+- **R11, the tree of Trương Công Định and Lê Hồng Phong.** A new type, `street`: 6 m to 9 m high, a clear trunk of 2.5 m to 4 m, an open crown, and small dark leaves. I took the shape from the photos of the two streets. I do not know its kind (status Check).
+- **The leaves of all the trees** are darker and greyer, as in the photos. A crown makes a broken shade on the road, with light between the leaves, and not one dark block.
+- **The trunks are solid.** I walk around a tree, and I cannot go through it.
+- **The hidden parts** (step 1) are computed again with the new trees.
+
+**R10: the part of the curbs under a crown.** The limit: each street is at most 8 points under the map, and the small streets together have at least 20 %.
+
+| Street | The map of 2019 | The game before | The game now |
+|---|---|---|---|
+| Lý Thường Kiệt | 72 % | 3 % | 66 % |
+| Thống Nhất | 62 % | 24 % | 59 % |
+| Hoàng Hoa Thám | 57 % | 38 % | 57 % |
+| Nguyễn An Ninh | 32 % | 22 % | 28 % |
+| Trương Công Định | 28 % | 10 % | 22 % |
+| Lê Lợi | 64 % | 61 % | 65 % |
+| Trần Hưng Đạo | 75 % | 67 % | 75 % |
+| Ba Cu | 33 % | 58 % | 59 % |
+| Thùy Vân | 17 % | 21 % | 21 % |
+| Lê Hồng Phong | 27 % | 19 % | 27 % |
+| The small streets together | 41 % | 1 % | **32 %** |
+
+**The colors at 14:00 (PT-104), again.** The first two rows of R5 must hold after step 3.
+
+| Place | Dark part, L < 20: step 2, now (7 to 25 %) | Median L now | Leaves in the sun: distance from #698656 (at most 12) | The photo: dark part |
+|---|---|---|---|---|
+| Trương Công Định | 5.5 %, **6.0 %** | 58.1 (45 to 60) | 12 | 12.0 % |
+| Lê Lợi | 3.9 %, **6.3 %** | 36.1 | in the shade | none |
+| Lê Hồng Phong | 6.0 %, **6.3 %** | 62.1 | 9 | 31.9 % |
+| Thùy Vân | 2.1 %, **2.6 %** | 45.8 | in the shade | 4.7 % |
+| Ba Cu | 1.3 %, **3.4 %** | 58.4 | none near me | 15.4 % |
+| Hạ Long | 0.2 %, **2.4 %** | 59.9 | none near me | 0.6 % |
+| The hẻm | 1.9 %, **3.6 %** | 64.7 | none near me | none |
+| Quang Trung, Bãi Trước | 1.5 %, **3.3 %** | 58.9 | none near me | 27.0 % |
+| Núi Lớn, Núi Nhỏ, the road to the lighthouse | | | 5, 11, 10 | |
+
+Bold is out of the limit of 7 %. In the photos, the dark parts are the under side of the trees, and the cars and trucks along the curb. I do not make the leaves darker than in the photos to reach the number. I measure it again with the vehicles of steps 4 and 5.
+
+**PT-105 (new), the walk of 200 m on six streets**: Trương Công Định, Lê Hồng Phong, Hoàng Hoa Thám, Nguyễn An Ninh, Ba Cu, and Thùy Vân. I bump into no tree in the middle of the sidewalk. The nearest trunk leaves 0.47 m from my line, on Ba Cu, and I am 0.3 m wide to each side.
+
+@PT99@
+
+@RIDES@
+
+**The failures of CI in this step.** The run Test 51770067533 on the head `964bd252`.
+
+@CI3@
+
+@WEB3@
+
 ## To correct later
 
+- **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
 - **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25.
