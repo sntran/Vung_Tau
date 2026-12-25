@@ -4,7 +4,8 @@ extends RefCounted
 # calm air. Checks: the pixels of the crown change between the two
 # screenshots, more in the wind than in calm air, and they change also in calm
 # air (the leaves flutter a little). The pixels at the base of the trunk do
-# not change.
+# not change. The shade of the sun is off here (plan 0037, step 1): the shade of the
+# leaves moves over the trunk, and this test looks at the trunk itself.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=12:00
 
@@ -24,6 +25,8 @@ func run(d: PlaytestDriver) -> void:
 	var w := d.world()
 	if not d.expect(w != null, "the Vũng Tàu world starts with --world=vung_tau"):
 		return
+	var shade := SunShade.mode
+	SunShade.mode = "off"
 	var library := w.trees.library
 	Gallery._build_ground(w)
 	var indices := {}
@@ -64,6 +67,7 @@ func run(d: PlaytestDriver) -> void:
 					type, air, base_share * 100.0])
 		d.expect(shares.wind > shares.calm, "%s: the crown moves more in the wind than in calm air" % type)
 	Wind.held = false
+	SunShade.mode = shade
 	w.trees.remove_source(Gallery.SOURCE)
 	d.fly_end()
 

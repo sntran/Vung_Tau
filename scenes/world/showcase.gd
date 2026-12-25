@@ -2358,6 +2358,8 @@ func _row_add(model_id: String, at: Transform3D) -> void:
 	if park_row == null:
 		park_row = WorldRow.new()
 		park_row.name = "ParkPlants"
+		# Plan 0037, R2: on High, a cell of these plants has 130 000 triangles for each part of the shade.
+		park_row.shadow = false
 		var cfg: Dictionary = data.get("park_plants", {})
 		park_row.cell_size = float(cfg.get("cell_m", WorldRow.CELL))
 		for preset: String in cfg.get("ranges", {}):
@@ -2642,6 +2644,8 @@ func _fence(cfg: Dictionary) -> void:
 func _row_of_walls() -> WorldRow:
 	if wall_row == null:
 		wall_row = _new_row("WallPieces", "ranges")
+		# As the plants of the park (_row_add()): 125 000 triangles near the eye on High.
+		wall_row.shadow = false
 	return wall_row
 
 

@@ -9,6 +9,9 @@ extends RefCounted
 ## uses the Compatibility renderer.
 
 const NAMES: Array[String] = ["low", "medium", "high", "ultra"]
+## The shade of the sun on Low in the test street (m): its models cast their real shade, and it has 565 draw calls
+## without more (PT-32). The real town has simple shapes (SunShade) and goes to the shadow_distance of the preset.
+const LANE_SHADE := 25.0
 const PRESETS := {
 	"low": {"renderer": "forward_plus", "shadow_distance": 45.0, "ssao": false, "ssil": false, "sdfgi": false,
 			"fog": false, "scale": 0.75},
