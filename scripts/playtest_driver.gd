@@ -251,8 +251,8 @@ func grips_in_view() -> bool:
 ## Touches a point on the left half, drags in the direction, holds, then
 ## releases (plan 0002, R26). A direction of length 1 is full speed. On the
 ## screen, up is -y: Vector2(0, -1) walks forward (on a scooter: the throttle),
-## and Vector2(0, 1) walks back (on a scooter: the brake).
-func hold_stick(direction: Vector2, seconds: float) -> void:
+## and Vector2(0, 1) walks back (on a scooter: the brake). With "until", the finger goes up when it is true.
+func hold_stick(direction: Vector2, seconds: float, until := Callable()) -> void:
 	var start := await _free_point("stick")
 	var radius := Joystick.RADIUS
 	var target := start + direction.limit_length(1.0) * radius
@@ -275,6 +275,8 @@ func hold_stick(direction: Vector2, seconds: float) -> void:
 		Input.parse_input_event(event)
 		last = s_target
 		await wait_frames(1)
+		if until.is_valid() and until.call():
+			break
 		# The time is game time. It starts when the stick moves the player, not
 		# at the press. At a low frame rate, the game time is slower than the
 		# real time.
@@ -1637,6 +1639,9 @@ static func _length(line: PackedVector3Array) -> float:
 
 ## ride_along() with "stick_only": the up part of the stick in a tight turn.
 const STICK_ONLY_TURN_UP := 0.3
+## A person on foot sees a trunk this far ahead, and goes past it with this room (m).
+const TRUNK_LOOK_M := 8.0
+const TRUNK_ROOM_M := 0.3
 
 
 ## Plan 0018, R10: rides the route on the scooter with the joystick (real
@@ -1856,6 +1861,47 @@ func things_beside(player: Player) -> PackedStringArray:
 	return names
 
 
+## A place beside the first trunk between me and a place, on the side where I am, or the place itself: a person sees a
+## trunk and goes past it. PT-93 in CI (2026-12-25): a walker put me beside the route, and I pressed against a trunk for
+## 6 s, to the end of the hold.
+func _past_trunk(from: Vector3, to: Vector3) -> Vector3:
+	var w := world()
+	if w == null or w.street_trees == null:
+		return to
+	var at := Vector2(from.x, from.z)
+	var way := Vector2(to.x, to.z) - at
+	var near := minf(way.length(), TRUNK_LOOK_M)
+	if near < 0.1:
+		return to
+	way = way.normalized()
+	var side := Vector2(-way.y, way.x)
+	var first := near
+	var out := to
+	for trunk in w.street_trees.trunks_near(at, near + 1.0):
+		var rel := Vector2(trunk.x, trunk.z) - at
+		var room := trunk.w + Player.RADIUS + TRUNK_ROOM_M
+		var along := rel.dot(way)
+		if along < 0.0 or along > first or absf(rel.dot(side)) > room - 0.1:
+			continue
+		first = along
+		var past := Vector2(trunk.x, trunk.z) - side * (room if rel.dot(side) >= 0.0 else -room)
+		out = Vector3(past.x, to.y, past.y)
+	return out
+
+
+## True when I press against a trunk.
+func _at_a_trunk() -> bool:
+	var w := world()
+	var player: Player = main().player
+	if w == null or w.street_trees == null or player.get_real_velocity().length() > 0.3:
+		return false
+	var at := Vector2(player.global_position.x, player.global_position.z)
+	for trunk in w.street_trees.trunks_near(at, 1.5):
+		if at.distance_to(Vector2(trunk.x, trunk.z)) < trunk.w + Player.RADIUS + 0.12:
+			return true
+	return false
+
+
 ## Walks along the route with the joystick from "from" to "to" meters: it turns
 ## the view to a point "ahead" meters further on the route, then holds the
 ## joystick forward. "check" runs each frame of the walk. With "may_stop", a
@@ -1912,10 +1958,18 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 			var on := route_point(route, minf(here + 1.0, to))
 			var way := Vector2(target.x - now.x, target.z - now.z).normalized() * (0.9 if stuck % 2 == 0 else -0.9)
 			target = Vector3(on.x + way.y, on.y, on.z - way.x)
+		target = _past_trunk(pos, target)
 		await look_at_point(Vector3(target.x, pos.y + Player.EYE_HEIGHT, target.z), 4.0 if stuck == 0 else 2.0, 40.0)
 		var length := Vector2(target.x - pos.x, target.z - pos.z).length()
 		var hold := clampf(length / Player.WALK_SPEED - minf(frame_time, 2.0), 0.5, max_hold)
-		await hold_stick(Vector2(0, -1), hold)
+		# I let go of the stick when I press against a trunk: for two frames, and for 0.6 s of the game.
+		var pressed := [0, 0.0]
+		var at_a_trunk := func() -> bool:
+			var presses := _at_a_trunk()
+			pressed[0] = pressed[0] + 1 if presses else 0
+			pressed[1] = pressed[1] + _tree.root.get_process_delta_time() if presses else 0.0
+			return pressed[0] >= 2 and pressed[1] > 0.6
+		await hold_stick(Vector2(0, -1), hold, at_a_trunk)
 		var after: Vector3 = state().player
 		var moved: float = Vector2(after.x - pos.x, after.z - pos.z).length()
 		# A player that slides to and fro moves, but does not go on along the route.
