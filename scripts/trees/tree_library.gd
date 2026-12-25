@@ -185,7 +185,7 @@ func materials(type: String) -> Dictionary:
 		material.set_shader_parameter("dead_color", Color(str(v.get("dead", "#8F7448"))))
 		material.set_shader_parameter("flower_color", Color(str(v.get("flower", "#FFFFFF"))))
 		material.set_shader_parameter("sway", float(v.get("sway", 0.35)))
-		material.set_shader_parameter("crown_shade", float(v.get("crown_shade", 1.8)))
+		material.set_shader_parameter("crown_shade", float(v.get("crown_shade", 3.0)))
 		material.set_shader_parameter("young_share", float(v.get("young_share", 0.12)))
 		var dry: Dictionary = v.get("season", {}).get("dry", {})
 		material.set_shader_parameter("red_color", Color(str(dry.get("red", "#A33A1C"))))

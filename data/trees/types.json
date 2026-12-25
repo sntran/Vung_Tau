@@ -68,8 +68,8 @@
 			"dead_fronds": 3,
 			"nuts": 10,
 			"wood": "#6B5D4C",
-			"leaf": "#4E5A39",
-			"leaf_young": "#5E6742",
+			"leaf": "#596641",
+			"leaf_young": "#6A754B",
 			"dead": "#8F7448",
 			"flower": "#C9A23E",
 			"season": {
@@ -105,8 +105,8 @@
 			"leaf_radius": 0.85,
 			"stem_length": 2.0,
 			"wood": "#7A6B58",
-			"leaf": "#516643",
-			"leaf_young": "#61734B",
+			"leaf": "#5C734C",
+			"leaf_young": "#6E8255",
 			"season": {
 				"rainy": {
 					"leaf": "#415B2D"
@@ -143,8 +143,8 @@
 			"leaders": 3,
 			"leaf_size": 0.65,
 			"wood": "#6F655A",
-			"leaf": "#51673E",
-			"leaf_young": "#7C8455",
+			"leaf": "#5C7547",
+			"leaf_young": "#8C9560",
 			"season": {
 				"rainy": {
 					"leaf": "#405C24"
@@ -185,8 +185,8 @@
 			"trunk_radius": 0.22,
 			"branches": 40,
 			"wood": "#61574C",
-			"leaf": "#4A5440",
-			"leaf_young": "#5B6446",
+			"leaf": "#545F49",
+			"leaf_young": "#677150",
 			"season": {
 				"rainy": {
 					"leaf": "#46513B"
@@ -222,8 +222,8 @@
 			"crown_width": 14.0,
 			"crown_height": 4.0,
 			"wood": "#6E6A62",
-			"leaf": "#52673D",
-			"leaf_young": "#627347",
+			"leaf": "#5D7546",
+			"leaf_young": "#6F8251",
 			"flower": "#D7261E",
 			"season": {
 				"rainy": {
@@ -271,8 +271,8 @@
 			"trunk_radius": 0.16,
 			"forks": 4,
 			"wood": "#8A8378",
-			"leaf": "#586C46",
-			"leaf_young": "#6A784F",
+			"leaf": "#647A50",
+			"leaf_young": "#78875A",
 			"flower": "#F4EFD9",
 			"season": {
 				"rainy": {
@@ -318,8 +318,8 @@
 			"trunk_radius": 0.25,
 			"tiers": 14,
 			"wood": "#6A5D51",
-			"leaf": "#465D40",
-			"leaf_young": "#576E4C",
+			"leaf": "#506949",
+			"leaf_young": "#637C56",
 			"season": {
 				"rainy": {
 					"leaf": "#3B5832"
@@ -358,8 +358,8 @@
 			"leaders": 4,
 			"leaf_size": 1.0,
 			"wood": "#6E6458",
-			"leaf": "#4D633F",
-			"leaf_young": "#62734A",
+			"leaf": "#587048",
+			"leaf_young": "#6F8254",
 			"season": {
 				"rainy": {
 					"leaf": "#3D5828"
@@ -406,8 +406,8 @@
 			"leaders": 3,
 			"leaf_size": 1.15,
 			"wood": "#6A6055",
-			"leaf": "#2B431D",
-			"leaf_young": "#4A6128",
+			"leaf": "#324C22",
+			"leaf_young": "#546E2E",
 			"season": {
 				"rainy": {
 					"leaf": "#2B431D"
@@ -456,8 +456,8 @@
 			"leaders": 4,
 			"leaf_size": 1.1,
 			"wood": "#9A9284",
-			"leaf": "#506641",
-			"leaf_young": "#65754C",
+			"leaf": "#5B734A",
+			"leaf_young": "#728456",
 			"season": {
 				"rainy": {
 					"leaf": "#3F5B2A"
@@ -493,8 +493,8 @@
 			"crown_width": 20.0,
 			"crown_height": 7.5,
 			"wood": "#4E463E",
-			"leaf": "#425636",
-			"leaf_young": "#556640",
+			"leaf": "#4B623E",
+			"leaf_young": "#607349",
 			"flower": "#D98AA8",
 			"season": {
 				"rainy": {
