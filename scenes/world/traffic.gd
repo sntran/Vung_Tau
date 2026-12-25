@@ -246,6 +246,8 @@ const WIDE_BACK_S := 1.5
 ## CURB_M m from the asphalt, as on a real narrow street.
 const CURB_S := 8.0
 const CURB_M := 0.7
+## The middle of a two-wheeler beside a wide vehicle is at most this far from the asphalt (m).
+const NEAR_ROAD := 0.1
 ## A vehicle that cannot go on for this time (s) goes away when I do not see it, at least STUCK_M m from me.
 const STUCK_S := 25.0
 const STUCK_M := 25.0
@@ -465,6 +467,8 @@ class _Vehicle:
 	var blocked := 0.0
 	## True while it goes round a wide vehicle on the edge of the sidewalk.
 	var curb := false
+	## True while a wide vehicle is near it.
+	var near_wide := false
 	## Its rider looks for a way between vehicles now.
 	var close := false
 
@@ -1626,6 +1630,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			some.append(w)
 			if w.wide.blocker == v.id and w.wide.stands > WIDE_ASIDE_S:
 				waits = w
+	v.near_wide = not some.is_empty()
 	if some.is_empty():
 		v.close = false
 		return pos
@@ -1664,7 +1669,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		else:
 			boxes.append([_step_player, v.h_now, Player.RADIUS + 0.2, Player.RADIUS + 0.2, _step_vel])
 	var goal := _close_goal(v, waits)
-	var past := CURB_M * CURB_M if v.blocked > CURB_S or v.curb else 0.01
+	var past := CURB_M * CURB_M if v.blocked > CURB_S or v.curb else NEAR_ROAD * NEAR_ROAD
 	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < past
 	var speed := v.vel.dot(v.h_now)
 	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt)
@@ -2551,6 +2556,7 @@ func _add_wide(v: _Vehicle, row: Dictionary, edge: int, s: float, check_near: bo
 		return false
 	v.id = _next_id
 	_next_id += 1
+	wide.id = v.id
 	v.rider = rng.randi() % 1000
 	v.paint = TrafficTable.pick_paint(row, rng.randf(), rng.randf())
 	v.edge = wide.edge
@@ -2992,7 +2998,11 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 			# the road.
 			var half := routes.half_of(v.edge)
 			if p.distance_squared_to(routes.point_at(v.edge, routes.along_near(v.edge, p, v.s, STEP_REACH))) > half * half:
-				p = routes.road_point(p)
+				# Beside a wide vehicle (_steer_near_wide()) its middle can be a little off the road. The
+				# nearest point of the road was 0.07 m nearer to that vehicle, and its box went into it.
+				var on := routes.road_point(p)
+				if on.distance_squared_to(p) > (CURB_M * CURB_M if v.curb else (NEAR_ROAD * NEAR_ROAD * 1.5 if v.near_wide else 0.0)):
+					p = on
 			if keep_out.is_valid():
 				p = keep_out.call(p)
 		var y := lerpf(v.y_last, v.y_now, alpha)
@@ -3033,19 +3043,20 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		if d < BODY_RANGE:
 			near.append([d - v.reach, v.shown["at"], Vector3.ZERO, v.size])
 	if view != null and view.built:
-		var meshes := _meshes_now(delta)
+		var meshes := _meshes_now(eye, delta)
+		view.lights_on = DayLight.lamps_on(int(minute))
 		view.show_vehicles(_list, eye, preset, triangle_budget, meshes)
 	_set_bodies(near)
 
 
 ## D11, PT-69: the budget of the triangles of the traffic (triangle_budget),
 ## and the most vehicles with meshes in this frame.
-func _meshes_now(delta: float) -> int:
+func _meshes_now(eye: Vector3, delta: float) -> int:
 	triangle_budget = -1
 	if preset == "low":
 		var rest := int(frame_triangles.call()) - int(view.cost().triangles)
 		triangle_budget = maxi(0, LOW_TRIANGLES - BUDGET_MARGIN - rest)
-	var most := view.meshes_within(preset, triangle_budget, _list.size())
+	var most := view.meshes_within(preset, triangle_budget, _list, eye)
 	if triangle_budget < 0 or _mesh_most < 0 or most < _mesh_most:
 		_mesh_most = most
 		_mesh_rise_left = MESH_RISE_S

@@ -39,24 +39,41 @@ func test_the_nearest_vehicles_have_meshes_and_the_others_cards() -> void:
 	var counts := view.counts()
 	assert_eq(counts.meshes, TrafficView.MESH_COUNT.low)
 	assert_eq(counts.cards, 30 - TrafficView.MESH_COUNT.low)
-	# Each vehicle has a rider: as a mesh or as a card.
-	assert_eq(counts.rider_meshes, counts.meshes)
+	# Each motorbike has a rider: as a mesh or as a card. The other vehicles have their driver in their own parts.
+	var riders := _line(30).filter(func(v: Dictionary) -> bool: return not WideModel.has(TrafficView.VEHICLES[v.kind])).size()
+	assert_eq(counts.rider_meshes, counts.meshes, "a near vehicle has its person")
 	if view.rider_ids[0] == "sitter_1":
 		pending("the riders of World are not in the game yet: the person in their place has no card")
 	else:
-		assert_eq(counts.rider_cards, counts.cards)
+		assert_eq(counts.rider_cards, riders - 3)
 	assert_eq(counts.patches, 30, "each vehicle has a patch on Low (the traffic casts no shadow)")
 	# The nearest ones: the first five of the line.
 	assert_eq(view.mesh_vehicles(), [0, 1, 2, 3, 4])
 
 
 func test_the_traffic_keeps_the_budget_of_low() -> void:
-	# D11: the traffic adds at most 40 draw calls and 40 000 triangles on Low.
-	view.show_vehicles(_line(40), Vector3.ZERO, "low")
-	var cost := view.cost()
-	assert_lte(cost.draw_calls, 40, "draw calls: %s" % cost)
-	assert_lte(cost.triangles, 40000, "triangles: %s" % cost)
-	assert_eq(cost.shadow_casters, 0, "on Low the traffic casts no shadow (a patch in its place)")
+	# D11: the traffic adds at most 40 draw calls and 40 000 triangles on Low. Plan 0037, R14: the
+	# vehicles of 40 lines of a main street and of a street at the sea, with their persons and their goods.
+	var numbers := RandomNumberGenerator.new()
+	numbers.seed = 5
+	var most := [0, 0]
+	for n in 40:
+		var line := _line(40)
+		for v: Dictionary in line:
+			var id := TrafficTable.pick_vehicle(Content.traffic, numbers.randf(), ["main", "coast"][n % 2], 1020.0)
+			v.kind = TrafficView.VEHICLES.find(id)
+			if WideModel.has(id):
+				v["goods"] = TrafficTable.pick_goods(Content.traffic.vehicles[id], WideModel.goods_of(id).map(func(one: Dictionary) -> float: return one.part),
+						false, numbers.randf(), numbers.randf())
+			else:
+				v["with"] = TrafficTable.pick_with(Content.traffic, WideModel.people_of(TrafficView.WITH), 1020.0, numbers.randf(), numbers.randf())
+		view.show_vehicles(line, Vector3.ZERO, "low")
+		var cost := view.cost()
+		most = [maxi(most[0], cost.draw_calls), maxi(most[1], cost.triangles)]
+		assert_lte(cost.draw_calls, 40, "draw calls: %s" % cost)
+		assert_lte(cost.triangles, 40000, "triangles: %s" % cost)
+		assert_eq(cost.shadow_casters, 0, "on Low the traffic casts no shadow (a patch in its place)")
+	gut.p("at most %d draw calls and %d triangles" % most)
 
 
 ## Plan 0037, R2: only the vehicles near the eye cast the shade of the sun on Low, each with four boxes.
@@ -66,11 +83,14 @@ func test_the_near_vehicles_cast_the_shade_of_the_sun() -> void:
 	view.show_vehicles(_line(40), Vector3.ZERO, "low")
 	assert_eq(view.cost().shade_triangles, 0, "no shade: no shapes")
 	SunShade.mode = "on"
-	var near := _line(40).filter(func(v: Dictionary) -> bool: return (v.at as Transform3D).origin.length() < SunShade.PEOPLE_M).size()
+	var near := 0
+	for v: Dictionary in _line(40):
+		if (v.at as Transform3D).origin.length() < SunShade.PEOPLE_M:
+			near += 12 if TrafficView.CLOSED.has(TrafficView.VEHICLES[v.kind]) else 48
 	view.show_vehicles(_line(40), Vector3.ZERO, "low")
 	SunShade.mode = before
 	assert_gt(near, 0)
-	assert_eq(view.cost().shade_triangles, near * 48, "four boxes for each near vehicle with its rider")
+	assert_eq(view.cost().shade_triangles, near, "four boxes for each near vehicle with its rider, and one for a car")
 	assert_eq(view.cost().shadow_casters, 0, "the vehicles do not cast with their own meshes")
 
 
@@ -78,8 +98,12 @@ func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level
 	# D11, PT-69: on Low the vehicles with meshes have the level "low" of
 	# tools/world/low_level.py (report 0035, D-0035-12).
 	# Plan 0037, R13 and R16: with one more person, or with goods, it has some more.
-	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES,
-			maxi(TrafficView.LOW_MESH_TRIANGLES + TrafficView.LOW_WITH_TRIANGLES, TrafficView.LOW_WIDE_TRIANGLES), "a vehicle on Low")
+	assert_lte(view.mesh_triangles("low") + TrafficView.CARD_TRIANGLES, TrafficView.LOW_MESH_TRIANGLES, "a motorbike on Low")
+	for kind in TrafficView.VEHICLES.size():
+		if WideModel.has(TrafficView.VEHICLES[kind]):
+			for goods in range(-1, WideModel.goods_of(TrafficView.VEHICLES[kind]).size()):
+				assert_lte(view.triangles_of("low", {"kind": kind, "goods": goods}), TrafficView.LOW_WIDE_TRIANGLES,
+						"%s with the goods %d on Low" % [TrafficView.VEHICLES[kind], goods])
 	var scooter: Array = [{"kind": 0, "rider": 0, "paint": Color.WHITE, "at": Transform3D(Basis(), Vector3(0.0, 0.0, 4.0)), "wheel": 0.0}]
 	view.show_vehicles(scooter, Vector3.ZERO, "low")
 	var alone := int(view.cost().triangles)
@@ -101,14 +125,25 @@ func test_with_a_budget_of_triangles_only_the_nearest_vehicles_that_fit_have_mes
 	# meshes while their triangles and the cards of the others fit in it.
 	var one := view.mesh_triangles("low")
 	assert_gt(one, 0, "a vehicle with meshes has triangles")
+	var line := _line(30)
+	for i in line.size():
+		line[i].kind = i % 3
 	for budget: int in [0, one - 1, one + 400, 3 * one + 400, 100000]:
-		view.show_vehicles(_line(30), Vector3.ZERO, "low", budget)
+		view.show_vehicles(line, Vector3.ZERO, "low", budget)
 		var counts := view.counts()
 		var expected := mini(TrafficView.MESH_COUNT.low, maxi(0, (budget - 30 * TrafficView.CARD_TRIANGLES) / one))
 		assert_eq(int(counts.meshes), expected, "a budget of %d triangles: %s" % [budget, counts])
 		assert_eq(int(counts.meshes) + int(counts.cards), 30, "each vehicle shows")
 		if budget >= 30 * TrafficView.CARD_TRIANGLES:
 			assert_lte(int(view.cost().triangles), budget, "a budget of %d triangles: %s" % [budget, view.cost()])
+	# Plan 0037, R13: a person behind the rider of the nearest one takes her triangles from the others.
+	line[0]["with"] = 0
+	var two: int = view.triangles_of("low", line[0])
+	assert_gt(two, one, "two people have more triangles than one")
+	view.show_vehicles(line, Vector3.ZERO, "low", one + two + 30 * TrafficView.CARD_TRIANGLES)
+	assert_eq(int(view.counts().meshes), 2, "one with two people and one alone")
+	view.show_vehicles(line, Vector3.ZERO, "low", one + two - 1 + 30 * TrafficView.CARD_TRIANGLES)
+	assert_eq(int(view.counts().meshes), 1, "no room for the second one")
 
 
 func test_the_view_makes_only_the_levels_of_the_preset() -> void:
@@ -120,7 +155,7 @@ func test_the_view_makes_only_the_levels_of_the_preset() -> void:
 	while not view.built:
 		view.build_step()
 	for parts: Dictionary in view._kinds.map(func(k: Dictionary) -> Dictionary: return k.parts):
-		assert_eq(parts.keys(), ["low"], "the levels of a vehicle on Low")
+		assert_true(parts.is_empty() or parts.keys() == ["low"], "the levels of a vehicle on Low")
 	for parts: Dictionary in view._riders.map(func(r: Dictionary) -> Dictionary: return r.parts):
 		assert_eq(parts.size(), 1, "one level of a rider on Low")
 	assert_true(view.has_levels_of("low"))
@@ -242,3 +277,25 @@ func test_while_the_view_is_in_its_build_a_new_part_draws_in_one_frame_only() ->
 		frames += 1
 	assert_gt(frames, 3)
 	assert_eq(other._drawn, other._parts.size())
+
+
+## Plan 0037, step 4: at night each motorbike and each car has its lights: one draw call for all of them. A bicycle and a
+## xích lô have none, and a vehicle that stands at the curb has none.
+func test_the_vehicles_have_their_lights_at_night() -> void:
+	var line := _line(20)
+	view.show_vehicles(line, Vector3.ZERO, "low")
+	var day := view.cost()
+	view.lights_on = true
+	view.show_vehicles(line, Vector3.ZERO, "low")
+	var night := view.cost()
+	view.lights_on = false
+	assert_eq(night.draw_calls, day.draw_calls + 1, "one more draw call for all the lights")
+	var lit := line.filter(func(v: Dictionary) -> bool: return not VehicleLight.DARK.has(TrafficView.VEHICLES[v.kind])).size()
+	assert_gt(lit, 0)
+	assert_eq(night.triangles, day.triangles + 12 * lit, "12 triangles for each vehicle with lights")
+	view.lights_on = true
+	for v: Dictionary in line:
+		v["still"] = 0
+	view.show_vehicles(line, Vector3.ZERO, "low")
+	view.lights_on = false
+	assert_eq(view._light.count, 0, "a vehicle that stands has no light")

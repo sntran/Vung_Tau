@@ -49,6 +49,13 @@ const PASS_ME_GAP := 0.9
 const PASS_MOST_M := 65.0
 ## It keeps this gap to the box of a body (m).
 const LEAST_GAP := 0.08
+## Two vehicles side by side come this much nearer in a step with no stop (m), while they keep half of LEAST_GAP.
+const ALONG_GAP := 0.001
+## The one that is not on its line goes this far to the side then (m), and the other one waits this long (s).
+const ASIDE_M := 0.4
+const ASIDE_S := 1.5
+## It stands until it is this far from the place where it stopped (m).
+const CREEP_M := 0.5
 ## After this time at rest (s) it goes on between bodies that are beside its way.
 const PUSH_S := 4.0
 const ME := -1
@@ -66,6 +73,8 @@ const ASK_LONG_S := 14.0
 const REST_M := 40.0
 
 var kind_class := ""
+## The id of its vehicle in the traffic.
+var id := -3
 ## Its width, its height, and its length (m), and the distance of its axles.
 var size := Vector3(1.8, 1.5, 4.4)
 var base := 2.6
@@ -126,6 +135,11 @@ var _lane_from := 0.0
 var _lane_side := 0.0
 var _behind := 0.0
 var _passes := -2
+## True while a wide vehicle is beside it: it comes back to its line when that one is before it or behind it.
+var _beside := false
+## The time that it still waits for a vehicle beside it (s), and the place where it began to stand.
+var _holds := 0.0
+var _stood := Vector2.ZERO
 ## How far it still goes back (m).
 var _backs := 0.0
 
@@ -202,13 +216,21 @@ func drive(dt: float, bodies: Array) -> void:
 	waits_for_me = blocker == ME
 	last_why = "" if before.is_empty() else "%d in %.1f m at %.1f m/s" % [blocker, before[1], before[2]]
 	_go_around(dt, bodies, before, want)
-	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and blocker != ME and not _is_wide(bodies, blocker)):
+	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and blocker != ME and (not _is_wide(bodies, blocker) or _yields())):
 		if _go_back(dt, bodies):
 			return
+	if _holds > 0.0:
+		_holds -= dt
+		most = 0.0
 	speed = minf(speed + SPEED_UP * dt, most) if most > speed else maxf(most, speed - BRAKE * dt)
 	if speed < 0.05 and most < 0.05:
 		speed = 0.0
-	stands = stands + dt if speed < 0.2 else 0.0
+	if speed < 0.2 or (stands > 0.0 and pos.distance_squared_to(_stood) < CREEP_M * CREEP_M):
+		if stands <= 0.0:
+			_stood = pos
+		stands += dt
+	else:
+		stands = 0.0
 	_leave_zone()
 	_move(dt, bodies)
 
@@ -220,11 +242,19 @@ static func _is_wide(bodies: Array, id: int) -> bool:
 	return false
 
 
-## A two-wheeler blocks it for a time: it goes back a little on its way, and then it goes on in its lane. False when it
-## cannot go back.
+## Two wide vehicles side by side can stop each other. True for the one that goes back: the one farther from its line.
+func _yields() -> bool:
+	for other in others:
+		if other.id == blocker:
+			return other.blocker == id and other.stands > PUSH_S and other._backs <= 0.0 and _is_outer(other)
+	return false
+
+
+## A two-wheeler blocks it for a time: it goes back a little on its way, and then it goes on in its lane. A wide vehicle
+## (_yields()): it goes back by its own length. False when it cannot go back.
 func _go_back(dt: float, bodies: Array) -> bool:
 	if _backs <= 0.0:
-		_backs = BACK_M
+		_backs = size.z + STOP_GAP if _is_wide(bodies, blocker) else BACK_M
 		_passes = -2
 		shift_to = 0.0
 	var keep := [_u, pos, heading, edge, s]
@@ -450,7 +480,7 @@ func way_at(at: Vector2) -> Vector2:
 
 ## It passes a slower body (or me) at its left, and comes back to its line after it.
 func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
-	if _passes >= ME:
+	if _passes >= ME or _beside:
 		for body: Array in bodies:
 			if body[4] != _passes:
 				continue
@@ -460,6 +490,7 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 		if not _free(bodies, 0.0, 3.0, 0.0):
 			return
 		_passes = -2
+		_beside = false
 		shift_to = 0.0
 		_behind = 0.0
 		return
@@ -552,6 +583,27 @@ func _move(dt: float, bodies: Array) -> void:
 			s = keep[5]
 			speed = 0.0
 			last_why = "%d touch" % blocker
+			_make_room(touched)
+
+
+## A wide vehicle is beside it on the same way (test_wide_traffic, 2026-12-25: a car that came back to its line after it
+## passed, and the car behind that came beside it). The one farther from its line goes a little more to the side, and the
+## other one waits.
+func _make_room(beside: int) -> void:
+	for other in others:
+		if other.id != beside or other.heading.dot(heading) < 0.7:
+			continue
+		if not _is_outer(other):
+			_holds = ASIDE_S
+			return
+		var last := -(1.0 if routes.is_oneway(edge) else 3.0) * routes.half_of(edge) + size.x / 2.0 + 0.3 - _o[_index(_u)]
+		shift_to = minf(maxf(shift - ASIDE_M, last), shift_to)
+		_beside = true
+		return
+
+
+func _is_outer(other: WideVehicle) -> bool:
+	return absf(shift) > absf(other.shift) + 0.01 or (absf(absf(shift) - absf(other.shift)) <= 0.01 and id > other.id)
 
 
 ## The id of a body that the box comes nearer to than LEAST_GAP, or -3.
@@ -562,8 +614,10 @@ func _touches(bodies: Array, from: Vector2, its: Vector2) -> int:
 		if pos.distance_squared_to(body[0]) > far * far:
 			continue
 		var gap := box_gap(pos, heading, box, body[0], body[1], body[2])
-		if gap < (LEAST_GAP * 2.0 if body[4] == ME else LEAST_GAP) and gap < box_gap(from, its, box, body[0], body[1], body[2]):
-			return body[4]
+		if gap < (LEAST_GAP * 2.0 if body[4] == ME else LEAST_GAP):
+			var nearer := box_gap(from, its, box, body[0], body[1], body[2]) - gap
+			if nearer > (ALONG_GAP if gap > LEAST_GAP / 2.0 and body[4] != ME else 0.0):
+				return body[4]
 	return -3
 
 

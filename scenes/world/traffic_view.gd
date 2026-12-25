@@ -107,6 +107,9 @@ var _patch: _Part
 var _shape: _Part
 ## Plan 0037, R16: the patch and the box of the shade of the wide vehicles, and the sign of a taxi.
 var _wide_patch: _Part
+## The lights of the vehicles (VehicleLight), and the time when they are on.
+var _light: _Part
+var lights_on := false
 var _box_shape: _Part
 var _taxi_sign: _Part
 var _parts: Array[_Part] = []
@@ -118,6 +121,9 @@ var _made: Array[String] = []
 ## D-0035-04: the shadows that the parts cast now (-1: not set yet).
 var _shadows_set := -1
 var _mesh_vehicles: Array[int] = []
+## The nearest vehicles of the last meshes_within(), and the size of its list (-1: used).
+var _nearest_ones: Array[int] = []
+var _nearest_of := -1
 var _wheel_at: Dictionary = {}
 var _counts := {}
 var _pending: Array = []
@@ -131,6 +137,8 @@ var _kind_lift := PackedFloat32Array()
 var _kind_cards: Array = []
 ## The _Wide of each kind, or null for a two-wheeler with a rider of World.
 var _kind_wide: Array = []
+var _kind_lit: Array[bool] = []
+var _kind_light: Array[Vector3] = []
 var _rider_parts: Array = []
 var _rider_cards: Array = []
 ## Plan 0037, R13: the persons who ride with a rider. "drivers" has a part for each row of WideModel.people_of().
@@ -273,7 +281,8 @@ func build_step() -> bool:
 				failed = true
 				return false
 			# The lift of the rider: the seat of this kind over the seat of the scooter of World (the first kind).
-			kind.lift = kind.seat_top - (_kinds[0].seat_top if not _kinds.is_empty() else kind.seat_top)
+			if not kind.has("wide"):
+				kind.lift = kind.seat_top - (_kinds[0].seat_top if not _kinds.is_empty() else kind.seat_top)
 			_kinds.append(kind)
 		"rider":
 			var rider := _make_rider(item[1])
@@ -286,6 +295,7 @@ func build_step() -> bool:
 			_shape = _new_part(SunShade.rider_shape(), false, "shape")
 			SunShade.as_shape(_shape.node)
 			_wide_patch = _new_part(_wide_patch_mesh(), true, "patch", true)
+			_light = _new_part(VehicleLight.mesh(), false, "light")
 			_box_shape = _new_part(SunShade.boxes_mesh([[Vector3(0.0, 0.57, 0.0), Vector3(0.92, 0.84, 0.95)]]), false, "shape")
 			SunShade.as_shape(_box_shape.node)
 			_taxi_sign = _new_part(WideModel.taxi_sign(), false, "mesh")
@@ -343,8 +353,13 @@ func _index() -> void:
 	_kind_lift.clear()
 	_kind_cards.clear()
 	_kind_wide.clear()
+	_kind_lit.clear()
+	_kind_light.clear()
 	for kind: Dictionary in _kinds:
-		_kind_wide.append(kind.get("wide"))
+		var wide: _Wide = kind.get("wide")
+		_kind_wide.append(wide)
+		_kind_lit.append(not VehicleLight.DARK.has(str(kind.id)))
+		_kind_light.append(VehicleLight.scale_of(wide.size if wide != null else Traffic.BODY_SIZE, wide != null))
 		for level: String in LEVEL_IDS:
 			if not kind.parts.has(level):
 				_kind_levels.append(null)
@@ -405,16 +420,17 @@ func wheel_radius(kind: int) -> float:
 ## the most vehicles with meshes (-1: MESH_COUNT of the preset).
 func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles := -1, most_meshes := -1) -> void:
 	var ends: Vector2 = LEVEL_ENDS.get(preset, LEVEL_ENDS.low)
-	var most := meshes_within(preset, most_triangles, vehicles.size())
-	if most_meshes >= 0:
-		most = mini(most, most_meshes)
+	# The traffic asked meshes_within() for this list, and gives its own number: the nearest are known.
+	if most_meshes < 0 or _nearest_of != vehicles.size():
+		most_meshes = mini(meshes_within(preset, most_triangles, vehicles, eye), most_meshes if most_meshes >= 0 else 1000)
 	_set_shadows(SHADOW_PRESETS.has(preset))
 	# D-0035-04: only the parts of the last frame have instances.
 	var last := _used
 	_used = []
 	for part in last:
 		part.count = 0
-	_mesh_vehicles = _nearest(vehicles, eye, mini(most, vehicles.size()), ends.y)
+	_mesh_vehicles = _nearest_ones.slice(0, most_meshes)
+	_nearest_of = -1
 	var with_mesh := {}
 	for i in _mesh_vehicles:
 		with_mesh[i] = true
@@ -440,6 +456,8 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			continue
 		var b := at.basis
 		var k := int(v.kind)
+		if lights_on and _kind_lit[k] and not v.has("still"):
+			_put(_light, Transform3D(b * Basis.from_scale(_kind_light[k]), o), Color.WHITE)
 		if _kind_wide[k] != null:
 			var near: bool = with_mesh.has(i) and (_kind_wide[k] as _Wide).body != null
 			_put_wide(_kind_wide[k], i, v, near, d_sq < shape_end_sq)
@@ -581,18 +599,36 @@ func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) 
 		_put(_taxi_sign, at * Transform3D(Basis(), wide.roof), Color.WHITE)
 
 
-## D11, PT-69: the most vehicles with meshes on a preset, when "count"
-## vehicles show and the traffic has a budget of "most_triangles" (-1: no
-## budget). Each vehicle has at least its cards (CARD_TRIANGLES), and each
-## vehicle with meshes adds mesh_triangles() to that.
-func meshes_within(preset: String, most_triangles: int, count: int) -> int:
+## D11, PT-69: the most vehicles with meshes on a preset, when the traffic has a budget of
+## "most_triangles" (-1: no budget). Each vehicle has at least its cards (CARD_TRIANGLES). The nearest
+## vehicles get meshes, one after the other, while the triangles of each one (triangles_of()) fit.
+func meshes_within(preset: String, most_triangles: int, vehicles: Array, eye: Vector3) -> int:
 	var most: int = MESH_COUNT.get(preset, MESH_COUNT.low)
+	_nearest_ones = _nearest(vehicles, eye, mini(most, vehicles.size()), (LEVEL_ENDS.get(preset, LEVEL_ENDS.low) as Vector2).y)
+	_nearest_of = vehicles.size()
 	if most_triangles < 0 or not built:
 		return most
-	return mini(most, maxi(0, (most_triangles - count * CARD_TRIANGLES) / maxi(1, mesh_triangles(preset))))
+	var rest := most_triangles - vehicles.size() * CARD_TRIANGLES
+	for n in _nearest_ones.size():
+		rest -= triangles_of(preset, vehicles[_nearest_ones[n]])
+		if rest < 0:
+			return n
+	return most
 
 
-## The most triangles that the meshes of one vehicle and its rider add to its
+## The triangles that the meshes of a vehicle of show_vehicles() add to its cards on a preset. A plain
+## motorbike with its rider is 3 000 triangles on Low, and a xích lô with goods 4 000: with the largest
+## number for each one, fewer vehicles near me had meshes.
+func triangles_of(preset: String, v: Dictionary) -> int:
+	var wide: _Wide = _kind_wide[int(v.kind)]
+	if wide != null:
+		var goods := int(v.get("goods", -1))
+		return maxi(0, wide.triangles + (wide.loads[goods].triangles if goods >= 0 and goods < wide.loads.size() else 0))
+	var with := int(v.get("with", -1))
+	return mesh_triangles(preset) + (_with.drivers[with].triangles if with >= 0 and _with != null and with < _with.drivers.size() else 0)
+
+
+## The most triangles that the meshes of a motorbike and its rider alone add to their
 ## cards on a preset (the largest kind and the largest rider, at the mid level
 ## when the preset has it, and the patch on a preset with no shadows).
 func mesh_triangles(preset: String) -> int:
@@ -600,10 +636,8 @@ func mesh_triangles(preset: String) -> int:
 		return _mesh_triangles[preset]
 	var level := "mid" if float((LEVEL_ENDS.get(preset, LEVEL_ENDS.low) as Vector2).x) > 0.0 else _far_level(preset)
 	var vehicle := 0
-	var most_wide := 0
 	for kind: Dictionary in _kinds:
 		if kind.has("wide"):
-			most_wide = maxi(most_wide, (kind.wide as _Wide).triangles)
 			continue
 		var parts: Dictionary = kind.parts.get(level, _any_level(kind.parts))
 		var sum := 0
@@ -617,7 +651,7 @@ func mesh_triangles(preset: String) -> int:
 	for r: Dictionary in _riders:
 		rider = maxi(rider, (r.parts.get(level, _any_level(r.parts)) as _Part).triangles)
 	var patch := 0 if SHADOW_PRESETS.has(preset) else 2
-	_mesh_triangles[preset] = maxi(vehicle + rider + (_with.triangles if _with != null else 0), most_wide) + patch - CARD_TRIANGLES
+	_mesh_triangles[preset] = vehicle + rider + patch - CARD_TRIANGLES
 	return _mesh_triangles[preset]
 
 
@@ -821,12 +855,8 @@ func _make_wide_near(kind: Dictionary) -> void:
 	wide.triangles += most
 	if model.body_open != null:
 		wide.body_open = _new_part(model.body_open, false, "mesh", false, true)
-	most = 0
 	for mesh in model.loads:
-		var part := _new_part(mesh, false, "mesh", false, true)
-		wide.loads.append(part)
-		most = maxi(most, part.triangles)
-	wide.triangles += most
+		wide.loads.append(_new_part(mesh, false, "mesh", false, true))
 	wide.roof = model.roof
 	kind.radius = model.radius
 
@@ -875,7 +905,6 @@ func _make_with_near() -> void:
 	for mesh in model.people:
 		var part := _new_part(mesh, false, "mesh", false, true)
 		_with.drivers.append(part)
-		_with.triangles = maxi(_with.triangles, part.triangles)
 
 
 func _make_kind(id: String) -> Dictionary:
