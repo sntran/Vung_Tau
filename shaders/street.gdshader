@@ -10,7 +10,12 @@ const int LOOK_LINE = 2;
 const int LOOK_WALK = 3;
 
 uniform int look = 0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// The web draws each surface in the sun two times: with no anisotropic filter the middle frame is 8 % shorter.
+uniform sampler2D grain_texture : source_color, filter_linear_mipmap, repeat_enable;
+#else
 uniform sampler2D grain_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 uniform sampler2D noise_smooth : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_detail : filter_linear_mipmap, repeat_enable;
 // The mean of the grain texture (linear).
@@ -56,7 +61,7 @@ void fragment() {
 			c *= 1.0 - 0.45 * joint * step(0.0, UV.x) * shows(0.05, pixel);
 			float dirt = smoothstep(-0.12, 0.0, UV.x) * (1.0 - step(0.002, UV.x)) + (1.0 - smoothstep(-0.42, -0.26, UV.x));
 			c = mix(c, vec3(0.17, 0.16, 0.14), clamp(dirt, 0.0, 1.0) * (0.25 + 0.6 * fine));
-			if (abs(facing.y) > 0.5) {
+			if (abs(facing.y) > 0.5 && pixel < LEAF_PIXEL) {
 				vec4 leaf = dry_leaves(UV, 0.03 + 0.22 * smoothstep(0.45, 0.75, line) * (1.0 - step(0.0, UV.x)));
 				c = mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
 			}

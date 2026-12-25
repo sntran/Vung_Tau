@@ -17,16 +17,19 @@ carriageways of a street, and in a small roundabout (medians()).
 bytes for each square meter. The first one is the look of the house (1 to 255: old
 concrete below 0.55 of 255, and tiles over it; house_ground() of
 shaders/street_ground.gdshaderinc), and the second one is the direction of its front
-(0 to 255 is a quarter of a turn). A square meter with no house near it has 0.
+(0 to 255 is a quarter of a turn). A square meter with no house near it has 0. They
+are the red and the green of a WebP picture with no loss (encoded_yards()).
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import zlib
 
 import numpy as np
 import shapely
+from PIL import Image
 from rasterio import features
 from rasterio.transform import Affine
 from scipy import ndimage
@@ -165,8 +168,20 @@ def encoded(values: np.ndarray) -> str:
 
 
 def decoded(text: str) -> np.ndarray:
-    values = np.frombuffer(zlib.decompress(base64.b64decode(text)), dtype=np.uint8)
-    return values.reshape(CHUNK_M, CHUNK_M) if len(values) == CHUNK_M * CHUNK_M else values.reshape(CHUNK_M, CHUNK_M, 2)
+    return np.frombuffer(zlib.decompress(base64.b64decode(text)), dtype=np.uint8).reshape(CHUNK_M, CHUNK_M)
+
+
+def encoded_yards(values: np.ndarray) -> str:
+    """The two bytes of each square meter as the red and the green of a WebP picture with
+    no loss: a third smaller than zlib, for the start pack of the web (plan 0037, section 6)."""
+    picture = np.dstack([values, np.zeros(values.shape[:2], dtype=np.uint8)])
+    out = io.BytesIO()
+    Image.fromarray(picture).save(out, "WEBP", lossless=True, quality=100, method=6)
+    return base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def decoded_yards(text: str) -> np.ndarray:
+    return np.asarray(Image.open(io.BytesIO(base64.b64decode(text))).convert("RGB"))[..., :2]
 
 
 def add(files: dict, shapes: list, grass: list = (), streets: list = (), of_houses: tuple | None = None) -> dict:
@@ -209,7 +224,7 @@ def add(files: dict, shapes: list, grass: list = (), streets: list = (), of_hous
         size += len(data["paved"])
         houses = np.sort(yard_tree.query(around))
         if len(houses):
-            data["yards"] = encoded(yard_picture(yard_shapes[houses], yard_values[houses], x, z))
+            data["yards"] = encoded_yards(yard_picture(yard_shapes[houses], yard_values[houses], x, z))
             yard_size += len(data["yards"])
     return {"chunks": chunks, "hectares": round(area / 10000.0, 1), "green_hectares": round(green_area / 10000.0, 1), "kilobytes": round(size / 1024.0),
             "yard_kilobytes": round(yard_size / 1024.0)}
