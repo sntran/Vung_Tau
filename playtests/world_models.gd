@@ -81,6 +81,10 @@ func run(d: PlaytestDriver) -> void:
 	var ids := WorldModel.ids()
 	d.expect(ids.size() <= GROUP_SIZE * GROUPS, "the phases have room for the %d models" % ids.size())
 	var models: Array[WorldModel] = []
+	# In the town, a row of houses goes into the ground of its street (WorldModel.grounds). Here each model stands on the floor of
+	# the test, also when the place of the row is ready before the models (CI run 51810241175).
+	var grounds := WorldModel.grounds.duplicate()
+	WorldModel.grounds.clear()
 	for i in range(group * GROUP_SIZE, mini((group + 1) * GROUP_SIZE, ids.size())):
 		var model := WorldModel.make(ids[i], Color("#B0302A"))
 		if not d.expect(model != null, "%s loads with the materials of the game" % ids[i]):
@@ -88,6 +92,7 @@ func run(d: PlaytestDriver) -> void:
 		model.position = _base(i)
 		w.add_child(model)
 		models.append(model)
+	WorldModel.grounds.merge(grounds)
 	if models.is_empty():
 		return
 	await d.fly_to(models[0].position + Vector3(0, 3.0, 8.0), models[0].position)
