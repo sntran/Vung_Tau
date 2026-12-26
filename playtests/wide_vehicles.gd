@@ -272,10 +272,10 @@ func _walk(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 			return not v.is_empty() and (v.vel as Vector2).length() < 0.2 and (v.pos as Vector3).distance_to(player.global_position) < 9.0,
 			CAR_STOPS_S, "the car stops before me")
 	await d.screenshot("car_stops")
-	await d.wait_seconds(3.0)
+	# A scooter that goes round me can sound its horn first. Then the car sounds its horn HORN_GAP later (plan 0032, Q7).
+	await d.wait_until_game(func() -> bool: return horns[0] > 0, 3.0 + Traffic.HORN_GAP, "the car sounds its horn")
 	d.step("the car: the least gap %.2f m, %d frames with a touch %s, %d horns" % [touch.least, touch.count, touch.where, horns[0]])
 	d.expect(stops and touch.count == 0 and touch.least > CAR_GAP, "the car stops at least %.2f m before me: %.2f m" % [CAR_GAP, touch.least])
-	d.expect(horns[0] > 0, "the car sounds its horn")
 	# Over the other half of the street, to the sidewalk; the car goes on behind me.
 	var stood: Vector3 = _of(w, number[0]).get("pos", at)
 	var other := PlaytestDriver.route_point(route, s) + right * (width / 2.0 + Ride.CURB_M)

@@ -195,11 +195,13 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	c["near60"] = 0
 	var next_look := 0
 	c["looks"] = 0
-	var last_ms := Time.get_ticks_msec()
+	# The time of a pair is the time of the traffic: on a slow computer the game goes slower than the real time (2026-12-26: a pair
+	# in two pictures was 1.12 s of the real time and 0.5 s of the game).
+	var last_clock: float = w.traffic.clock
 	while Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_S * 1000.0 / Engine.time_scale):
 		await d.wait_seconds(SAMPLE_S)
-		var dt := (Time.get_ticks_msec() - last_ms) / 1000.0 * Engine.time_scale
-		last_ms = Time.get_ticks_msec()
+		var dt: float = w.traffic.clock - last_clock
+		last_clock = w.traffic.clock
 		var cars: Array = w.traffic.vehicles()
 		c.samples += 1
 		var look := Time.get_ticks_msec() >= next_look
@@ -256,7 +258,10 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				if Vector2(pos.x, pos.z).distance_to(Vector2(b.x, b.z)) < NEAR_M:
 					var key := "%d-%d" % [v.id, cars[j].id]
 					now_near[key] = float(near_since.get(key, 0.0)) + dt
-					c.longest_near = maxf(c.longest_near, now_near[key])
+					if now_near[key] > c.longest_near:
+						c.longest_near = now_near[key]
+						c.pair = "%d (%s) at (%.1f, %.1f), %.1f m/s, and %d (%s) at (%.1f, %.1f), %.1f m/s" % [
+								v.id, v.kind, pos.x, pos.z, (v.vel as Vector2).length(), cars[j].id, cars[j].kind, b.x, b.z, (cars[j].vel as Vector2).length()]
 			# A vehicle passes me when it crosses the line across the street at my place.
 			var rel := pos - at
 			var a := rel.dot(along)
@@ -294,8 +299,8 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 		var part: float = float(c.right) / c.positions
 		d.expect(part >= RIGHT_PART, "%.1f %% of the vehicle positions are on the right half of the road (at least %.0f %%)" % [
 				part * 100.0, RIGHT_PART * 100.0])
-	d.expect(c.longest_near <= NEAR_S, "no two vehicles are nearer than %.1f m for more than %.0f s: the longest %.2f s" % [
-			NEAR_M, NEAR_S, c.longest_near])
+	d.expect(c.longest_near <= NEAR_S, "no two vehicles are nearer than %.1f m for more than %.0f s: the longest %.2f s: %s" % [
+			NEAR_M, NEAR_S, c.longest_near, c.get("pair", "")])
 	d.expect(c.sidewalk + c.house + c.parked == 0, "no vehicle is on a sidewalk (%d), in a house (%d), or in a parked row (%d)%s" % [
 			c.sidewalk, c.house, c.parked, (": " + "; ".join(c.where)) if not c.where.is_empty() else ""])
 	d.expect(c.in_box == 0, "D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m): %d positions of %d vehicles%s" % [
