@@ -435,7 +435,7 @@ func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
 
 
 # Report 0009, D-0009-30: a parked row has the merged mid level, and on Low
-# the near level to 6 m and the mid level to 18 m (ParkedRows.LOW_RANGES): the
+# a near form to 5 m and the mid level to 21 m (ParkedRows.LOW_RANGES): the
 # motorbikes of the streets of the old center made 100 000 triangles of a frame
 # of the ride on Ba Cu. The other presets keep the ranges of World.
 func test_a_parked_row_has_short_ranges_on_low() -> void:
@@ -446,16 +446,29 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 	WorldModel.set_ranges("low")
 	row.apply_ranges()
 	var cell: Dictionary = row.cells[0]
-	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near level ends at 6 m")
+	assert_eq(cell.near.size(), 0, "the near level is only for the other presets")
+	assert_gt(cell.near_high.size(), 0)
+	assert_eq((cell.close[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near form ends at 6 m")
+	for node: GeometryInstance3D in cell.near_high:
+		assert_false(node.visible, "on Low the near level of World does not show")
+	# Plan 0037, R1 (PT-85, 2026-12-26): the near level of World has 44 000 to 48 000 triangles.
+	var close := 0
+	for node: MultiMeshInstance3D in cell.close:
+		assert_true(node.visible)
+		for i in node.multimesh.mesh.get_surface_count():
+			close += node.multimesh.mesh.surface_get_array_index_len(i) / 3
+	assert_between(close, 4000, 9000, "the triangles of the near form of a parked motorbike on Low")
 	assert_eq((cell.mid[0] as GeometryInstance3D).visibility_range_end, 21.0, "on Low the mid level ends at 21 m")
 	WorldModel.set_ranges("high")
 	row.apply_ranges()
-	assert_eq((cell.near[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")
+	assert_eq((cell.near_high[0] as GeometryInstance3D).visibility_range_end, WorldModel.RANGES.high.x, "High keeps the ranges of World")
+	assert_true((cell.near_high[0] as GeometryInstance3D).visible)
+	assert_false((cell.close[0] as GeometryInstance3D).visible, "the near form of Low is only for Low")
 	WorldModel.set_ranges("low")
 	row.free()
 
 
-# Report 0035, D-0035-05: on Low, the mid level of a parked motorbike has about
+# Report 0035, D-0035-05: on Low, the mid level of a parked motorbike has less than
 # a half of its triangles (ParkedRows.LOW_MID_SHARE), with the same materials
 # and almost the same box. The other presets have all of them.
 func test_a_parked_row_has_a_simpler_mid_level_on_low() -> void:

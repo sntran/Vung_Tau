@@ -62,6 +62,7 @@
 				0.6,
 				2.4
 			],
+			"near_scale": 0.6,
 			"trunk_radius": 0.17,
 			"fronds": 22,
 			"frond_length": 5.6,
@@ -170,6 +171,7 @@
 		},
 		"casuarina": {
 			"near_scale": 0.6,
+			"near_cards": 1.0,
 			"generator": "casuarina",
 			"status": "check",
 			"source": "Prototype version 3 (my photos of Ba Cu); Casuarina equisetifolia: 15 to 25 m, drooping grey-green branchlets.",
@@ -581,6 +583,7 @@
 				"leaf_triangles": 1
 			},
 			"impostor_cover": 1.3,
+			"near_cards": 1.0,
 			"near_scale": 0.6
 		},
 		"hill_b": {
@@ -634,6 +637,7 @@
 				"leaf_width": 0.6,
 				"leaf_triangles": 1
 			},
+			"near_cards": 1.0,
 			"near_scale": 0.6,
 			"impostor_cover": 1.3
 		},
@@ -689,6 +693,7 @@
 				"leaf_width": 0.6,
 				"leaf_triangles": 1
 			},
+			"near_cards": 1.0,
 			"near_scale": 0.6
 		},
 		"teak": {

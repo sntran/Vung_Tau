@@ -378,6 +378,11 @@ const ABOVE_GROUND := 2.5
 ## MOST_STEP_S s at MAX_SPEED: the longest step of a boid of TownSim).
 const STEP_REACH := 5.0
 const MOST_STEP_S := 0.4
+## D11 on the web, which has no thread for the steps: a vehicle nearer than FULL_STEPS_M makes a step each TICK, and one farther than
+## FEW_STEPS_M each MOST_STEP_S (between them, in proportion, so that a vehicle that comes near does not hop). The steps took 11 ms
+## of a frame of 200 ms on Ba Cu at 17:00, and 48 of the 57 vehicles were farther than 60 m (PT-85, 2026-12-26).
+const FULL_STEPS_M := 60.0
+const FEW_STEPS_M := 100.0
 ## D11, PT-69: on Low a frame has at most LOW_TRIANGLES triangles. The
 ## traffic takes for its meshes only what the last frame left of that budget,
 ## less BUDGET_MARGIN (the rest of a frame can change from one frame to the
@@ -897,6 +902,9 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 		if v.wide != null:
 			_sound_at_me(v, pos, player, delta)
 			continue
+		if web:
+			var far := clampf((sqrt(pos.distance_squared_to(center)) - FULL_STEPS_M) / (FEW_STEPS_M - FULL_STEPS_M), 0.0, 1.0)
+			sim.set_tick(id, lerpf(TICK, MOST_STEP_S, far))
 		var look := LOOK
 		var to_me := pos.distance_squared_to(player) if has_player else INF
 		var near := to_me < far_look * far_look
@@ -1101,8 +1109,7 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, s)
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
-	if v.brake or v.slow:
-		pos = _off_corners(v, b, pos)
+	pos = _off_corners(v, b, pos)
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if not _wide.is_empty():
@@ -1111,6 +1118,17 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	if near_player:
 		pos = _turn_beside_my_way(v, b, pos, s)
 		pos = _off_my_body(v, b, pos, frame[1])
+	if v.at != Vector2.INF:
+		# The rules near me moved it after _off_corners(), or two walls are at its sides: it does not make this step (PT-91, CI
+		# run 51885200583: a vehicle that gave way to me at the corner of Lê Văn Tám went 0.1 m into the house there; my probe
+		# of 168 rides: 0.28 m).
+		var heading := v.held if v.held != Vector2.ZERO else (b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now)
+		# The view shows the box between the two steps too: a step round the corner of a wall went 0.06 m through it.
+		if (_in_wall(pos, heading) or _in_wall((v.at + pos) / 2.0, v.h_now.slerp(heading, 0.5) if v.h_now.dot(heading) > -0.99 else heading)) and not _in_wall(v.at, v.h_now):
+			pos = v.at
+			b.pos = pos
+			b.vel = Vector2.ZERO
+			v.held = v.h_now
 	v.at = pos
 	v.vel = b.vel
 	var edge := v.edge
@@ -1243,6 +1261,15 @@ func _off_corners(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		b.pos = pos
 		v.held = heading
 	return pos
+
+
+## True when a wall of a house (TrafficRoutes.corners_near()) is in the box of a vehicle.
+func _in_wall(pos: Vector2, heading: Vector2) -> bool:
+	var side := Vector2(-heading.y, heading.x)
+	for corner in routes.corners_near(pos):
+		if absf((corner - pos).dot(side)) < BODY_SIZE.x / 2.0 and absf((corner - pos).dot(heading)) < BODY_SIZE.z / 2.0:
+			return true
+	return false
 
 
 ## PT-92 (CI of plan 0033, 2026-12-14): a vehicle that a curb holds almost
@@ -3112,7 +3139,8 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		if v == null:
 			continue
 		var i := k * TownSim.PACKED
-		var alpha := clampf((now - _values[i + 6]) / TICK, 0.0, 1.0)
+		# On the web a step has its own length (FEW_STEPS_M): it shows in that time.
+		var alpha := clampf((now - _values[i + 6]) / (maxf(_values[i + 7], TICK) if web else TICK), 0.0, 1.0)
 		var p := Vector2(_values[i + 4], _values[i + 5]).lerp(Vector2(_values[i], _values[i + 1]), alpha)
 		if v.slid:
 			# The line from the last place to the new one can cut the corner of

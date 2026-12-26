@@ -1099,3 +1099,20 @@ This build came from a server on this computer, 1280 × 720, a new browser for e
 - **The ride on Ba Cu with the traffic, the two builds in turns.** Step 5: the longest frame 928 ms and 938 ms, D11 4.4 % and 4.6 %. Step 4: 960 ms and **2 276 ms**, D11 5.0 % and 4.6 %. So the long frame of 2.3 s to 2.6 s is in the two builds (report 0036, D-0036-01).
 - **The frames each second with the traffic** are 3.1, and 3.2 without it.
 - **R16** and **D11** pass. **The console** has no script error.
+
+## Plan 0037, step 1: room, light, and shade (2026-12-25)
+
+**The live build** `419969600302`, a new browser, Ba Cu at 17:00: the first frame at 19.7 s, "can move" at 25.4 s, at most 350 draw calls and 189 963 triangles.
+
+**PT-85** on the live build, one time all pages, with the shade:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 36.0 s | 47.0 s | 305 m | 224 ms / 826 ms | 241, 50.4 s, 1 042 ms, 26 | 2.1 % | **807 ms** / 350 ms (474 ms) | 755 MB (2 081 MB) | 418, 297 078 | FAIL (R18) |
+| `hem` | 35.1 s | 43.9 s | – | 221 ms / 876 ms | – | – | **872 ms** / **555 ms** (471 ms) | 929 MB (2 157 MB) | 392, 200 008 | FAIL (R18) |
+| `ba_cu_traffic` | 36.1 s | 44.9 s | 308 m | 252 ms / 878 ms | –, 47.0 s, 1 554 ms, 60 | 3.3 % | **862 ms** / 407 ms (502 ms) | 756 MB (2 121 MB) | 429, 245 017 | FAIL (R18) |
+| `ba_cu_no_traffic` | 38.0 s | 46.2 s | 306 m | 238 ms / 886 ms | – | – | **885 ms** / 386 ms (488 ms) | 931 MB (2 261 MB) | 413, 226 950 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 4.0, and 4.2 without it.
+- **R16** and **D11** pass. **The console** has no script error.
+- **R1 of plan 0037 did not hold near Bãi Trước:** with the shade off, the ride `bai_truoc_ride` had 295 379 triangles, and the limit before the shade is 240 000. Only the rides of PT-99 had this check, and they do not go there. Step 3 corrects it, and PT-85 now has a check of 600 draw calls and 300 000 triangles on each page.

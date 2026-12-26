@@ -58,7 +58,7 @@
 				"sha256": "d4bdfedd90a78c2ab0ead906db48637bedd547ddca90da7f385a21665c340305",
 				"normal_sha256": "eac21ae027ede3e0b32009afb0e5ebc0d0ffd7a3b3f0c3b9caf470ed460e6556"
 			},
-			"source_hash": "e936c90defb3c8b03e90b6be44520fde7fa9a1c257bd3ba67a3032cc7b08ee61"
+			"source_hash": "2d54b0cc4da0af0d407f2a696cd939f19754589dab991b108a17aa853e2f5043"
 		},
 		"fan_palm": {
 			"generator": "fan_palm",
@@ -185,33 +185,33 @@
 			"variants": [
 				{
 					"file": "casuarina_1.glb",
-					"near_triangles": 7024,
+					"near_triangles": 1768,
 					"mid_triangles": 324,
 					"cards": 146,
 					"height": 13.6,
 					"radius": 4.46,
 					"impostor_size": 14.005,
-					"sha256": "62171c9da9b816d14e9bb4bdb49c9e5919eaf31d03057f84cf1fe43cc5939c99"
+					"sha256": "6e3b704fb2fa8a2b0781f40e83791f17db61e3be835639760ba6c6718ce0eb57"
 				},
 				{
 					"file": "casuarina_2.glb",
-					"near_triangles": 7448,
+					"near_triangles": 1868,
 					"mid_triangles": 344,
 					"cards": 156,
 					"height": 12.18,
 					"radius": 4.44,
 					"impostor_size": 12.541,
-					"sha256": "b422fb6d19a47893575f4e290265eeeac8295f1791e9349149495ffd0046f18e"
+					"sha256": "652877ee7216b30617dbc6ce5fe67d1041748362524c73b2f4ca911327110305"
 				},
 				{
 					"file": "casuarina_3.glb",
-					"near_triangles": 6784,
+					"near_triangles": 1744,
 					"mid_triangles": 312,
 					"cards": 140,
 					"height": 12.13,
 					"radius": 4.48,
 					"impostor_size": 12.494,
-					"sha256": "45ffccbbb5a312d053bd7d6a9e07ee92f43a23b6b4341e154bcb8f16488fb791"
+					"sha256": "24f5cd66de2ea52f7b84e9599fb752061d52cca734beee4997224cbfa71ab7b1"
 				}
 			],
 			"templates": 3,
@@ -238,7 +238,7 @@
 				"sha256": "b813c812619b89e7c832affc0c1d1c3ab669d40b0d2ad104a815608333e82160",
 				"normal_sha256": "167a4eb77958c15ec361e3d5e2c200f2769a980c7ae6e7bc3526e7f4ba1c3cdc"
 			},
-			"source_hash": "451332d36ec4fd71571b940547b0974241297e4e713a3622b4ef5e1dda0abde5"
+			"source_hash": "7d6b2b47a91667244493f4742a63f58196ac105557de60329f3689d8e448b1af"
 		},
 		"flame": {
 			"generator": "flame",
@@ -665,33 +665,33 @@
 			"variants": [
 				{
 					"file": "hill_a_1.glb",
-					"near_triangles": 20700,
+					"near_triangles": 2646,
 					"mid_triangles": 190,
 					"cards": 51,
 					"height": 8.0,
 					"radius": 5.11,
 					"impostor_size": 10.517,
-					"sha256": "70d7d7c3630cbd0617b501e36b2bf35bba328311707531ad16e76a1f04ecebee"
+					"sha256": "ba72629614aa758177edf5401d37efb720c8296e02476d2eba5ff59e537fded1"
 				},
 				{
 					"file": "hill_a_2.glb",
-					"near_triangles": 21096,
+					"near_triangles": 2688,
 					"mid_triangles": 192,
 					"cards": 52,
 					"height": 8.03,
 					"radius": 4.81,
 					"impostor_size": 9.9,
-					"sha256": "e0fd70cdeabce254c0993794a9fe31b7e0e8dcd33db986d14a1e65f8b910ae73"
+					"sha256": "75b82e62374fd9c576299d9e8f12745c125fd51c2407ec123ade85f96b05fe5a"
 				},
 				{
 					"file": "hill_a_3.glb",
-					"near_triangles": 21096,
+					"near_triangles": 2688,
 					"mid_triangles": 192,
 					"cards": 52,
 					"height": 9.63,
 					"radius": 5.38,
 					"impostor_size": 11.075,
-					"sha256": "a6879bb24db7f6e5abd3d2c317343206fd62e1194b431cff8587e22cc34a134a"
+					"sha256": "b7b76c30ed5a14076d9b99d96b1df0ea6ce6cef73709f722fe81681cf65006bd"
 				}
 			],
 			"templates": 3,
@@ -718,40 +718,40 @@
 				"sha256": "8ed05187382e6b26bb7806c5ed64d8766922d983047bfb1014dda5131cbfe0c8",
 				"normal_sha256": "c63fbed592aff511f65e20d987612f75a57ec8311668e21d6c4aee2148aa2ba1"
 			},
-			"source_hash": "3be73509482f4e7df2daa4650bfcc3036ba4aafc6edb34d5add26626bd594868"
+			"source_hash": "94c6f319e7a3153107a28d1111ce0ee136d111444b495b5c3054a6e1ae08df60"
 		},
 		"hill_b": {
 			"generator": "broadleaf",
 			"variants": [
 				{
 					"file": "hill_b_1.glb",
-					"near_triangles": 15852,
+					"near_triangles": 2046,
 					"mid_triangles": 194,
 					"cards": 59,
 					"height": 12.57,
 					"radius": 3.89,
 					"impostor_size": 12.945,
-					"sha256": "c56f15d2f9dda15ed0e6831bf4b50e35a3f97af1530de95fa9c1db819530247e"
+					"sha256": "bcd0a4295aa41ec64833f1f780617b996884e3b4b1257aaf504fe0156405c693"
 				},
 				{
 					"file": "hill_b_2.glb",
-					"near_triangles": 15852,
+					"near_triangles": 2046,
 					"mid_triangles": 194,
 					"cards": 59,
 					"height": 12.32,
 					"radius": 3.81,
 					"impostor_size": 12.694,
-					"sha256": "5cb6be820f9b448fbdfe0e6f50442b3acc5a364f85b6f8779dfbaf8a1c2d7053"
+					"sha256": "de67430c5f54de3424a0c36ee438828422fdd087ccdc80515029f8a7ad94080d"
 				},
 				{
 					"file": "hill_b_3.glb",
-					"near_triangles": 15852,
+					"near_triangles": 2046,
 					"mid_triangles": 194,
 					"cards": 59,
 					"height": 11.88,
 					"radius": 4.06,
 					"impostor_size": 12.237,
-					"sha256": "9e7fd68e0151f1b48c2fe0fcb6892566bef78747813e048178ec9ba182e8e9c2"
+					"sha256": "b72379c03bd4f2f1c2be7af6d58e9b39f7c720632ad4efcf0763fbb58ea6ef81"
 				}
 			],
 			"templates": 3,
@@ -778,40 +778,40 @@
 				"sha256": "df791c25ead9f4211dd50684912e9cf03c08dccf364e33d4125c5a4848810353",
 				"normal_sha256": "c0f548de0c4b93271d075a8e0c0beaa50110601e16ed1e3a306fb95eae9d4486"
 			},
-			"source_hash": "5a0512b2e46e484d9c407d89d26119f3be5d3fab96b1c9164f96d0bc0e8276e1"
+			"source_hash": "29289ce67472a307e4a8f8e1e960d198ae9ea48447e01036c8e8b9cc4fe1d11c"
 		},
 		"hill_c": {
 			"generator": "broadleaf",
 			"variants": [
 				{
 					"file": "hill_c_1.glb",
-					"near_triangles": 17532,
+					"near_triangles": 2310,
 					"mid_triangles": 174,
 					"cards": 43,
 					"height": 5.3,
 					"radius": 3.4,
 					"impostor_size": 6.995,
-					"sha256": "a1802c0f89ecc9a22a677515834d8b5c97e79c4393faeaf5b9fe2e1b6668ec8a"
+					"sha256": "5a60a02bd4a313e5a084802b49e4ef767c1b5c8b12e18ca5370269cd7a7780dd"
 				},
 				{
 					"file": "hill_c_2.glb",
-					"near_triangles": 18720,
+					"near_triangles": 2436,
 					"mid_triangles": 180,
 					"cards": 46,
 					"height": 5.19,
 					"radius": 3.34,
 					"impostor_size": 6.886,
-					"sha256": "db612300f92cb6cfae6b5c6aa445abf2b894fd61653b3306d0f4f55909d5204b"
+					"sha256": "495511a3980f899ccaf6b2a0a23a8f6cc164da95b28c4c90b710b7d5053437df"
 				},
 				{
 					"file": "hill_c_3.glb",
-					"near_triangles": 14760,
+					"near_triangles": 2016,
 					"mid_triangles": 196,
 					"cards": 54,
 					"height": 4.1,
 					"radius": 3.32,
 					"impostor_size": 6.846,
-					"sha256": "88d0184fac04b44f99a720d36b139aa7b31a589a8f3d5269a9dfe2b1a3c4abd3"
+					"sha256": "fd845526f60a563b4448874e207589ada8e350abba4acdeb5d049e5febe290bd"
 				}
 			],
 			"templates": 3,
@@ -838,7 +838,7 @@
 				"sha256": "1eec7bd56fa58411261bdaa573e17cdfb0b880a281fe43a29cceb0527323beda",
 				"normal_sha256": "1cee7c18e43d1d550ea7c54112419f1e0c82e60333393dd01851e829cf1581a2"
 			},
-			"source_hash": "1a5be0427e181295b4380f288276cd8b395e09f3e574c46bd3912136cc022528"
+			"source_hash": "8282f904962e15ace9782045a48c5cd72354189a67e8927b71b5346c2d6c25c7"
 		},
 		"teak": {
 			"generator": "broadleaf",

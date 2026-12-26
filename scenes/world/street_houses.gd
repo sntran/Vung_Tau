@@ -202,7 +202,7 @@ func apply_ranges() -> void:
 	var r: Vector2 = RANGES.get(WorldModel.preset, RANGES.low)
 	for node in far_boxes:
 		node.visibility_range_begin = r.y
-		node.visibility_range_begin_margin = WorldModel.FADE
+		node.visibility_range_begin_margin = WorldModel.fade_m()
 		node.visibility_range_end = TownField.range_end
 		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if row:

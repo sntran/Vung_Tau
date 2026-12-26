@@ -22,12 +22,16 @@ const OTHERS_M := 150.0
 ## level and 7 500 at the mid level. Plan 0036: the mid level ends at 21 m, not
 ## 25 m: PT-99 had 302 238 triangles at Quang Trung with the rows and the traffic.
 ## Plan 0023, PT-57: at 20 m a parked scooter still shows its mid level.
-const LOW_RANGES := Vector3(6.0, 21.0, 150.0)
+const LOW_RANGES := Vector3(5.0, 21.0, 150.0)
 ## Report 0035, D-0035-05: with the 12 m of Ba Cu, the rows are 7.5 m from the
 ## middle of the street (17 m before), and their mid level made 105 000 of
-## 348 000 triangles of a frame. On Low, the mid level has about a half of its
-## triangles (WorldRow.simpler()): its form changes by 4 cm at most.
-const LOW_MID_SHARE := 0.35
+## 348 000 triangles of a frame. On Low, the mid level has fewer triangles
+## (WorldRow.simpler()), and nearer than LOW_RANGES.x the scooter has all of them.
+## Plan 0037, R1 (PT-85, 2026-12-26): 1 900 to 3 700 for each scooter (a half before): from 6 m I see no difference. The near form ends at 5 m,
+## not 6 m: I look at the things near the eye from 3 m to 5 m (D-0035-12).
+const LOW_MID_SHARE := 0.22
+## The Cub keeps more: with less, a part of its mirrors goes (D-0035-12).
+const LOW_MID_SHARES := {"cub_50": 0.3}
 
 ## The rows by id: {"node": WorldRow, "from", "to", "points": the ground point of each scooter}.
 var rows: Dictionary = {}
@@ -52,6 +56,7 @@ static func new_row(row_name: String) -> WorldRow:
 	row.merge_mid = true
 	row.custom_ranges = {"low": LOW_RANGES}
 	row.low_mid_share = LOW_MID_SHARE
+	row.low_mid_shares = LOW_MID_SHARES
 	# Plan 0037, R2: their shade comes from simple shapes (SunShade).
 	row.shadow = false
 	return row

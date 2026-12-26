@@ -51,3 +51,15 @@ func test_apply_sets_the_shadow_and_the_scale() -> void:
 	assert_almost_eq(viewport.scaling_3d_scale, 0.75, 0.001)
 	assert_false(environment.ssao_enabled)
 	sun.free()
+
+
+## The game sets the distances before it makes the world: they need no sun and no view.
+func test_set_distances_sets_the_ground_of_the_preset() -> void:
+	Quality.set_distances("high")
+	assert_eq(VungTau.ground_detail, VungTau.GROUND_DETAIL.high)
+	Quality.set_distances("low")
+	assert_eq(VungTau.ground_detail, VungTau.GROUND_DETAIL.low)
+	assert_eq(VungTau.ground_preset, "low")
+	assert_eq(TownPeople.preset, "low")
+	Quality.set_distances("no_such_preset")
+	assert_eq(VungTau.ground_preset, Quality.default_preset())
