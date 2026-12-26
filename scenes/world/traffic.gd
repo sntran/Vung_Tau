@@ -269,9 +269,10 @@ const WIDE_BACK_S := 1.5
 ## A rider near a wide vehicle looks for others that wait within this distance (m).
 const WAITS_M := 3.5
 ## A rider that a wide vehicle blocks for this time (s) can go round it on the edge of the sidewalk, at most
-## CURB_M m from the asphalt, as on a real narrow street.
+## CURB_M m from the asphalt, as on a real narrow street. PT-90 permits less than 0.5 m (CI run 51990668545, 2026-12-26: with
+## 0.7 m here, a scooter stood 0.56 m over the edge on Ba Cu for 3 s).
 const CURB_S := 8.0
-const CURB_M := 0.7
+const CURB_M := 0.45
 ## The same when it only goes to and fro in this distance (m) for that time (my probe of 2026-12-26: a rider between a truck and the
 ## curb of a street that becomes narrow went 0.5 m on and back for 119 s, and the truck waited for it).
 const TO_AND_FRO_M := 2.0

@@ -26,6 +26,7 @@ extends RefCounted
 # phase: --world=vung_tau --start=bai_truoc --start-time=17:20 --quality=low --ride
 
 const TrafficRide := preload("res://playtests/traffic_ride.gd")
+const TownRide := preload("res://playtests/town_ride.gd")
 
 ## OSM ways: the road of Quang Trung to the south, Nguyễn Trãi, the one-way road
 ## of Hạ Long to the west, and its last part, with two ways, to Cầu Đá.
@@ -199,8 +200,10 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 		for v: Dictionary in w.traffic.vehicles():
 			if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < NEAR_M:
 				record.near[v.id] = true
+	# Behind a vehicle I also go no faster than it. CI run 51992174877: one turned to the right in front of me at 3 m/s, I went on at
+	# 4.8 m/s because our ways did not cross yet, and I rode into its rear.
 	var most := func() -> float:
-		var speed := _most_speed(w, player, route)
+		var speed := minf(_most_speed(w, player, route), TownRide._follow_speed(w, player))
 		if speed < 0.5:
 			record.waits += 1
 		return speed
