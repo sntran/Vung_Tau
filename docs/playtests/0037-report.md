@@ -13,6 +13,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
 |---|---|---|---|---|---|
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
+| 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
 
 PT-85 on the live build of step 1 is in `docs/web/load.md`. It found that R1 did not hold on one page of the web: see "The triangles near Bãi Trước and on Ba Cu" in step 3.
 
@@ -404,6 +405,7 @@ I looked at each picture of the four hours. The 16 runs passed.
 - The graphics driver of the play tests compiles a shader when the game draws a new thing for the first time. In CI its cache is empty at the start of each part. When I make my own cache empty, PT-37 has the same long frames here: 3.1 s for one new shader form in the walk, and 6 s to 13 s after a jump to a new place. All of this time is in the draw, and not in the scripts. With the full cache, the longest frame is 0.6 s.
 - It is not new. The run of `main` before this plan (Test 51699898338) has frames of 4.8 s, 11.3 s, and 3.8 s in PT-37, and the run of step 1 (Test 51767202464) one of 11.9 s. They did not come in a frame that a test measures.
 - **The correction:** CI keeps the shader cache of the driver from one run to the next. Each play test now writes a line for each frame of more than 1.5 s, with the time of the scripts and of the draw and the count of new shaders. I did not change a limit.
+- **An error of this correction.** The first attempt of the run Test 51949362271 on the head `dad66d21` was green. In the second attempt, each of the 11 play tests of part 8 (job 160654905445) stopped with "Illegal instruction". The cache has machine code for one type of processor, and GitHub gave this job a computer of another type. Now each type of processor has its own cache. When a type has no cache yet, two rides fill it before the tests start.
 - The open finding D-0036-01 (one frame of 2.3 s to 2.6 s on the web) is probably the same thing: a browser also compiles a shader at its first use. It stays open, because I have no such record from the web.
 
 **The run Test 51818056833** on the head `c3ce4696` (its Export 51818056853 was green) had two failures, in the parts 9 and 12: `scooter_ride` run 1 and `walkers_boids` run 6. Both are faults of the play tests, and I corrected them in step 1: see the table there. The other parts were green, also `geo_chunks` (PT-37) and `street_trees` (PT-105).
@@ -694,7 +696,7 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | Ba Cu, High | 593, 1 372 437 | 58, 338 805 | 1.68 ms |
 | The junction, High | 506, 1 131 308 | 43, 437 311 | 1.89 ms |
 
-**One ride that left its line.** The ride of PT-99 from Bãi Trước to Ba Cu left its line at a bend one time and stopped 25 m away from it. The next four rides passed. The record did not show the frames at the bend. Now it keeps them, so the next failure can show the cause.
+**One ride that left its line.** The ride of PT-99 from Bãi Trước to Ba Cu left its line at a bend one time and stopped 25 m away from it. The next four rides passed. PT-106 then had a similar failure, and I wrote a record of each frame. It showed the cause, in the rider of the test and not in the traffic: a truck turned to the left into a side street, and my rider went on past it on its left side, out of the street. Now the rider waits behind a vehicle that turns, as a person does. Probably this was the cause in PT-99 too.
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
