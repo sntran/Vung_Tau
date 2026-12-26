@@ -1117,6 +1117,23 @@ This build came from a server on this computer, 1280 × 720, a new browser for e
 - **R16** and **D11** pass. **The console** has no script error.
 - **R1 of plan 0037 did not hold near Bãi Trước:** with the shade off, the ride `bai_truoc_ride` had 295 379 triangles, and the limit before the shade is 240 000. Only the rides of PT-99 had this check, and they do not go there. Step 3 corrects it, and PT-85 now has a check of 600 draw calls and 300 000 triangles on each page.
 
+## Plan 0037, step 2: the ground and the walls (2026-12-26)
+
+**The live build** `5ddce3811971`, a new browser, Ba Cu at 17:00: the first frame at 23.0 s, "can move" at 30.2 s, at most 350 draw calls and 190 737 triangles. This is 4.8 s later than the check of step 1 on another day. On one day and with a local server, "can move" of step 2 was 8.8 % later than `main` before the plan, and the limit is 10 %.
+
+**PT-85** on the live build, one time all pages, with the shade:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 37.5 s | 48.8 s | 303 m | 192 ms / 808 ms | 295, 58.5 s, 1 247 ms, 26 | – | **789 ms** / 349 ms (442 ms) | 756 MB (2 089 MB) | 418, 294 239 | FAIL (R18) |
+| `hem` | 36.3 s | 45.4 s | – | 220 ms / 881 ms | 38, 8.5 s, 330 ms, 21 | – | **868 ms** / 423 ms (470 ms) | 928 MB (2 114 MB) | 391, 200 487 | FAIL (R18) |
+| `ba_cu_traffic` | 37.2 s | 46.1 s | 301 m | 211 ms / 911 ms | 264, 59.1 s, 2 041 ms, 60 | 3.5 % | **907 ms** / 393 ms (461 ms) | 758 MB (2 128 MB) | 402, 245 591 | FAIL (R18) |
+| `ba_cu_no_traffic` | 38.3 s | 46.7 s | 300 m | 197 ms / 993 ms | 275, 58.5 s, 14 ms, 0 | – | **999 ms** / 389 ms (447 ms) | 932 MB (2 269 MB) | 378, 218 578 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 4.7, and 5.1 without it.
+- **R16** and **D11** pass. **The console** has no script error.
+- The ride near Bãi Trước is still at 294 239 triangles. Step 3 brings it to 213 041.
+
 ## Plan 0037, step 3: the trees (2026-12-26)
 
 **PT-85** on the local build of the branch, one time all pages, with the shade, with nothing else on the computer. The start pack has 101 122 548 bytes.

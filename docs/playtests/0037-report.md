@@ -13,6 +13,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
 |---|---|---|---|---|---|
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
+| 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
 
 PT-85 on the live build of step 1 is in `docs/web/load.md`. It found that R1 did not hold on one page of the web: see "The triangles near Bãi Trước and on Ba Cu" in step 3.
 
