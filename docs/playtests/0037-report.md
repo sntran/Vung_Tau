@@ -13,7 +13,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
 |---|---|---|---|---|---|
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
-| 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | not measured, 350, 190 737 |
+| 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
 | 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
 
 In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
