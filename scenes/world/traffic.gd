@@ -1827,6 +1827,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	var goal := _close_goal(v, waits)
 	var stuck := v.blocked > CURB_S or v.fro > CURB_S
 	var past := CURB_M * CURB_M if stuck or v.curb else NEAR_ROAD * NEAR_ROAD
+	# Over the edge already: its ways are the ones that do not go farther out (it stood there for 16 s in PT-90, 2026-12-26).
+	past = maxf(past, routes.road_point(v.at).distance_squared_to(v.at))
 	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < past
 	var speed := v.vel.dot(v.h_now)
 	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt)
