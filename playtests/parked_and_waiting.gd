@@ -66,14 +66,23 @@ func _ride(d: PlaytestDriver, w: VungTau, id: String) -> int:
 	var on_bump := func() -> void:
 		bumps.append("(%.1f, %.1f): %s" % [player.ride_middle().x, player.ride_middle().z, player.hit_note])
 	player.bumped.connect(on_bump)
+	var rider: Object = Rider.new(w, player, route, KMH)
+	# Where the rider waits, and for how long (s of the game): [the place, the time, is it written].
+	var waits: Array = [Vector3.INF, 0.0, false]
 	var watch := func() -> void:
 		var me := player.ride_middle()
+		if me.distance_to(waits[0]) > 1.5:
+			waits.assign([me, 0.0, false])
+		waits[1] += w.get_process_delta_time()
+		if waits[1] > 8.0 and not waits[2]:
+			waits[2] = true
+			print("parked_and_waiting: %s: the rider waits at (%.0f, %.0f), %.0f m of the way, %.1f m to the left; most %.1f m/s; %s; %s"
+					% [id, me.x, me.z, PlaytestDriver.route_distance(route, me), rider.out, rider.speed(), rider.why, rider.near_me()])
 		var still := w.traffic.still_vehicles()
 		most[0] = maxi(most[0], still.size())
 		for v: Dictionary in still:
 			if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < BESIDE_M:
 				passed[v.id] = TrafficView.VEHICLES[v.kind]
-	var rider: Object = Rider.new(w, player, route, KMH)
 	d.set_time_scale(2.0)
 	var middle := end * (0.35 if id == "ba_cu" else 0.5)
 	var ok := await d.ride_along(route, middle, KMH, watch, false, 170.0, Callable(), "%s_parked" % id, false, rider.speed, rider.aside)

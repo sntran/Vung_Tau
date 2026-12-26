@@ -21,6 +21,7 @@ extends RefCounted
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van --walk=0
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van --walk=1
 
+const Rider := preload("res://scripts/playtest_rider.gd")
 const FILE := "res://data/geo/town_streets.json"
 const BUILD := "res://data/geo/build/"
 const WALK_M := 200.0
@@ -115,8 +116,10 @@ var _arounds := 0
 
 
 func _walk(d: PlaytestDriver, line: PackedVector3Array, toward: PackedVector2Array, to: float, look: Callable, trunks: PackedVector2Array) -> bool:
+	# A car can stand at the edge of a road with no sidewalk: a person goes around it (plan 0037, R17).
+	var around_parked := func(way: PackedVector3Array, at: Vector3) -> Vector3: return Rider.walk_target(d.world(), way, at)
 	while true:
-		if await d.stick_along(line, to, look, AHEAD_M, true):
+		if await d.stick_along(line, to, look, AHEAD_M, true, 8.0, false, around_parked):
 			return true
 		var player: Player = d.main().player
 		var at := Vector2(player.global_position.x, player.global_position.z)
@@ -139,7 +142,7 @@ func _walk(d: PlaytestDriver, line: PackedVector3Array, toward: PackedVector2Arr
 				gone += line[i].distance_to(line[i - 1]) if i > 0 else 0.0
 				if gone > here - 1.5 and gone < here + AROUND_M:
 					around.append(line[i] + Vector3(toward[i].x, 0.0, toward[i].y) * aside)
-			past = await d.stick_along(around, PlaytestDriver.route_length(around), look, 5.0, true)
+			past = await d.stick_along(around, PlaytestDriver.route_length(around), look, 5.0, true, 8.0, false, around_parked)
 			if past:
 				break
 		if not past:

@@ -140,6 +140,18 @@ func aside_against() -> float:
 	return out
 
 
+## The vehicles up to 20 m ahead of the rider, for the record of a failure.
+func near_me() -> String:
+	var here := PlaytestDriver.route_distance(route, player.ride_middle())
+	var p := PlaytestDriver.route_point(route, here)
+	var q := PlaytestDriver.route_point(route, here + 4.0)
+	var text: PackedStringArray = []
+	for body: Dictionary in _bodies(w, p, Vector2(q.x - p.x, q.z - p.z).normalized(), true):
+		if body.ahead > -3.0 and body.ahead < 20.0 and absf(body.side) < 8.0:
+			text.append("%d: %.1f m ahead, %.1f m to the right, %.1f m/s, half %.2f" % [body.id, body.ahead, body.side, body.speed, body.half])
+	return "; ".join(text)
+
+
 ## True for a wide vehicle ahead in my lane that I touch when I go on.
 func _is_in_my_way(body: Dictionary) -> bool:
 	return body.wide and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 and body.side + body.half > -HALF - 0.3 - out
