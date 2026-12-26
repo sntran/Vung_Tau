@@ -13,6 +13,10 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
 |---|---|---|---|---|---|
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
+| 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | not measured, 350, 190 737 |
+| 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
+
+In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
 
 PT-85 on the live build of step 1 is in `docs/web/load.md`. It found that R1 did not hold on one page of the web: see "The triangles near Bãi Trước and on Ba Cu" in step 3.
 
@@ -617,6 +621,13 @@ The colors of R5 with the vehicles: dark part and median L are 7.4 % and 55.9 on
 | 160337536816 (part 1) | `wide_vehicles` run 1 (PT-106) | I did not pass the xích lô in 90 s | My test, not the traffic. At 13:30 one scooter after the other goes past the slow xích lô. The rider of the test waited for a street with no scooter ahead, and that did not come | The rider goes past behind a scooter that is faster than the xích lô, as a person does. When it still waits too long, the record now says why |
 | 160337536793 (part 12) | `traffic_budget` run 4 (PT-94) | The traffic took 2.12 ms of a frame on High (limit 2 ms) | For each new vehicle and each far one, the game walks along the line from my eye in steps of 4 m to see if I see that place | The table of the hidden parts (step 1) answers most of these questions at once, and the game keeps the answers while I stand. A new vehicle also takes less work, and no vehicle looks at me while I stand still on the sidewalk. On this computer the time is now 1.87 ms, and it was 1.86 ms in step 3, with no cars. The first form of this step had 2.0 ms to 2.1 ms |
 | 160337537220 (part 8) | `old_center_streets` run 4 | One frame of 1 304 ms (limit 831 ms) | Probably the driver of the graphics made the shaders of a new vehicle in that frame. The record had no line for a frame under 1.5 s, so I do not know it for sure. With an empty store of the driver, I had 838 ms in one try, and 488 ms (a pass) in another | The record now has a line for each frame over 0.9 s, and CI keeps the store of the driver from one run to the next. The finding D-0036-01 stays open |
+
+**The run Test 51986953260** on the head `29e4b12d` (its Export 51986953294 was green): 16 of 18 jobs green. I corrected the cause of each failure:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160736105195 (part 1) | `traffic_ride` run 3 (PT-91) | My ride of 50 m against the stream took more than 60 s | A truck and I stood nose to nose, 0.8 m apart. A scooter stood beside the truck at the curb. The truck had no room to turn out, and I had none. 27 other vehicles went around me, with no touch | A wide vehicle goes back 1.3 m for a scooter that stands before it for 4 s. Now it does so for me too, when I am on my scooter (a new unit test, which failed before). The rider of the test takes the side that is free |
+| 160736105090 (part 4) | `ride_home` run 1 (PT-108) | On Quang Trung I went only 1 m of the 8.4 m across the street | A scooter stopped before me. I went around it in steps of less than 0.5 m, and after four of them the test said that I did not move | The walker of the test has more patience in the traffic: 12 small steps |
 
 **The junction, again (PT-92).** I ran my probe of the junction again: 12 starts of 5 minutes at 17:00. In four of them, a vehicle stood for more than 10 s (up to 15 s). Three changes, each one as a driver does it in the real street:
 

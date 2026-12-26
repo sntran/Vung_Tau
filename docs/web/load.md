@@ -1133,6 +1133,17 @@ This build came from a server on this computer, 1280 × 720, a new browser for e
 - **R16** and **D11** pass. **The console** has no script error. **R18** fails as before: the pack `models` still has one frame of 0.9 s to 1.1 s on this computer.
 - **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 22.7 s, and at 23.4 s on `main` before plan 0037. The middle frame time of the first seconds is 531 ms with the shade and 423 ms without it (+26 %, limit +35 %).
 
+**The live build** `dbfb5d6650e0`, a new browser, Ba Cu at 17:00: the first frame at 22.5 s, "can move" at 25.7 s, at most 383 draw calls and 170 601 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 43.7 s | 48.4 s | 302 m | 229 ms / 1 102 ms | 283, 61.3 s, 1 233 ms, 26 | 2.0 % | **1 092 ms** / **663 ms** (479 ms) | 848 MB (2 150 MB) | 462, 219 994 | FAIL (R18) |
+| `hem` | 40.8 s | 45.8 s | – | 214 ms / 941 ms | 39, 8.9 s, 354 ms, 21 | 4.0 % | **925 ms** / 441 ms (464 ms) | 935 MB (2 137 MB) | 445, 162 035 | FAIL (R18) |
+| `ba_cu_traffic` | 40.1 s | 45.9 s | 302 m | 231 ms / 1 012 ms | 255, 59.5 s, 1 728 ms, 60 | 2.9 % | **1 007 ms** / 451 ms (481 ms) | 753 MB (2 158 MB) | 442, 216 244 | FAIL (R18) |
+| `ba_cu_no_traffic` | 39.1 s | 44.1 s | 303 m | 233 ms / 973 ms | 257, 59.8 s, 14 ms, 0 | – | **986 ms** / 398 ms (483 ms) | 924 MB (2 279 MB) | 416, 199 504 | FAIL (R18) |
+
+The frames each second are 4.3 with the traffic and 4.3 without it. **R1**, **R16**, and **D11** pass. **R18** fails as before. The console has no script error.
+
 ## Plan 0037, step 4: the vehicles (2026-12-26)
 
 **PT-85** on the local build of the branch, one time all pages, with the shade. The start pack has 105 791 244 bytes (the limit of plan 0037 is 109 626 844).

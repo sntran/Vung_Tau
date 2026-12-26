@@ -146,3 +146,54 @@ func test_a_long_step_ends_on_the_road() -> void:
 		touches += 1 if WideVehicle.box_gap(to[0], to[1], size, person[0], person[1], Vector2(0.8, 0.8)) < 0.0 else 0
 	assert_eq(out, 0, "steps of %d that end over the edge" % looks)
 	assert_eq(touches, 0, "steps of %d that end in the person" % looks)
+
+
+## PT-91 (CI run 51986953260, 2026-12-26): I rode against the stream, and a truck and I stood nose to nose for 60 s: it had no room
+## to turn out, and I had none. Now it goes back a little for me too, as it does for each other rider who stands before it.
+func test_a_truck_goes_back_when_i_stand_nose_to_nose_with_it() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var truck := WideVehicle.new()
+	truck.kind_class = "truck"
+	truck.size = Vector3(1.9, 2.4, 5.0)
+	truck.base = 2.8
+	truck.cruise = 6.0
+	truck.chance = func() -> float: return 0.5
+	var lane := -1
+	for edge in int(routes.count):
+		if routes.name_of(edge) == "Ba Cu" and routes.length(edge) > 60.0 and truck.start(routes, ways, edge, 20.0):
+			lane = edge
+			break
+	assert_true(lane >= 0, "a lane of Ba Cu")
+	# Its way behind it starts where it started.
+	for i in int(3.0 / DT):
+		truck.drive(DT, [])
+	truck.speed = 0.0
+	var from := truck.pos
+	var me := truck.pos + truck.heading * (truck.size.z / 2.0 + mine.y / 2.0 + 0.8)
+	var bodies := [[me, -truck.heading, mine, Vector2.ZERO, WideVehicle.ME, false]]
+	var most := 0.0
+	var least := INF
+	for i in int(20.0 / DT):
+		truck.drive(DT, bodies)
+		most = maxf(most, (from - truck.pos).dot(truck.heading))
+		least = minf(least, WideVehicle.box_gap(me, -truck.heading, mine, truck.pos, truck.heading, Vector2(truck.size.x, truck.size.z)))
+	assert_gt(most, 1.0, "the truck goes back for me")
+	assert_gt(least, 0.3, "it does not touch me")
+	# On foot I am not in its way for long: it waits.
+	var again := WideVehicle.new()
+	again.kind_class = "truck"
+	again.size = truck.size
+	again.base = truck.base
+	again.cruise = 6.0
+	again.chance = truck.chance
+	assert_true(again.start(routes, ways, lane, 20.0))
+	for i in int(3.0 / DT):
+		again.drive(DT, [])
+	again.speed = 0.0
+	from = again.pos
+	bodies = [[again.pos + again.heading * 3.6, again.heading, Vector2.ONE * Player.RADIUS * 2.0, Vector2.ZERO, WideVehicle.ME, false]]
+	for i in int(10.0 / DT):
+		again.drive(DT, bodies)
+	assert_almost_eq((from - again.pos).length(), 0.0, 0.05, "for a person on foot it stands still")
