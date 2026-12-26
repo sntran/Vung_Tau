@@ -808,6 +808,8 @@ In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, 
 | 160752722015 (part 12) | `traffic_ride_bai_truoc` run 1 (PT-98) | A bump at 13.7 km/h at (74.9, 204.3), where Quang Trung meets Trương Công Định | A scooter 2.7 m before me turned to the right and went slower, 3 m/s. The rider of the test went faster at that time, 4.8 m/s, because the two ways did not cross yet | The rider goes no faster than a vehicle just before it |
 | 160752722091 (part 9) | `geo_chunks` run 3 (PT-37) | I went 463 m of the 500 m on Thùy Vân in 201 taps (limit 200) | I walk in the middle of the street. A taxi stopped before me, a van stood beside it, and I tapped on the taxi until I had no taps left | When two taps do not move me, I go to the side of the vehicle with the joystick, as a person does |
 
+**The junction (PT-92) failed in one of seven runs on this computer:** seven vehicles stood at one time, and the limit is six. The longest stand was 9.9 s (the limit is 10 s). The other runs had one to three vehicles and 1.8 s to 5.9 s. My probe with no picture (72 starts of 5 minutes at 17:00) had two stands over 10 s at this junction (12 s and 14 s), and never more than six vehicles. So a long stand is rare, but it is not gone. I did not change the limits.
+
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
 ![Beside the photos](0037/step6_photos.jpg)
