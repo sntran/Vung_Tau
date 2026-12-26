@@ -399,7 +399,7 @@ In the workspace, at 3 or 4 pictures in a second and before the corrections, 3 o
 **What is worse than before.**
 
 - The traffic has more triangles on Low, because a car has 2 478 and a scooter had less: see the table of the rides below. It stays in its budget (PT-94).
-- A wide vehicle can stand up to 18 s at the junction of Lê Lợi and Ba Cu at 17:00. In the test with one and a half times the usual number of wide vehicles, the longest stop is 25 s. The row behind it grows, as in the real street.
+- At 17:00 a vehicle can still stand at the junction of Lê Lợi and Ba Cu for more than 10 s, but this is rare: 11 s in one of 12 starts of 5 minutes (15 s in four of 12 before the corrections). In the test with one and a half times the usual number of wide vehicles, the longest stop was 25 s.
 - Two scooters can come 0.1 m to 0.7 m into each other for a moment when a row of them waits behind a truck. This is an old weakness of the rules of the boids (plan 0032). The wide vehicles touch nothing.
 
 **What changed.**
