@@ -144,13 +144,18 @@ func aside_against() -> float:
 	var goal := 0.0
 	var nearest := INF
 	_before_still = INF
-	for body: Dictionary in _bodies(w, p, way, true):
+	var some := _bodies(w, p, way, true)
+	for body: Dictionary in some:
 		var to_left := -_line_past(body)
 		var to_right: float = body.side + body.half + FREE_M + HALF
 		if not body.wide or body.ahead > LOOK_M or body.ahead < -(body.reach + 2.0) or to_left < 0.0 or to_right < 0.0:
 			continue
 		var past := to_left if to_left <= most else -to_right
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
+		# A scooter waits beside the vehicle on that side: I go to the other side when that one is free (CI run 51986953260,
+		# 2026-12-26: a truck, a scooter beside it, and I stood for 60 s).
+		if gap < 5.0 and past == to_left and _stands_beside(some, body, -to_left) and not _stands_beside(some, body, to_right):
+			past = -to_right
 		if absf(gap) < nearest:
 			nearest = absf(gap)
 			goal = past
@@ -173,6 +178,13 @@ func near_me() -> String:
 			text.append("%d: %.1f m ahead, %.1f m to the right, %.1f m/s, half %.2f%s" % [body.id, body.ahead, body.side, body.speed, body.half,
 					"" if one == null else ", it stands %.1f s and waits for %d" % [one.stands, one.blocker]])
 	return "; ".join(text)
+
+
+## True when another vehicle is on this line (m to the right of the route) beside a vehicle or just before it.
+static func _stands_beside(some: Array[Dictionary], body: Dictionary, line: float) -> bool:
+	return some.any(func(one: Dictionary) -> bool:
+		return one.id != body.id and absf(one.side - line) < one.half + HALF + 0.2 \
+				and one.ahead + one.reach > body.ahead - body.reach - 2.0 and one.ahead - one.reach < body.ahead + body.reach)
 
 
 ## True for a wide vehicle ahead in my lane that I touch when I go on.

@@ -14,6 +14,9 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 |---|---|---|---|---|---|
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
 | 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
+| 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
+
+In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
 
 PT-85 on the live build of step 1 is in `docs/web/load.md`. It found that R1 did not hold on one page of the web: see "The triangles near Bãi Trước and on Ba Cu" in step 3.
 
@@ -619,6 +622,13 @@ The colors of R5 with the vehicles: dark part and median L are 7.4 % and 55.9 on
 | 160337536793 (part 12) | `traffic_budget` run 4 (PT-94) | The traffic took 2.12 ms of a frame on High (limit 2 ms) | For each new vehicle and each far one, the game walks along the line from my eye in steps of 4 m to see if I see that place | The table of the hidden parts (step 1) answers most of these questions at once, and the game keeps the answers while I stand. A new vehicle also takes less work, and no vehicle looks at me while I stand still on the sidewalk. On this computer the time is now 1.87 ms, and it was 1.86 ms in step 3, with no cars. The first form of this step had 2.0 ms to 2.1 ms |
 | 160337537220 (part 8) | `old_center_streets` run 4 | One frame of 1 304 ms (limit 831 ms) | Probably the driver of the graphics made the shaders of a new vehicle in that frame. The record had no line for a frame under 1.5 s, so I do not know it for sure. With an empty store of the driver, I had 838 ms in one try, and 488 ms (a pass) in another | The record now has a line for each frame over 0.9 s, and CI keeps the store of the driver from one run to the next. The finding D-0036-01 stays open |
 
+**The run Test 51986953260** on the head `29e4b12d` (its Export 51986953294 was green): 16 of 18 jobs green. I corrected the cause of each failure:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160736105195 (part 1) | `traffic_ride` run 3 (PT-91) | My ride of 50 m against the stream took more than 60 s | A truck and I stood nose to nose, 0.8 m apart. A scooter stood beside the truck at the curb. The truck had no room to turn out, and I had none. 27 other vehicles went around me, with no touch | A wide vehicle goes back 1.3 m for a scooter that stands before it for 4 s. Now it does so for me too, when I am on my scooter (a new unit test, which failed before). The rider of the test takes the side that is free |
+| 160736105090 (part 4) | `ride_home` run 1 (PT-108) | On Quang Trung I went only 1 m of the 8.4 m across the street | A scooter stopped before me. I went around it in steps of less than 0.5 m, and after four of them the test said that I did not move | The walker of the test has more patience in the traffic: 12 small steps, and after three of them it stands still for 3 s, as a person does, so that the scooters go on. I saw this one more time in 16 runs on this computer. The record now writes each small step with the vehicles near me |
+
 **The junction, again (PT-92).** I ran my probe of the junction again: 12 starts of 5 minutes at 17:00. In four of them, a vehicle stood for more than 10 s (up to 15 s). Three changes, each one as a driver does it in the real street:
 
 - A slow vehicle asks for the junction only when it is near it, not from 14 m before.
@@ -697,6 +707,13 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | The junction, High | 506, 1 131 308 | 43, 437 311 | 1.89 ms |
 
 **One ride that left its line.** The ride of PT-99 from Bãi Trước to Ba Cu left its line at a bend one time and stopped 25 m away from it. The next four rides passed. PT-106 then had a similar failure, and I wrote a record of each frame. It showed the cause, in the rider of the test and not in the traffic: a truck turned to the left into a side street, and my rider went on past it on its left side, out of the street. Now the rider waits behind a vehicle that turns, as a person does. Probably this was the cause in PT-99 too.
+
+**The run Test 51990668545** on the head `5de5b941` (its Export 51990668465 was green): 16 of 18 jobs green. The two causes were in step 4 too, and I corrected them there:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160747914446 (part 2) | `traffic_flow` (PT-90) | A scooter stood on Ba Cu at (373.1, −722.3), 0.56 m over the edge of the asphalt, for 13 pictures (limit 0.5 m) | A rider that a wide vehicle blocks for 8 s can go past it on the edge of the sidewalk. My rule let the rider go 0.7 m from the asphalt | At most 0.45 m |
+| 160747914759 (part 7) | `old_center_streets` run 4 | My ride stopped after 136 m at (137.8, −576.5) | A taxi turned across my way. This old test rode on the line in the middle of the street, and did not look at the traffic | The rider stays in its lane, brakes, and goes past slow vehicles, as in PT-91 |
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 

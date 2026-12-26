@@ -32,6 +32,8 @@ extends RefCounted
 # chunks took 0.5 s or less. The test now writes the parts of the slowest load
 # (the wait for a thread, the build, the wait for the main thread) and the
 # longest frame of the walk.
+# Plan 0037, step 4 (CI run 51992174877): I walk in the middle of the street, and a taxi stopped before me. I tapped on it until
+# the test had no taps left. Now I go to its side with the joystick when two taps do not move me, as a person does.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00
@@ -39,9 +41,12 @@ extends RefCounted
 # phase: --world=vung_tau --start-time=10:00
 # phase: --world=vung_tau --start-time=10:00 --web-start
 
+const Rider := preload("res://scripts/playtest_rider.gd")
 const LENGTH := 2000.0
 const RUNS := 4
 const STEP := 14.0
+## I walk to the side of a vehicle for this time (s of the game).
+const ASIDE_S := 1.6
 const MAX_LOAD_MS := 2000.0
 const MAX_BUILD_MS := 20000
 ## Plan 0031, R17: the first frame at most 1.5 times the time after the cuts
@@ -149,10 +154,22 @@ func run(d: PlaytestDriver) -> void:
 	d.main().get_tree().process_frame.connect(check)
 	d.set_time_scale(5.0)
 	var taps := 0
+	var still := 0
+	var aside := 0
 	while true:
 		var here := PlaytestDriver.route_distance(route, d.state().player)
 		if here >= to - 2.0:
 			break
+		var me: Vector3 = d.state().player
+		if still >= 2:
+			var on := PlaytestDriver.route_point(route, here)
+			var way := PlaytestDriver.route_point(route, here + 2.0) - on
+			var beside: Vector3 = Rider.walk_target(w, route, me)
+			var right := (beside - me).dot(Vector3(-way.z, 0.0, way.x)) if beside != Vector3.INF else 0.0
+			await d.hold_stick(Vector2(signf(right) if right != 0.0 else (1.0 if aside % 2 == 0 else -1.0), 0.0), ASIDE_S)
+			aside += 1
+			still = 0
+			me = d.state().player
 		var target := PlaytestDriver.route_point(route, minf(here + STEP, to))
 		var view := d.world_to_view(target + Vector3(0, 0.05, 0))
 		var camera: Camera3D = d.main().player.camera
@@ -162,12 +179,14 @@ func run(d: PlaytestDriver) -> void:
 		await d.tap(d.to_screen(view))
 		taps += 1
 		await d.wait_until(func() -> bool: return not d.state().walking, 20.0, "the tap walk ends")
+		still = still + 1 if (d.state().player as Vector3).distance_to(me) < 0.5 else 0
 		if taps > 200:
 			d.fail("too many taps")
 			break
 	d.set_time_scale(1.0)
 	d.main().get_tree().process_frame.disconnect(check)
 	var walked := PlaytestDriver.route_distance(route, d.state().player) - from
+	d.step("%d taps, and I go %d times to the side of a vehicle" % [taps, aside])
 	d.expect(walked >= (to - from) - 3.0, "the player walks %.0f m with tap to walk: %.0f m in %d taps" % [to - from, walked, taps])
 	d.expect(misses[0] == 0, "a ray down from the camera hits the ground or the sea at each frame: %d of %d frames miss" % [misses[0], frames[0]])
 	var slowest := {"key": Vector2i.ZERO, "ms": 0, "queue": 0, "build": 0, "show": 0}

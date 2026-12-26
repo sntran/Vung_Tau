@@ -301,12 +301,13 @@ func drive(dt: float, bodies: Array) -> void:
 	last_why = "" if before.is_empty() else "%d in %.1f m at %.1f m/s" % [blocker, before[1], before[2]]
 	# A two-wheeler that goes past between it and a parked vehicle does not start its wait again.
 	_go_around(dt, bodies, parked if not parked.is_empty() and not before[0][5] else before, want)
-	# It goes back for a two-wheeler that stands too, and not for one that goes past.
+	# It goes back for a two-wheeler that stands too, and not for one that goes past. Also for me on my scooter (PT-91, 2026-12-26: a
+	# truck and I stood nose to nose for 60 s, and nobody had room to turn out), and not for me on foot.
 	if _backs <= 0.0 and stands > BACK_AFTER_S and _in_the_way():
 		_backs = OUT_OF_WAY_M
 		_gives = 0
 		_near_zone.clear()
-	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and blocker != ME and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields())):
+	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies)) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields())):
 		if _go_back(dt, bodies):
 			moves = -BACK_SPEED
 			return
@@ -367,6 +368,13 @@ static func _rests(bodies: Array, id: int) -> bool:
 	for body: Array in bodies:
 		if body[4] == id:
 			return (body[3] as Vector2).length() < GOES_ON
+	return false
+
+
+static func _i_ride(bodies: Array) -> bool:
+	for body: Array in bodies:
+		if body[4] == ME:
+			return (body[2] as Vector2).y > Player.RADIUS * 4.0
 	return false
 
 
