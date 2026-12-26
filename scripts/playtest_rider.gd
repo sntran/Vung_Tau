@@ -140,7 +140,7 @@ func aside_against() -> float:
 	var way := Vector2(q.x - p.x, q.z - p.z).normalized()
 	var mine := -Vector2(me.x - p.x, me.z - p.z).dot(Vector2(-way.y, way.x))
 	# The route is in the middle of the left half of the road.
-	var most := GeoData.asphalt_of(w.road_at(p), 0.0) / 4.0 - 0.6
+	var most := _width(here) / 4.0 - 0.6
 	var goal := 0.0
 	var nearest := INF
 	_before_still = INF
@@ -229,10 +229,19 @@ func _is_straight(here: float) -> bool:
 			and Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) > -STRAIGHT_RAD
 
 
+## The width of the asphalt of my street (m). A footpath can cross the street at my place, so I look 6 m before me and behind me
+## too (PT-99, CI run 52014847057: on Thùy Vân the rider saw a road of 2 m, and it waited behind a parked vehicle).
+func _width(here: float) -> float:
+	var widest := 0.0
+	for d: float in [0.0, 6.0, -6.0]:
+		widest = maxf(widest, GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, here + d)), 0.0))
+	return widest
+
+
 ## True when the line past a body is on the road, and nobody comes there or is there.
 func _is_free(some: Array[Dictionary], one: Dictionary, p: Vector3) -> bool:
 	var line := _line_past(one)
-	var width := GeoData.asphalt_of(w.road_at(p), 0.0)
+	var width := _width(PlaytestDriver.route_distance(route, p))
 	# The route is in the middle of the right half of the road.
 	if -line > width * 0.75 - 0.6:
 		why = "no room: my line is %.1f m to the left on a road of %.1f m" % [-line, width]
