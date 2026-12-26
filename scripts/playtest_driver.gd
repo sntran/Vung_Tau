@@ -1642,6 +1642,8 @@ const STICK_ONLY_TURN_UP := 0.3
 ## A person on foot sees a trunk this far ahead, and goes past it with this room (m).
 const TRUNK_LOOK_M := 8.0
 const TRUNK_ROOM_M := 0.3
+## So long I stand still when the scooters stop before me on the road (s).
+const WAIT_S := 3.0
 
 
 ## Plan 0018, R10: rides the route on the scooter with the joystick (real
@@ -1955,8 +1957,9 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 			check.call()
 	_tree.process_frame.connect(hook)
 	var stuck := 0
-	# In the traffic: I wait for a scooter that stops before me, and I go around it in small steps of less than 0.5 m (PT-108, CI run
-	# 51986953260, 2026-12-26: after four of them the test said that I do not move).
+	# In the traffic: I go around a scooter that stops before me in small steps of less than 0.5 m (PT-108, CI run 51986953260,
+	# 2026-12-26: after four of them the test said that I do not move). After three of them I stand still for WAIT_S, as a person
+	# does: the scooters stopped because of me, and now they go on.
 	var most_stuck := 12 if around.is_valid() else 4
 	var reached := false
 	while true:
@@ -2024,6 +2027,8 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 		if around.is_valid() and stuck > 0:
 			step("small step %d: I go %.2f m to (%.1f, %.1f), at %.1f m of %.1f m, with the aim (%.1f, %.1f). Near me: %s" % [stuck, moved, after.x, after.z,
 					route_distance(route, after), to, target.x, target.z, _vehicles_near(after, 4.0)])
+		if around.is_valid() and stuck > 0 and stuck % 3 == 0:
+			await wait_seconds(WAIT_S)
 		if stuck >= most_stuck:
 			if not may_stop:
 				var at: Vector3 = state().player
