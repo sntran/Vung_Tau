@@ -93,7 +93,9 @@ func run(d: PlaytestDriver) -> void:
 	nguyen_trai.reverse()
 	var record := {"bumps": [], "near": {}, "braked": 0, "waits": 0, "top": 0.0, "touch": {"least": INF, "where": [], "count": 0},
 			"rows": [], "touches": []}
-	var on_bump := func() -> void: record.bumps.append(TrafficRide._nearest(w, player))
+	var on_bump := func() -> void:
+		record.bumps.append(TrafficRide._nearest(w, player))
+		d.step("the frames before a bump: " + " | ".join(PackedStringArray(record.rows)))
 	player.bumped.connect(on_bump)
 
 	# 1. Quang Trung and the turn into Nguyễn Trãi.

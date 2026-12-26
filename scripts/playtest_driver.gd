@@ -1729,6 +1729,10 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 			var y := -up
 			if v > want + 1.5:
 				y = clampf((v - want) * 0.5, 0.0, 1.0)
+			elif want < 0.1 and v > 0.1:
+				# A stop: with no brake the scooter rolled on for up to 0.75 m, into the side of a scooter that crossed (PT-98 run 4
+				# in CI, 2026-12-26: 4.5 km/h).
+				y = 1.0
 			# Under 0.8 to the side: the tight turn of D11 is for a turn that the
 			# speed now cannot make.
 			if absf(steer_input) < 1.0:

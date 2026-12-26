@@ -243,6 +243,12 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 
 I also corrected two errors of the branch of step 3 in this step, because they are not errors of the trees. The feet of a walker (`walk_feet`, PT-96): a walker that gave way to another one went up to 74° to the side of its way, but its body turned only 30°, and its foot slid. Now its body turns up to 60°, and it turns round the foot that is on the ground for the whole frame. In a unit test with four other walkers, 44 of 1 690 steps slid more than 3 cm before, and 7 now. The traffic at a low frame rate (`traffic_ride_bai_truoc`): the traffic saw me at the place where I was at the start of its step, and I rode on in that time. Its correction is in this step too: the traffic gets my place in the time of its step.
 
+**The run Test 51858009054** on the head `b6a8d60a` (its Export 51858008961 was green) was green the first time. The second time it had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160360548233 (part 12) | `traffic_ride_bai_truoc` run 4 (PT-98, 17:15) | One bump at 4.5 km/h (limit 0), at (119.4, 91.6), where I turn from Quang Trung into Nguyễn Trãi. A scooter went past in front of me. The least gap to the traffic was 0.10 m, and no vehicle of the traffic touched me | My test, not the traffic. The rider of the test wanted to stop for that scooter, but under 1.5 m/s it did not use the brake: it only let go of the throttle. So it rolled on for up to 0.75 m, into the side of the other scooter | When the rider wants to stop, it brakes. Run 4 passed three times in the workspace at 3 pictures in a second, and the runs 1, 2, 3, and 5 one time each. The record now has the places of the vehicles before a bump |
+
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
 | Job | Play test | Value | Cause | Correction |
