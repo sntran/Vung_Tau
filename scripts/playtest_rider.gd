@@ -20,6 +20,9 @@ const STRAIGHT_RAD := 0.2
 ## The rider goes past behind a scooter that is so much faster than the slow vehicle (m/s).
 const FASTER := 1.5
 const HALF := Player.RIDE_RADIUS
+## A wide vehicle turns out of my street when its heading is so far from the direction of the street (the sine). A person does not
+## go past it then. PT-106 and PT-99, 2026-12-26: a truck turned to the left, and the rider went to the left with it, out of the way.
+const TURNS := 0.15
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
 
@@ -72,7 +75,7 @@ func aside() -> float:
 		elif one.ahead < -(one.reach + PAST_M):
 			_id = -1
 			passed += 1
-		elif one.ahead > one.reach + Player.RIDE_LENGTH and not _is_free(some, one, p):
+		elif one.ahead > one.reach + Player.RIDE_LENGTH and (_turns(one, here) or not _is_free(some, one, p)):
 			_id = -1
 	if _id < 0 and _is_straight(here):
 		var nearest := LOOK_M
@@ -80,9 +83,12 @@ func aside() -> float:
 			if body.ahead < nearest and _is_in_my_way(body):
 				nearest = body.ahead
 				one = body
-		if nearest < LOOK_M and one.speed < wants * SLOW_PART and _is_free(some, one, p):
+		if nearest < LOOK_M and one.speed < wants * SLOW_PART and not _turns(one, here) and _is_free(some, one, p):
 			_id = one.id
 	var goal := maxf(-_line_past(one), 0.0) if _id >= 0 else 0.0
+	if _id >= 0 and _turns(one, here):
+		# I am beside it: I keep my line, and it waits for me.
+		goal = out
 	if goal < out and some.any(func(body: Dictionary) -> bool:
 			return absf(body.ahead) < body.reach + 2.5 and body.side > -out and body.side < -goal + body.half + HALF + 0.3):
 		# A vehicle is beside the rider in the lane.
@@ -160,6 +166,19 @@ func _is_in_my_way(body: Dictionary) -> bool:
 	return body.wide and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 and body.side + body.half > -HALF - 0.3 - out
 
 
+## True for a wide vehicle that turns out of the street of the route.
+func _turns(body: Dictionary, here: float) -> bool:
+	if body.id >= WideVehicle.STILL_ID:
+		return false
+	var a := PlaytestDriver.route_point(route, here + body.ahead - 2.0)
+	var b := PlaytestDriver.route_point(route, here + body.ahead + 2.0)
+	var way := Vector2(b.x - a.x, b.z - a.z).normalized()
+	if way == Vector2.ZERO or absf((body.heading as Vector2).cross(way)) < TURNS:
+		return false
+	why = "the vehicle %.1f m ahead turns" % body.ahead
+	return true
+
+
 ## The bodies near a point: how far ahead and to the right of it each one is, its speed along the way, and its half size.
 static func _bodies(world: VungTau, p: Vector3, way: Vector2, still := false) -> Array[Dictionary]:
 	var right := Vector2(-way.y, way.x)
@@ -174,7 +193,7 @@ static func _bodies(world: VungTau, p: Vector3, way: Vector2, still := false) ->
 		var c := absf((v.heading as Vector2).dot(way))
 		var s := absf((v.heading as Vector2).cross(way))
 		var vel: Vector2 = v.get("vel", Vector2.ZERO)
-		found.append({"id": int(v.id), "ahead": to.dot(way), "side": to.dot(right), "speed": vel.dot(way), "moves": vel.length() > 0.6,
+		found.append({"id": int(v.id), "heading": v.heading, "ahead": to.dot(way), "side": to.dot(right), "speed": vel.dot(way), "moves": vel.length() > 0.6,
 				"half": (v.size.x * c + v.size.z * s) / 2.0, "reach": (v.size.z * c + v.size.x * s) / 2.0, "wide": v.get("wide", true)})
 	return found
 
