@@ -231,6 +231,8 @@ var _far_tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
 var sun_shade: SunShade
 ## Plan 0037, R1: what the eye in a street does not see (null: no table).
 var hidden: HiddenParts
+## The groups of the still parts of the showcase (_group_showcase_parts()).
+var _showcase_parts: Array[Dictionary] = []
 var _far_dirty: Dictionary = {}  # Vector2i -> true: a far tile that shows other chunks now
 var _far_parts: Dictionary = {}  # Vector2i -> the vertices of a far tile and the indices of each of its chunks
 var _far_strides: Dictionary = {}  # Vector2i -> the grid step of the tile now, in overview samples
@@ -366,6 +368,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	showcase = Showcase.new()
 	showcase.name = "Showcase"
 	add_child(showcase)
+	showcase.built.connect(_group_showcase_parts)
 	showcase.setup(self)
 	StartProfile.mark("setup(): the showcase")
 	# Plan 0009, phase 3: the houses of World on the streets, before the town
@@ -734,6 +737,14 @@ func is_settled() -> bool:
 	if street_poles and street_poles.pending() > 0:
 		return false
 	return true
+
+
+## The far tiles that must still get another grid: 0 when the start made them right.
+func far_tiles_to_change() -> int:
+	var count := 0
+	for tile: Vector2i in _far_tiles:
+		count += int(_far_strides[tile] != _far_stride(tile))
+	return count
 
 
 ## What is_settled() still waits for, in words (empty when it is settled), for
@@ -1563,6 +1574,34 @@ func _update_hidden() -> void:
 			_show_seen(key)
 	if town:
 		town.show_seen()
+	_show_seen_parts()
+
+
+## Plan 0037, R1: the still parts of the showcase in chunks that the eye does not see do not show. From Ba Cu, the walls and
+## the curbs of Bãi Trước, 800 m away, had 10 000 to 20 000 triangles (PT-85, 2026-12-26). They have no layer then, because other code
+## uses "visible".
+func _show_seen_parts() -> void:
+	for group: Dictionary in _showcase_parts:
+		var hide: bool = hidden != null and hidden.chunks_hidden(group.first, group.last)
+		if hide == group.hide:
+			continue
+		group.hide = hide
+		for node: GeometryInstance3D in group.nodes:
+			if is_instance_valid(node):
+				node.layers = 0 if hide else 1
+
+
+## The still parts of the showcase, in groups with the same first and last chunk (after the showcase is built).
+func _group_showcase_parts() -> void:
+	var groups := {}
+	for node in showcase.still_parts():
+		var box := node.global_transform * node.get_aabb()
+		var first := Vector2i(floori(box.position.x / data.chunk_size), floori(box.position.z / data.chunk_size))
+		var last := Vector2i(floori(box.end.x / data.chunk_size), floori(box.end.z / data.chunk_size))
+		var group: Dictionary = groups.get_or_add([first, last], {"first": first, "last": last, "hide": false, "nodes": []})
+		(group.nodes as Array).append(node)
+	_showcase_parts.assign(groups.values())
+	_show_seen_parts()
 
 
 ## Shows the finer mesh of a chunk, and the patches of a near chunk, that the eye can see.

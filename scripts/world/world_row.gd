@@ -49,12 +49,17 @@ var shadow := true
 var merge_mid := false
 ## Report 0035, D-0035-05: with merge_mid, the part of the triangles of the
 ## merged mid level that stays on Low (simpler()); 0 keeps the mid level as it is.
+## Plan 0037, R1 (PT-85, 2026-12-26): then, on Low, the near level is the merged mid level as it is ("close"). The near level of
+## a motorbike of World now has 44 000 to 48 000 triangles, and two of them at the curb of Ba Cu made a frame of 300 000 with no shade.
 var low_mid_share := 0.0
+## The share of a model that is not low_mid_share (model -> share).
+var low_mid_shares := {}
 ## For merge_mid: model -> joint -> true when each copy of the model in the
 ## row has the same value of the joint (build()).
 var _shared_joints: Dictionary = {}
 var _items: Array[Dictionary] = []
-## The cells: {"near": [MultiMeshInstance3D], "mid": [...], "mid_whole": [...], "impostor": [...]}.
+## The cells: {"near": [MultiMeshInstance3D], "near_high": [...], "close": [...], "mid": [...], "mid_whole": [...], "impostor": [...]}.
+## "near_high": the near level of a model that has a "close" one on Low (low_mid_share).
 var cells: Array[Dictionary] = []
 
 
@@ -196,8 +201,8 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 	# the web pack has no near level of a building), from 0 m.
 	# "far_whole" (D14): the far level of a model whose mid and near levels are
 	# in a pack that is not there yet, from 0 m (no hole), with no card.
-	# "merged": [node, mesh] of each merged mesh of the mid level (merge_mid).
-	var entry := {"near": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "merged": [], "node": cell,
+	# "merged": [node, mesh, share on Low] of each merged mesh of the mid level (merge_mid).
+	var entry := {"near": [], "near_high": [], "close": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "merged": [], "node": cell,
 			"key": key, "items": items, "built": {}}
 	var far_only := {}
 	# For each level and each mesh node: the transform of each model.
@@ -213,8 +218,10 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 		template.set_pose(item.pose)
 		var local_at := Transform3D(item.at.basis, item.at.origin - center)
 		var levels := ROW_LEVELS.duplicate()
+		var has_close := false
 		if merge_mid and template.level("near") != null and template.level("mid") != null:
 			levels.erase("mid")
+			has_close = low_mid_share > 0.0
 			var pose := _mid_pose(item, _shared_joints)
 			var pose_key := "%s/%s/%s" % [item.id, material_set, JSON.stringify(pose)]
 			for kind: String in ["paint", "rest"]:
@@ -224,7 +231,7 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 				var batch_key := "mid/merged/%s/%s" % [kind, pose_key]
 				if not batches.has(batch_key):
 					batches[batch_key] = {"level": "mid", "mesh": mesh, "transforms": [], "colors": [], "items": [], "whole": false,
-							"merged": true}
+							"merged": true, "id": item.id}
 				batches[batch_key].transforms.append(local_at)
 				batches[batch_key].colors.append(item.paint if kind == "paint" else Color.WHITE)
 				batches[batch_key].items.append(item)
@@ -243,7 +250,8 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 				if not batches.has(batch_key):
 					batches[batch_key] = {"level": level, "mesh": _row_mesh(batch_key, m, material_set),
 							"transforms": [], "colors": [], "items": [],
-							"whole": (level == "mid" and template.level("near") == null) or (level == "far" and far_only.has(item.id))}
+							"whole": (level == "mid" and template.level("near") == null) or (level == "far" and far_only.has(item.id)),
+							"high": level == "near" and has_close}
 				batches[batch_key].transforms.append(local_at * template._global_of(m))
 				batches[batch_key].colors.append(item.paint)
 				batches[batch_key].items.append(item)
@@ -262,9 +270,19 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 			part = "far_whole" if batch.whole else "impostor"
 		elif batch.whole:
 			part = "mid_whole"
+		elif batch.get("high", false):
+			part = "near_high"
 		entry[part].append(node)
 		if batch.get("merged", false):
-			entry.merged.append([node, batch.mesh])
+			entry.merged.append([node, batch.mesh, float(low_mid_shares.get(batch.id, low_mid_share))])
+			if low_mid_share > 0.0:
+				var close := _multimesh_node(batch.mesh, batch.transforms, batch.colors)
+				close.name = node.name + "_close"
+				close.cast_shadow = node.cast_shadow
+				cell.add_child(close)
+				for i in batch.items.size():
+					(batch.items[i].slots as Array).append([close.multimesh, i, batch.transforms[i]])
+				entry.close.append(close)
 	# The impostor: one card for each model.
 	var by_model := {}
 	for item: Dictionary in items:
@@ -620,16 +638,19 @@ func _apply_mid_meshes(entry: Dictionary) -> void:
 		var multimesh: MultiMesh = (item[0] as MultiMeshInstance3D).multimesh
 		var mesh: Mesh = item[1]
 		if WorldModel.preset == "low":
-			var key := "simpler/%d/%.2f" % [mesh.get_instance_id(), low_mid_share]
+			var key := "simpler/%d/%.2f" % [mesh.get_instance_id(), item[2]]
 			if not _meshes.has(key):
-				_meshes[key] = simpler(mesh, low_mid_share)
+				_meshes[key] = simpler(mesh, item[2])
 			mesh = _meshes[key]
 		if multimesh.mesh != mesh:
 			multimesh.mesh = mesh
 
 
 static func _apply_cell_ranges(entry: Dictionary, r: Vector3) -> void:
+	var low := WorldModel.preset == "low"
 	_set_range(entry.near, 0.0, r.x)
+	_set_range(entry.near_high, 0.0, 0.0 if low else r.x)
+	_set_range(entry.close, 0.0, r.x if low else 0.0)
 	_set_range(entry.mid, r.x, r.y)
 	_set_range(entry.mid_whole, 0.0, r.y)
 	_set_range(entry.far_whole, 0.0, r.z)
@@ -642,8 +663,8 @@ static func _set_range(nodes: Array, begin: float, end: float) -> void:
 		node.visible = end > begin
 		node.visibility_range_begin = begin
 		node.visibility_range_end = end
-		node.visibility_range_begin_margin = WorldModel.FADE if begin > 0.0 else 0.0
-		node.visibility_range_end_margin = WorldModel.FADE
+		node.visibility_range_begin_margin = WorldModel.fade_m() if begin > 0.0 else 0.0
+		node.visibility_range_end_margin = WorldModel.fade_m()
 		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 

@@ -40,6 +40,7 @@ func run(d: PlaytestDriver) -> void:
 	if not d.expect(w != null and w.hidden != null, "the world has the table of the hidden parts"):
 		return
 	await d.wait_ground()
+	await d.wait_showcase()
 	d.hold_clock()
 	# No trees, no people, and no parked scooters: they move or they come later, and they can hide a
 	# missing part.
@@ -81,6 +82,8 @@ func run(d: PlaytestDriver) -> void:
 				with_all.save_png(d.out_dir.path_join("%d_%d_with_all.png" % [i, turn]))
 			saved += all - less
 			pictures += 1
+	if part == 0:
+		_look_at_heights(d, w)
 	d.fly_end()
 	print("hidden_parts: %d pictures, %d triangles less in the middle" % [pictures, saved / maxi(pictures, 1)])
 	d.expect(saved / maxi(pictures, 1) > 10000, "a street has at least 10 000 triangles less: %d" % (saved / maxi(pictures, 1)))
@@ -115,3 +118,18 @@ func _other_pixels(a: Image, b: Image) -> int:
 			if absi(c[x] - e[x]) + absi(c[x + 1] - e[x + 1]) + absi(c[x + 2] - e[x + 2]) > most:
 				count += 1
 	return count
+
+
+## The still parts of the showcase that can hide are at most 2 m above the ground: the table knows no higher thing there.
+func _look_at_heights(d: PlaytestDriver, w: VungTau) -> void:
+	var high := []
+	var parts := 0
+	for node in w.showcase.still_parts():
+		if not node is MeshInstance3D:
+			continue
+		parts += 1
+		for p: Vector3 in (node as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.y - w.ground_height(p.x, p.z) > Showcase.STILL_HEIGHT:
+				high.append("%s at %s" % [node.name, p])
+				break
+	d.expect(parts > 20 and high.is_empty(), "%d parts of the showcase can hide, and none is higher than %.0f m: %s" % [parts, Showcase.STILL_HEIGHT, high])

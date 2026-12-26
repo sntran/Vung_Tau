@@ -29,8 +29,10 @@ const RANGES := {
 	"high": Vector3(30.0, 80.0, 300.0),
 	"ultra": Vector3(40.0, 110.0, 400.0),
 }
-## The width of the fade between two levels, in meters.
+## The width of the fade between two levels, in meters. Only the Forward+ renderer has a fade: the others draw both levels there
+## (plan 0037, R1: on the web, each scooter from 4.5 m to 7.5 m was there two times), so they have only a small part in common.
 const FADE := 1.5
+const NO_FADE := 0.25
 const GROUP := &"world_models"
 ## The models of people are in this group too (SunShade looks at them three times in a second).
 const PEOPLE := &"world_people"
@@ -225,6 +227,11 @@ static func make(model_id: String, model_paint := WorldMaterials.DEFAULT_PAINT, 
 		model.free()
 		return null
 	return model
+
+
+## The part (m) that two levels have in common, on each side of the end of a range.
+static func fade_m() -> float:
+	return FADE if RenderingServer.get_current_rendering_method() == "forward_plus" else NO_FADE
 
 
 ## Sets the ranges of the levels for a quality preset.
@@ -636,8 +643,8 @@ func apply_ranges() -> void:
 			var g := geometry as GeometryInstance3D
 			g.visibility_range_begin = begin
 			g.visibility_range_end = end
-			g.visibility_range_begin_margin = FADE if begin > 0.0 else 0.0
-			g.visibility_range_end_margin = FADE
+			g.visibility_range_begin_margin = fade_m() if begin > 0.0 else 0.0
+			g.visibility_range_end_margin = fade_m()
 			g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		begin = end
 

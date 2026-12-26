@@ -81,13 +81,18 @@ static func _cell(row: WorldRow) -> Dictionary:
 	var best_d := INF
 	for cell: Dictionary in row.cells:
 		var p: Vector3 = (cell.node as Node3D).global_position
-		if p.distance_to(mid) < best_d and not cell.near.is_empty():
+		if p.distance_to(mid) < best_d and not _nodes(cell, "near").is_empty():
 			best_d = p.distance_to(mid)
 			best = cell
-	var node: MultiMeshInstance3D = best.near[0]
+	var node: MultiMeshInstance3D = _nodes(best, "near")[0]
 	var box := node.global_transform * node.get_aabb()
 	best.center = box.get_center()
 	return best
+
+
+## The nodes of a level of a cell. Plan 0037, R1: a motorbike has a near level for Low ("close") and one for the other presets.
+static func _nodes(cell: Dictionary, level: String) -> Array:
+	return cell.near + cell.near_high + cell.close if level == "near" else cell[level]
 
 
 ## The level of a cell at a distance: the range of the near, mid, and
@@ -95,7 +100,7 @@ static func _cell(row: WorldRow) -> Dictionary:
 static func _shown(cell: Dictionary, distance: float) -> Array[String]:
 	var result: Array[String] = []
 	for level: String in ["near", "mid", "impostor"]:
-		for node: GeometryInstance3D in cell[level]:
+		for node: GeometryInstance3D in _nodes(cell, level):
 			if distance >= node.visibility_range_begin and distance < node.visibility_range_end:
 				result.append(level)
 				break

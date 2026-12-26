@@ -12,6 +12,9 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 | Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
 |---|---|---|---|---|---|
+| 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
+
+PT-85 on the live build of step 1 is in `docs/web/load.md`. It found that R1 did not hold on one page of the web: see "The triangles near Bãi Trước and on Ba Cu" in step 3.
 
 ## 1. Step 1: room, light, and shade (R1 to R4)
 
@@ -393,6 +396,31 @@ In the workspace, at 3 or 4 pictures in a second and before the corrections, 3 o
 - **The time:** before "can move", each frame shared its time between the work of the start and a draw. With the shade and the trees, a draw takes longer. Now the work takes three times the time of the last draw, from the first picture until "can move". So there are fewer draws in that part, and I can ride earlier. On a phone with fast frames nothing changes.
 - **The start pack:** the drawings and the blueprints of World are not in the pack of the web now (no page reads them), and the list of the ordered models is a gzip file. This saves 1.6 MB. `tools/web/check_pack.py` now stops the build when the start pack is more than 3 MB larger than before the plan.
 - The computer was slower in this measure than in the measure of step 2, so compare only the numbers in the same table.
+
+**The triangles near Bãi Trước and on Ba Cu.** PT-85 on the live build of step 1 counted 297 078 triangles on the page of Bãi Trước, and 295 379 with no shade. So R1 (at most 240 000 before the shade) did not hold there: the rides of PT-99 do not go to that place. With the trees of step 3, the page had 302 725 triangles, more than the limit of 300 000. I found these causes:
+
+- **The hill trees.** The near form of a hill tree had 14 760 to 21 096 triangles, and the start of Bãi Trước is at the foot of the hill. Each leaf group of the near form is now a card, with 2 016 to 2 688 triangles for a tree. A coconut tree shows its near form only to 12 m. The page went to 266 537 triangles with the shade, and 264 246 with no shade.
+- **The casuarinas of Ba Cu.** The near form of a casuarina had each needle group as its own triangles, 7 000 in all, and two of them stand near each place on Ba Cu. It is now made of leaf cards too, with 1 744 to 1 868 triangles. From below, the needles are a little thicker than before, and the crown is fuller.
+- **The ground of the start.** The game made the ground before it read the preset from the settings. So the far ground of the start had the fine grids of High, also on Low and on the web. Then the game made one tile again in each frame, more than 70 of them, and for that time the page had 40 000 to 50 000 triangles too many. Now the game reads the preset first. A unit test and run 5 of PT-37 check it.
+
+- **Two forms at one time.** Each model has a near, a middle, and a far form. Where one form changes to the next, the game drew both of them for 3 m, because Forward+ makes a soft change there. The renderer of the web and the renderer of a phone have no soft change: they drew both forms in full. Now they draw both for 0.5 m only.
+- **The parked scooters on Low.** On Low and on the web, a parked scooter nearer than 6 m had its form of High, with 44 000 to 48 000 triangles in the picture of three scooters. Now it has the middle form of World nearer than 5 m, about 7 600 triangles. From 5 m to 21 m a scooter has 1 900 to 3 700 triangles (about 4 000 before). I looked at them from 2.5 m, 5 m, 6 m, and 8 m on the web: they look right.
+- **The walls of Bãi Trước, 800 m away.** From Ba Cu, the game drew the low walls, the curbs, and the medians of Bãi Trước, behind all the houses. The table of the hidden parts (R1) now hides them too. PT-103 compares the pictures of twelve streets with and without the hidden parts: no pixel changes. It also looks at the height of each part that can hide: at most 2 m, because the table knows no higher thing there.
+
+![A parked scooter on the web, from 2.5 m](0037/step3_parked_near.jpg)
+
+| The most triangles on a page of PT-85 | With no shade, before | With no shade now (R1: at most 240 000) | With the shade now (at most 300 000) |
+|---|---|---|---|
+| `bai_truoc_ride` | 295 379 (step 1) | 211 386 | 221 739 |
+| `ba_cu_traffic` | 351 071 (this step, before the corrections) | 214 922 | 217 029 |
+| `ba_cu_no_traffic` | | | 198 503 |
+| `hem` | | | 162 035 |
+
+PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so that this fault cannot come back in silence. PT-85 of this build is in `docs/web/load.md`.
+
+**My scooter stood still on Hạ Long.** In PT-85, my scooter rode along the edge of the sidewalk on the slope of Hạ Long, and stood still after 212 m. A scooter does not go down a step of more than 0.22 m by itself. The game counted the slope of the street as a part of the step, so a curb of 0.17 m was a step of 0.23 m. Now the slope of the ground under the wheels does not count (`tests/unit/test_ride_drop.gd`; a stair is still a stair). In the next measure, it stood still at one more place: on the end of the median of Quang Trung, at Hạ Long. I measured the floor there. The street slopes across, so the curb of the median is 0.14 m to 0.18 m high on its east side, and 0.24 m to 0.32 m on its west side. My scooter went up on the east side, and could not go down on the west side. Now a scooter goes down one curb alone of up to 0.35 m. When a second step comes just before it or after it, it is a stair, and the scooter stops as before.
+
+**The test rode badly on the web, too.** In the next measures, my scooter stood still two times more: again on that median, and at a tree on the sidewalk of Ba Cu. A scooter has nothing to do on these two places. The record shows the cause: on this computer the page has 3 to 4 frames in a second, and the touch of the test came about three frames late. So my scooter went from one side of the street to the other, up to 7 m from the line of its road, at 36 km/h. Now the test looks at the place where the scooter will be when the touch arrives, and it rides at most 26 km/h. A new test of the tool (`tools/web/tests/test_pt85_steering.py`) rides with such late touches. This changes the play test PT-85 only, not the game. On the median itself I can still stand: from the high road of Quang Trung, the floor goes down 0.54 m to the low road. I go back with the feet (the stick down).
 
 ## To correct later
 

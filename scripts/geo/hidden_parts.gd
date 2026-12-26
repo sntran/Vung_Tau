@@ -91,6 +91,15 @@ func chunk_hidden(key: Vector2i) -> bool:
 	return not _bit(r * _columns + c)
 
 
+## True when the eye sees none of the chunks from "first" to "last".
+func chunks_hidden(first: Vector2i, last: Vector2i) -> bool:
+	for z in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			if not chunk_hidden(Vector2i(x, z)):
+				return false
+	return true
+
+
 ## True when the eye does not see the patch of the ground with this corner (m).
 func patch_hidden(x: float, z: float) -> bool:
 	if cell == 0:
