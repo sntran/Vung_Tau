@@ -255,6 +255,14 @@ I also corrected two errors of the branch of step 3 in this step, because they a
 |---|---|---|---|---|
 | 160413655906 (part 1) | `traffic_ride` run 1 (PT-91, 17:00) | One vehicle was in a box of a house for a moment (limit 0): vehicle 160 at (219.0, −619.4), at the corner of Ba Cu and Lê Văn Tám. My ride had no bump, and no vehicle touched me | The game. In each step, one rule keeps a vehicle out of the wall of a house, and after it, other rules move the vehicle away from my scooter. At this corner, a vehicle that gave way to me went back into the wall. My probe of 168 rides past this corner found the same place: 0.28 m into the wall | After the rules near me, the game looks at the walls again. When the box is in a wall, the vehicle does not make this step: it waits at its place. In the probe, no box is in a wall now. A new unit test (`test_traffic.gd`) does 20 rides there: it fails without the correction |
 
+**The run Test 51895838210** on the head `cf2a88ea` (its Export 51895838196 was green):
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160447681873 (part 11) | `showcase_places` run 2 (PT-71) | In the view of Quang Trung 4 to 10, another model covered more of the picture (25 %) than the place (24 %) | The test, not the game. It gave the model one flat color, hid it, and counted each pixel that changed. In that time the leaves move in the wind, people walk past, and the shade changes: 2 to 6 points of each count. In nine older records the same model covers 19 % to 25 % | The test counts only the pixels with that color. In two runs, the place covers 23 % and the other model 18 %. The limits are the same |
+
+**The ride of PT-85 on the web.** The measures of step 3 showed that the test rode badly on this slow computer: up to 7 m from the line of the street, and one time up to a tree on the sidewalk. Its touch came about three frames late. Now it looks at the place where the scooter will be, and it rides at most 26 km/h. A test of the tool checks this (`tools/web/tests/test_pt85_steering.py`). PT-85 also has a check of 600 draw calls and 300 000 triangles on each page now.
+
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
 | Job | Play test | Value | Cause | Correction |

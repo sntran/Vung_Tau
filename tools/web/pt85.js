@@ -47,6 +47,9 @@ const RIDE_M = 300;
 // its way 975192899 to the junction with Lê Lợi.
 const BA_CU_WAYS = [270015994, 975192899];
 const TRAFFIC_QUERY = '?start=ba_cu&ride&look=data&time=17:00';
+// Plan 0037, section 6: the most draw calls and triangles of a frame on Low.
+const DRAWS_MOST = 600;
+const TRIANGLES_MOST = 300000;
 // D11: the traffic takes at most one frame in ten.
 const TRAFFIC_MOST_SHARE = 0.1;
 // Report 0035, D-0035-13: on the ride, each street in front of the player has
@@ -91,39 +94,66 @@ async function packsNow(page) {
   return { ids: seen.ids, game: seen.game, states: packStates(seen.ids, seen.page, seen.game) };
 }
 
-// Rides the route with the stick: the knob to the point 12 m ahead on the
-// route (the turn of the handlebars under 0.8, so no tight turn), and up for
-// the speed. Returns the meters ridden; "track" gets the places of the player.
+// The stick for a ride along the route: the knob to the point 12 m ahead of the place where the scooter is
+// "delayS" after the state "now". The page gives its state each 0.25 s or later, and with 3 frames each second the
+// turn comes 0.5 s to 1 s late: at 36 km/h the scooter went from one side of Ba Cu to the other, up to a tree on
+// the sidewalk, and over the end of the median of Quang Trung (2026-12-26). So the knob goes at most RIDE_UP up,
+// 26 km/h. "before" is the state before "now", and "stepS" is the time between the two.
+const RIDE_UP = 0.65;
+const LOOK_M = 12;
+const SIDE_ACCELERATION = 3.5; // scripts/scooter_motion.gd
+function stickFor(route, now, before, stepS, delayS) {
+  const speed = Math.max(0, now.speedKmh || 0) / 3.6;
+  let turn = 0; // degrees each second
+  if (before && stepS > 0.05) turn = (((now.heading - before.heading + 540) % 360 + 360) % 360 - 180) / stepS;
+  turn = Math.max(-40, Math.min(40, turn));
+  const middle = (now.heading + turn * delayS / 2) * Math.PI / 180;
+  const at = { x: now.x - Math.sin(middle) * speed * delayS, z: now.z - Math.cos(middle) * speed * delayS };
+  const heading = (now.heading + turn * delayS) * Math.PI / 180;
+  let best = 0;
+  for (let i = 0; i < route.length; i++) {
+    if (Math.hypot(route[i].x - at.x, route[i].z - at.z) < Math.hypot(route[best].x - at.x, route[best].z - at.z)) best = i;
+  }
+  let target = route[Math.min(best + 1, route.length - 1)];
+  for (let i = best; i < route.length; i++) {
+    target = route[i];
+    if (Math.hypot(route[i].x - at.x, route[i].z - at.z) > LOOK_M) break;
+  }
+  const front = { x: -Math.sin(heading), z: -Math.cos(heading) };
+  const right = { x: -front.z, z: front.x };
+  const to = { x: target.x - at.x, z: target.z - at.z };
+  const far = Math.max(4, Math.hypot(to.x, to.z));
+  const alpha = Math.atan2(to.x * right.x + to.z * right.z, to.x * front.x + to.z * front.z);
+  // The turn of the circle through the target, as a part of the largest turn at this speed.
+  const part = Math.sin(alpha) * 2 * Math.max(speed, 3) ** 2 / (far * SIDE_ACCELERATION);
+  const side = Math.abs(alpha) > Math.PI / 2 ? 0.75 * Math.sign(alpha) : Math.max(-0.75, Math.min(0.75, part));
+  return { side, up: Math.min(RIDE_UP, Math.sqrt(1 - side * side)) };
+}
+
+// Rides the route with the stick (stickFor(): the turn of the handlebars under
+// 0.8, so no tight turn). Returns the meters ridden; "track" gets the places of the player.
 async function rideAlong(page, cdp, route, meters, limitS, track) {
   let ridden = 0;
   let last = await state(page);
+  let lastAt = Date.now();
+  let before = null;
+  let stepS = 0;
   const t0 = Date.now();
   await touch(cdp, 'touchStart', STICK.x, STICK.y);
   while (ridden < meters && Date.now() - t0 < limitS * 1000) {
     const now = await state(page);
     if (now && last) ridden += Math.hypot(now.x - last.x, now.z - last.z);
+    if (now && last && now.frames !== last.frames) {
+      before = last;
+      stepS = (Date.now() - lastAt) / 1000;
+      lastAt = Date.now();
+    }
     last = now || last;
     if (now) track.push({ x: now.x, z: now.z });
-    let steer = 0;
-    if (now && route.length > 1) {
-      let best = 0;
-      for (let i = 0; i < route.length; i++) {
-        if (Math.hypot(route[i].x - now.x, route[i].z - now.z) < Math.hypot(route[best].x - now.x, route[best].z - now.z)) best = i;
-      }
-      let target = route[Math.min(best + 1, route.length - 1)];
-      for (let i = best; i < route.length; i++) {
-        target = route[i];
-        if (Math.hypot(route[i].x - now.x, route[i].z - now.z) > 12) break;
-      }
-      const heading = now.heading * Math.PI / 180;
-      const front = { x: -Math.sin(heading), z: -Math.cos(heading) };
-      const right = { x: -front.z, z: front.x };
-      const to = { x: target.x - now.x, z: target.z - now.z };
-      const alpha = Math.atan2(to.x * right.x + to.z * right.z, to.x * front.x + to.z * front.z);
-      steer = Math.max(-0.75, Math.min(0.75, alpha * 2.0));
-    }
-    const up = Math.sqrt(Math.max(0, 1 - steer * steer));
-    await touch(cdp, 'touchMove', STICK.x + steer * STICK.radius, STICK.y - up * STICK.radius);
+    let stick = { side: 0, up: RIDE_UP };
+    // The age of the state, and the frame that takes the touch.
+    if (now && route.length > 1) stick = stickFor(route, now, before, stepS, Math.min(1, (Date.now() - lastAt) / 1000 + stepS));
+    await touch(cdp, 'touchMove', STICK.x + stick.side * STICK.radius, STICK.y - stick.up * STICK.radius);
     await page.waitForTimeout(150);
   }
   await touch(cdp, 'touchEnd', 0, 0);
@@ -258,6 +288,11 @@ async function openPage(address, query, label, ctx, pageOptions = {}) {
     }
     // Plan 0032, Q3: the draw calls and the triangles of a frame, at the end of the ride and the most.
     r.draws = await page.evaluate(() => window.vungTau.draws).catch(() => undefined);
+    // Plan 0037, section 6: the budget of Low, on each page.
+    if (r.draws) {
+      expect(r.draws.mostCalls <= DRAWS_MOST && r.draws.mostTriangles <= TRIANGLES_MOST,
+        `at most ${DRAWS_MOST} draw calls and ${TRIANGLES_MOST} triangles in a frame: ${r.draws.mostCalls} and ${r.draws.mostTriangles}`);
+    }
     r.frames = await page.evaluate(() => window.vungTau.frames).catch(() => undefined);
     // D-0035-06: the packs that this page must get, with a wait of PACK_WAIT_S
     // at most until the game has their times (upgradesMs: the measure of the
@@ -353,4 +388,4 @@ async function run(ctx) {
   return failed.length ? 1 : 0;
 }
 
-module.exports = { run, pages };
+module.exports = { run, pages, stickFor };
