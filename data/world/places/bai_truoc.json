@@ -1,5 +1,5 @@
 {
-	"note": "The place of each model of World in the showcase of Bãi Trước (plan 0026, D3). \"front\" is the middle of the front of the model (x and z of the game), \"facing\" the direction that its front looks to (x and z), and \"front_middle_x\" the x of that point in the model, \"box\" the box of the model in its own frame (x from, x to, z from, z to; the front is at z = 0), \"street\" the street that the front looks to (a model of World has its front at z = 0 and looks to +z in Godot), or \"along\" the walk that a thing with no street of its own is along (a raised lawn). The model stands on the ground at its front. \"ranges\" gives the end of the near, the mid, and the far level for each preset (D6: on Low the near level of a building is its mid level, so the near level has no range). The sources of each place are with it. tools/geo/build.py makes the ground level under the box of each model, at the height of the ground at its front (plan 0009, R8). \"outline\" (x and z of the game) is the outline of the ground to make level, in place of the box, and \"keep_higher\" keeps the ground that is higher than the level, under the model and round it (a model against a hill).",
+	"note": "The place of each model of World in the showcase of Bãi Trước (plan 0026, D3). \"front\" is the middle of the front of the model (x and z of the game), \"facing\" the direction that its front looks to (x and z), and \"front_middle_x\" the x of that point in the model, \"box\" the box of the model in its own frame (x from, x to, z from, z to; the front is at z = 0), \"street\" the street that the front looks to (a model of World has its front at z = 0 and looks to +z in Godot), or \"along\" the walk that a thing with no street of its own is along (a raised lawn). The model stands on the ground at its front. \"footing_m\" is the depth of the footing of a building below its y = 0, which is the ground: the footing goes into the ground. \"own_road_m\" is the z where the piece of road of a model starts: the game takes it away. \"ranges\" gives the end of the near, the mid, and the far level for each preset (D6: on Low the near level of a building is its mid level, so the near level has no range). The sources of each place are with it. tools/geo/build.py makes the ground level under the box of each model, at the height of the ground at its front (plan 0009, R8). \"outline\" (x and z of the game) is the outline of the ground to make level, in place of the box, and \"keep_higher\" keeps the ground that is higher than the level, under the model and round it (a model against a hill).",
 	"status": "check",
 	"ranges": {
 		"low": [
@@ -26,6 +26,8 @@
 	"places": [
 		{
 			"id": "quang_trung_4_10",
+			"footing_m": 0.38,
+			"own_road_m": 5.8,
 			"front": [
 				116.44,
 				163.88
@@ -51,6 +53,8 @@
 		},
 		{
 			"id": "quang_trung_12_18",
+			"footing_m": 0.38,
+			"own_road_m": 5.8,
 			"front": [
 				121.74,
 				139.23
@@ -77,6 +81,8 @@
 		},
 		{
 			"id": "quang_trung_20_26",
+			"footing_m": 0.38,
+			"own_road_m": 5.8,
 			"front": [
 				125.58,
 				114.96
@@ -125,6 +131,7 @@
 		},
 		{
 			"id": "khach_san_grand_canh_nam",
+			"footing_m": 1.0,
 			"front": [
 				129.4,
 				56.96
@@ -154,6 +161,7 @@
 		},
 		{
 			"id": "khach_san_grand",
+			"footing_m": 1.0,
 			"front": [
 				154.48,
 				-2.5
@@ -224,6 +232,7 @@
 		},
 		{
 			"id": "khach_san_hai_au",
+			"footing_m": 1.0,
 			"front": [
 				-207.81,
 				506.3
@@ -233,6 +242,8 @@
 				-0.2672
 			],
 			"front_middle_x": -11.65,
+			"view_side_m": -3.0,
+			"view_side_note": "Plan 0037, step 2: the house of the data beside the eye hid the hotel (19 % of the frame). From 3 m to the side it covers 42 %.",
 			"forecourt_m": 21.0,
 			"level_at": [
 				-227.18,
@@ -251,6 +262,7 @@
 		},
 		{
 			"id": "khach_san_buu_dien",
+			"footing_m": 1.0,
 			"front": [
 				17.32,
 				271.38
@@ -278,6 +290,7 @@
 		},
 		{
 			"id": "cao_oc_sen_bien",
+			"footing_m": 1.0,
 			"front": [
 				-27.87,
 				335.91
@@ -305,9 +318,9 @@
 			"forecourt_m": 3.0,
 			"front_above_street_m": 9.4,
 			"front_above_street_source": "The block stands on the slope of the hill, 50 m from Hạ Long, behind the hall with the orange roof and its lane: in the photo of S1 (Commons, trungydang, 2014-04-05, CC BY 3.0) and the photo from a drone of 2021-01-30 (Commons, Tuong Lam Photos, CC BY-SA 4.0), its lowest terrace is over the roof of the hall. The ground of the game: 7.5 m at the curb of Hạ Long in front of the middle of its front, 16.88 m at its level (report 0026, D-0026-22).",
-			"view_m": 35.0,
-			"view_source": "Report 0026, D-0026-41: the photo of 2024-03-06 (Commons, Xuanphuocle, CC0, sen_bien_2024.jpg) shows the tower from Hạ Long, up, past the hall with the orange roof. From 25 m in front of it the eye stood next to the hall: the hall covered 46 % of the frame and the tower 15 %. From across the road (50 m to 60 m) the tower covers only 10 % to 15 % of the frame. So the eye is 42 m in front of the tower and 18 m to its side, past the hall (5 m to the side of the line of the front, 19 m wide), and looks square to the front at 16 m over the ground. Plan 0009, R5b: on the new ground the eye stands lower against the hall, and the roof of the hall covered more of the tower (19 % of the frame); the eye is 38 m in front of the tower and 21 m to its side, past the hall again (the tower covered 19 % of the frame from 42 m). Report 0009, D-0009-13: the boxes of the town in the area of the showcase that no model, stand-in, or walk part covers stay; two of them (Overture 8c5e2691 and 78e82f18, 12 m and 27 m east of that eye) hid the east end of the block, and the tower covered 19 %. The eye is now 35 m in front of the tower and 18 m to its side (21 %; at 15 m to the side the hall covered more of the tower, 18 %).",
-			"view_side_m": 18.0,
+			"view_m": 31.0,
+			"view_source": "Report 0026, D-0026-41: the photo of 2024-03-06 (Commons, Xuanphuocle, CC0, sen_bien_2024.jpg) shows the tower from Hạ Long, up, past the hall with the orange roof. From 25 m in front of it the eye stood next to the hall: the hall covered 46 % of the frame and the tower 15 %. From across the road (50 m to 60 m) the tower covers only 10 % to 15 % of the frame. So the eye is 42 m in front of the tower and 18 m to its side, past the hall (5 m to the side of the line of the front, 19 m wide), and looks square to the front at 16 m over the ground. Plan 0009, R5b: on the new ground the eye stands lower against the hall, and the roof of the hall covered more of the tower (19 % of the frame); the eye is 38 m in front of the tower and 21 m to its side, past the hall again (the tower covered 19 % of the frame from 42 m). Report 0009, D-0009-13: the boxes of the town in the area of the showcase that no model, stand-in, or walk part covers stay; two of them (Overture 8c5e2691 and 78e82f18, 12 m and 27 m east of that eye) hid the east end of the block, and the tower covered 19 %. The eye is now 35 m in front of the tower and 18 m to its side (21 %; at 15 m to the side the hall covered more of the tower, 18 %). Plan 0037, step 2: the test counts only the building and its shade, and not the light around it, so from there the tower covers 19.8 %. The eye is now 31 m in front of it and 19 m to its side (21.6 %).",
+			"view_side_m": 19.0,
 			"view_target_m": 16.0
 		},
 		{

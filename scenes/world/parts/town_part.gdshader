@@ -81,19 +81,22 @@ void fragment() {
 			discard;
 		}
 		vec3 paint = lot_paint.rgb;
-		if (s.paint > 0.0) {
+		vec3 trim = lot_trim;
+		if (s.paint + s.trim > 0.0) {
 			vec2 w = abs(facing.x) > 0.5 ? vec2(at.z + 9.0, at.y) : at.xy;
 			if (lot_paint.a < 0.9) {
 				paint = mix(paint, vec3(0.86, 0.84, 0.78), lines(at.y / 0.9, 0.5));
 			}
-			paint = old_paint(paint, w + vec2(0.0, floor_number * size.y), at.y + floor_number * 50.0, size.y - at.y, lot_values.x, seed);
+			vec3 old = old_paint(s.trim > s.paint ? trim : paint, w + vec2(0.0, floor_number * size.y), at.y + floor_number * 50.0, size.y - at.y, lot_values.x, seed);
+			paint = old;
+			trim = s.trim > s.paint ? old : trim;
 		}
-		ALBEDO = s.own + s.paint * paint + s.accent * lot_accent + s.trim * lot_trim;
+		ALBEDO = s.own + s.paint * paint + s.accent * lot_accent + s.trim * trim;
 		float lit = look == LOOK_ROOM ? (s.light > 0.9 ? open_now : 1.0) : step(hash2(vec2(seed, floor_number + floor(UV.x * 3.0) * 7.0)), 0.5);
 		EMISSION = (s.light * lit * night * (look == LOOK_ROOM ? 1.6 * ALBEDO + vec3(0.12, 0.09, 0.05) : vec3(0.75, 0.55, 0.28)))
-				+ (look == LOOK_ROOM ? ALBEDO * 0.25 : vec3(0.0));
-		// The sun does not come into a room.
-		ALBEDO *= look == LOOK_ROOM ? 0.55 : 1.0;
+				+ (look == LOOK_ROOM ? ALBEDO * mix(0.06, 0.25, night) : vec3(0.0));
+		// The sun does not come into a room: in the photos an open shop is dark by day (plan 0037, R5).
+		ALBEDO *= look == LOOK_ROOM ? ROOM_SHADE : 1.0;
 		ROUGHNESS = s.roughness;
 		METALLIC = s.metallic;
 		SPECULAR = 0.35;

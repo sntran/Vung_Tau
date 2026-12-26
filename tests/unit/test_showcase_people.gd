@@ -197,6 +197,40 @@ func test_a_walker_that_turns_back_does_not_slide_its_feet() -> void:
 					fps, length, float(most.slide)])
 
 
+## PT-96 in CI (2026-12-25): a foot of a walker slid 3.0 cm, and 4.7 cm in the workspace. The walker gave way to another
+## one: it went up to 74° to the side of its way, and its front turned only 30°. In a long frame it also turned round the
+## foot that had just come down, and not round the one that was on the ground. Here a walker meets four others, in frames
+## of 0.08 s to 0.45 s: 44 of 1 690 steps slid more than 3 cm before, and 7 now.
+func test_a_walker_that_gives_way_does_not_slide_its_feet() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var all := 0
+	var slides: Array[String] = []
+	for k in 24:
+		var people := _people()
+		var model := WorldModel.make("walker_4")
+		var speeds := WalkerGait.speeds_of(model.clips())
+		var line := PackedVector3Array([Vector3.ZERO, Vector3(18, 0, 0), Vector3(20, 0, 9)])
+		var speed: float = [0.95 * float(speeds.stroll), float(speeds.walk), 1.2 * float(speeds.walk)][k % 3]
+		var w := people.add_walker(model, line, 0.7, 0.5, speed, 1.0, 4.0)
+		for o in 4:
+			people.add_walker(WorldModel.make("walker_1"), line, 0.7, 0.5, rng.randf_range(0.7, 1.3), 1.0 if o % 2 else -1.0, 3.0 + 5.0 * o)
+		var most: float = [0.15, 0.3, 0.45][(k / 3) % 3]
+		var frames: Array = []
+		for i in 97:
+			frames.append(rng.randf_range(0.5, 1.0) * most)
+		for s: Dictionary in _foot_steps(people, w, frames, 3.0, 40.0):
+			if bool(s.blend) or float(s.turn) > 15.0:
+				continue
+			all += 1
+			if float(s.slide) > 0.03:
+				slides.append("%.3f m (a turn of %.1f°)" % [s.slide, s.turn])
+		people.close()
+	gut.p("%d of %d steps slide more than 0.03 m: %s" % [slides.size(), all, slides])
+	assert_gt(all, 1000, "the walker makes many steps")
+	assert_lt(slides.size(), all / 100, "less than one step in 100 slides more than 0.03 m: %d of %d" % [slides.size(), all])
+
+
 ## The steps of the feet of a walker as PT-96 measures them, in frames of the
 ## lengths of "frames" (s, in turn): [{"slide", "turn", "blend"}]. In each
 ## frame as in the game: the

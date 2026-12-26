@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -194,6 +194,33 @@ def test_a_tower_has_a_paint_of_the_towers_of_the_photos(files, records, lots):
     wrong = [r[0] for r in towers for first, count in zip(r[9][1::5], r[9][2::5])
              for k in range(first, first + count) if groups[int(lots[fronts.pixel_of(k)[::-1]][0])] != "tower"]
     assert wrong == []
+
+
+def test_one_front_in_five_has_a_strong_color_on_two_streets(records, lots):
+    """Plan 0037, R8: yellow, red, and deep blue on Trương Công Định and Ba Cu, and on no other street."""
+    groups = [p["group"] for p in fronts.paints(PALETTE)]
+    roads = json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))["roads"]
+    streets = {name: fronts.strong_streets([r for r in roads if r.get("name") == name], PALETTE).buffer(14.0)
+               for name in PALETTE["strong_walls"]["streets"]}
+    count = {name: [0, 0] for name in streets}
+    away = 0
+    for r in records:
+        if len(r) < 10 or not r[9]:
+            continue
+        flat = r[6]
+        edge, first, n = r[9][:3]
+        ends = [(flat[(edge + k) * 2 % len(flat)], flat[((edge + k) * 2 + 1) % len(flat)]) for k in (0, 1)]
+        middle = Point((ends[0][0] + ends[1][0]) / 2.0, (ends[0][1] + ends[1][1]) / 2.0)
+        strong = sum(1 for k in range(first, first + n) if groups[int(lots[fronts.pixel_of(k)[::-1]][0])] == "strong")
+        name = next((name for name, area in streets.items() if area.contains(middle)), None)
+        if name is None:
+            away += strong
+        else:
+            count[name][0] += strong
+            count[name][1] += n
+    assert away <= 5, away
+    for name, (strong, whole) in count.items():
+        assert whole > 200 and 0.1 <= strong / whole <= 0.25, (name, strong, whole)
 
 
 def test_no_building_stands_on_the_asphalt(records, replaced):

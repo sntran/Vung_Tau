@@ -12,20 +12,30 @@ of the town is soil and grass: the empty lots and the yards behind the houses.
 
 "green" is the same for the grass of the medians: the ground between the two
 carriageways of a street, and in a small roundabout (medians()).
+
+"yards" is the ground that each house made in front of its door (plan 0037, R7): two
+bytes for each square meter. The first one is the look of the house (1 to 255: old
+concrete below 0.55 of 255, and tiles over it; house_ground() of
+shaders/street_ground.gdshaderinc), and the second one is the direction of its front
+(0 to 255 is a quarter of a turn). A square meter with no house near it has 0. They
+are the red and the green of a WebP picture with no loss (encoded_yards()).
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import zlib
 
 import numpy as np
 import shapely
+from PIL import Image
 from rasterio import features
 from rasterio.transform import Affine
+from scipy import ndimage
 from shapely.strtree import STRtree
 
-from . import road_ground
+from . import road_ground, town
 
 CHUNK_M = 256
 PAVED_M = 1
@@ -49,6 +59,8 @@ MEDIAN_LEAST_M = 0.4
 MEDIAN_EDGE_M = 0.25
 # The ground around a chunk that counts for its picture (m).
 REACH_M = 24.0
+# The ground this far from the ground of a house has the look of the house too (m).
+YARD_FILL_M = 10
 
 
 def strips(walls, fronts: dict) -> np.ndarray:
@@ -63,6 +75,37 @@ def strips(walls, fronts: dict) -> np.ndarray:
     b = walls.b[wall] + along * SIDE_M - walls.normal[wall] * OVER_M
     out = out + walls.normal[wall] * OVER_M
     return shapely.polygons(np.stack([a, b, b + out, a + out, a], axis=1))
+
+
+def yards(walls, fronts: dict, lots_of) -> tuple[np.ndarray, np.ndarray]:
+    """The ground in front of each lot: polygons, and for each one its two bytes of
+    "yards". lots_of(length) gives the count of the lots of a wall (fronts.lots_of())."""
+    shapes, values = [], []
+    for own, of_building in fronts.items():
+        for wall, _rank, gap in of_building:
+            a, b, normal = walls.a[wall], walls.b[wall], walls.normal[wall]
+            n = lots_of(float(walls.length[wall]))
+            turn = np.arctan2(b[1] - a[1], b[0] - a[0]) % (np.pi / 2.0) / (np.pi / 2.0)
+            for k in range(n):
+                p, q = a + (b - a) * (k / n), a + (b - a) * ((k + 1) / n)
+                shapes.append(shapely.Polygon([p - normal * OVER_M, q - normal * OVER_M, q + normal * (gap + OVER_M), p + normal * (gap + OVER_M)]))
+                look = town._unit(f"yard {p[0]:.0f} {p[1]:.0f} {k}")
+                values.append((1 + int(look * 254.0), int(round(turn * 255.0))))
+    return np.array(shapes, dtype=object), np.array(values, dtype=np.uint8).reshape(-1, 2)
+
+
+def yard_picture(shapes: np.ndarray, values: np.ndarray, x0: float, z0: float) -> np.ndarray:
+    """The two bytes of each square meter of the chunk at (x0, z0)."""
+    n = CHUNK_M + 2 * YARD_FILL_M
+    out = np.zeros((n, n, 2), dtype=np.uint8)
+    if len(shapes):
+        number = features.rasterize(zip(shapes, range(1, len(shapes) + 1)), out_shape=(n, n),
+                                    transform=Affine(1, 0, x0 - YARD_FILL_M, 0, 1, z0 - YARD_FILL_M), dtype=np.uint32)
+        if number.any():
+            far, (row, col) = ndimage.distance_transform_edt(number == 0, return_indices=True)
+            number = np.where(far <= YARD_FILL_M, number[row, col], 0)
+            out = np.vstack([np.zeros((1, 2), dtype=np.uint8), values])[number]
+    return out[YARD_FILL_M:-YARD_FILL_M, YARD_FILL_M:-YARD_FILL_M]
 
 
 def beside_hem(roads: list) -> list:
@@ -128,15 +171,32 @@ def decoded(text: str) -> np.ndarray:
     return np.frombuffer(zlib.decompress(base64.b64decode(text)), dtype=np.uint8).reshape(CHUNK_M, CHUNK_M)
 
 
-def add(files: dict, shapes: list, grass: list = (), streets: list = ()) -> dict:
-    """Puts "paved" and "green" in the file of each chunk of the town. Returns the numbers for the report."""
+def encoded_yards(values: np.ndarray) -> str:
+    """The two bytes of each square meter as the red and the green of a WebP picture with
+    no loss: a third smaller than zlib, for the start pack of the web (plan 0037, section 6)."""
+    picture = np.dstack([values, np.zeros(values.shape[:2], dtype=np.uint8)])
+    out = io.BytesIO()
+    Image.fromarray(picture).save(out, "WEBP", lossless=True, quality=100, method=6)
+    return base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def decoded_yards(text: str) -> np.ndarray:
+    return np.asarray(Image.open(io.BytesIO(base64.b64decode(text))).convert("RGB"))[..., :2]
+
+
+def add(files: dict, shapes: list, grass: list = (), streets: list = (), of_houses: tuple | None = None) -> dict:
+    """Puts "paved", "green", and "yards" (of_houses: yards()) in the file of each
+    chunk of the town. Returns the numbers for the report."""
     tree, grass_tree = STRtree(shapes), STRtree(list(grass))
     all_shapes, all_streets = np.array(shapes, dtype=object), np.array(list(streets), dtype=object)
     street_tree = STRtree(all_streets)
-    chunks, area, size, green_area = 0, 0.0, 0, 0.0
+    yard_shapes, yard_values = of_houses if of_houses is not None else (np.array([], dtype=object), np.zeros((0, 2), dtype=np.uint8))
+    yard_tree = STRtree(yard_shapes)
+    chunks, area, size, green_area, yard_size = 0, 0.0, 0, 0.0, 0
     for name, data in files.items():
         data.pop("paved", None)
         data.pop("green", None)
+        data.pop("yards", None)
         if name == "tall.json":
             continue
         x, z = (int(v) * CHUNK_M for v in name.removesuffix(".json").split("_"))
@@ -162,4 +222,9 @@ def add(files: dict, shapes: list, grass: list = (), streets: list = ()) -> dict
         chunks += 1
         area += float(values.sum()) / 255.0
         size += len(data["paved"])
-    return {"chunks": chunks, "hectares": round(area / 10000.0, 1), "green_hectares": round(green_area / 10000.0, 1), "kilobytes": round(size / 1024.0)}
+        houses = np.sort(yard_tree.query(around))
+        if len(houses):
+            data["yards"] = encoded_yards(yard_picture(yard_shapes[houses], yard_values[houses], x, z))
+            yard_size += len(data["yards"])
+    return {"chunks": chunks, "hectares": round(area / 10000.0, 1), "green_hectares": round(green_area / 10000.0, 1), "kilobytes": round(size / 1024.0),
+            "yard_kilobytes": round(yard_size / 1024.0)}

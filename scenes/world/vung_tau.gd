@@ -81,13 +81,8 @@ const MARKER_HEIGHT := 30.0
 const MARKER_SPACING := 120.0
 const MARKER_STACK := 16.0
 const TEXTURE_ROOT := "res://assets/textures/ground/"
-## The tint of the asphalt texture: the roads of the photos of Bãi Trước (S3, S4,
-## 2014) are dark grey, about #3c3d3f in the sun (report 0026, D-0026-18).
-const ASPHALT_TINT := Color(0.68, 0.68, 0.71)
-## The gain of the asphalt texture for the concrete of the hẻm and the footways (plan 0036,
-## R10): from its mean #5A5A55 to the light grey #85837E, a little lighter than the paved
-## ground. The concrete texture has the grain and the brown of sand.
-const CONCRETE_GAIN := Color(1.48, 1.46, 1.48)
+## The looks of shaders/street.gdshader.
+const STREET_LOOKS := {"asphalt": 0, "concrete": 1, "lines": 2, "sidewalk": 3}
 ## _line_is_open(): the distance between two looks (m).
 const SIGHT_STEP := 4.0
 ## The tiles of the footways (report 0026, D-0026-17): the side of the texture
@@ -2088,42 +2083,32 @@ func _make_materials() -> void:
 	if not bay.is_empty():
 		_sea_material.set_shader_parameter("calm_center", Vector2(bay.position[0], bay.position[1]))
 		_sea_material.set_shader_parameter("calm_radius", CALM_BAY_RADIUS)
-	for kind: String in ["asphalt", "concrete", "dirt", "paving", "sidewalk", "lines"]:
+	# The threads that make the roads read the looks of the streets.
+	RoadBuilder.looks()
+	for kind: String in ["dirt", "paving"]:
 		var material := StandardMaterial3D.new()
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.roughness = 0.9
-		match kind:
-			"asphalt":
-				material.albedo_texture = _texture_or_color("asphalt", "asphalt")
-				# Dark smooth asphalt, as in the photos of Quang Trung and Hạ Long
-				# (report 0026, D-0026-18): the texture (mean #5a5a55) is darker.
-				material.albedo_color = ASPHALT_TINT
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			"concrete":
-				# Plan 0036, step 3 (R10): the concrete of the hẻm is light grey with
-				# cracks, as the paved ground in front of the houses (paved_color
-				# of terrain.gdshader).
-				material.albedo_texture = _texture_or_color("asphalt", "concrete")
-				if material.albedo_texture is CompressedTexture2D:
-					material.albedo_color = CONCRETE_GAIN
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			"dirt":
-				material.albedo_color = Color("#9C8462")
-			"paving":
-				# The square tiles of the paths of the park (report 0026,
-				# D-0026-17; park_paths_2014.jpg: tiles of about 40 cm, brown red
-				# against the grey granite of the borders).
-				material.albedo_texture = _tile_texture()
-				var repeat := RoadBuilder.TEXTURE_M / PAVING_TEXTURE_M
-				material.uv1_scale = Vector3(repeat, repeat, 1.0)
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			"sidewalk":
-				# A flat color. The concrete texture (mean #6A6358) times
-				# #C9B9A6 gave a dark brown band (#544839) along the streets.
-				material.albedo_color = DataLots.SIDEWALK_COLOR
-			"lines":
-				material.albedo_color = Color("#E8E6DC")
-				material.roughness = 0.7
+		if kind == "dirt":
+			material.albedo_color = Color("#9C8462")
+		else:
+			# The square tiles of the paths of the park (report 0026,
+			# D-0026-17; park_paths_2014.jpg: tiles of about 40 cm, brown red
+			# against the grey granite of the borders).
+			material.albedo_texture = _tile_texture()
+			var repeat := RoadBuilder.TEXTURE_M / PAVING_TEXTURE_M
+			material.uv1_scale = Vector3(repeat, repeat, 1.0)
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_road_materials[kind] = material
+	# Plan 0037, R6 and R7: the asphalt, the concrete of the hẻm, the lines, and the sidewalks.
+	var noise := HouseMaterials.noise_textures()
+	for kind: String in STREET_LOOKS:
+		var material := ShaderMaterial.new()
+		material.shader = load("res://shaders/street.gdshader")
+		material.set_shader_parameter("look", STREET_LOOKS[kind])
+		material.set_shader_parameter("grain_texture", _texture_or_color("asphalt", "asphalt"))
+		material.set_shader_parameter("noise_smooth", noise[0])
+		material.set_shader_parameter("noise_detail", noise[1])
 		_road_materials[kind] = material
 	var rock_ridge: Dictionary = data.world.get("hon_ba_ridge", {})
 	_ground_material.set_shader_parameter("pool_level", float(rock_ridge.get("top_m", -100.0)) - 0.12)

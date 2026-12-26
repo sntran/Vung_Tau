@@ -374,6 +374,48 @@ func test_a_vehicle_that_turns_does_not_go_into_the_house_at_the_corner() -> voi
 	t.close()
 
 
+## PT-91 (CI run 51885200583): I ride past the corner of Lê Văn Tám on Ba Cu. A vehicle that gives way to me there went
+## 0.28 m into the house at the corner. The rides stop there, as I do, and the frames are not even.
+func test_a_vehicle_that_gives_way_to_me_does_not_go_into_the_house_at_the_corner() -> void:
+	var table: Dictionary = Content.traffic.duplicate(true)
+	for level: String in table.levels:
+		table.levels[level].alley = 8.0
+	var from := Vector2(180.0, -600.3)
+	var forward := (Vector2(288.0, -670.5) - from).normalized()
+	var random := RandomNumberGenerator.new()
+	random.seed = 5
+	var c := {"near": 0, "deep": 0.0, "where": ""}
+	for seed_value: int in [12, 14]:
+		var t := _traffic(17.0 * 60.0, "town", null, table, seed_value)
+		for ride in 10:
+			var here := 0.0
+			var stop := 0.0
+			while here < 80.0:
+				var dt := 0.25 * random.randf_range(0.7, 1.4)
+				var speed := 25.0 / 3.6
+				if ride % 2 == 0 and here > 41.0 and stop < 20.0:
+					speed = 0.0
+					stop += dt
+				here += speed * dt
+				var me := from + forward * here
+				var f := Vector3(forward.x, 0.0, forward.y)
+				t.set_player(Vector3(me.x, 8.0, me.y), f * speed, true, f)
+				t.update(Vector3(me.x, 9.6, me.y), f, dt)
+				for v: Dictionary in t.vehicles():
+					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+					var side := Vector2(-v.heading.y, v.heading.x)
+					for p in routes.corners_near(at):
+						c.near += 1
+						var deep := minf(Traffic.BODY_SIZE.x / 2.0 - absf((p - at).dot(side)), Traffic.BODY_SIZE.z / 2.0 - absf((p - at).dot(v.heading)))
+						if deep > c.deep:
+							c.deep = deep
+							c.where = "%s at %s along %s, me at %s" % [v.name, at, v.heading, me]
+		t.close()
+	gut.p("%d points of walls near a vehicle, the deepest %.2f m %s" % [c.near, c.deep, c.where])
+	assert_gt(c.near, 1000, "vehicles go past the houses")
+	assert_eq(c.deep, 0.0, "no box goes into a house: %s" % c.where)
+
+
 ## Report 0035, D-0035-05 (PT-90, D-0032-04): on the 12 m of Ba Cu I see the
 ## street to 250 m, and reach() is 180 m there. A vehicle came 168 m from my eye
 ## and went 195 m from it, in my view.

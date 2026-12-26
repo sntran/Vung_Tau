@@ -78,8 +78,8 @@ void fragment() {
 	vec3 n = texture(impostor_normal, uv).xyz * 2.0 - 1.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(tree_basis * n, 0.0)).xyz);
 	ALBEDO = color;
-	ROUGHNESS = 0.75;
-	SPECULAR = 0.3;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.05;
 	BACKLIGHT = data.b > 0.25 ? color * 0.6 : vec3(0.0);
 	ALBEDO = color_out(ALBEDO);
 }

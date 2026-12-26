@@ -77,12 +77,41 @@ uniform float hill_light = 0.32;
 // (scenes/world/town_ground.gd). TownField sets it.
 uniform sampler2D paved_mask : filter_linear, repeat_enable, hint_default_black;
 uniform float paved_side = 1024.0;
-// The concrete in front of the houses and of the hẻm (RoadBuilder has the same).
-uniform vec3 paved_color : source_color = vec3(0.565, 0.55, 0.52);
-// The joints of the concrete: a slab each slab_m, along the streets of the old
-// center (Ba Cu). From far, they go away.
-uniform float slab_m = 2.4;
-uniform vec2 slab_along = vec2(0.839, -0.544);
+// The ground of the houses (plan 0037, R7): red is the look of the house (0 to 1,
+// street_ground.gdshaderinc), green the direction of its front (a quarter of a turn is 1).
+uniform sampler2D yard_mask : filter_linear, repeat_enable, hint_default_black;
+#include "res://shaders/street_ground.gdshaderinc"
+
+// The ground of the house that has the most of the 4 square meters round a point
+// (one square meter is one pixel): the line between two houses has no steps of 1 m.
+vec2 nearest_yard(vec2 at) {
+	ivec2 size = textureSize(yard_mask, 0);
+	vec2 q = at * (float(size.x) / paved_side) - 0.5;
+	ivec2 i = ivec2(floor(q));
+	vec2 f = q - floor(q);
+	vec2 best = vec2(0.0);
+	float most = 0.0;
+	vec2 v[4];
+	float w[4];
+	for (int k = 0; k < 4; k++) {
+		ivec2 step_to = ivec2(k % 2, k / 2);
+		ivec2 cell = i + step_to;
+		v[k] = texelFetch(yard_mask, ivec2(cell.x & (size.x - 1), cell.y & (size.y - 1)), 0).rg;
+		vec2 part = mix(1.0 - f, f, vec2(step_to));
+		w[k] = part.x * part.y * (v[k].r + v[k].g > 0.0 ? 1.0 : 0.02);
+	}
+	for (int k = 0; k < 4; k++) {
+		float sum = 0.0;
+		for (int m = 0; m < 4; m++) {
+			sum += v[m] == v[k] ? w[m] : 0.0;
+		}
+		if (sum > most) {
+			most = sum;
+			best = v[k];
+		}
+	}
+	return best;
+}
 // The air between the eye and the far land (report 0026, D-0026-15): from
 // far_haze_range.x to .y m, far_haze of the color of the land goes to
 // far_haze_color (the far forest of the photo of S1 is a pale blue green). The
@@ -326,15 +355,18 @@ void fragment() {
 	vec2 town_mask = texture(paved_mask, world_position.xz / paved_side).rg * (1.0 - smoothstep(roof_near, roof_far, camera_distance));
 	float paved = town_mask.r;
 	paved = smoothstep(0.3, 0.6, paved + (value_noise(world_position.xz * 1.9) - 0.5) * 0.25 * step(0.02, paved));
-	float stains = value_noise(world_position.xz * 0.45 + vec2(3.0, 9.0)) * 0.6 + value_noise(world_position.xz * 2.7) * 0.4;
-	vec3 concrete = color_in(paved_color) * clamp(luminance(town_floor) * 7.7, 0.88, 1.1) * mix(0.86, 1.06, stains);
-	vec2 slab_uv = vec2(dot(world_position.xz, slab_along), dot(world_position.xz, vec2(-slab_along.y, slab_along.x))) / slab_m;
-	vec2 in_slab = abs(fract(slab_uv) - 0.5) * slab_m;
-	float slab_near = 1.0 - smoothstep(14.0, 40.0, camera_distance);
-	concrete *= mix(1.0, mix(0.94, 1.05, hash2(floor(slab_uv))), slab_near);
-	float slab_joint = smoothstep(slab_m * 0.5 - 0.035, slab_m * 0.5 - 0.015, max(in_slab.x, in_slab.y));
-	concrete *= 1.0 - 0.4 * slab_joint * slab_near;
-	color = mix(color, concrete, paved);
+	float grain = clamp(luminance(town_floor) * 7.7, 0.6, 1.4);
+	float pixel = max(length(dFdx(world_position.xz)), length(dFdy(world_position.xz)));
+	if (paved > 0.0) {
+		// The ground of one house: a mean of two houses has the look of a third one.
+		vec2 yard = nearest_yard(world_position.xz);
+		float house = yard.r;
+		float turn = yard.g * 1.5708;
+		vec2 along = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn))) * world_position.xz;
+		float wide_noise = value_noise(world_position.xz * 0.35) * 0.6 + value_noise(world_position.xz * 1.1) * 0.4;
+		float fine_noise = value_noise(world_position.xz * 2.7) * 0.6 + value_noise(world_position.xz * 6.0) * 0.4;
+		color = mix(color, house_ground(along, house, grain, wide_noise, fine_noise, pixel), paved);
+	}
 	// The grass of the medians, with low plants in patches.
 	float green = smoothstep(0.3, 0.6, town_mask.g);
 	float low_plants = smoothstep(0.5, 0.66, value_noise(world_position.xz * 1.1 + vec2(5.0, 1.0)) * 0.6 + value_noise(world_position.xz * 4.3) * 0.4);

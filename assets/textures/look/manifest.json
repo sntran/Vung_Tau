@@ -31,21 +31,6 @@
 				"roughness.jpg": "4ff1fe957cd161b07f721fe6c28a9459c8c2e8ec65627a26c16e483a07c80d85"
 			}
 		},
-		"sidewalk_tiles": {
-			"asset": "checkered_pavement_tiles",
-			"size": "1k",
-			"page": "https://polyhaven.com/a/checkered_pavement_tiles",
-			"authors": [
-				"Amal Kumar"
-			],
-			"license": "CC0 (Poly Haven)",
-			"size_m": 2.0,
-			"files": {
-				"diffuse.jpg": "5d5215863853738771dc1ef2f96aa5bfb6740e2f98688c53d82f66f20d672588",
-				"normal.jpg": "fb0bb07ea724b2788e13c410477be974ee7a7baf6617f3ccb5b515559eb528f6",
-				"roughness.jpg": "9380b9dc9d307e94afa15a41439fb0fa9ac7f8520f5e8e286cce3c98097503f7"
-			}
-		},
 		"walk_slabs": {
 			"asset": "mixed_stone_tiles",
 			"size": "1k",

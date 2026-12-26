@@ -120,8 +120,11 @@ const END_NEAR_M := 2.5
 const END_HOLD_S := 1.0
 ## The front of a shown walker is at most this angle from the direction of its
 ## walk (rad; report 0032, D-0032-03: after a turn, a walker faced back, and
-## two walkers side by side that pushed each other faced each other).
-const FACE_TURN := PI / 6.0
+## two walkers side by side that pushed each other faced each other). It was
+## 30° before: a walker that gave way to another one went up to 74° to the side
+## of its way with its front at 30°, and its foot slid to the side (PT-96 in CI,
+## 2026-12-25: 3.0 cm in CI and 4.7 cm in the workspace).
+const FACE_TURN := PI / 3.0
 ## Report 0032, D-0032-03: a point of a footway of the map nearer than this to
 ## the line of a spot is not on a way of the walkers (_off_spots()).
 const SPOT_NEAR_M := 1.5
@@ -1261,7 +1264,8 @@ func _show_walkers(delta: float) -> void:
 			shift += _front_step(before_basis, basis, p - before)
 		_show_at(w, basis, p, shift.limit_length(FOOT_SHIFT_MOST), pos, touch)
 		if not before_basis.z.is_equal_approx(basis.z):
-			_turned.append([w, before_basis, p, pos])
+			# (The clip of this frame did not play yet: these are the heights of the feet before.)
+			_turned.append([w, before_basis, p, pos, _ball_heights(_feet(w))])
 		w.at = walk.at
 		w.sign = walk.sign
 		w.now = walk.now
@@ -1318,7 +1322,10 @@ func turn_round_feet() -> void:
 		var to_model: Transform3D = feet[1]
 		var ball := to_model * skeleton.get_bone_global_pose(int(feet[2])).origin
 		var other := to_model * skeleton.get_bone_global_pose(int(feet[3])).origin
-		if other.y < ball.y:
+		# The foot that is on the ground at the start and at the end of the frame. In a long frame, the foot that is
+		# lower at its end can be the one that has just come down: round it, the other foot slid 3 cm to 6 cm.
+		var was: Vector2 = turned[4]
+		if maxf(other.y, was.y) < maxf(ball.y, was.x):
 			ball = other
 		var before: Basis = turned[1]
 		var basis := model.transform.basis
@@ -1376,6 +1383,16 @@ static func _feet(w: Dictionary) -> Array:
 	w.feet = feet
 	w.feet_look_ms = now + 1000
 	return feet
+
+
+## The heights of the two balls of the feet (_feet()) in the axes of the model now; ZERO with no feet.
+static func _ball_heights(feet: Array) -> Vector2:
+	if feet.is_empty():
+		return Vector2.ZERO
+	var skeleton := feet[0] as Skeleton3D
+	var to_model: Transform3D = feet[1]
+	return Vector2((to_model * skeleton.get_bone_global_pose(int(feet[2])).origin).y,
+			(to_model * skeleton.get_bone_global_pose(int(feet[3])).origin).y)
 
 
 ## The skeleton of a model with the balls of the feet, its transform in the

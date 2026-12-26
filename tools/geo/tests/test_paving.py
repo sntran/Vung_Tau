@@ -82,3 +82,21 @@ def test_a_small_piece_of_soil_with_paved_ground_around_it_is_paved():
     files = {"0_0.json": {}}
     paving.add(files, large)
     assert paving.decoded(files["0_0.json"]["paved"])[70, 70] == 0
+
+
+def test_the_ground_changes_from_house_to_house():
+    """Plan 0037, R7: each lot has its own look, and the direction of its front."""
+    houses = [record(50, 40, 54, 60), record(54, 40, 58, 60), record(58, 40, 62, 60)]
+    walls = fronts.Walls(houses)
+    shapes, values = paving.yards(walls, fronts.fronts_of(walls, fronts.Roads([street(80)])), fronts.lots_of)
+    assert len(shapes) == 3 and len({int(v[0]) for v in values}) == 3
+    assert values[:, 0].min() >= 1 and all(min(int(v[1]), 255 - int(v[1])) <= 1 for v in values)
+    picture = paving.yard_picture(shapes, values, 0, 0)
+    assert picture.shape == (paving.CHUNK_M, paving.CHUNK_M, 2)
+    looks = [int(picture[70, x, 0]) for x in (52, 56, 60)]
+    assert sorted(looks) == sorted(int(v[0]) for v in values)
+    # The ground beside a house has its look too, and the ground far from it has none.
+    assert picture[70, 65, 0] == picture[70, 60, 0] and picture[70, 90, 0] == 0
+    files = {"0_0.json": {}}
+    paving.add(files, list(shapes), of_houses=(shapes, values))
+    assert np.array_equal(paving.decoded_yards(files["0_0.json"]["yards"]), picture)

@@ -241,7 +241,9 @@ func _set_ground() -> void:
 		world._ground_material.set_shader_parameter("town_box_color", far_color)
 		world._ground_material.set_shader_parameter("town_box_range", range_end)
 		world._ground_material.set_shader_parameter("paved_mask", ground.texture)
-		world._ground_material.set_shader_parameter("paved_side", float(TownGround.SIDE * TownGround.CHUNKS))
+		for material: ShaderMaterial in [world._ground_material, world._road_materials.sidewalk]:
+			material.set_shader_parameter("yard_mask", ground.yards)
+			material.set_shader_parameter("paved_side", float(TownGround.SIDE * TownGround.CHUNKS))
 
 
 ## The chunks of the boxes in the range that are not made yet (is_settled()).
@@ -353,10 +355,10 @@ func _process(delta: float) -> void:
 		_free_far()
 
 
-## The paved ground of a chunk (TownGround.both_of()), or null when the chunk is not loaded.
+## The paved ground of a chunk (TownGround.parts_of()), or null when the chunk is not loaded.
 func paved_of(key: Vector2i) -> Variant:
 	if not counts.has(key):
-		return [PackedByteArray(), PackedByteArray()]
+		return TownGround.parts_of({})
 	return _chunks[key].paved if _state(key) == 2 else null
 
 
@@ -1027,7 +1029,7 @@ func _build(key: Vector2i, keep_out: Dictionary) -> Dictionary:
 	var path := world.data.root.path_join(FOLDER).path_join("%d_%d.json" % [key.x, key.y])
 	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	var result := _make(key, records_of(parsed, _with_lots) if parsed is Dictionary else [], keep_out)
-	result.paved = TownGround.both_of(parsed) if parsed is Dictionary else [PackedByteArray(), PackedByteArray()]
+	result.paved = TownGround.parts_of(parsed if parsed is Dictionary else {})
 	return result
 
 

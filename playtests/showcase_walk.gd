@@ -32,6 +32,9 @@ extends RefCounted
 
 const RUNS := 8
 const TIME_SCALE := 6.0
+## Beside a person (m) the walk goes at this speed.
+const BESIDE_PERSON := 5.0
+const SLOW_SCALE := 2.0
 const PHYSICS_STEPS := 48
 const SHOT_EVERY := 50.0
 ## The walk of the sea from its north end to the park: the middle of the paving
@@ -155,11 +158,21 @@ func run(d: PlaytestDriver) -> void:
 	var steps := Engine.max_physics_steps_per_frame
 	Engine.max_physics_steps_per_frame = PHYSICS_STEPS
 	tree.physics_frame.connect(check)
+	# At six times the speed and three frames in a second, a walker goes 2 m in one frame and can come to stand in me (CI run
+	# 51810241175: 16 steps of one frame). Beside a person the game goes slower.
+	var fast := [false]
 	var count_frame := func() -> void:
 		stats.drawn += 1
+		if fast[0]:
+			var near := INF
+			if people:
+				for entry: Dictionary in people.walkers + people.sitters:
+					if (entry.model as Node3D).visible:
+						near = minf(near, (entry.model as Node3D).global_position.distance_to(player.global_position))
+			d.set_time_scale(TIME_SCALE if near > BESIDE_PERSON else SLOW_SCALE)
 	tree.process_frame.connect(count_frame)
 	var started := Time.get_ticks_msec()
-	d.set_time_scale(TIME_SCALE)
+	fast[0] = true
 	# The goals of the run: each 50 m, and the point of the route in front of Hải Âu.
 	var goals: Array[float] = []
 	var mark := ceilf((from + 1.0) / SHOT_EVERY) * SHOT_EVERY
@@ -175,6 +188,7 @@ func run(d: PlaytestDriver) -> void:
 		if not await d.stick_along(route, goal, Callable(), 30.0, false, 25.0, true):
 			walked_all = false
 			break
+		fast[0] = false
 		d.set_time_scale(1.0)
 		if is_equal_approx(goal, hai_au_at):
 			await d.look_at_point(hai_au + Vector3(0, 8.0, 0), 3.0, 20.0)
@@ -184,7 +198,8 @@ func run(d: PlaytestDriver) -> void:
 		else:
 			await d.wait_frames(4)
 			await d.screenshot("walk_%04d" % roundi(goal))
-		d.set_time_scale(TIME_SCALE)
+		fast[0] = true
+	fast[0] = false
 	d.set_time_scale(1.0)
 	tree.physics_frame.disconnect(check)
 	tree.process_frame.disconnect(count_frame)
@@ -511,8 +526,13 @@ func _check_junction_sidewalks(d: PlaytestDriver, w: VungTau, at: Vector2) -> vo
 	for node in w.find_children("Road_sidewalk", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		var t := mesh_node.global_transform
-		var tri := mesh_node.mesh.get_faces()
+		var arrays := mesh_node.mesh.surface_get_arrays(0)
+		var tri: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		for i in range(0, tri.size(), 3):
+			# The gutter (plan 0037, R6) lies on the asphalt, in front of the curb: its texture has x under 0.
+			if uv[i].x + uv[i + 1].x + uv[i + 2].x < 0.0:
+				continue
 			var p0 := t * tri[i]
 			var p1 := t * tri[i + 1]
 			var p2 := t * tri[i + 2]

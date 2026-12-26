@@ -3,8 +3,10 @@ extends RefCounted
 ## Makes the road meshes of one ground chunk (plan 0005, R11).
 ##
 ## Main roads are asphalt with lane lines. A hẻm is concrete. A road with the
-## sidewalk flag has a curb of 0.15 m and a sidewalk at each side. The
-## functions use no nodes, so a worker thread can run them.
+## sidewalk flag has a gutter, a curb of 0.15 m, and a sidewalk at each side
+## (plan 0037, R6 and R7: data/look/streets.json has the streets with brick and the
+## ones with lines along their edges). The functions use no nodes, so a worker
+## thread can run them, after VungTau called looks().
 
 ## The road surface is this much above the ground, so that it does not flicker.
 const LIFT := 0.04
@@ -16,6 +18,16 @@ const SIDEWALK_WIDTH := 2.0
 const MIN_SIDEWALK_ROAD := 7.0
 const LINE_WIDTH := 0.12
 const DASH := 3.0
+## The strip of pale concrete between the asphalt and the curb (m).
+const GUTTER := 0.4
+const LOOKS := "res://data/look/streets.json"
+## A road with one direction that is at least this wide has lines along its edges, and one
+## that is at least LANES_HALF wide has a line between its lanes (m, half of the carriageway).
+const EDGE_HALF := 5.0
+const LANES_HALF := 3.4
+## The paint of the lines (sRGB): yellow between two directions, white in the others.
+const YELLOW := Color(0.76, 0.6, 0.22)
+const WHITE := Color(0.84, 0.83, 0.79)
 const ASPHALT_TYPES := ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
 		"living_street", "service"]
 const LINE_TYPES := ["motorway", "trunk", "primary", "secondary", "tertiary"]
@@ -27,6 +39,22 @@ const LEAST_PIECE := 0.01
 ## A way with "paved" (the footways and the pedestrian ways in a park,
 ## tools/geo/build.py) has tiles, not concrete (report 0026, D-0026-17: the paths
 ## of the park of Bãi Trước looked like gravel).
+
+
+static var _looks := {}
+
+
+## The streets of data/look/streets.json: {"brick": {name: true}, "edge_lines": {name: true}}.
+static func looks() -> Dictionary:
+	if _looks.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOOKS))
+		var made := {"brick": {}, "edge_lines": {}}
+		if parsed is Dictionary:
+			for key: String in made:
+				for name: String in parsed.get(key, {}).get("streets", []):
+					made[key][name] = true
+		_looks = made
+	return _looks
 
 
 ## Returns {"asphalt", "concrete", "dirt", "paving", "sidewalk", "lines"}: each one is
@@ -61,6 +89,7 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 			var left_edge := -curb(road, -1.0)
 			var right_edge := curb(road, 1.0)
 			parts[surface].ribbon(line, left_edge, right_edge, LIFT, LIFT)
+			parts.sidewalk.color = Color(1.0 if looks().brick.has(str(road.get("name", ""))) else 0.0, 0.0, 0.0)
 			if others.is_empty():
 				others = _carriageways(data, key)
 			var dense := _dense(line, 0.5)
@@ -79,7 +108,8 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 					var b := a + absf(walk) * side
 					if walk > 0.0:
 						# The sidewalk top and the curb face toward the road.
-						parts.sidewalk.ribbon(run_line, minf(a, b), maxf(a, b), LIFT + CURB, LIFT + CURB)
+						parts.sidewalk.ribbon(run_line, minf(a, a - GUTTER * side), maxf(a, a - GUTTER * side), LIFT + 0.004, LIFT + 0.004, 0.0, a, side)
+						parts.sidewalk.ribbon(run_line, minf(a, b), maxf(a, b), LIFT + CURB, LIFT + CURB, 0.0, a, side)
 						parts.sidewalk.wall(run_line, a, LIFT, LIFT + CURB, side > 0.0)
 						collision.append_array(parts.sidewalk.last_triangles())
 						# Report 0009, D-0009-29: a curb at each end, not a gap over the ground.
@@ -96,11 +126,11 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 					elif walk < 0.0:
 						parts[surface].ribbon(run_line, minf(a, b), maxf(a, b), LIFT, LIFT)
 			if kind in LINE_TYPES:
-				_lines(parts.lines, line, minf(-left_edge, right_edge), road.get("oneway", false))
+				_lines(parts.lines, line, minf(-left_edge, right_edge), road)
 		elif surface == "asphalt":
 			parts[surface].ribbon(line, -half, half, LIFT, LIFT)
 			if kind in LINE_TYPES:
-				_lines(parts.lines, line, half, road.get("oneway", false))
+				_lines(parts.lines, line, half, road)
 		else:
 			# Report 0009, D-0009-29: the concrete of a hẻm, the earth of a path,
 			# and the tiles of a park stop at the asphalt of another road. They
@@ -109,7 +139,7 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 				asphalt = _asphalt_cells(data, key, origin)
 			parts[surface].ribbon_outside(line, -half, half, LIFT, asphalt)
 			if kind in LINE_TYPES:
-				_lines(parts.lines, line, half, road.get("oneway", false))
+				_lines(parts.lines, line, half, road)
 	var result := {"collision": collision}
 	for name: String in parts:
 		result[name] = parts[name].arrays()
@@ -365,12 +395,18 @@ static func _dense(line: PackedVector3Array, step: float) -> PackedVector3Array:
 	return out
 
 
-static func _lines(strip: _Strip, line: PackedVector3Array, half: float, oneway: bool) -> void:
-	# The edge lines, and a dashed center line on a road with two directions.
-	var edge := half - 0.3
-	strip.ribbon(line, -edge - LINE_WIDTH / 2.0, -edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
-	strip.ribbon(line, edge - LINE_WIDTH / 2.0, edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
-	if not oneway:
+## The lines of a road ("half": half of its carriageway): along its edges on a large
+## road only, a dashed yellow line between two directions, and a dashed white one
+## between the lanes of a wide road with one direction.
+static func _lines(strip: _Strip, line: PackedVector3Array, half: float, road: Dictionary) -> void:
+	var oneway: bool = road.get("oneway", false)
+	if looks().edge_lines.has(str(road.get("name", ""))) or (oneway and half >= EDGE_HALF):
+		strip.color = WHITE
+		var edge := half - GUTTER - 0.2
+		strip.ribbon(line, -edge - LINE_WIDTH / 2.0, -edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
+		strip.ribbon(line, edge - LINE_WIDTH / 2.0, edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
+	if not oneway or half >= LANES_HALF:
+		strip.color = WHITE if oneway else YELLOW
 		strip.ribbon(line, -LINE_WIDTH / 2.0, LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006, DASH)
 
 
@@ -379,13 +415,17 @@ class _Strip:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	## With a color, each new vertex gets it.
+	var color: Variant = null
+	var colors := PackedColorArray()
 	var _last_start := 0
 
 	## A flat strip along the line from the offset "left" to "right" (meters to
 	## the right side of the line). With "dash", only every other part of
-	## "dash" meters has the strip.
+	## "dash" meters has the strip. With "side" (-1 or 1), the texture is in meters:
+	## x from the curb at the offset "curb_at" to this side, y along the line.
 	func ribbon(line: PackedVector3Array, left: float, right: float, lift_left: float, lift_right: float,
-			dash := 0.0) -> void:
+			dash := 0.0, curb_at := 0.0, side := 0.0) -> void:
 		_last_start = vertices.size()
 		var sides := _sides(line)
 		var distance := 0.0
@@ -405,6 +445,11 @@ class _Strip:
 			var v1 := (distance + length) / TEXTURE_M
 			var u0 := left / TEXTURE_M
 			var u1 := right / TEXTURE_M
+			if side != 0.0:
+				u0 = (left - curb_at) * side
+				u1 = (right - curb_at) * side
+				v0 = distance
+				v1 = distance + length
 			_quad(a0, a1, b0, b1, Vector2(u0, v0), Vector2(u1, v0), Vector2(u0, v1), Vector2(u1, v1))
 			distance += length
 
@@ -465,6 +510,8 @@ class _Strip:
 				vertices.append(Vector3(p.x, lerpf(low.y, high.y, at.y), p.y))
 				uvs.append(Vector2(lerpf(from.x, to.x, at.x), lerpf(from.y, to.y, at.y)))
 				normals.append(normal)
+				if color != null:
+					colors.append(color)
 
 	## A polygon without its points that change its form by less than 5 mm:
 	## Geometry2D.triangulate_polygon() gives nothing for a polygon with a spike.
@@ -510,10 +557,15 @@ class _Strip:
 			sum += (polygon[i - 1] - polygon[0]).cross(polygon[i] - polygon[0])
 		return absf(sum) / 2.0
 
-	## A vertical face along the line at the offset, from "low" to "high".
+	## A vertical face along the line at the offset, from "low" to "high". The texture
+	## has x = 0 (the curb), and y in meters along the line.
 	func wall(line: PackedVector3Array, offset: float, low: float, high: float, face_left: bool) -> void:
 		var sides := _sides(line)
+		var distance := 0.0
 		for i in line.size() - 1:
+			var from := Vector2(0.0, distance)
+			distance += line[i].distance_to(line[i + 1])
+			var to := Vector2(0.0, distance)
 			var a := line[i] + sides[i] * offset
 			var b := line[i + 1] + sides[i + 1] * offset
 			var a_low := a + Vector3(0, low, 0)
@@ -523,9 +575,9 @@ class _Strip:
 			# The face looks toward the middle of the road.
 			var normal := -sides[i] if face_left else sides[i]
 			if face_left:
-				_quad(a_high, a_low, b_high, b_low, Vector2(0, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1), normal)
+				_quad(a_high, a_low, b_high, b_low, from, from, to, to, normal)
 			else:
-				_quad(a_low, a_high, b_low, b_high, Vector2(0, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), normal)
+				_quad(a_low, a_high, b_low, b_high, from, from, to, to, normal)
 
 	## A vertical face across the line at its first or its last point, from the
 	## offset "left" to "right". The face looks away from the line.
@@ -557,6 +609,8 @@ class _Strip:
 			vertices.append(v[0])
 			uvs.append(v[1])
 			normals.append(normal)
+			if color != null:
+				colors.append(color)
 
 	func arrays() -> Variant:
 		if vertices.is_empty():
@@ -566,6 +620,8 @@ class _Strip:
 		result[Mesh.ARRAY_VERTEX] = vertices
 		result[Mesh.ARRAY_NORMAL] = normals
 		result[Mesh.ARRAY_TEX_UV] = uvs
+		if color != null:
+			result[Mesh.ARRAY_COLOR] = colors
 		return result
 
 	## The unit vector to the right side of the line at each point (a miter).

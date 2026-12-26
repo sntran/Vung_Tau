@@ -104,6 +104,8 @@ const WEB_MOST := 60
 const LEVELS := {"off": 0.0, "some": 0.5, "town": 1.0}
 ## Dodge brakes this near a junction (m).
 const NEAR_JUNCTION := 15.0
+## A vehicle that comes to a junction goes at most this far over the middle of the road (m; _on_my_side()).
+const OVER_MIDDLE_M := 0.3
 ## Dodge brakes this near me (m).
 const NEAR_PLAYER := 20.0
 ## The part of the half of the road on each side of the lane where the line
@@ -646,9 +648,12 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	if sounds:
 		sounds.update(_heard, eye)
 	c = _cost("show", c)
-	# The steps see me where I am now.
 	_step_player = Vector2(_player.x, _player.z) if _player != Vector3.INF else Vector2.INF
 	_step_vel = Vector2(_player_vel.x, _player_vel.z)
+	# The end of these steps shows in the next frame, up to one step late, and I ride on in that time. PT-91, 2026-12-25: at 3
+	# frames each second, 3 of 64 rides on Ba Cu touched a vehicle that stood, because the steps held me at the old place.
+	if _step_player != Vector2.INF:
+		_step_player += _step_vel * (delta + maxf(delta, TICK)) / 2.0
 	_step_radius = RIDING_RADIUS if _riding else PLAYER_RADIUS
 	_step_reach = RIDING_REACH if _riding else PLAYER_RADIUS
 	_step_riding = _riding
@@ -893,13 +898,26 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, s)
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
-	if v.brake or v.slow:
-		pos = _off_corners(v, b, pos)
+	pos = _off_corners(v, b, pos)
+	if v.place != INF and v.next >= 0 and s > routes.length(v.edge) - NEAR_JUNCTION and routes.ends_at_junction(v.edge) \
+			and not routes.is_oneway(v.edge):
+		pos = _on_my_side(v, b, pos, routes.side_at(v.edge, pos, s), half, frame[1])
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
 		pos = _turn_beside_my_way(v, b, pos, s)
 		pos = _off_my_body(v, b, pos, frame[1])
+	if v.at != Vector2.INF:
+		# The rules near me moved it after _off_corners(), or two walls are at its sides: it does not make this step (PT-91, CI
+		# run 51885200583: a vehicle that gave way to me at the corner of Lê Văn Tám went 0.1 m into the house there; my probe
+		# of 168 rides: 0.28 m).
+		var heading := v.held if v.held != Vector2.ZERO else (b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now)
+		# The view shows the box between the two steps too: a step round the corner of a wall went 0.06 m through it.
+		if (_in_wall(pos, heading) or _in_wall((v.at + pos) / 2.0, v.h_now.slerp(heading, 0.5) if v.h_now.dot(heading) > -0.99 else heading)) and not _in_wall(v.at, v.h_now):
+			pos = v.at
+			b.pos = pos
+			b.vel = Vector2.ZERO
+			v.held = v.h_now
 	v.at = pos
 	v.vel = b.vel
 	var edge := v.edge
@@ -1032,6 +1050,29 @@ func _off_corners(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		b.pos = pos
 		v.held = heading
 	return pos
+
+
+## A vehicle that comes to a junction stays on its side of the road, at most OVER_MIDDLE_M over the middle: the vehicles come
+## out of the junction on the other side. PT-98 (CI run 51906386784, and my probe of 780 rides through the turn from Quang Trung into
+## Nguyễn Trãi, 4 with a touch): a vehicle at the end of Nguyễn Trãi made room for one that cut the corner. It went 2.5 m over the
+## middle, and stood there in my way when I turned in. "place" is its place across its lane, + to the right.
+func _on_my_side(v: _Vehicle, b: BoidsBoid, pos: Vector2, place: float, half: float, way: Vector2) -> Vector2:
+	var least := minf(-half - OVER_MIDDLE_M, v.place)
+	if place >= least:
+		return pos
+	var right := Vector2(-way.y, way.x)
+	b.vel += right * maxf(0.0, -b.vel.dot(right))
+	b.pos = pos + right * (least - place)
+	return b.pos
+
+
+## True when a wall of a house (TrafficRoutes.corners_near()) is in the box of a vehicle.
+func _in_wall(pos: Vector2, heading: Vector2) -> bool:
+	var side := Vector2(-heading.y, heading.x)
+	for corner in routes.corners_near(pos):
+		if absf((corner - pos).dot(side)) < BODY_SIZE.x / 2.0 and absf((corner - pos).dot(heading)) < BODY_SIZE.z / 2.0:
+			return true
+	return false
 
 
 ## PT-92 (CI of plan 0033, 2026-12-14): a vehicle that a curb holds almost
@@ -2361,12 +2402,11 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		if d <= TrafficSounds.RANGE:
 			_heard.append([v.id, origin, v.vel.length()])
 		var to := Vector2(p.x - eye.x, p.y - eye.z)
-		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
-			v.render = origin
-			v.h_show = v.h_now
-			continue
 		var h := v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
 		v.h_show = h
+		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
+			v.render = origin
+			continue
 		# +Z of the model along the heading, +Y up (as Basis.looking_at() to -heading).
 		var at := Transform3D(Basis(Vector3(h.y, 0.0, -h.x), Vector3.UP, Vector3(h.x, 0.0, h.y)), origin)
 		if d < WHEEL_RANGE and v.render != Vector3.INF and view != null and view.built:

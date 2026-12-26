@@ -3,11 +3,6 @@
 	"size": "1k",
 	"sets": [
 		{
-			"id": "sidewalk_tiles",
-			"asset": "checkered_pavement_tiles",
-			"uses": "The sidewalks of Quang Trung and Hạ Long: grey and white tiles in a checker pattern (the photo from a drone of 2021-01-30)."
-		},
-		{
 			"id": "walk_slabs",
 			"asset": "mixed_stone_tiles",
 			"uses": "The walk of the sea and the paved squares of the park: slabs of stone (the photos of S5, 2014 and 2015)."

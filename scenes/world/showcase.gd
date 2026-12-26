@@ -1078,6 +1078,7 @@ func _sidewalk(cfg: Dictionary) -> void:
 			var mid := p + side * sign * (half + width / 2.0)
 			return contains(mid.x, mid.z) and not _in_model(mid) and not _near_other(mid, others, width / 2.0)):
 		var sides := _sides(run)
+		var along := 0.0
 		for i in run.size() - 1:
 			var e0 := run[i] + sides[i] * sign * half + Vector3(0, LIFT, 0)
 			var e1 := run[i + 1] + sides[i + 1] * sign * half + Vector3(0, LIFT, 0)
@@ -1085,7 +1086,9 @@ func _sidewalk(cfg: Dictionary) -> void:
 			var o1 := e1 + sides[i + 1] * sign * width
 			var up := Vector3(0, height, 0)
 			_wall(str(cfg.get("curb_color", "#c9c6bd")), e0, e1, height, -sides[i] * sign)
-			_top(str(cfg.get("color", "#b9a68d")), e0 + up, e1 + up, o0 + up, o1 + up)
+			var step := Vector2(e1.x - e0.x, e1.z - e0.z).length()
+			_top_along(str(cfg.get("color", "#b9a68d")), e0 + up, e1 + up, o0 + up, o1 + up, along, along + step, width)
+			along += step
 			_wall(str(cfg.get("color", "#b9a68d")), o0, o1, height, sides[i] * sign)
 			_walk_edge("sidewalk %s: the curb" % cfg.get("way"), e0 + up, e1 + up, -sides[i] * sign)
 			_walk_edge("sidewalk %s: the outer edge" % cfg.get("way"), o0 + up, o1 + up, sides[i] * sign)
@@ -1665,6 +1668,8 @@ func _place(place: Dictionary, ranges: Dictionary) -> void:
 	if not _forced and not WorldModel.is_loaded(str(place.id), ranges):
 		_waiting = true
 		return
+	if place.has("footing_m"):
+		WorldModel.grounds[str(place.id)] = float(place.get("own_road_m", INF))
 	# Report 0026, Q24: with the ranges of the place, a level that the preset
 	# does not show (the near level on Low, D6) is not loaded.
 	var model := WorldModel.make(str(place.id), WorldMaterials.DEFAULT_PAINT, "", ranges)
@@ -2793,7 +2798,13 @@ func _textured(cfg: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter("tone_light", light)
 		var range_values: Array = cfg.get("tone_range", [0.04, 0.12])
 		m.set_shader_parameter("tone_range", Vector2(float(range_values[0]), float(range_values[1])))
-		m.set_shader_parameter("mean_color", dark.lerp(light, 0.5))
+		var slabs: Array = cfg.get("slabs", [])
+		if slabs.size() == 4:
+			var of_slabs := Vector4(slabs[0], slabs[1], slabs[2], slabs[3])
+			m.set_shader_parameter("slabs", of_slabs)
+			m.set_shader_parameter("mean_color", light.lerp(dark, of_slabs.x * of_slabs.y / (of_slabs.z * of_slabs.w)))
+		else:
+			m.set_shader_parameter("mean_color", dark.lerp(light, 0.5))
 	else:
 		m.set_shader_parameter("mean_color", Color(str(cfg.get("mean", "#808080"))))
 	return m

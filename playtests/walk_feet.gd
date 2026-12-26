@@ -223,7 +223,7 @@ func _frame(w: VungTau, player: Player, stats: Dictionary) -> void:
 		var foot: Variant = feet.get(side_name)
 		if on and foot == null:
 			feet[side_name] = {"from": flat, "most": 0.0, "clip": clip, "blend": blending, "yaw": yaw, "turn": 0.0,
-					"speed_sum": 0.0, "frames": 0, "pos": Vector2(feet_at.x, feet_at.z)}
+					"speed_sum": 0.0, "frames": 0, "pos": Vector2(feet_at.x, feet_at.z), "log": [], "time": time}
 			if side_name == "l" and str(stats.shot) != "":
 				stats.stopped = true
 				# The time stops at the end of this frame, after all the
@@ -241,10 +241,16 @@ func _frame(w: VungTau, player: Player, stats: Dictionary) -> void:
 			if dt > 0.0:
 				f.speed_sum += Vector2(feet_at.x, feet_at.z).distance_to(f.pos) / dt
 				f.frames += 1
+			# For the record of the worst step: the time of the frame (ms), how far the walker went and how far its clip took it
+			# (cm), and how far the ball is from its place (cm).
+			f.log.append([roundi(dt * 1000.0), snappedf(Vector2(feet_at.x, feet_at.z).distance_to(f.pos) * 100.0, 0.1),
+					snappedf(fposmod(time - float(f.time), player_node.current_animation_length) * float(stats.speeds.get(clip, 0.0)) * 100.0, 0.1),
+					snappedf(flat.distance_to(f.from) * 100.0, 0.1)])
+			f.time = time
 			f.pos = Vector2(feet_at.x, feet_at.z)
 		elif foot != null:
 			var f: Dictionary = foot
-			(stats.steps as Array).append({"side": side_name, "clip": f.clip, "slide": f.most, "blend": f.blend,
+			(stats.steps as Array).append({"side": side_name, "clip": f.clip, "slide": f.most, "log": f.log, "blend": f.blend,
 					"turn": f.turn, "speed": float(f.speed_sum) / maxf(float(f.frames), 1.0)})
 			feet.erase(side_name)
 

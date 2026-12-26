@@ -3903,7 +3903,7 @@
 		"with_front": 47244,
 		"fronts": 88629,
 		"corners": 24244,
-		"raised": 3,
+		"raised": 1,
 		"lots": 188316,
 		"kinds": {
 			"tube": 30857,
@@ -3922,7 +3922,8 @@
 			"chunks": 632,
 			"hectares": 1161.0,
 			"green_hectares": 20.6,
-			"kilobytes": 3279
+			"kilobytes": 3279,
+			"yard_kilobytes": 3707
 		},
 		"streets": {
 			"lots": 1383,

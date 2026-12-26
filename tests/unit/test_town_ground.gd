@@ -36,7 +36,7 @@ func test_a_move_writes_only_the_new_chunks() -> void:
 	var asked: Array = []
 	var paved := func(key: Vector2i) -> Variant:
 		asked.append(key)
-		return TownGround.both_of(_chunk(255)) if key == Vector2i(1, -2) else TownGround.both_of({})
+		return TownGround.parts_of(_chunk(255)) if key == Vector2i(1, -2) else TownGround.parts_of({})
 	ground.update(Vector3(300, 0, -400), paved)
 	assert_eq(asked.size(), 16)
 	assert_eq(ground.uploads, 1)
@@ -56,7 +56,7 @@ func test_a_chunk_that_loads_late() -> void:
 	var ground := TownGround.new()
 	ground.update(Vector3.ZERO, func(_key: Vector2i) -> Variant: return null)
 	assert_almost_eq(ground.at(10.0, 10.0), 0.0, 0.01, "no paved ground of another chunk")
-	ground.update(Vector3.ZERO, func(_key: Vector2i) -> Variant: return TownGround.both_of(_chunk(255)))
+	ground.update(Vector3.ZERO, func(_key: Vector2i) -> Variant: return TownGround.parts_of(_chunk(255)))
 	assert_almost_eq(ground.at(10.0, 10.0), 1.0, 0.01)
 	var uploads := ground.uploads
 	ground.update(Vector3.ZERO, func(_key: Vector2i) -> Variant: return null)
@@ -67,11 +67,32 @@ func test_the_grass_of_a_median() -> void:
 	var ground := TownGround.new()
 	var file := _chunk(255)
 	file.green = _chunk(128).paved
-	ground.update(Vector3.ZERO, func(key: Vector2i) -> Variant: return TownGround.both_of(file if key == Vector2i.ZERO else {"green": file.green}))
+	ground.update(Vector3.ZERO, func(key: Vector2i) -> Variant: return TownGround.parts_of(file if key == Vector2i.ZERO else {"green": file.green}))
 	assert_almost_eq(ground.color_at(10.0, 10.0).r, 1.0, 0.01)
 	assert_almost_eq(ground.color_at(10.0, 10.0).g, 0.5, 0.01)
 	assert_almost_eq(ground.color_at(-10.0, 10.0).r, 0.0, 0.01)
 	assert_almost_eq(ground.color_at(-10.0, 10.0).g, 0.5, 0.01)
+
+
+## town_field.gd gives these parts for a chunk that has no file (the sea, a hill).
+func test_a_chunk_with_no_houses_has_all_the_parts() -> void:
+	var parts := TownGround.parts_of({})
+	assert_eq(parts.size(), 3, "the paved ground, the grass, and the ground of the houses")
+	assert_null(TownGround.picture_of(parts), "no picture of the paved ground")
+	assert_null(TownGround.yards_of(parts), "no picture of the ground of the houses")
+
+
+## Plan 0037, R7: the ground of each house.
+func test_the_ground_of_the_houses_has_its_own_texture() -> void:
+	var ground := TownGround.new()
+	var file := _chunk(255)
+	var picture := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
+	picture.fill(Color8(51, 102, 0))
+	file.yards = Marshalls.raw_to_base64(picture.save_webp_to_buffer(false))
+	ground.update(Vector3.ZERO, func(key: Vector2i) -> Variant: return TownGround.parts_of(file if key == Vector2i.ZERO else {}))
+	assert_almost_eq(ground.yard_at(10.0, 10.0).x, 0.2, 0.01)
+	assert_almost_eq(ground.yard_at(10.0, 10.0).y, 0.4, 0.01)
+	assert_eq(ground.yard_at(-10.0, 10.0), Vector2.ZERO)
 
 
 func test_the_ground_in_front_of_the_houses_is_paved() -> void:

@@ -119,12 +119,12 @@ static func color_of(key: String) -> Color:
 
 ## Plan 0036: the paints of the lots of the town in the order of their numbers
 ## (paints() of tools/geo/geodata/fronts.py): the muted walls, the bold walls, the
-## villa wall, the towers, and the bare plaster. The alpha is 0.5 for a wall with
-## white stripes.
+## villa wall, the towers, the bare plaster, and the strong walls of the shops of two
+## streets (plan 0037, R8). The alpha is 0.5 for a wall with white stripes.
 static func town_paints() -> PackedColorArray:
 	var d := data()
 	var out := PackedColorArray()
-	for entry: Dictionary in d.walls + d.bold_walls + [d.villa_wall] + d.towers.colors + [d.unpainted]:
+	for entry: Dictionary in d.walls + d.bold_walls + [d.villa_wall] + d.towers.colors + [d.unpainted] + d.strong_walls.colors:
 		out.append(Color(Color(entry.color), 0.5 if entry.get("stripe") != null else 1.0))
 	return out
 
@@ -143,7 +143,7 @@ static func town_accents() -> PackedColorArray:
 static func town_signs() -> Array[PackedColorArray]:
 	var pairs := [["#C4362C", "#FFFFFF"], ["#C4362C", "#F2C33C"], ["#1F5FA8", "#FFFFFF"], ["#2E8B57", "#FFFFFF"], ["#F2C33C", "#C4362C"],
 			["#FFFFFF", "#C4362C"], ["#FFFFFF", "#1F5FA8"], ["#1F4A3C", "#F2C33C"], ["#1F5FA8", "#F2C33C"], ["#3A3A3A", "#FFFFFF"],
-			["#6B3E2E", "#F0EEE8"], ["#E07B2A", "#FFFFFF"], ["#C4362C", "#FFFFFF"], ["#1F4A3C", "#FFFFFF"], ["#F0EEE8", "#1F4A3C"],
+			["#6B3E2E", "#F0EEE8"], ["#C4773F", "#FFFFFF"], ["#C4362C", "#FFFFFF"], ["#1F4A3C", "#FFFFFF"], ["#F0EEE8", "#1F4A3C"],
 			["#1F5FA8", "#FFFFFF"]]
 	var out: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray()]
 	for pair: Array in pairs:

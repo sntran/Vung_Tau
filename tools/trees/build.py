@@ -1075,9 +1075,31 @@ def render_to(path):
     # Save again without metadata, so the file depends only on the pixels.
     img = Image.open(tmp)
     img.load()
-    img.save(path, optimize=False)
+    Image.fromarray(fill_outside(np.asarray(img))).save(path, optimize=False)
     os.remove(tmp)
     return np.asarray(img, dtype=np.float32) / 255.0
+
+
+def fill_outside(pixels):
+    """Gives each pixel with no cover the data of a near pixel that has cover.
+
+    The engine takes the mean of all the pixels for a small mipmap. With the value 0 outside
+    the leaves, a far leaf was half "wood" and had half of its light: at 100 m and more, the
+    crowns had brown and black pixels (plan 0037, step 2).
+    """
+    out = pixels.copy()
+    known = out[..., 3] > 0
+    if not known.any():
+        return out
+    while not known.all():
+        for axis, step in ((1, 1), (1, -1), (0, 1), (0, -1)):
+            near = np.roll(known, step, axis=axis)
+            edge = (0 if step == 1 else -1)
+            near[(slice(None), edge) if axis == 1 else (edge, slice(None))] = False
+            new = near & ~known
+            out[new, :3] = np.roll(out, step, axis=axis)[new, :3]
+            known |= new
+    return out
 
 
 def template_surface(t: Template) -> Surface:
@@ -1241,11 +1263,14 @@ def compare(made_dir, kept_dir) -> list:
             if file_hash(made) != file_hash(kept):
                 problems.append("%s: the mesh is different" % name)
         elif name.endswith(".png"):
-            a = np.asarray(Image.open(made), dtype=np.int16)
-            b = np.asarray(Image.open(kept), dtype=np.int16)
+            a = np.array(Image.open(made), dtype=np.int16)
+            b = np.array(Image.open(kept), dtype=np.int16)
             if a.shape != b.shape:
                 problems.append("%s: the size is different" % name)
             else:
+                # The data of a pixel with no cover shows only in the small mipmaps.
+                a[a[..., 3] == 0] = 0
+                b[b[..., 3] == 0] = 0
                 # Compare at a quarter of the size: the edge pixels of thin parts round in another way.
                 h, w = (a.shape[0] // 4) * 4, (a.shape[1] // 4) * 4
                 small_a = a[:h, :w].reshape(h // 4, 4, w // 4, 4, -1).mean(axis=(1, 3))

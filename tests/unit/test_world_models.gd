@@ -621,3 +621,24 @@ func test_play_clip_plays_a_clip_at_a_speed_with_a_blend() -> void:
 func player_advance(model: WorldModel, seconds: float) -> void:
 	for player in model.animation_players():
 		player.advance(seconds)
+
+
+## Plan 0037, R6 and R7: a building whose y = 0 is the ground loses its own piece of road: each face that goes
+## past the line and is lower than the ground. A face over the ground stays, also past the line.
+func test_the_own_road_of_a_building_is_cut_away() -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Three faces: the sidewalk before the line, the road past the line, and a roof past the line.
+	for face: Array in [[0.0, 2.0, 0.0], [3.0, 8.0, -0.2], [3.0, 8.0, 4.0]]:
+		for p: Vector3 in [Vector3(0.0, face[2], face[0]), Vector3(1.0, face[2], face[0]), Vector3(0.0, face[2], face[1])]:
+			tool.add_vertex(p)
+	tool.index()
+	var mesh := tool.commit()
+	mesh.surface_set_name(0, "paving")
+	var cut := WorldModel.cut_mesh(mesh, 5.8)
+	var faces := cut.get_faces()
+	assert_eq(faces.size(), 6, "two of the three faces stay")
+	for p in faces:
+		assert_true(p.z <= 5.8 or p.y > -0.1, "no low point past the line: %s" % p)
+	assert_eq(cut.surface_get_name(0), "paving", "the role of the surface stays")
+	assert_eq(mesh.get_faces().size(), 9, "the mesh of the file does not change")
