@@ -48,6 +48,8 @@ ROOFS = ("parapet", "rail", "tank", "canopy", "room", "crown", "metal", "tiles",
 LOT_M = 4.8
 LOT_MIN_M = 3.6
 LOT_MAX_M = 6.4
+# No two shops nearer to each other than this have the same sign (m).
+SIGN_NEAR_M = 9.0
 # A wall shorter than this is no front (the small steps of an outline).
 FRONT_MIN_M = 2.0
 # A wall faces a road when the edge of the road is at most this far, and the
@@ -426,20 +428,41 @@ class Chooser:
         self.signs = signs["signs"]
         self.number = {s["id"]: i + 1 for i, s in enumerate(self.signs)}
         self.of_text = {s["text"]: s["id"] for s in self.signs if "ground" in s}
+        self.groups = signs.get("groups", [])
         self.shops = {hem: [(s["id"], s.get("hem" if hem else "weight", 0)) for s in self.signs if not s.get("vertical")]
                       for hem in (False, True)}
         self.cells: dict = {}
         self.rows: list = []
 
-    def near(self, at, normal) -> list:
+    def near(self, at, normal, reach: float = NEAR_M) -> list:
         out = []
         cx, cz = int(at[0] // self.NEAR_M), int(at[1] // self.NEAR_M)
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
+        cells = range(-math.ceil(reach / self.NEAR_M), math.ceil(reach / self.NEAR_M) + 1)
+        for i in cells:
+            for j in cells:
                 for x, z, nx, nz, row in self.cells.get((cx + i, cz + j), []):
-                    if nx * normal[0] + nz * normal[1] > 0.5 and math.hypot(x - at[0], z - at[1]) < self.NEAR_M:
+                    if nx * normal[0] + nz * normal[1] > 0.5 and math.hypot(x - at[0], z - at[1]) < reach:
                         out.append(row)
         return out
+
+    def other_sign(self, sign: str, seed: str, at, normal, hem: bool) -> str:
+        """The sign of a shop, or another one when a shop next to it has the same sign
+        (the owner on plan 0037: no two houses side by side that are the same). First a
+        sign of the same kind of shop ("groups" of town_signs.json), then a shop of the
+        street. The kind of a shop has the status "Check"."""
+        taken = {row["sign"] for row in self.near(at, normal, SIGN_NEAR_M)}
+        if self.number[sign] not in taken:
+            return sign
+        some = next((g for g in self.groups if sign in g), [])
+        k = int(unit(seed + "n") * max(len(some), 1))
+        for other in some[k:] + some[:k]:
+            if self.number[other] not in taken:
+                return other
+        for step in range(8):
+            other = pick(self.shops[hem], unit(f"{seed}n{step}"))
+            if self.number[other] not in taken:
+                return other
+        return sign
 
     def paint(self, group: str, seed: str, taken: set) -> int:
         some = [i for i, p in enumerate(self.paints) if p["group"] == group]
@@ -507,7 +530,7 @@ class Chooser:
             if gap >= FENCE_M:
                 row["flags"] |= FLAG_FENCE
         elif sign is not None or unit(seed + "p") < SHOPS[rank] and width >= 2.8:
-            sign = sign or pick(self.shops[rank == RANK_HEM], unit(seed + "q"))
+            sign = self.other_sign(sign or pick(self.shops[rank == RANK_HEM], unit(seed + "q")), seed, at, normal, rank == RANK_HEM)
             other = self.signs[self.number[sign] - 1]
             ground = other["ground"][int(unit(seed + "h") * len(other["ground"])) % len(other["ground"])]
             number = self.number[sign]
@@ -573,16 +596,18 @@ class Chooser:
             row["accent"] = int(unit(seed + "a") * 15.99) | (pair << 4)
             row["flags"] |= min(AGE_BITS, round(float(lot["paint_age"]) * AGE_BITS)) | (FLAG_WHITE if lot["style"] == "new" else 0)
         number = 0
+        # A house of the form of a hotel can have a shop on its ground floor.
+        shop = sign is not None and self.of_text[sign["text"]] not in HOTEL_SIGNS
         if corner:
             ground = pick((("wall", 50), ("shutter", 25), ("glass", 25)) if kind == "tube" else (("wall", 1),), unit(seed + "c"))
-        elif kind == "hotel":
-            ground = "lobby" if middle else "glass"
+        elif kind == "hotel" and not (shop and middle):
+            ground = "lobby" if middle and not shop else "glass"
             number = self.number[self.of_text[sign["text"]]] if sign and middle else 0
         elif kind == "villa":
             ground = "porch"
             row["flags"] |= FLAG_FENCE if gap >= FENCE_M else 0
         elif sign:
-            number = self.number[self.of_text[sign["text"]]]
+            number = self.number[self.other_sign(self.of_text[sign["text"]], seed, at, normal, False)]
             some = self.signs[number - 1]["ground"]
             ground = some[int(unit(seed + "h") * len(some)) % len(some)]
             row["flags"] |= FLAG_GOODS if gap >= GOODS_M else 0

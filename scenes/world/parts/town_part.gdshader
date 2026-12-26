@@ -16,6 +16,9 @@ const float FLAT_M = 8.0;
 uniform float part_end = 45.0;
 uniform float extra_end = 32.0;
 
+// 1 for each sign whose shop has a room of a service: a hairdresser, a dentist, an office (TownLook).
+uniform float service_signs[65];
+
 varying vec4 tint;  // CUSTOM0 of the vertex: the tint, and the look (TownParts)
 varying vec3 at;
 varying vec3 facing;
@@ -26,6 +29,7 @@ varying flat vec4 lot_values;  // the age, the seed, the sign, the colors of the
 varying flat vec3 lot_accent;
 varying flat vec2 size;
 varying flat float floor_number;
+varying flat float lot_service;
 
 void vertex() {
 	tint = CUSTOM0;
@@ -40,6 +44,7 @@ void vertex() {
 	int number = sign_of(a);
 	lot_paint = color_in_a(paints[int(a.r + 0.5)]);
 	lot_trim = trim_of(lot_paint.rgb, b.a);
+	lot_service = service_signs[number];
 	lot_accent = color_in(accents[int(b.g + 0.5) % 16].rgb);
 	lot_values = vec4(mod(b.a, 8.0) / 7.0, float(lot % 251), group == 3 ? INSTANCE_CUSTOM.w : float(number), floor(b.g / 16.0));
 	floor_number = mod(INSTANCE_CUSTOM.z, 64.0);
@@ -76,7 +81,11 @@ void fragment() {
 		EMISSION = ALBEDO * night * open_now * 0.7;
 		ROUGHNESS = 0.6;
 	} else {
-		Surface s = part_look(look, tint.rgb, UV, at, facing, size, normalize(ray), seed + floor_number * 37.0 * (look == LOOK_WINDOW ? 1.0 : 0.0), FRAGCOORD.xy);
+		vec3 own_tint = tint.rgb;
+		if (look == LOOK_ROOM && int(tint.r * 16.0) == 1 && lot_service > 0.5) {
+			own_tint.r = (float(ROOM_SERVICE) + 0.5) / 16.0;
+		}
+		Surface s = part_look(look, own_tint, UV, at, facing, size, normalize(ray), seed + floor_number * 37.0 * (look == LOOK_WINDOW ? 1.0 : 0.0), FRAGCOORD.xy);
 		if (s.cut) {
 			discard;
 		}

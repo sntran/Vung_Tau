@@ -37,6 +37,8 @@ const int LOOK_SHUTTER = 7;
 const int LOOK_ROOM = 8;
 // The part of the light of the street that comes into a room by day.
 const float ROOM_SHADE = 0.32;
+// The room of a service (a hairdresser, a dentist, an office): the numbers 0 to 7 are those of TownParts.Room.
+const int ROOM_SERVICE = 8;
 const int LOOK_SIGN = 9;
 const int LOOK_SHEET = 10;
 const int LOOK_TILES = 11;
@@ -197,7 +199,8 @@ vec4 room_look(int kind, vec2 at, vec3 room, vec3 ray, float seed) {
 	vec3 p = vec3(at, 0.0) + ray * t;
 	float deep = clamp(-p.z / room.z, 0.0, 1.0);
 	vec3 wall = kind == 2 ? vec3(0.42, 0.3, 0.2) : kind == 6 ? vec3(0.4, 0.42, 0.42) : kind == 5 ? vec3(0.72, 0.62, 0.47)
-			: kind == 7 ? vec3(0.72, 0.62, 0.36) : kind == 4 ? vec3(0.4, 0.42, 0.38) : vec3(0.72, 0.72, 0.68);
+			: kind == 7 ? vec3(0.72, 0.62, 0.36) : kind == 4 ? vec3(0.4, 0.42, 0.38)
+			: kind == ROOM_SERVICE ? mix(vec3(0.8, 0.79, 0.74), vec3(0.66, 0.76, 0.76), hash1(seed + 6.0)) : vec3(0.72, 0.72, 0.68);
 	vec3 color;
 	if (t == ty) {
 		// The floor of tiles, or the ceiling.
@@ -236,6 +239,15 @@ vec4 room_look(int kind, vec2 at, vec3 room, vec3 ray, float seed) {
 		} else if (kind == 5) {
 			if (t == tz && w.y < 1.1 && w.x > room.x * 0.25 && w.x < room.x * 0.8) color = vec3(0.32, 0.19, 0.11);
 			if (t == tz && w.y > 1.5 && w.y < 1.75 && w.x > room.x * 0.4 && w.x < room.x * 0.65) color = vec3(0.85, 0.6, 0.2);
+		} else if (kind == ROOM_SERVICE) {
+			// Mirrors or framed pictures side by side, a dark skirting, and a sofa along the wall.
+			vec2 cell = vec2(w.x / 1.25 + hash1(seed + 2.0), w.y);
+			float f = fract(cell.x);
+			if (w.y > 0.95 && w.y < 1.95 && f > 0.14 && f < 0.86) {
+				bool frame = w.y < 1.0 || w.y > 1.9 || f < 0.18 || f > 0.82;
+				color = frame ? vec3(0.24, 0.17, 0.12) : hash1(seed + 8.0) < 0.6 ? vec3(0.5, 0.56, 0.58) * (0.8 + 0.3 * (w.y - 0.95)) : mix(vec3(0.8), goods_color(vec2(floor(cell.x), seed)), 0.6);
+			}
+			color = w.y < 0.1 ? vec3(0.25, 0.22, 0.2) : w.y < 0.46 && f > 0.2 && f < 0.8 ? vec3(0.2, 0.12, 0.1) + 0.12 * hash1(seed + 5.0) : color;
 		} else if (kind == 7) {
 			float door = fract(w.x / 2.0 + 0.2);
 			if (w.y < 2.1 && door < 0.42) color = vec3(0.18, 0.32, 0.28);
@@ -257,6 +269,15 @@ vec4 room_look(int kind, vec2 at, vec3 room, vec3 ray, float seed) {
 		} else if (kind <= 1) {
 			if (m.y < 0.9 && m.x > room.x * 0.55 && m.x < room.x * 0.92) {
 				color = m.y > 0.84 ? vec3(0.62, 0.6, 0.55) : goods_color(vec2(floor(m.x / 0.42), floor(m.y / 0.28)) + seed) * 0.8;
+				deep = 0.35;
+			}
+		} else if (kind == ROOM_SERVICE) {
+			// A desk, and the backs of two chairs.
+			if (m.y < 0.76 && m.x > room.x * 0.5 && m.x < room.x * 0.86) {
+				color = m.y > 0.71 ? vec3(0.66, 0.62, 0.55) : vec3(0.4, 0.28, 0.19);
+				deep = 0.35;
+			} else if (m.x < room.x * 0.44 && f > 0.25 && f < 0.7 && ((m.y > 0.45 && m.y < 0.95) || (m.y < 0.45 && abs(f - 0.47) < 0.04))) {
+				color = vec3(0.1, 0.1, 0.11);
 				deep = 0.35;
 			}
 		} else if (kind == 4 || kind == 6) {
@@ -339,7 +360,7 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		vec3 room = vec3(size.x * 0.89, size.y * 0.77, 4.5);
 		vec4 c = room_look(kind, vec2(uv.x * room.x, (1.0 - uv.y) * room.y), room, ray, seed);
 		s.own = c.rgb;
-		if (kind == 1 || kind == 5) {
+		if (kind == 1 || kind == 5 || kind == ROOM_SERVICE) {
 			// Glass in front of the room.
 			s.own = mix(s.own, vec3(0.34, 0.42, 0.47), 0.16 + 0.2 * clamp(1.0 + ray.z, 0.0, 1.0));
 			s.roughness = 0.2;
