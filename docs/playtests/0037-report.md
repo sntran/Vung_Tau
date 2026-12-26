@@ -249,6 +249,12 @@ I also corrected two errors of the branch of step 3 in this step, because they a
 |---|---|---|---|---|
 | 160360548233 (part 12) | `traffic_ride_bai_truoc` run 4 (PT-98, 17:15) | One bump at 4.5 km/h (limit 0), at (119.4, 91.6), where I turn from Quang Trung into Nguyễn Trãi. A scooter went past in front of me. The least gap to the traffic was 0.10 m, and no vehicle of the traffic touched me | My test, not the traffic. The rider of the test wanted to stop for that scooter, but under 1.5 m/s it did not use the brake: it only let go of the throttle. So it rolled on for up to 0.75 m, into the side of the other scooter | When the rider wants to stop, it brakes. Run 4 passed three times in the workspace at 3 pictures in a second, and the runs 1, 2, 3, and 5 one time each. The record now has the places of the vehicles before a bump |
 
+**The run Test 51885200583** on the head `c4304262` (its Export 51885200550 was green):
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160413655906 (part 1) | `traffic_ride` run 1 (PT-91, 17:00) | One vehicle was in a box of a house for a moment (limit 0): vehicle 160 at (219.0, −619.4), at the corner of Ba Cu and Lê Văn Tám. My ride had no bump, and no vehicle touched me | The game. In each step, one rule keeps a vehicle out of the wall of a house, and after it, other rules move the vehicle away from my scooter. At this corner, a vehicle that gave way to me went back into the wall. My probe of 168 rides past this corner found the same place: 0.28 m into the wall | After the rules near me, the game looks at the walls again. When the box is in a wall, the vehicle does not make this step: it waits at its place. In the probe, no box is in a wall now. A new unit test (`test_traffic.gd`) does 20 rides there: it fails without the correction |
+
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
 | Job | Play test | Value | Cause | Correction |

@@ -896,13 +896,23 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		frame = routes.frame_at(v.edge, pos, s)
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
-	if v.brake or v.slow:
-		pos = _off_corners(v, b, pos)
+	pos = _off_corners(v, b, pos)
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
 		pos = _turn_beside_my_way(v, b, pos, s)
 		pos = _off_my_body(v, b, pos, frame[1])
+	if v.at != Vector2.INF:
+		# The rules near me moved it after _off_corners(), or two walls are at its sides: it does not make this step (PT-91, CI
+		# run 51885200583: a vehicle that gave way to me at the corner of Lê Văn Tám went 0.1 m into the house there; my probe
+		# of 168 rides: 0.28 m).
+		var heading := v.held if v.held != Vector2.ZERO else (b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now)
+		# The view shows the box between the two steps too: a step round the corner of a wall went 0.06 m through it.
+		if (_in_wall(pos, heading) or _in_wall((v.at + pos) / 2.0, v.h_now.slerp(heading, 0.5) if v.h_now.dot(heading) > -0.99 else heading)) and not _in_wall(v.at, v.h_now):
+			pos = v.at
+			b.pos = pos
+			b.vel = Vector2.ZERO
+			v.held = v.h_now
 	v.at = pos
 	v.vel = b.vel
 	var edge := v.edge
@@ -1035,6 +1045,15 @@ func _off_corners(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		b.pos = pos
 		v.held = heading
 	return pos
+
+
+## True when a wall of a house (TrafficRoutes.corners_near()) is in the box of a vehicle.
+func _in_wall(pos: Vector2, heading: Vector2) -> bool:
+	var side := Vector2(-heading.y, heading.x)
+	for corner in routes.corners_near(pos):
+		if absf((corner - pos).dot(side)) < BODY_SIZE.x / 2.0 and absf((corner - pos).dot(heading)) < BODY_SIZE.z / 2.0:
+			return true
+	return false
 
 
 ## PT-92 (CI of plan 0033, 2026-12-14): a vehicle that a curb holds almost
@@ -2364,12 +2383,11 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		if d <= TrafficSounds.RANGE:
 			_heard.append([v.id, origin, v.vel.length()])
 		var to := Vector2(p.x - eye.x, p.y - eye.z)
-		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
-			v.render = origin
-			v.h_show = v.h_now
-			continue
 		var h := v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
 		v.h_show = h
+		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length():
+			v.render = origin
+			continue
 		# +Z of the model along the heading, +Y up (as Basis.looking_at() to -heading).
 		var at := Transform3D(Basis(Vector3(h.y, 0.0, -h.x), Vector3.UP, Vector3(h.x, 0.0, h.y)), origin)
 		if d < WHEEL_RANGE and v.render != Vector3.INF and view != null and view.built:
