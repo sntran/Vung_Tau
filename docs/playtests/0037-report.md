@@ -463,6 +463,7 @@ PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so t
 
 **What is worse than before.**
 
+- On the web, the frames each second with the traffic are 91 % of those without it, as the mean of five pairs, and the limit is 90 %. Two of the five pairs fail (77 % and 79 %).
 - The traffic has more triangles on Low, because a car has 2 478 and a scooter had less: see the table of the rides below. It stays in its budget (PT-94).
 - At 17:00 a vehicle can still stand at the junction of Lê Lợi and Ba Cu for more than 10 s, but this is rare: 11 s in one of 12 starts of 5 minutes (15 s in four of 12 before the corrections). In 16 tests of 10 minutes with one and a half times the usual number of wide vehicles, the longest stop was 36 s.
 - Two scooters can come 0.1 m to 0.7 m into each other for a moment when a row of them waits behind a truck. This is an old weakness of the rules of the boids (plan 0032). The wide vehicles touch nothing.
@@ -529,9 +530,55 @@ I found the last three with other starts of the same test: 13 more tests of 10 m
 
 **The wide vehicles near me (PT-106).** I rode behind a mini truck and passed it (the least gap 0.61 m), I passed a xích lô (0.61 m) and a xe ba gác (0.63 m), and I met a van on Lê Lai, a street of 8 m (2.68 m). Nothing touched me. On foot I stood in front of a car. It stopped before me and sounded its horn, and it went on when I was over the street.
 
-@RIDES@
+**The rides of PT-99** (Low, with the shade, in CI run 51861570448): the most draw calls and triangles on each way. The limit is 600 and 300 000.
 
-@WEB@
+| Way | Step 3: draw calls, triangles | Step 4: draw calls, triangles | Heap (MB) |
+|---|---|---|---|
+| Bãi Trước to Ba Cu | 375, 232 939 | 368, 236 938 | 619 |
+| Ba Cu to Lê Hồng Phong | 330, 150 865 | 324, 154 990 | 636 |
+| Trương Công Định | 315, 151 436 | 325, 167 042 | 634 |
+| Six hẻm | 285, 144 509 | 281, 137 969 | 629 |
+| Nguyễn An Ninh to Bình Giã | 366, 170 898 | 362, 161 142 | 628 |
+| Bình Giã to Đường 2 Tháng 9 | 310, 176 838 | 305, 172 390 | 618 |
+| Nguyễn Hữu Cảnh | – | 267, 137 725 | 617 |
+| Nguyễn An Ninh to Thùy Vân | – | 377, 197 287 | 604 |
+| Thùy Vân | 306, 180 278 | 303, 175 945 | 597 |
+| Thùy Vân to Hạ Long | 245, 182 593 | 248, 193 943 | 598 |
+| Hạ Long, south | 369, 206 337 | 365, 214 807 | 588 |
+| Hạ Long to Bãi Trước | 398, 226 156 | 403, 240 550 | 607 |
+
+The vehicles add at most 15 600 triangles. On some ways the number is smaller, because the traffic is not the same in two rides.
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00, in the renderer of the web:
+
+![The rides at four hours](0037/step4_ride.jpg)
+
+From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định. The 16 runs passed.
+
+- **What is right now.** The street has cars, a mini truck, a xe ba gác, bicycles, and people who ride behind another person. In the morning, students and a woman with a nón lá go by bicycle.
+- **The largest difference from the photos:** nothing stands along the curb. In the photos, cars and vans stand there in rows. Step 5 adds them.
+- **Smaller differences.** At one moment, a picture shows two to six vehicles near me, and a photo of Trương Công Định or Ba Cu shows more. The numbers of the levels are those of plan 0032.
+
+**The web.**
+
+| | Main before plan 0037 | Step 3 | Step 4 | Limit |
+|---|---|---|---|---|
+| The start pack | 106.6 MB | 101.1 MB | 105.8 MB | 109.6 MB |
+| "Can move" on Ba Cu | 24.1 s | | 24.7 s (+2.5 %) | +10 % |
+| The middle frame time, the shade on against off | | +26 % | +27 % | +35 % |
+| The time of the scripts of the traffic | | 2.7 % | 4.0 % to 4.5 % | 10 % |
+| The frames each second with the traffic, against those without | | 98 % | **91 %** (five pairs: 103, 79, 97, 77, 100 %) | 90 % or more |
+| The most draw calls, triangles in PT-85 | | 464, 219 305 | 464, 211 460 | 600, 300 000 |
+
+- **The frames with the traffic are near the limit.** Two of the five pairs fail. The value of one page changes by 20 % from run to run on this computer, so I give all the pairs and their mean.
+- **An error that PT-85 found:** the check of the data asked for the near models of the vehicles before their pack was there, and wrote 29 errors in the console. It is corrected, and a unit test looks at it.
+- The light pictures of the far vehicles have half the size now: the start pack is 2.6 MB smaller.
+
+**Beside the photos.** The web look at 14:00, with the phone settings. In this fixed view the traffic has only just come, so it shows fewer vehicles than the rides above.
+
+![Beside the photos](0037/step4_photos.jpg)
+
+The colors of R5 with the vehicles: dark part and median L are 7.4 % and 55.9 on Trương Công Định, 5.7 % and 36.3 on Lê Lợi, 6.6 % and 60.8 on Lê Hồng Phong, 2.8 % and 46.3 on Thùy Vân, 3.3 % and 57.1 on Ba Cu, 1.1 % and 58.6 on Hạ Long, 2.0 % and 62.7 in the hẻm, and 6.0 % and 56.7 at Bãi Trước. The dark part is still less than the 7 % of R5 at seven of the eight places. The vehicles at the curb of step 5 add shade.
 
 **The failures of CI in this step.** The run Test 51770076311 on the head `806202a2` had steps 4 to 6 together. I corrected the cause of each failure. I did not run a job again with no change.
 
