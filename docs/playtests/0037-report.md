@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Plan | [0037](../plans/0037-the-look-and-the-vehicles.md) |
-| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25). 3: the trees (2026-12-25). 4: vehicles in the traffic (2026-12-26) |
+| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25). 3: the trees (2026-12-25). 4: vehicles in the traffic (2026-12-26). 5: things that stand still (2026-12-26). 6: the loads and the signs (2026-12-26) |
 | Pictures | `docs/playtests/0037/`: the pictures of the game beside the real photos of `docs/reference/mapillary/`, and before beside after |
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
@@ -705,6 +705,54 @@ The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công �
 - **The largest difference now** is on Trương Công Định and Lê Hồng Phong: the photo has large trees over the street and many scooters in front of the shops. The game has small trees there.
 - A parked van stands beside the eye in the first picture. Its rear window has a small step at its edge, 1.5 m from the eye.
 - The hotel on Thùy Vân has orange shutters. They are too loud. Step 6 corrects the color.
+
+## 6. Step 6: the loads (R20, R21)
+
+**What is worse than before.**
+
+- A vehicle with a large load goes at 75 % of its speed, so more scooters wait behind it.
+
+**What changed.**
+
+- **R20.** Twelve kinds of goods, put together in 21 loads: a wardrobe, a mattress, a refrigerator, long pipes, sacks of rice, crates of bottles, gas bottles, baskets of fish with ice, bundles of vegetables, foam boxes, plastic chairs in a high stack, and cages with chickens. Ropes and rubber straps hold them. A load has 132 to 792 triangles (at most 800).
+- **R21.** One xích lô in three carries goods, and near a market two in three. Nine xe ba gác in ten carry goods, seven xe lam in ten, and one mini truck in two. The box of the vehicle has the size of its load, so nobody goes through it. A xe ba gác with pipes is 4.4 m long, and it takes only the ways that fit.
+
+| Vehicle | Its loads |
+|---|---|
+| Xích lô | a wardrobe (2.45 m high), a refrigerator, sacks of rice, a mattress with a stack of chairs (3.1 m long), chickens with vegetables, fish, crates of bottles |
+| Xe ba gác | long pipes (4.4 m long), the things of a house (2.4 m high), mattresses, sacks of rice, crates of bottles, gas bottles, fish |
+| Xe lam | vegetables, sacks of rice |
+| Mini truck | the things of a house (2.5 m high), long pipes, sacks of rice, crates of bottles, vegetables |
+
+![The loads](0037/step6_loads.jpg)
+
+**The signs of the shops.** I saw rows of the same sign on Ba Cu: four QUÁN ĂN side by side. Two houses side by side must not be the same, so I corrected this too.
+
+- Before, 802 of 10 106 pairs of shops side by side had the same sign. Now it is 46 of 10 228, and most of them are one building with one sign (KHÁCH SẠN, VĂN PHÒNG).
+- There are seven new kinds of signs.
+- The room behind the glass fits the sign: a hairdresser, a dentist, and an office have a bright room with mirrors, a desk, and chairs. An eatery has tables. Before, each of them had the shelves of a shop.
+- Some tall houses in the center kept the sign of a small shop above the lobby of a hotel. They have the sign of a hotel now.
+- A large house has no shutters in the color of an awning. Before, the hotel on Thùy Vân had six floors of loud orange shutters.
+
+**The tests of the vehicles (PT-106).** @PT106@
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00. @RIDES@
+
+![The rides at four hours](0037/step6_ride.jpg)
+
+From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
+
+@LOOK@
+
+**The web.**
+
+@WEB@
+
+**Beside the photos.** The web look at 14:00, with the phone settings:
+
+![Beside the photos](0037/step6_photos.jpg)
+
+The colors of R5: dark part and median L are 7.4 % and 55.9 on Trương Công Định, 5.7 % and 36.3 on Lê Lợi, 3.8 % and 60.6 on Lê Hồng Phong, 2.9 % and 44.8 on Thùy Vân, 3.3 % and 57.1 on Ba Cu, 1.1 % and 58.6 on Hạ Long, 3.0 % and 62.7 in the hẻm, and 3.6 % and 56.3 at Bãi Trước. As in step 5, the dark part is less than the 7 % of R5 at seven of the eight places. I did not change the limit. More dark needs older trees with dense crowns over the street, and Low has no room for them now.
 
 ## To correct later
 
