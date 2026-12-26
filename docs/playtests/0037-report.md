@@ -736,15 +736,21 @@ The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công �
 - Some tall houses in the center kept the sign of a small shop above the lobby of a hotel. They have the sign of a hotel now.
 - A large house has no shutters in the color of an awning. Before, the hotel on Thùy Vân had six floors of loud orange shutters.
 
-**The tests of the vehicles (PT-106).** @PT106@
+**The tests of the vehicles (PT-106).** The three runs pass. The boxes have the size of the loads:
 
-**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00. @RIDES@
+- I rode behind a xe ba gác with a load at 15 km/h to 16 km/h and went past it, in seven runs. The least gap was 0.61 m, and nothing touched me. A van met me on Lê Lai (8.0 m wide) with 0.97 m or more between us.
+- In an eighth run a truck turned to the left out of the street, and the rider of the test went to the left with it: 0.11 m into its box. The rider waits behind a vehicle that turns now.
+- One of three rides of PT-99 did not come to its end: a car at a junction and the rider of the test waited for each other for 90 s. A person rides on when a car waits for them, and now the rider of the test does this too. These were faults of the rider of the test. The game did not change.
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00. The 16 runs passed:
 
 ![The rides at four hours](0037/step6_ride.jpg)
 
 From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
 
-@LOOK@
+- **What is right now.** On Quang Trung a mini truck with red and yellow crates goes past me, so near that I can read the crates. On Lê Lợi a girl in a white áo dài rides a bicycle, and beside her go two red scooters: a child in a blue helmet sits behind one rider, and a girl in pink behind the other. On Trương Công Định a blue mini truck with sacks stands at the curb.
+- **The largest difference from the photos:** in the photos of Trương Công Định and Lê Hồng Phong, many scooters stand in front of each shop, and the crowns of the trees are larger. Here, some shops have an empty sidewalk.
+- **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. At 07:00 the light is a little pink on each wall.
 
 **The web.**
 
