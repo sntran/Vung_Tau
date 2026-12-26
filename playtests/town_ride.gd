@@ -56,9 +56,10 @@ const FOLLOW_SIDE := 1.4
 const FOLLOW_M := 25.0
 const FOLLOW_GAP := 2.5
 const FOLLOW_S := 1.5
-## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line.
+## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line, and the last OFF_LAST of them.
 const OFF_M := 0.9
 const OFF_LINES := 8
+const OFF_LAST := 14
 ## Behind a wide vehicle the rider keeps so much more room, to see past it and to go past it.
 const WIDE_MORE := 2.5
 ## The record has each stop of more than STOP_S s, with the vehicles nearer than STOP_NEAR_M m.
@@ -124,6 +125,7 @@ func run(d: PlaytestDriver) -> void:
 			record.next += EACH_M
 			_measure(w, player, record)
 	var rider: Object = load("res://scripts/playtest_rider.gd").new(w, player, route, HEM_KMH if hem else RIDE_KMH)
+	record.rider = rider
 	d.set_time_scale(TIME_SCALE)
 	var at := 0.0
 	var ok := true
@@ -162,13 +164,13 @@ func run(d: PlaytestDriver) -> void:
 	_print(part.id, record, end)
 
 
-## How far I am from my line, and what is near me then (the first OFF_LINES frames with more than OFF_M).
+## How far I am from my line, and what is near me then (the first OFF_LINES frames with more than OFF_M, and the last OFF_LAST).
 static func _watch_the_lane(w: VungTau, player: Player, route: PackedVector3Array, record: Dictionary) -> void:
 	var me := player.ride_middle()
 	var on := PlaytestDriver.route_point(route, PlaytestDriver.route_distance(route, me))
 	var off := Vector2(me.x - on.x, me.z - on.z).length()
 	record.off = maxf(float(record.get("off", 0.0)), off)
-	if off < OFF_M or (record.get("off_at", []) as Array).size() >= OFF_LINES:
+	if off < OFF_M:
 		return
 	var near := ""
 	var least := INF
@@ -178,8 +180,17 @@ static func _watch_the_lane(w: VungTau, player: Player, route: PackedVector3Arra
 			if gap < least:
 				least = gap
 				near = "%s at (%.1f, %.1f), %.1f m/s" % [v.kind, v.pos.x, v.pos.z, (v.vel as Vector2).length()]
-	record.off_at = (record.get("off_at", []) as Array) + ["%.2f m at (%.1f, %.1f), %.0f km/h, a frame of %d ms; %.1f m from %s" % [
-			off, me.x, me.z, player.ride_speed_kmh(), roundi(player.get_process_delta_time() * 1000.0), least, near]]
+	var rider: Object = record.get("rider")
+	var text := "%.2f m at (%.1f, %.1f), %.0f km/h, a frame of %d ms; %.1f m from %s%s" % [
+			off, me.x, me.z, player.ride_speed_kmh(), roundi(player.get_process_delta_time() * 1000.0), least, near,
+			"; I want to be %.1f m to the left, past %d" % [rider.out, rider._id] if rider != null and (rider.out > 0.05 or rider._id >= 0) else ""]
+	var first: Array = record.get("off_at", [])
+	if first.size() < OFF_LINES:
+		record.off_at = first + [text]
+		return
+	var last: Array = record.get("off_last", [])
+	last.append(text)
+	record.off_last = last.slice(-OFF_LAST)
 
 
 ## The time of the ride (s of the game), and each stop of more than STOP_S: where, how long, and the vehicles near me then.
@@ -278,7 +289,7 @@ static func _print(id: String, record: Dictionary, end: float) -> void:
 	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s, over %d %s; at most %.2f m from my line %s; %.0f s, stops %s" % [
 			id, end, most.draw_calls, most.triangles, most.heap_mb, most.video_mb, record.plain, record.walls, record.most_us / 1000.0,
 			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground, record.over.size(), record.over,
-			float(record.get("off", 0.0)), record.get("off_at", []), float(record.get("time", 0.0)), record.get("stops", [])])
+			float(record.get("off", 0.0)), record.get("off_at", []) + record.get("off_last", []), float(record.get("time", 0.0)), record.get("stops", [])])
 
 
 ## The way of a part on the right side of the roads: the shortest way on the roads
