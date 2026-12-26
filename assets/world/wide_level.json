@@ -2,11 +2,11 @@
 	"note": "The files of the vehicles of the traffic (plan 0037, R16): tools/world/wide_level.py makes them.",
 	"models": {
 		"xe_dap": {
-			"key": "6dc382f4da6a7cbd9639b7cbdf6464f820605ede968faf119786d6a1974ec699",
+			"key": "fddba9fed8d357f79b4e2d514e114403d33c95ead05d43099f635f180478f16a",
 			"files": {
 				"xe_dap.low.glb": "9e75c68fa8851007a6fbcc7dbc7d5617f448e7ecda3b8411785d61658b55a8f7",
 				"xe_dap_card.png": "3c9f5dc260b686ab2053ca1e215a7d8782b364bf114b74bf716b941f89a0deef",
-				"xe_dap_card_normal.png": "13f7461d5412a85fdcb129d1abbede13fae659ee2453ff3bc54226e8f26bb71a"
+				"xe_dap_card_normal.png": "e52d606c837d65624312fe5aa8b1a50382e66a105e8cecf3e9101842d0cd7128"
 			},
 			"body": 442,
 			"wheels": 440,
@@ -45,11 +45,11 @@
 			}
 		},
 		"xich_lo": {
-			"key": "36c8bf2d0874e31201e507ea593f446c01a31a32f0eaf975652eb8ee84fd2167",
+			"key": "91e55c6b9d133627ef468065eaa693278acca77f6371234e7349517d88aa8c70",
 			"files": {
 				"xich_lo.low.glb": "0c9f108e17e630096888a286d35b58d8aca1108e5f4b07112fdc8b850b736d86",
 				"xich_lo_card.png": "182547e25f64a270be45d6120ce224895d0605d0e380fba83c4fe2d714578c1f",
-				"xich_lo_card_normal.png": "8efff6301841788090e8d6522f66d4d294adbfb171f652bf7f72d43deed5e458"
+				"xich_lo_card_normal.png": "2b2ca9cc46c27510ca58a07df6db6130bd60925087f21766dfd038a61efeee16"
 			},
 			"body": 796,
 			"wheels": 660,
@@ -181,11 +181,11 @@
 			}
 		},
 		"xe_ba_gac": {
-			"key": "5c1b9e8c5414c00b5ff8bc075a0ffc2c7dcefce5b72a9a6b6a4bd7e25e469713",
+			"key": "e0c926b3a619c5058691131031495c0ea88bea028a4898a273dcd3b028abb307",
 			"files": {
 				"xe_ba_gac.low.glb": "76f36a014fa43fceef947bf61f8e0e66e59c2dcec0a8e0ec2df34563f2110c7c",
 				"xe_ba_gac_card.png": "6ffc04519033af0f1efde245a0188b6c49fb21e0eee25bd493ee5a662fbf9062",
-				"xe_ba_gac_card_normal.png": "918dffa0bc05792711bd7c827352525b677de5135653184b8ab13d6b498d48ee"
+				"xe_ba_gac_card_normal.png": "509cde486d52856c9ca2c764ee75789b551a0d7393286ed0e37bc7f7ebf8377f"
 			},
 			"body": 480,
 			"wheels": 624,
@@ -299,12 +299,12 @@
 			}
 		},
 		"xe_lam": {
-			"key": "1568ce6b5f5925a28d65397957fdc1ea010c1d1b2fcd2e908d1e5b981f42c2d2",
+			"key": "56821cb6a9ba2e8ca0073ee19d47f7ead2c9f3e8da636b5cdd3035a49703f22f",
 			"files": {
 				"xe_lam.low.glb": "7782c4a6edc76ac17306796ca568f07cf273cc10610880b5016acf6299abc20e",
 				"xe_lam_body.png": "84a33f67b6747b0ff4c73b3b70317dbee43ee312c800fa19a2772358ace6089a",
 				"xe_lam_card.png": "10c26ceba04af3903288cf76441b2cc2423b953ed96669dbc70a1c1679425c46",
-				"xe_lam_card_normal.png": "4e1ff7a1e6a5526a44cddeb03b6317098161208864b4f6546dda0359754e1d8b"
+				"xe_lam_card_normal.png": "2d6237b8d7352ebd4d773f2f176c009f9b44a1f56e73de6fc56d61b6aaec5f42"
 			},
 			"body": 1950,
 			"wheels": 612,
@@ -352,12 +352,12 @@
 			}
 		},
 		"xe_tai_nho": {
-			"key": "9c6eb3adbf6292ae459b384a0f5de4b67f6264ba0219d0f10089a32da19e9b1e",
+			"key": "23b83c887e4ee64db12a35ea764eaa7b6d4e1f77691cbe789da707b6cf4fb757",
 			"files": {
 				"xe_tai_nho.low.glb": "f0991bcf51b2cdab4e2bdfd376a6c25fae5f2fe561dc96841a81ffa7ed8150c1",
 				"xe_tai_nho_body.png": "400a02aa7deef089b35c966d32c4dd265517e78c6ad2e9583b706e07cd2a851c",
 				"xe_tai_nho_card.png": "11181e437440e9eacaff8b02c8fd9d574151b0b0293d17257f139f5c0320d50a",
-				"xe_tai_nho_card_normal.png": "97e287022fd5eec56f5e24b680af8bd5115ca2a2dbce44351dbde0826238dbee"
+				"xe_tai_nho_card_normal.png": "a6ed1ab3b6c162b758e43e45f31be8f4a7cfee1d824b97b7d9f257926220f1c2"
 			},
 			"body": 1700,
 			"wheels": 796,
@@ -441,12 +441,12 @@
 			}
 		},
 		"xe_con_sedan": {
-			"key": "3bda629eedc473c9cc9673bffbec0247086df510b43bec670960278b47e792a2",
+			"key": "28cbfad979496a5a3cc2ea1ee23c1d4947a07889b64bff3fc5e9b2d60c5a900b",
 			"files": {
 				"xe_con_sedan.low.glb": "651456586750a926cc3336a5cad5da88870608ae0162f8fc11867b64753c4898",
 				"xe_con_sedan_body.png": "39a54b6a018c855965bd3af2e240ab1925319ed691b8c820a96db44cdb13be99",
 				"xe_con_sedan_card.png": "7dc093e4baa255fa3b08a16859fbbaadb57e1f2d137c44d1ff56d861b655ddfe",
-				"xe_con_sedan_card_normal.png": "c65bdde8872d8c9b581ac6d5b311fa9d4359479cfe4d8fac3f1f28e9d5ae2f79"
+				"xe_con_sedan_card_normal.png": "2018cdddf87155eb574d37a622f6141e7b037d995401706df3b697e72b89360f"
 			},
 			"body": 1650,
 			"wheels": 828,
@@ -468,12 +468,12 @@
 			}
 		},
 		"xe_con_nho": {
-			"key": "a4ccce5b926cb61969f7fc2cbec0b2ca7b4fe25fc646e8094ac9f5b022b3d5e6",
+			"key": "c42251df541f6bf4e634f63e83e55cbc958f04eab0cd872f1731c21b8e4011f5",
 			"files": {
 				"xe_con_nho.low.glb": "f76eb3ec4e7e563a531bb07263678d2548a59c9ce8381014acec5eb2c551fd1c",
 				"xe_con_nho_body.png": "140fadf225eee93bdbcdebad13e4d63394a8d889ea0080782c5f831bf4f5f7d6",
 				"xe_con_nho_card.png": "0aeaa3db06449d1e7bc198120725634b157c35e7877b793c7d3c608a0a115881",
-				"xe_con_nho_card_normal.png": "15874265946ffa1f01993e7e89968a230e9b3500891b085711e58b5217d394cd"
+				"xe_con_nho_card_normal.png": "74ae035a8fff130a885bb5ddb8faddf9f132be80153abeae8a1ad3e0990319ef"
 			},
 			"body": 1650,
 			"wheels": 828,
@@ -495,12 +495,12 @@
 			}
 		},
 		"xe_7_cho": {
-			"key": "af3d3b83e3dc122ffb422bbe330b0f15a6ebbeee897542072a502601c55b103b",
+			"key": "c039890a3441447898178b30d4eb08e81e351526d34daf98be190f34f0face77",
 			"files": {
 				"xe_7_cho.low.glb": "e05de2dcabeff529ecdcaaf3a827b4a56c0b8132fda5a6bd6df7938476730de3",
 				"xe_7_cho_body.png": "44b09789fbf478998d4953cb2030de118b82a7458f3780fe8686c2ed39f41822",
 				"xe_7_cho_card.png": "51906df2e941cd11cff458f8040c7fc5b8872132ce4d77ba535f066448bee61e",
-				"xe_7_cho_card_normal.png": "9caa4de8a82dfd9f3c056822da7cb8fb803d7f992158261ff8784a9d4d1073c0"
+				"xe_7_cho_card_normal.png": "1cb0edcf131e8f0f80ed131fd5ec36ee68cd0b87c86ef6f873732c09b68af9bb"
 			},
 			"body": 1650,
 			"wheels": 828,
@@ -522,12 +522,12 @@
 			}
 		},
 		"xe_16_cho": {
-			"key": "8bace46ec908973f57a2d0602ff8a205c0e59ee6f174ff46b9b6d05b1aac72e4",
+			"key": "f910487b3acc1ff2d5994bfa180b017ba6718f94be6077f6b8c45e616bb25ae4",
 			"files": {
 				"xe_16_cho.low.glb": "3a6c273730773e501d09c2e3a832c24133bb9d4ef66898f5cfc947cdd77f1475",
 				"xe_16_cho_body.png": "f0eec3ea7ddaa4d8a10701324edcd942c94e7289bb30a9ae9c6b2a2948fadfee",
 				"xe_16_cho_card.png": "36f2d7c5bc183e8a3be00f2448d48f5589b8346b95a697ebfb654f2c2f044d91",
-				"xe_16_cho_card_normal.png": "41dadf09061eed9f8788961ee688b5d4ba1e2243d7671be116fdafb13850cf02"
+				"xe_16_cho_card_normal.png": "3503fc9735c78daf4ba2a11a1b061a90ffec774755ca170696f793110cfa80c5"
 			},
 			"body": 1650,
 			"wheels": 832,
@@ -549,11 +549,11 @@
 			}
 		},
 		"xe_dien_du_lich": {
-			"key": "fcb766a2bb9906ccfe7a4511dd06e7b857f2f0d712be40717e2e4a1db58a8de8",
+			"key": "ed62850ec091dfd249ac046da09a74904f008fe6ea4e169bf65399f53e28159d",
 			"files": {
 				"xe_dien_du_lich.low.glb": "5578e4229477703739bcb4e6c3ef7f1c110db85a951a4415d19c005666c28111",
 				"xe_dien_du_lich_card.png": "40be18bec4647f58089d3be01bacab31e6ce0ef4e322ab995cc1115a42674d9f",
-				"xe_dien_du_lich_card_normal.png": "af95e74f372ce701c6cede029689e5cff53acbd2bb67a12829e4877f26d6431d"
+				"xe_dien_du_lich_card_normal.png": "3ab35af4e031d0641be07af9646669e0da5897d05f222c002ccfc91f0cb54b6b"
 			},
 			"body": 1079,
 			"wheels": 720,
@@ -581,7 +581,7 @@
 			}
 		},
 		"quan_coc": {
-			"key": "e20412021fa9c07e980466486280078308aff12e866e28779132a2e6ab833e6f",
+			"key": "c4ce4f17ca2117b272b72294700c4046fd3f0728ebb881f8043fdb06c0d744cb",
 			"files": {
 				"quan_coc.low.glb": "4c4bf67f9eb099aabe8540cacf7ade4123779fce712fe4d019a22e8f924fbdb4"
 			},
@@ -632,11 +632,11 @@
 			"triangles": 4797
 		},
 		"di_cung": {
-			"key": "fb4d3d7d1be7bee8ece0a39385c7d2832c6b2cec2f444c3957e58adbbfafd613",
+			"key": "992da48680a3c20360ac63e9d9b7b4660084db3cd996d831f4d4b19775d8427c",
 			"files": {
 				"di_cung.low.glb": "1e9beff6ba737b70bf478dd2e7f05ced026400947b4f1461ef373b28e381b61a",
 				"di_cung_card.png": "a77ceb343936aa1fe724623746b32b31c242d6e1b5b2540d3517c93deac725c3",
-				"di_cung_card_normal.png": "82a871531cb97047a57bd9d041fc9cdac7a6ce996bf73dd9bb6fe85daa60eb01"
+				"di_cung_card_normal.png": "18826508ea287b787cb1aa0050028f8f95ace9b2d4494adae678444912c8c958"
 			},
 			"people": [
 				{

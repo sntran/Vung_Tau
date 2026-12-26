@@ -263,6 +263,13 @@ func test_traffic_mix_makes_one_and_each_vehicle_has_a_model() -> void:
 	_assert_error(_check(), "vehicle \"no_such_vehicle\" has no model")
 
 
+## The start pack of the web has the pictures of the far vehicles, and no near model: the pack "models" comes later (PT-85, 2026-12-26).
+func test_a_vehicle_with_only_its_far_picture_is_correct() -> void:
+	var start_pack := func(path: String) -> bool:
+		return ResourceLoader.exists(path) and not (path.begins_with("res://assets/world/xe_") and path.ends_with(".glb"))
+	assert_eq(_check(start_pack), PackedStringArray())
+
+
 ## Plan 0037, R14.
 func test_each_other_vehicle_has_its_numbers() -> void:
 	traffic.mix.main["no_such_vehicle"] = 0.01

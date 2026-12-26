@@ -526,7 +526,9 @@ func _check_traffic_mix(traffic: Dictionary, exists: Callable, file: String) -> 
 				_error(file, "mix.%s" % place, "the share of \"%s\" must be more than 0" % vehicle)
 				continue
 			total += share
-			if not exists.call("res://assets/world/%s.glb" % vehicle) and not exists.call("res://assets/world/%s.low.glb" % vehicle):
+			# On the web, the near model comes later, in the pack "models": the picture of the far level is there from the start.
+			if not ["%s.glb", "%s.low.glb", "%s_card.png"].any(func(one: String) -> bool:
+					return exists.call("res://assets/world/" + one % vehicle)):
 				_error(file, "mix.%s" % place, "vehicle \"%s\" has no model (assets/world/%s.glb)" % [vehicle, vehicle])
 			if place != "two_wheelers" and not vehicles.has(vehicle):
 				_error(file, "mix.%s" % place, "vehicle \"%s\" is not in \"vehicles\"" % vehicle)

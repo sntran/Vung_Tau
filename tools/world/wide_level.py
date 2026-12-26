@@ -55,7 +55,7 @@ import low_level as ll  # noqa: E402
 ASSETS = ll.ASSETS
 CONFIG = ll.ROOT / "data" / "world" / "wide_level.json"
 MANIFEST = ASSETS / "wide_level.json"
-VERSION = 8
+VERSION = 9
 #: The pixels for each meter in the far picture of the persons behind a rider.
 PEOPLE_PX_PER_M = 64.0
 PHASES = 12
@@ -64,6 +64,8 @@ VIEWS = 8
 WHEEL, CRANK = 10.0, 20.0
 #: The picture of a card has this many pixels for each pixel of its sides while the tool draws it.
 FINER = 3
+#: The picture with the directions of the surfaces is this many times smaller than the picture with the colors.
+NORMALS = 2
 SIGN = "taxi_sign.png"
 #: The height of the sole of a sandal (m), and the color of a foot over it (sRGB).
 SOLE_M = 0.035
@@ -738,15 +740,15 @@ def draw(points: np.ndarray, normals: np.ndarray, colors: np.ndarray, uvs: np.nd
     return color, normal
 
 
-def smaller(image: np.ndarray, cover: np.ndarray, last: np.ndarray) -> np.ndarray:
-    """The mean of each square of FINER pixels, only of the pixels that show something. The last channel is "last"."""
-    h, w = image.shape[0] // FINER, image.shape[1] // FINER
-    square = image.reshape(h, FINER, w, FINER, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, -1, 4)
-    weight = cover.reshape(h, FINER, w, FINER).transpose(0, 2, 1, 3).reshape(h, w, -1)
+def smaller(image: np.ndarray, cover: np.ndarray, last: np.ndarray | None, finer: int = FINER) -> np.ndarray:
+    """The mean of each square of "finer" pixels, only of the pixels that show something. The last channel is "last"."""
+    h, w = image.shape[0] // finer, image.shape[1] // finer
+    square = image.reshape(h, finer, w, finer, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, -1, 4)
+    weight = cover.reshape(h, finer, w, finer).transpose(0, 2, 1, 3).reshape(h, w, -1)
     total = weight.sum(2)
     out = (square * weight[..., None]).sum(2) / np.maximum(total, 1e-9)[..., None]
     if last is not None:
-        out[..., 3] = total / (FINER * FINER)
+        out[..., 3] = total / (finer * finer)
     # The color goes past the edge, so that the small pictures of the mipmaps have no dark edge.
     empty = total <= 0.0
     for _ in range(6):
@@ -774,16 +776,17 @@ def card(pieces: list[list[tuple[Surface, np.ndarray]]], picture: bytes | None, 
     wide = int(math.ceil(2.04 * reach * per_m / 4.0)) * 4
     high = int(math.ceil(1.03 * float(every[:, 1].max()) * per_m / 4.0)) * 4
     colors = np.zeros((high * len(pieces), wide * VIEWS, 4))
-    normals = np.zeros_like(colors)
+    # The light of a far vehicle needs no fine picture: half the size, a quarter of the bytes (the start pack of the web, 2026-12-26).
+    normals = np.zeros((high * len(pieces) // NORMALS, wide * VIEWS // NORMALS, 4))
     for r, row in enumerate(pieces):
         points = np.concatenate([np.concatenate(s.points) + s_ways(s) + at for s, at in row])
         parts = [np.concatenate([np.concatenate(getattr(s, name)) for s, _ in row]) for name in ("normals", "colors", "uvs")]
         for j in range(VIEWS):
             color, normal = draw(points, *parts, image, 2.0 * math.pi * j / VIEWS, wide * FINER, high * FINER, per_m * FINER)
             cover = color[..., 3]
-            place = (slice(r * high, (r + 1) * high), slice(j * wide, (j + 1) * wide))
-            colors[place] = smaller(color, cover, cover)
-            normals[place] = smaller(normal, cover, None)
+            colors[r * high:(r + 1) * high, j * wide:(j + 1) * wide] = smaller(color, cover, cover)
+            h, w = high // NORMALS, wide // NORMALS
+            normals[r * h:(r + 1) * h, j * w:(j + 1) * w] = smaller(normal, cover, None, FINER * NORMALS)
     out = []
     for data in (colors, normals):
         file = io.BytesIO()
