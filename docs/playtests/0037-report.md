@@ -629,6 +629,12 @@ The colors of R5 with the vehicles: dark part and median L are 7.4 % and 55.9 on
 | 160736105195 (part 1) | `traffic_ride` run 3 (PT-91) | My ride of 50 m against the stream took more than 60 s | A truck and I stood nose to nose, 0.8 m apart. A scooter stood beside the truck at the curb. The truck had no room to turn out, and I had none. 27 other vehicles went around me, with no touch | A wide vehicle goes back 1.3 m for a scooter that stands before it for 4 s. Now it does so for me too, when I am on my scooter (a new unit test, which failed before). The rider of the test takes the side that is free |
 | 160736105090 (part 4) | `ride_home` run 1 (PT-108) | On Quang Trung I went only 1 m of the 8.4 m across the street | A scooter stopped before me. I went around it in steps of less than 0.5 m, and after four of them the test said that I did not move | The walker of the test has more patience in the traffic: 12 small steps, and after three of them it stands still for 3 s, as a person does, so that the scooters go on. I saw this one more time in 16 runs on this computer. The record now writes each small step with the vehicles near me |
 
+**Three more faults,** from CI and from this computer, corrected here too:
+
+- **A car did not stop for a person (PT-106).** I stood in front of a car on Ba Cu, and it went slowly around me. A car at 3 m/s to 4.5 m/s did not stop at all. Now each wide vehicle stops for a person who stands before it, at 2 m, and it waits. After 15 s it goes back a little, and then around the person. The new unit test failed before.
+- **A bump on Quang Trung (PT-98).** A scooter just before me turned to the right and went slower, and the rider of the test did not see it as a danger. The rider goes no faster than a vehicle just before it now.
+- **Too many taps on Thùy Vân (PT-37).** A taxi stopped before me, and I tapped on it again and again. Now I go to its side with the joystick when two taps do not move me.
+
 **The junction, again (PT-92).** I ran my probe of the junction again: 12 starts of 5 minutes at 17:00. In four of them, a vehicle stood for more than 10 s (up to 15 s). Three changes, each one as a driver does it in the real street:
 
 - A slow vehicle asks for the junction only when it is near it, not from 14 m before.
