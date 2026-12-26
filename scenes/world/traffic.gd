@@ -842,6 +842,12 @@ func vehicles() -> Array:
 	return out
 
 
+## The wide vehicle with this number, or null when it went away.
+func wide_of(id: int) -> WideVehicle:
+	var v: _Vehicle = _cars.get(id)
+	return v.wide if v != null else null
+
+
 ## The vehicles nearer than "radius" to "at": [the place (Vector2), the velocity (Vector2)]
 ## each. It has no search for the lane, as vehicles(): the people of the town ask for it
 ## while they wait at a road.

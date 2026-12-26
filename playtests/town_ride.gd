@@ -56,6 +56,9 @@ const FOLLOW_SIDE := 1.4
 ## A wide vehicle turns out of my street when the sine of its heading to mine is more than this.
 const TURNS := 0.15
 const FOLLOW_M := 25.0
+## A wide vehicle that stands so long (s) for me lets me go on: I do not wait for it (2026-12-26: a car at a junction and the rider
+## waited 90 s for each other).
+const WAITS_S := 1.5
 const FOLLOW_GAP := 2.5
 const FOLLOW_S := 1.5
 ## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line, and the last OFF_LAST of them.
@@ -155,6 +158,7 @@ func run(d: PlaytestDriver) -> void:
 	d.set_time_scale(1.0)
 	player.bumped.disconnect(on_bump)
 	if not d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end]):
+		d.step("near me at (%.1f, %.1f): %s; %s" % [player.ride_middle().x, player.ride_middle().z, rider.near_me(), rider.why])
 		for line in rider.trace:
 			d.step("  " + line)
 	d.expect(record.bumps.is_empty(), "%s: no bump into a building or another thing on my lane: %s" % [part.id, record.bumps])
@@ -235,7 +239,7 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 		var side := FOLLOW_SIDE
 		var longer: float = (v.size.z - Traffic.BODY_SIZE.z) / 2.0 if v.wide else 0.0
 		var turned := absf((v.heading as Vector2).cross(forward))
-		if v.wide and turned > TURNS:
+		if v.wide and turned > TURNS and not waits_for_me(w, v.id):
 			# It turns out of my street: its rear part is in my way for as long as its box is.
 			var c := sqrt(1.0 - minf(turned * turned, 1.0))
 			side = maxf(side, (v.size.x * c + v.size.z * turned) / 2.0 + Player.RIDE_RADIUS + 0.3)
@@ -249,6 +253,12 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 			continue
 		most = minf(most, maxf(speed + (gap - FOLLOW_GAP - (WIDE_MORE if v.wide else 0.0)) / FOLLOW_S, 0.0))
 	return most
+
+
+## True for a wide vehicle that stands and waits for me.
+static func waits_for_me(w: VungTau, id: int) -> bool:
+	var one: WideVehicle = w.traffic.wide_of(id)
+	return one != null and one.blocker == WideVehicle.ME and one.stands > WAITS_S
 
 
 ## True when the scooter stands for STANDS_S at a step or a hole of the ground.
