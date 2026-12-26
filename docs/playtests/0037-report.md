@@ -694,7 +694,7 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | Ba Cu, High | 593, 1 372 437 | 58, 338 805 | 1.68 ms |
 | The junction, High | 506, 1 131 308 | 43, 437 311 | 1.89 ms |
 
-**One ride that left its line.** The ride of PT-99 from Bãi Trước to Ba Cu left its line at a bend one time and stopped 25 m away from it. The next four rides passed. The record did not show the frames at the bend. Now it keeps them, so the next failure can show the cause.
+**One ride that left its line.** The ride of PT-99 from Bãi Trước to Ba Cu left its line at a bend one time and stopped 25 m away from it. The next four rides passed. PT-106 then had a similar failure, and I wrote a record of each frame. It showed the cause, in the rider of the test and not in the traffic: a truck turned to the left into a side street, and my rider went on past it on its left side, out of the street. Now the rider waits behind a vehicle that turns, as a person does. Probably this was the cause in PT-99 too.
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
