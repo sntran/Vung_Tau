@@ -293,7 +293,7 @@ I also corrected two errors of the branch of step 3 in this step, because they a
 
 - The new trees take a part of the room of step 1 on Low: see the table of the rides below. Each ride stays under the limits.
 - **The dark part of R5 does not hold yet:** it is larger than in step 2, but it is in the limits only on Trương Công Định (7.4 %; the limit is 7 % to 25 %). See R5, below.
-- **The web:** the middle frame with the shade is longer than on `main` before the plan (712 ms and 503 ms on this computer). The two limits of the web hold. On a phone, the setting "Sun shade" turns the shade off when the frames are slow.
+- **The web:** the middle frame with the shade is longer than on `main` before the plan (531 ms and 385 ms on this computer). The two limits of the web hold. On a phone, the setting "Sun shade" turns the shade off when the frames are slow.
 - On Ba Cu, the game has more trees than the tree map of 2019 (59 % against 33 %). The photos of 2025 show full rows on the two sides, so I keep them.
 - Trương Công Định and Lê Hồng Phong now have more trees than the map too (35 % against 28 %, and 32 % against 27 %). See the choice below.
 - Lý Thường Kiệt is 6 points under the map. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
@@ -408,14 +408,15 @@ In the workspace, at 3 or 4 pictures in a second and before the corrections, 3 o
 
 | | `main` before the plan | Step 3, shade on | Step 3, shade off | Limit |
 |---|---|---|---|---|
-| Can move, the mean (s) | 28.4 | 29.5 (+3.9 %) | 26.8 | At most +10 % |
-| The middle frame time (ms) | 503 | 712 (+23 % over shade off) | 581 | At most +35 % over shade off |
-| The start pack (bytes) | 106 626 844 | 108 455 264 (+1.8 MB) | | At most +3 MB |
+| Can move, the mean (s) | 23.4 | 22.7 (−3 %) | 21.3 | At most +10 % |
+| The middle frame time (ms) | 385 | 531 (+26 % over shade off) | 423 | At most +35 % over shade off |
+| The start pack (bytes) | 106 626 844 | 101 122 548 (−5.5 MB) | | At most +3 MB |
 
 - **The first form of step 3 was over two limits.** "Can move" came 16.5 % later than `main`, and the start pack was 3.4 MB larger.
 - **The time:** before "can move", each frame shared its time between the work of the start and a draw. With the shade and the trees, a draw takes longer. Now the work takes three times the time of the last draw, from the first picture until "can move". So there are fewer draws in that part, and I can ride earlier. On a phone with fast frames nothing changes.
 - **The start pack:** the drawings and the blueprints of World are not in the pack of the web now (no page reads them), and the list of the ordered models is a gzip file. This saves 1.6 MB. `tools/web/check_pack.py` now stops the build when the start pack is more than 3 MB larger than before the plan.
-- The computer was slower in this measure than in the measure of step 2, so compare only the numbers in the same table.
+- **The leaf cards** (see below) made the start pack 7 MB smaller again.
+- The speed of the computer changes from day to day, so compare only the numbers in the same table.
 
 **The triangles near Bãi Trước and on Ba Cu.** PT-85 on the live build of step 1 counted 297 078 triangles on the page of Bãi Trước, and 295 379 with no shade. So R1 (at most 240 000 before the shade) did not hold there: the rides of PT-99 do not go to that place. With the trees of step 3, the page had 302 725 triangles, more than the limit of 300 000. I found these causes:
 
@@ -431,12 +432,14 @@ In the workspace, at 3 or 4 pictures in a second and before the corrections, 3 o
 
 | The most triangles on a page of PT-85 | With no shade, before | With no shade now (R1: at most 240 000) | With the shade now (at most 300 000) |
 |---|---|---|---|
-| `bai_truoc_ride` | 295 379 (step 1) | 211 386 | 221 739 |
-| `ba_cu_traffic` | 351 071 (this step, before the corrections) | 214 922 | 217 029 |
-| `ba_cu_no_traffic` | | | 198 503 |
-| `hem` | | | 162 035 |
+| `bai_truoc_ride` | 295 379 (step 1) | 211 386 | 213 041 |
+| `ba_cu_traffic` | 351 071 (this step, before the corrections) | 214 922 | 219 305 |
+| `ba_cu_no_traffic` | | | 198 287 |
+| `hem` | | | 162 033 |
 
 PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so that this fault cannot come back in silence. PT-85 of this build is in `docs/web/load.md`.
+
+**The traffic on the web (D11).** In the first PT-85 of this step, Ba Cu had 4.1 frames each second with the traffic and 4.7 without it: 87 %, and the limit is 90 %. The test now rides in the stream (see below), so more vehicles are near me. The web has no second thread, so the steps of the vehicles take a part of each frame. Most of the vehicles are farther than 60 m from me. On the web they now make fewer steps, down to one each 0.4 s. In one frame, such a vehicle can go 0.7 m too far, and I do not see this from 60 m. The frames each second are now 4.6 with the traffic and 4.7 without it. On a computer nothing changes.
 
 **My scooter stood still on Hạ Long.** In PT-85, my scooter rode along the edge of the sidewalk on the slope of Hạ Long, and stood still after 212 m. A scooter does not go down a step of more than 0.22 m by itself. The game counted the slope of the street as a part of the step, so a curb of 0.17 m was a step of 0.23 m. Now the slope of the ground under the wheels does not count (`tests/unit/test_ride_drop.gd`; a stair is still a stair). In the next measure, it stood still at one more place: on the end of the median of Quang Trung, at Hạ Long. I measured the floor there. The street slopes across, so the curb of the median is 0.14 m to 0.18 m high on its east side, and 0.24 m to 0.32 m on its west side. My scooter went up on the east side, and could not go down on the west side. Now a scooter goes down one curb alone of up to 0.35 m. When a second step comes just before it or after it, it is a stair, and the scooter stops as before.
 
