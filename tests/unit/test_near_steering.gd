@@ -197,3 +197,44 @@ func test_a_truck_goes_back_when_i_stand_nose_to_nose_with_it() -> void:
 	for i in int(10.0 / DT):
 		again.drive(DT, bodies)
 	assert_almost_eq((from - again.pos).length(), 0.0, 0.05, "for a person on foot it stands still")
+
+
+## PT-106 (2026-12-26): I stood in front of a car on Ba Cu, and it went slowly around me and did not stop. The plan says that it
+## stops. A car does not go around a person on foot: it stops and waits. When the person stands there for a long time, it goes back a little and then around them.
+func test_a_car_stops_before_me_on_foot() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var size := Vector2.ONE * Player.RADIUS * 2.0
+	var tries := 0
+	var round_me := 0
+	for lane in int(routes.count):
+		if routes.name_of(lane) != "Ba Cu" or routes.length(lane) < 90.0 or tries >= 12:
+			continue
+		var car := WideVehicle.new()
+		car.size = Vector3(1.75, 1.47, 4.42)
+		car.base = 2.6
+		car.kind_class = "car"
+		car.cruise = [3.0, 4.5, 6.0, 8.0][tries % 4]
+		car.chance = func() -> float: return 0.5
+		if not car.start(routes, ways, lane, 15.0):
+			continue
+		tries += 1
+		for i in 15:
+			car.drive(DT, [])
+		var me: Vector2 = car._at(car._u + 45.0)
+		var least := INF
+		var stood := 0.0
+		var past := 0.0
+		for i in int(90.0 / DT):
+			car.drive(DT, [[me, car.heading, size, Vector2.ZERO, WideVehicle.ME, false]])
+			stood = maxf(stood, car.stands)
+			least = minf(least, WideVehicle.box_gap(me, car.heading, size, car.pos, car.heading, Vector2(car.size.x, car.size.z)))
+			if (car.pos - me).dot(car.heading) > car.size.z / 2.0:
+				past = i * DT
+				break
+		gut.p("lane %d, %.1f m/s: it stands for %.1f s, the least gap %.2f m, past me after %.1f s; %s; %s" % [lane, car.cruise, stood, least, past, car.pass_why, car.last_why])
+		assert_gt(stood, 10.0, "lane %d: the car stops before me and waits" % lane)
+		assert_gt(least, 0.25, "lane %d: the car does not touch me" % lane)
+		round_me += 1 if past > 0.0 else 0
+	assert_gt(tries, 3, "some lanes of Ba Cu")
+	assert_gt(round_me, tries / 2, "after a long time, most cars go around me")
