@@ -21,6 +21,15 @@ func test_the_time_has_a_limit() -> void:
 	assert_almost_eq(VungTau.start_budget_ms(5000.0, 0), VungTau.START_FRAME_MAX_MS, 0.001)
 
 
+## Plan 0037, step 3: with the shade and the trees, a draw of the web build takes longer. Before "can move" the
+## work takes more time than the draw, so fewer draws come before it.
+func test_the_start_of_the_web_works_longer_than_it_draws() -> void:
+	assert_almost_eq(VungTau.start_budget_ms(400.0, 0, true, VungTau.START_DRAW_TIMES), 400.0 * VungTau.START_DRAW_TIMES, 0.001)
+	assert_almost_eq(VungTau.start_budget_ms(5000.0, 0, true, VungTau.START_DRAW_TIMES), VungTau.START_FRAME_MAX_MS * VungTau.START_DRAW_TIMES, 0.001)
+	assert_almost_eq(VungTau.start_budget_ms(20.0, 0, true, VungTau.START_DRAW_TIMES), VungTau.START_FRAME_MS, 0.001, "a fast phone: as before")
+	assert_almost_eq(VungTau.start_budget_ms(640.0, 0, false, VungTau.START_DRAW_TIMES), VungTau.START_FRAME_MS, 0.001, "a computer: as before")
+
+
 func test_a_limit_of_the_frame_rate_gives_most_of_a_frame() -> void:
 	assert_almost_eq(VungTau.start_budget_ms(30.0, 3), 0.8 * 1000.0 / 3.0, 0.01)
 	assert_almost_eq(VungTau.start_budget_ms(900.0, 3), 900.0, 0.01)

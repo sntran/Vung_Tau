@@ -1099,3 +1099,36 @@ This build came from a server on this computer, 1280 × 720, a new browser for e
 - **The ride on Ba Cu with the traffic, the two builds in turns.** Step 5: the longest frame 928 ms and 938 ms, D11 4.4 % and 4.6 %. Step 4: 960 ms and **2 276 ms**, D11 5.0 % and 4.6 %. So the long frame of 2.3 s to 2.6 s is in the two builds (report 0036, D-0036-01).
 - **The frames each second with the traffic** are 3.1, and 3.2 without it.
 - **R16** and **D11** pass. **The console** has no script error.
+
+## Plan 0037, step 1: room, light, and shade (2026-12-25)
+
+**The live build** `419969600302`, a new browser, Ba Cu at 17:00: the first frame at 19.7 s, "can move" at 25.4 s, at most 350 draw calls and 189 963 triangles.
+
+**PT-85** on the live build, one time all pages, with the shade:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 36.0 s | 47.0 s | 305 m | 224 ms / 826 ms | 241, 50.4 s, 1 042 ms, 26 | 2.1 % | **807 ms** / 350 ms (474 ms) | 755 MB (2 081 MB) | 418, 297 078 | FAIL (R18) |
+| `hem` | 35.1 s | 43.9 s | – | 221 ms / 876 ms | – | – | **872 ms** / **555 ms** (471 ms) | 929 MB (2 157 MB) | 392, 200 008 | FAIL (R18) |
+| `ba_cu_traffic` | 36.1 s | 44.9 s | 308 m | 252 ms / 878 ms | –, 47.0 s, 1 554 ms, 60 | 3.3 % | **862 ms** / 407 ms (502 ms) | 756 MB (2 121 MB) | 429, 245 017 | FAIL (R18) |
+| `ba_cu_no_traffic` | 38.0 s | 46.2 s | 306 m | 238 ms / 886 ms | – | – | **885 ms** / 386 ms (488 ms) | 931 MB (2 261 MB) | 413, 226 950 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 4.0, and 4.2 without it.
+- **R16** and **D11** pass. **The console** has no script error.
+- **R1 of plan 0037 did not hold near Bãi Trước:** with the shade off, the ride `bai_truoc_ride` had 295 379 triangles, and the limit before the shade is 240 000. Only the rides of PT-99 had this check, and they do not go there. Step 3 corrects it, and PT-85 now has a check of 600 draw calls and 300 000 triangles on each page.
+
+## Plan 0037, step 3: the trees (2026-12-26)
+
+**PT-85** on the local build of the branch, one time all pages, with the shade, with nothing else on the computer. The start pack has 101 122 548 bytes.
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 44.6 s | 48.7 s | 301 m | 208 ms / 938 ms | 299, 58.4 s, 948 ms, 26 | 1.6 % | **944 ms** / 432 ms (458 ms) | 924 MB (2 295 MB) | 464, 213 041 | FAIL (R18) |
+| `hem` | 41.2 s | 46.1 s | – | 201 ms / 924 ms | 38, 8.3 s, 304 ms, 21 | 3.7 % | **892 ms** / **592 ms** (451 ms) | 921 MB (2 096 MB) | 445, 162 033 | FAIL (R18) |
+| `ba_cu_traffic` | 41.6 s | 46.5 s | 305 m | 217 ms / 948 ms | 265, 59.5 s, 1 614 ms, 60 | 2.7 % | **950 ms** / 305 ms (467 ms) | 752 MB (2 154 MB) | 434, 219 305 | FAIL (R18) |
+| `ba_cu_no_traffic` | 42.3 s | 47.5 s | 302 m | 214 ms / 1 106 ms | 265, 58.9 s, 16 ms, 0 | – | **1 120 ms** / 447 ms (464 ms) | 924 MB (2 277 MB) | 414, 198 287 | FAIL (R18) |
+
+- **The frames each second with the traffic** are 4.6, and 4.7 without it (at least 90 %). The first build of this day had 4.1 and 4.7 (87 %), a failure of D11. The new steering of the test rides in the stream, so more vehicles are near me than before. I measured the parts of a frame of 200 ms on Ba Cu at 17:00: the steps of the 57 vehicles took 11 ms, and their pictures 4 ms. 48 of the 57 were farther than 60 m from me. Now, on the web only, a vehicle farther than 60 m makes fewer steps: one each 0.1 s at 60 m, and one each 0.4 s from 100 m on. In five rides with the traffic and five without it, the median frames are 218 ms and 206 ms (94 %).
+- **With the shade off**, the most triangles are 211 386 on `bai_truoc_ride` and 214 922 on `ba_cu_traffic`: R1 of plan 0037 (at most 240 000 before the shade) holds.
+- **R16** and **D11** pass. **The console** has no script error. **R18** fails as before: the pack `models` still has one frame of 0.9 s to 1.1 s on this computer.
+- **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 22.7 s, and at 23.4 s on `main` before plan 0037. The middle frame time of the first seconds is 531 ms with the shade and 423 ms without it (+26 %, limit +35 %).

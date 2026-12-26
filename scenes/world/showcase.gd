@@ -35,6 +35,11 @@ const MEDIAN_END_GAP := 12.0
 ## MEDIAN_END_STEP m across.
 const MEDIAN_END_OVER := 0.03
 const MEDIAN_END_STEP := 0.5
+## A merged mesh of one color is in squares of this size (m), the chunks of the world (VungTau hides them).
+const PART_SQUARE_M := 256.0
+## See still_parts().
+const STILL_VERTICES := 300
+const STILL_HEIGHT := 2.0
 ## The color of a part that a model of this game replaces: the part keeps its
 ## collision and draws nothing (report 0026, D-0026-09).
 const HIDDEN := "hidden"
@@ -871,19 +876,26 @@ func _median_ends(ends: Array) -> void:
 	var faces := median_end_faces(ends, world.ground_height if world != null else func(_x: float, _z: float) -> float: return -INF)
 	if faces.is_empty():
 		return
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v in faces:
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(v.x, v.z) / RoadBuilder.TEXTURE_M)
-		st.add_vertex(v)
-	var node := MeshInstance3D.new()
-	node.name = "MedianEnds"
-	node.mesh = st.commit()
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if world != null and world._road_materials.has("asphalt"):
-		node.material_override = world._road_materials["asphalt"]
-	add_child(node)
+	# A mesh for each chunk, so that VungTau can hide those that a street does not see (still_parts()).
+	var squares := {}
+	for k in range(0, faces.size(), 3):
+		var mid := (faces[k] + faces[k + 1] + faces[k + 2]) / 3.0
+		(squares.get_or_add(Vector2i(floori(mid.x / PART_SQUARE_M), floori(mid.z / PART_SQUARE_M)), []) as Array).append(k)
+	for square: Vector2i in squares:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k: int in squares[square]:
+			for v: Vector3 in [faces[k], faces[k + 1], faces[k + 2]]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(v.x, v.z) / RoadBuilder.TEXTURE_M)
+				st.add_vertex(v)
+		var node := MeshInstance3D.new()
+		node.name = "MedianEnds" if squares.size() == 1 else "MedianEnds_%d_%d" % [square.x, square.y]
+		node.mesh = st.commit()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if world != null and world._road_materials.has("asphalt"):
+			node.material_override = world._road_materials["asphalt"]
+		add_child(node)
 	var count := 0
 	for i in ends.size() - 1:
 		count += 1 if _is_median_end(ends[i], ends[i + 1]) else 0
@@ -2730,6 +2742,16 @@ func _commit() -> void:
 		for node: Node in under_row.find_children("*", "GeometryInstance3D", true, false):
 			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_add_length("wall_under_pieces", float(under_row.count()))
+	# Plan 0037, R1: a color with parts in more than one chunk is a mesh for each chunk, so that VungTau can hide those that a
+	# street does not see.
+	for key: String in _meshes.keys():
+		if key == HIDDEN or "|" in key:
+			continue
+		var squares: Dictionary = (_meshes[key] as _Mesh).squares(PART_SQUARE_M)
+		if squares.size() > 1:
+			_meshes.erase(key)
+			for square: Vector2i in squares:
+				_meshes["%s|chunk_%d_%d" % [key, square.x, square.y]] = squares[square]
 	for key: String in _meshes:
 		if key == HIDDEN:
 			continue
@@ -2744,7 +2766,7 @@ func _commit() -> void:
 		var instance := MeshInstance3D.new()
 		instance.name = "Part_" + key.trim_prefix("#").replace("|", "_")
 		instance.mesh = mesh
-		if key != color and float(_far_ends.get(color, 0.0)) > 0.0:
+		if key != color and not "|chunk_" in key and float(_far_ends.get(color, 0.0)) > 0.0:
 			instance.visibility_range_end = float(_far_ends[color])
 			instance.visibility_range_end_margin = 2.0
 		add_child(instance)
@@ -2758,6 +2780,26 @@ func _commit() -> void:
 		collision.shape = shape
 		body.add_child(collision)
 		add_child(body)
+
+
+## The still parts that VungTau hides from a street that does not see their chunk: the merged meshes of the walls and the curbs, the
+## pieces of the walls, and the rows of motorbikes. The table of the hidden parts knows the heights of the houses, and 2 m above
+## the ground and the roofs. So a thing that is higher stays. A merged mesh with few triangles stays too: such ones have the
+## posts of 6 m to 13 m (PT-103 looks at the heights of the others).
+func still_parts() -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	for child in get_children():
+		if child is MeshInstance3D:
+			var mesh := (child as MeshInstance3D).mesh
+			if mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_array_len(0) >= STILL_VERTICES:
+				out.append(child as GeometryInstance3D)
+		elif child is MultiMeshInstance3D or child is WorldRow:
+			var nodes: Array[Node] = [child]
+			nodes.append_array(child.find_children("*", "MultiMeshInstance3D", true, false))
+			for node in nodes:
+				if node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh.mesh.get_aabb().size.y <= STILL_HEIGHT:
+					out.append(node as GeometryInstance3D)
+	return out
 
 
 ## The material of a color: a texture set of data/look/textures.json when the
@@ -2851,6 +2893,22 @@ class _Mesh:
 		normals.append_array([normal, normal, normal])
 		uvs.append_array(uv)
 		flags.append_array([flag, flag, flag])
+
+	## The triangles by the square of their middle (the size of a square in m): Vector2i -> _Mesh.
+	func squares(size: float) -> Dictionary:
+		var out := {}
+		for i in range(0, vertices.size(), 3):
+			var mid := (vertices[i] + vertices[i + 1] + vertices[i + 2]) / 3.0
+			var square := Vector2i(floori(mid.x / size), floori(mid.z / size))
+			var part: _Mesh = out.get(square)
+			if part == null:
+				part = _Mesh.new()
+				out[square] = part
+			part.vertices.append_array(vertices.slice(i, i + 3))
+			part.normals.append_array(normals.slice(i, i + 3))
+			part.uvs.append_array(uvs.slice(i, i + 3))
+			part.flags.append_array(flags.slice(i, i + 3))
+		return out
 
 	func arrays() -> Variant:
 		if vertices.is_empty():

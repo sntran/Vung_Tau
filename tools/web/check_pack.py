@@ -72,6 +72,10 @@ def main():
     print(f"{pck}: {len(files)} files, {total / 1e6:.1f} MB")
     for part, size in parts.most_common():
         print(f"  {size / 1e6:7.1f} MB  {part}")
+    size, most = Path(pck).stat().st_size, cfg["start_pack_most_bytes"]
+    print(f"  the start pack has {(most - size) / 1e6:.2f} MB of room (plan 0037, section 6)")
+    if size > most:
+        sys.exit(f"The start pack has {size} bytes, and the limit is {most} (plan 0037, section 6).")
     if bad:
         print("\n".join(bad[:20]))
         sys.exit(f"The web pack has {len(bad)} files that it must leave out (plan 0031, R2).")

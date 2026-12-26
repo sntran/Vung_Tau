@@ -103,6 +103,14 @@ static func apply(preset: String, environment: Environment, sun: DirectionalLigh
 	# Low goes to 45 m with one split (plan 0037, R2): a map of 2048 has 4 cm for each pixel.
 	RenderingServer.directional_shadow_atlas_set_size(2048 if preset == "low" else 4096, preset == "low")
 	viewport.scaling_3d_scale = float(values.scale)
+	set_distances(preset)
+
+
+## The distances and the forms of the preset: how far the trees, the models, the ground, and the town show their forms. The game sets them
+## before it makes the world of Vũng Tàu too. Before 2026-12-26 it made the ground of the start with the grids of High on each
+## preset, and on Low and on the web it then made one far tile again in each frame: for more than 70 frames the far ground had
+## about 40 000 triangles too many (plan 0037, R1).
+static func set_distances(preset: String) -> void:
 	# The distances of the tree forms (plan 0020, R5, R13).
 	TreeLibrary.set_ranges(valid(preset))
 	# The distances of the levels of the models of World (plan 0023, R6, R8).

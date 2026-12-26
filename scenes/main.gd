@@ -302,6 +302,8 @@ func _make_street_sky() -> void:
 ## and its environment go. The save of the hẻm world stays as it is.
 func _start_vung_tau() -> void:
 	var begin := Time.get_ticks_msec()
+	# The world of the start has the distances of the preset (_apply_settings() comes after it).
+	Quality.set_distances(GameState.settings.quality)
 	var world: VungTau = load("res://scenes/world/vung_tau.tscn").instantiate()
 	$World.add_child(world)
 	StartProfile.mark("the scene of the world")

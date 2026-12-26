@@ -63,6 +63,16 @@ const RIDE_STEP := RoadBuilder.CURB + RoadBuilder.LIFT + 0.01
 ## A drop of more than this in front of the wheels stops the scooter (stairs,
 ## a wall over the sand). A curb down to a road is 19 cm.
 const RIDE_DROP := 0.22
+## One curb alone can be this high. The end of the median of Quang Trung, at Hạ Long, is 0.14 m to 0.18 m above the road on its
+## east side, and 0.24 m to 0.32 m on its west side, because the street slopes across (I measured the floor there). My scooter
+## went up on the east side, and could not go down on the west side (PT-85, 2026-12-26). Such a curb has no other step of
+## STAIR_STEP or more in the TREAD m before it and the CURB_AFTER m after it.
+const CURB_DROP := 0.35
+const CURB_AFTER := 0.5
+const STAIR_STEP := 0.08
+const TREAD := 0.15
+## The slope of a street that _drop_ahead() counts is at most this one.
+const RIDE_SLOPE := 0.2
 ## The second look at the floor under a point is this far beside it (m).
 const FLOOR_ASIDE := Vector3(0.01, 0.0, 0.007)
 ## The capsule along the scooter: its radius and its length.
@@ -422,7 +432,7 @@ func _hit() -> void:
 
 
 ## True when the ground in front of the front wheel (or behind the rear wheel
-## when the scooter goes back) is more than RIDE_DROP lower than the scooter.
+## when the scooter goes back) is more than RIDE_DROP lower than the scooter (one high curb alone: CURB_DROP).
 func _drop_ahead(direction: float, step: float) -> bool:
 	var middle := ride_middle()
 	var front := ride.forward() * direction
@@ -437,7 +447,31 @@ func _drop_ahead(direction: float, step: float) -> bool:
 		here = global_position.y
 	_drop_note = "the floor at %.3f m under %s, the floor under the middle at %.3f m, the scooter at %.3f m" % [
 			floor_y, point, here, global_position.y]
-	return floor_y < here - RIDE_DROP
+	if floor_y >= here - RIDE_DROP:
+		return false
+	var slope := _slope_down(middle, global_position.y + 0.3, front)
+	if floor_y >= here - RIDE_DROP - slope * (AXLE + 0.25 + step):
+		return false
+	if floor_y < here - CURB_DROP - slope * (AXLE + 0.25 + step):
+		return true
+	# One high curb: no second step just before it or after it, as on a stair.
+	var before := _floor_under(point - front * TREAD, here + 0.3)
+	if before > floor_y + STAIR_STEP and before < here - STAIR_STEP - slope * (AXLE + 0.25 + step):
+		return true
+	return _floor_under(point + front * CURB_AFTER, floor_y + 0.3) < floor_y - STAIR_STEP - slope * CURB_AFTER
+
+
+## How much the floor under a point goes down in a direction (m for each m, 0 to RIDE_SLOPE). Its floor is flat on a stair, so a
+## stair stays a drop. A curb of 17 cm on a street that goes down has 23 cm from the middle of the scooter to a point before its
+## front wheel: my scooter stood on the sidewalk of Hạ Long and could not go down to the road (PT-85, 2026-12-26).
+func _slope_down(point: Vector3, top: float, direction: Vector3) -> float:
+	var from := Vector3(point.x, top, point.z)
+	var query := PhysicsRayQueryParameters3D.create(from, from - Vector3(0.0, 3.0, 0.0), Layers.FLOOR | Layers.SOLID)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
+		return 0.0
+	return clampf((hit.normal as Vector3).dot(direction) / (hit.normal as Vector3).y, 0.0, RIDE_SLOPE)
 
 
 ## The height of the floor under the point, from "top" down, or -INF. A ray

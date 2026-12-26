@@ -52,7 +52,7 @@ def web_section(text):
 def gzip_copies(cfg):
     left_out = cfg["left_out"]
     count = 0
-    for path in sorted((ROOT / "data/geo/build").rglob("*.json")):
+    for path in [*sorted((ROOT / "data/geo/build").rglob("*.json")), *sorted((ROOT / "data/world").glob("*.json"))]:
         rel = path.relative_to(ROOT).as_posix()
         if any(fnmatch.fnmatch(rel, pattern) for pattern in left_out):
             continue

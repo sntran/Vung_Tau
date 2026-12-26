@@ -163,7 +163,7 @@ func _add_world_boat(boat: Dictionary, holder: Node3D) -> void:
 	for geometry in holder.find_children("*", "GeometryInstance3D", false, false):
 		var g := geometry as GeometryInstance3D
 		g.visibility_range_begin = far_end
-		g.visibility_range_begin_margin = WorldModel.FADE
+		g.visibility_range_begin_margin = WorldModel.fade_m()
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	world_boats += 1
 

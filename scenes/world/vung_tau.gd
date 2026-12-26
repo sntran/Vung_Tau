@@ -203,6 +203,9 @@ const START_FRAME_MS := 100.0
 ## first frames of a run with no shader cache took 28 s to 37 s more with the
 ## time of the last frame (report 0031, round 4, run 492).
 const START_FRAME_MAX_MS := 1000.0
+## Plan 0037, step 3: between the first frame and "can move", the work of the web build takes this
+## many times the time of the last draw. The player cannot move yet, so fewer draws come before it.
+const START_DRAW_TIMES := 3.0
 ## The end of the work of the start in the last frame (Time.get_ticks_usec()), or -1.
 var _start_frame_usec := -1
 ## The end of the time of the start in this frame (Time.get_ticks_msec()).
@@ -228,6 +231,8 @@ var _far_tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
 var sun_shade: SunShade
 ## Plan 0037, R1: what the eye in a street does not see (null: no table).
 var hidden: HiddenParts
+## The groups of the still parts of the showcase (_group_showcase_parts()).
+var _showcase_parts: Array[Dictionary] = []
 var _far_dirty: Dictionary = {}  # Vector2i -> true: a far tile that shows other chunks now
 var _far_parts: Dictionary = {}  # Vector2i -> the vertices of a far tile and the indices of each of its chunks
 var _far_strides: Dictionary = {}  # Vector2i -> the grid step of the tile now, in overview samples
@@ -363,6 +368,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 	showcase = Showcase.new()
 	showcase.name = "Showcase"
 	add_child(showcase)
+	showcase.built.connect(_group_showcase_parts)
 	showcase.setup(self)
 	StartProfile.mark("setup(): the showcase")
 	# Plan 0009, phase 3: the houses of World on the streets, before the town
@@ -733,6 +739,14 @@ func is_settled() -> bool:
 	return true
 
 
+## The far tiles that must still get another grid: 0 when the start made them right.
+func far_tiles_to_change() -> int:
+	var count := 0
+	for tile: Vector2i in _far_tiles:
+		count += int(_far_strides[tile] != _far_stride(tile))
+	return count
+
+
 ## What is_settled() still waits for, in words (empty when it is settled), for
 ## the message of a play test (report 0031, D-0031-06: in CI the ground of a
 ## view of PT-54 did not settle in 90 s, and the screenshot showed it whole).
@@ -1084,9 +1098,9 @@ func _build_start() -> void:
 ## START_FRAME_MAX_MS at most. On a computer: START_FRAME_MS, as before. With a
 ## limit of the frame rate the engine sleeps for the rest of each frame: the
 ## start takes that time too (80 % of a frame at least). The caller gives
-## takes_draw_time() for "web".
-static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true) -> float:
-	var budget := clampf(last_frame_ms, START_FRAME_MS, START_FRAME_MAX_MS) if web else START_FRAME_MS
+## takes_draw_time() for "web", and START_DRAW_TIMES for "times" in the start of the web build.
+static func start_budget_ms(last_frame_ms: float, max_fps: int, web := true, times := 1.0) -> float:
+	var budget := clampf(last_frame_ms * times, START_FRAME_MS, START_FRAME_MAX_MS * times) if web else START_FRAME_MS
 	if max_fps > 0:
 		budget = maxf(budget, 0.8 * 1000.0 / max_fps)
 	return budget
@@ -1155,7 +1169,8 @@ func _build_start_passes() -> void:
 	var now := Time.get_ticks_usec()
 	var last_frame_ms := (now - _start_frame_usec) / 1000.0 if _start_frame_usec >= 0 else 0.0
 	var web := GameState.web_start()
-	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, takes_draw_time(web, starting))
+	var budget := start_budget_ms(last_frame_ms, Engine.max_fps, takes_draw_time(web, starting),
+			START_DRAW_TIMES if web and starting and Engine.get_frames_drawn() > 0 else 1.0)
 	var end := Time.get_ticks_msec() + budget
 	_start_end_msec = end
 	while true:
@@ -1559,6 +1574,34 @@ func _update_hidden() -> void:
 			_show_seen(key)
 	if town:
 		town.show_seen()
+	_show_seen_parts()
+
+
+## Plan 0037, R1: the still parts of the showcase in chunks that the eye does not see do not show. From Ba Cu, the walls and
+## the curbs of Bãi Trước, 800 m away, had 10 000 to 20 000 triangles (PT-85, 2026-12-26). They have no layer then, because other code
+## uses "visible".
+func _show_seen_parts() -> void:
+	for group: Dictionary in _showcase_parts:
+		var hide: bool = hidden != null and hidden.chunks_hidden(group.first, group.last)
+		if hide == group.hide:
+			continue
+		group.hide = hide
+		for node: GeometryInstance3D in group.nodes:
+			if is_instance_valid(node):
+				node.layers = 0 if hide else 1
+
+
+## The still parts of the showcase, in groups with the same first and last chunk (after the showcase is built).
+func _group_showcase_parts() -> void:
+	var groups := {}
+	for node in showcase.still_parts():
+		var box := node.global_transform * node.get_aabb()
+		var first := Vector2i(floori(box.position.x / data.chunk_size), floori(box.position.z / data.chunk_size))
+		var last := Vector2i(floori(box.end.x / data.chunk_size), floori(box.end.z / data.chunk_size))
+		var group: Dictionary = groups.get_or_add([first, last], {"first": first, "last": last, "hide": false, "nodes": []})
+		(group.nodes as Array).append(node)
+	_showcase_parts.assign(groups.values())
+	_show_seen_parts()
 
 
 ## Shows the finer mesh of a chunk, and the patches of a near chunk, that the eye can see.

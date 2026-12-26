@@ -23,3 +23,4 @@ __pycache__/
 /data/geo/build/buildings_2019.json
 /data/geo/build/**/*.json.gz
 /data/geo/build/*.json.gz
+/data/world/orders.json.gz

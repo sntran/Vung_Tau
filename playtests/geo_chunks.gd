@@ -80,6 +80,8 @@ func run(d: PlaytestDriver) -> void:
 		d.expect(main.first_frame_town_chunks >= 0 and main.first_frame_town_chunks <= MAX_FIRST_FRAME_TOWN_CHUNKS,
 				"with the start of the web build the town makes at most %d chunks before the first frame (the chunks near the start): %d" % [
 				MAX_FIRST_FRAME_TOWN_CHUNKS, main.first_frame_town_chunks])
+		# Plan 0037, R1: the ground of the start had the grids of High on each preset, and Low then made one tile again in each frame.
+		d.expect(w.far_tiles_to_change() == 0, "the far ground of the start has the grids of the preset: %d tiles must change" % w.far_tiles_to_change())
 	else:
 		# Plan 0031, D17: only the web build leaves out the test street. On a computer
 		# the world without it drew each frame about 20 % slower (Hem._ready()).

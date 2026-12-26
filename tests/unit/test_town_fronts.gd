@@ -156,6 +156,18 @@ func test_the_solid_walls_stand_in_front_of_the_boxes_and_stop_from_outside() ->
 	assert_eq(TownField.solid_faces([], [fence], Vector2(5, 25), 60.0).size(), 12, "the wall of a villa stops from its two sides")
 
 
+func test_the_trunk_of_a_street_tree_stops_from_outside() -> void:
+	var faces := TownField.trunk_faces(PackedVector4Array([Vector4(4, 1, 7, 0.3)]))
+	assert_eq(faces.size(), TownField.TRUNK_SIDES * 6)
+	for t in range(0, faces.size(), 3):
+		var out := (faces[t + 2] - faces[t]).cross(faces[t + 1] - faces[t]).normalized()
+		assert_true(out.dot(faces[t] - Vector3(4, faces[t].y, 7)) > 0.0, "the front of the face is outside")
+	var trees := StreetTrees.new()
+	trees._add_trunk(Vector4(4, 1, 7, 0.3))
+	trees._add_trunk(Vector4(-60, 1, 7, 0.3))
+	assert_eq(trees.trunks_near(Vector2(0, 0), 32.0), PackedVector4Array([Vector4(4, 1, 7, 0.3)]))
+
+
 ## A player on a floor in front of a wall of the town, in this test's own space.
 func _player_at_wall(rides: bool) -> Player:
 	var floor_body := StaticBody3D.new()

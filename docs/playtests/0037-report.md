@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Plan | [0037](../plans/0037-the-look-and-the-vehicles.md) |
-| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25) |
+| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25). 3: the trees (2026-12-25) |
 | Pictures | `docs/playtests/0037/`: the pictures of the game beside the real photos of `docs/reference/mapillary/`, and before beside after |
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
@@ -12,6 +12,9 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 | Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
 |---|---|---|---|---|---|
+| 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
+
+PT-85 on the live build of step 1 is in `docs/web/load.md`. It found that R1 did not hold on one page of the web: see "The triangles near Bãi Trước and on Ba Cu" in step 3.
 
 ## 1. Step 1: room, light, and shade (R1 to R4)
 
@@ -298,9 +301,169 @@ In the same probe I found another touch, 3 times in 780 rides (at most 0.59 m in
 - **The first form of step 2 was over two limits:** 39 % longer frames with the shade, and "can move" 14.7 % later than `main`. In the renderer of the web, a surface in the sun is drawn two times when the sun makes shade, so each part of a shader costs two times. I measured the page with one part of the shaders changed at a time. The sharp (anisotropic) picture of the asphalt cost 8 % of a frame, and the dry leaves cost 7 %, also where they are too far to see. Now the web uses the usual filter for the asphalt, and no leaf is drawn where it is smaller than a part of a pixel.
 - **The start pack** was 3.07 MB larger than `main` (limit 3 MB). The pictures of the ground of the houses are now WebP with no loss, a third smaller. The start pack is 1.6 MB larger than `main`: 1.1 MB of it is the table of the hidden parts of step 1.
 
+## 3. Step 3: the trees (R10, R11)
+
+**What is worse than before.**
+
+- The new trees take a part of the room of step 1 on Low: see the table of the rides below. Each ride stays under the limits.
+- **The dark part of R5 does not hold yet:** it is larger than in step 2, but it is in the limits only on Trương Công Định (7.4 %; the limit is 7 % to 25 %). See R5, below.
+- **The web:** the middle frame with the shade is longer than on `main` before the plan (531 ms and 385 ms on this computer). The two limits of the web hold. On a phone, the setting "Sun shade" turns the shade off when the frames are slow.
+- On Ba Cu, the game has more trees than the tree map of 2019 (59 % against 33 %). The photos of 2025 show full rows on the two sides, so I keep them.
+- Trương Công Định and Lê Hồng Phong now have more trees than the map too (35 % against 28 %, and 32 % against 27 %). See the choice below.
+- Lý Thường Kiệt is 6 points under the map. There is no room for the other trees: the sidewalk is too narrow, or a door, a pole, or a hẻm is there.
+
+**What changed.**
+
+- **R10, the trees of the map.** A new tool (`tools/city/street_trees.py`) reads the tree map of 2019 along each street with a name and adds 21 328 trees where the map has a crown and the game had none. A tree stands on the sidewalk, on the free ground in front of a house, or in a yard behind a wall. No tree stands on the asphalt, in a house, in front of a hẻm or a door, or on a pole. No tree of the game before went away.
+- **R11, the tree of Trương Công Định and Lê Hồng Phong.** A new type, `street`: 6 m to 9 m high, a clear trunk of 2.5 m to 4 m, an open crown, and small dark leaves. I took the shape from the photos of the two streets. I do not know its kind (status Check).
+- **My choice, the rows of trees.** The map of 2019 has few trees on Lê Hồng Phong and on the north part of Trương Công Định, but the photos of 2025 show a row on each sidewalk there. I took the photos, because they are nearer to the real street. A tree stands each 13 m to 14 m where the sidewalk has room: 331 more trees, 21 659 in all. The south part of Trương Công Định has few trees in the photos, so it has no row.
+- **The leaves of all the trees** are darker and greyer, as in the photos. A crown makes a broken shade on the road, with light between the leaves, and not one dark block.
+- **The trunks are solid.** I walk around a tree, and I cannot go through it.
+- **The hidden parts** (step 1) are computed again with the new trees.
+
+**R10: the part of the curbs under a crown.** The limit: each street is at most 8 points under the map, and the small streets together have at least 20 %.
+
+| Street | The map of 2019 | The game before | The game now |
+|---|---|---|---|
+| Lý Thường Kiệt | 72 % | 3 % | 66 % |
+| Thống Nhất | 62 % | 24 % | 59 % |
+| Hoàng Hoa Thám | 57 % | 38 % | 57 % |
+| Nguyễn An Ninh | 32 % | 22 % | 28 % |
+| Trương Công Định | 28 % | 10 % | 35 % |
+| Lê Lợi | 64 % | 61 % | 65 % |
+| Trần Hưng Đạo | 75 % | 67 % | 75 % |
+| Ba Cu | 33 % | 58 % | 59 % |
+| Thùy Vân | 17 % | 21 % | 21 % |
+| Lê Hồng Phong | 27 % | 19 % | 32 % |
+| The small streets together | 41 % | 1 % | **32 %** |
+
+**The colors at 14:00 (PT-104), again.** The first two rows of R5 must hold after step 3.
+
+| Place | Dark part, L < 20: step 2, now (7 to 25 %) | Median L now | Leaves in the sun: distance from #698656 (at most 12) | The photo: dark part |
+|---|---|---|---|---|
+| Trương Công Định | 5.6 %, 7.4 % | 55.9 (45 to 60) | 12 | 12.0 % |
+| Lê Lợi | 4.8 %, **6.7 %** | 36.3 | in the shade | none |
+| Lê Hồng Phong | 6.3 %, **6.6 %** | 60.6 | 9 | 31.9 % |
+| Thùy Vân | 3.1 %, **3.7 %** | 45.6 | in the shade | 4.7 % |
+| Ba Cu | 1.8 %, **3.3 %** | 57.1 | none near me | 15.4 % |
+| Hạ Long | 0.3 %, **1.1 %** | 58.6 | none near me | 0.6 % |
+| The hẻm | 3.6 %, **2.0 %** | 62.9 | none near me | none |
+| Quang Trung, Bãi Trước | 1.9 %, **3.6 %** | 56.3 | none near me | 27.0 % |
+| Núi Lớn, Núi Nhỏ, the road to the lighthouse | | | 5, 11, 10 | |
+
+These are the pictures of the web renderer. Bold is out of the limit of 7 %. The median L of Trương Công Định, the road in the sun (L 55 to 65), and the road in the shade (L 33 to 44) hold. In the photos, the dark parts are the under side of the trees, and the cars and trucks along the curb. I do not make the leaves darker than in the photos to reach the number. I measure it again with the vehicles of steps 4 and 5.
+
+**PT-105 (new), the walk of 200 m on six streets**: Trương Công Định, Lê Hồng Phong, Hoàng Hoa Thám, Nguyễn An Ninh, Ba Cu, and Thùy Vân. I bump into no tree in the middle of the sidewalk. The nearest trunk leaves 0.47 m from my line, on Ba Cu, and I am 0.3 m wide to each side.
+
+**The rides of PT-99** (Low, with the shade, in CI and in the workspace): the most draw calls and triangles on each way. The limit is 600 and 300 000.
+
+| Way | Step 1: draw calls, triangles | Step 3: draw calls, triangles | Heap (MB) |
+|---|---|---|---|
+| Bãi Trước to Ba Cu | 346, 223 845 | 375, 232 939 | 607 |
+| Ba Cu to Lê Hồng Phong | 298, 149 252 | 330, 150 865 | 626 |
+| Trương Công Định | 300, 139 810 | 315, 151 436 | 624 |
+| Six hẻm | 270, 139 693 | 285, 144 509 | 616 |
+| Nguyễn An Ninh to Bình Giã | 345, 141 800 | 366, 170 898 | 618 |
+| Bình Giã to Đường 2 Tháng 9 | 280, 161 324 | 310, 176 838 | 606 |
+| Thùy Vân | 290, 176 642 | 306, 180 278 | 586 |
+| Thùy Vân to Hạ Long | 222, 178 326 | 245, 182 593 | 587 |
+| Hạ Long, south | 325, 199 946 | 369, 206 337 | 575 |
+| Hạ Long to Bãi Trước | 368, 205 483 | 398, 226 156 | 596 |
+
+The trees add at most 44 draw calls and 29 100 triangles. The rides Nguyễn Hữu Cảnh and Nguyễn An Ninh to Thùy Vân did not run in that run of CI.
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00, in the renderer of the web:
+
+![The rides at four hours](0037/step3_ride.jpg)
+
+From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
+
+![Beside the photos](0037/step3_photos.jpg)
+
+I looked at each picture of the four hours. The 16 runs passed.
+
+- **What is right now.** Trương Công Định has its two rows of dark trees with a clear trunk, and they close the view, as in the photo. Lê Lợi and Ba Cu are cool and in the shade. The spots of light between the leaves lie on the road and go over my hands when I ride. The leaves are dark and not bright yellow-green.
+- **The largest difference from the photos** is now the empty road: each photo has cars, vans, and trucks, some of them along the curb. Steps 4 and 5 add them.
+- **Smaller differences.** The park of Bãi Trước has old rain trees with a dense, dark crown in the photo. In the game, the trees there are lighter, and I see through them. The trees of Lê Hồng Phong are younger than in the photo.
+- **An error that I found here and corrected in step 1:** at 17:00 the sun was a brown spot in the sky of the web.
+
+**The failures of CI in this step.** The run Test 51770067533 on the head `964bd252`.
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160045030396 | Geodata pipeline tests | Two test files had the same name | My error | One of them has a new name |
+| 160045030934 (part 6) | `town_ride_north` run 2 (PT-99) | At 526 m on Bình Giã my scooter rode into the trunk of an old bàng tree | The test takes a picture of the ride. On the slow computer of CI this took more than one second of the game, and the thumb held a small turn all that time. So the scooter left its way and rode into the tree beside the narrow street | The game stands still while the test takes the picture |
+| 160045030915 (part 9) | `geo_chunks` run 2 (PT-37) | One chunk took 6 832 ms (limit 2 000 ms) | See the record below. The graphics driver of CI compiled shaders in one frame. It is an old fault: it is also in the runs of `main` before this plan | CI keeps the shader cache of the driver. No change of the limit |
+| 160045031036 (part 8) | `geo_views` run 2, the road to the lighthouse | The mean value of the land was 0.39 (0.40 to 0.55) | The leaves were too dark on the hill | The leaves of the hill trees are lighter |
+| 160045031000 (part 3) | `street_trees` run 3 (PT-105) | At (578.0, −852.4) on Ba Cu I walked into a trunk | The test looked at a point 12 m ahead, so it went across the inner side of a turn, and it came to the trunk | The way of the test keeps 0.8 m from the middle of a trunk, and it looks 5 m ahead |
+
+**The record of PT-37** (run 51770067533, part 9, 2 frames in a second at that time): "chunk load times: 9 chunks, slowest 6832 ms (chunk (6, 1): 0 ms to a thread, 261 ms the build, 6571 ms to the main thread); the longest frame of the walk 6826 ms, at 80491 ms of the run". The build of the chunk was fast, but the picture of that frame took 6.8 s.
+
+**The cause of the long frames.** The run Test 51829772046 on the head `8d5f4e29` had one failure of the same kind: job 160235648151 (part 1), `old_center_streets` run 4 (PT-69), "no frame of the ride is more than 400 ms over the median: the worst 7493 ms". The other 17 jobs were green. So I looked for the cause:
+
+- The graphics driver of the play tests compiles a shader when the game draws a new thing for the first time. In CI its cache is empty at the start of each part. When I make my own cache empty, PT-37 has the same long frames here: 3.1 s for one new shader form in the walk, and 6 s to 13 s after a jump to a new place. All of this time is in the draw, and not in the scripts. With the full cache, the longest frame is 0.6 s.
+- It is not new. The run of `main` before this plan (Test 51699898338) has frames of 4.8 s, 11.3 s, and 3.8 s in PT-37, and the run of step 1 (Test 51767202464) one of 11.9 s. They did not come in a frame that a test measures.
+- **The correction:** CI keeps the shader cache of the driver from one run to the next. Each play test now writes a line for each frame of more than 1.5 s, with the time of the scripts and of the draw and the count of new shaders. I did not change a limit.
+- **An error of this correction.** The first attempt of the run Test 51949362271 on the head `dad66d21` was green. In the second attempt, each of the 11 play tests of part 8 (job 160654905445) stopped with "Illegal instruction". The cache has machine code for one type of processor, and GitHub gave this job a computer of another type. Now each type of processor has its own cache. When a type has no cache yet, two rides fill it before the tests start.
+- The open finding D-0036-01 (one frame of 2.3 s to 2.6 s on the web) is probably the same thing: a browser also compiles a shader at its first use. It stays open, because I have no such record from the web.
+
+**The run Test 51818056833** on the head `c3ce4696` (its Export 51818056853 was green) had two failures, in the parts 9 and 12: `scooter_ride` run 1 and `walkers_boids` run 6. Both are faults of the play tests, and I corrected them in step 1: see the table there. The other parts were green, also `geo_chunks` (PT-37) and `street_trees` (PT-105).
+
+**The run Test 51843586618** on the head `cecd326f` (its Export 51843586682 was green) had three failures, all in part 12 (job 160279785431). The other jobs were green. This part had 2 to 5 pictures in a second.
+
+| Play test | Value | Cause | Correction |
+|---|---|---|---|
+| `traffic_ride_bai_truoc` run 2 | A scooter that crossed touched mine at 3.5 km/h (limit 0), at (75.7, 203.2) | The traffic saw me at the place where I was at the start of its step. In a long frame I rode on in that time | The traffic gets my place in the time of its step (step 2) |
+| `walk_feet` run 2 (PT-96) | A foot slid 3.02 cm (limit 3 cm) | A walker that gave way to another one went to the side of its body. See step 2 | Its body turns more, round the foot on the ground (step 2) |
+| `walkers_boids` run 6 (PT-93) | "A walker holds me 6.0 s" (limit 3 s), at (−38, −181) | It was not a walker. The walker put me beside my way, and my test pressed me against the trunk of a tree until the end of a long hold of the stick | The test sees a trunk and goes past it, and lets go of the stick when it stands at one |
+
+In the workspace, at 3 or 4 pictures in a second and before the corrections, 3 of 64 rides on Ba Cu touched a vehicle, and a foot slid 4.7 cm. I did not get the third failure again, but its record shows the trunk.
+
+**The web** (`ba_cu`, 14:00, the local build in the workspace, three starts of each page, in turns, with nothing else on the computer):
+
+| | `main` before the plan | Step 3, shade on | Step 3, shade off | Limit |
+|---|---|---|---|---|
+| Can move, the mean (s) | 23.4 | 22.7 (−3 %) | 21.3 | At most +10 % |
+| The middle frame time (ms) | 385 | 531 (+26 % over shade off) | 423 | At most +35 % over shade off |
+| The start pack (bytes) | 106 626 844 | 101 122 548 (−5.5 MB) | | At most +3 MB |
+
+- **The first form of step 3 was over two limits.** "Can move" came 16.5 % later than `main`, and the start pack was 3.4 MB larger.
+- **The time:** before "can move", each frame shared its time between the work of the start and a draw. With the shade and the trees, a draw takes longer. Now the work takes three times the time of the last draw, from the first picture until "can move". So there are fewer draws in that part, and I can ride earlier. On a phone with fast frames nothing changes.
+- **The start pack:** the drawings and the blueprints of World are not in the pack of the web now (no page reads them), and the list of the ordered models is a gzip file. This saves 1.6 MB. `tools/web/check_pack.py` now stops the build when the start pack is more than 3 MB larger than before the plan.
+- **The leaf cards** (see below) made the start pack 7 MB smaller again.
+- The speed of the computer changes from day to day, so compare only the numbers in the same table.
+
+**The triangles near Bãi Trước and on Ba Cu.** PT-85 on the live build of step 1 counted 297 078 triangles on the page of Bãi Trước, and 295 379 with no shade. So R1 (at most 240 000 before the shade) did not hold there: the rides of PT-99 do not go to that place. With the trees of step 3, the page had 302 725 triangles, more than the limit of 300 000. I found these causes:
+
+- **The hill trees.** The near form of a hill tree had 14 760 to 21 096 triangles, and the start of Bãi Trước is at the foot of the hill. Each leaf group of the near form is now a card, with 2 016 to 2 688 triangles for a tree. A coconut tree shows its near form only to 12 m. The page went to 266 537 triangles with the shade, and 264 246 with no shade.
+- **The casuarinas of Ba Cu.** The near form of a casuarina had each needle group as its own triangles, 7 000 in all, and two of them stand near each place on Ba Cu. It is now made of leaf cards too, with 1 744 to 1 868 triangles. From below, the needles are a little thicker than before, and the crown is fuller.
+- **The ground of the start.** The game made the ground before it read the preset from the settings. So the far ground of the start had the fine grids of High, also on Low and on the web. Then the game made one tile again in each frame, more than 70 of them, and for that time the page had 40 000 to 50 000 triangles too many. Now the game reads the preset first. A unit test and run 5 of PT-37 check it.
+
+- **Two forms at one time.** Each model has a near, a middle, and a far form. Where one form changes to the next, the game drew both of them for 3 m, because Forward+ makes a soft change there. The renderer of the web and the renderer of a phone have no soft change: they drew both forms in full. Now they draw both for 0.5 m only.
+- **The parked scooters on Low.** On Low and on the web, a parked scooter nearer than 6 m had its form of High, with 44 000 to 48 000 triangles in the picture of three scooters. Now it has the middle form of World nearer than 5 m, about 7 600 triangles. From 5 m to 21 m a scooter has 1 900 to 3 700 triangles (about 4 000 before). I looked at them from 2.5 m, 5 m, 6 m, and 8 m on the web: they look right.
+- **The walls of Bãi Trước, 800 m away.** From Ba Cu, the game drew the low walls, the curbs, and the medians of Bãi Trước, behind all the houses. The table of the hidden parts (R1) now hides them too. PT-103 compares the pictures of twelve streets with and without the hidden parts: no pixel changes. It also looks at the height of each part that can hide: at most 2 m, because the table knows no higher thing there.
+
+![A parked scooter on the web, from 2.5 m](0037/step3_parked_near.jpg)
+
+| The most triangles on a page of PT-85 | With no shade, before | With no shade now (R1: at most 240 000) | With the shade now (at most 300 000) |
+|---|---|---|---|
+| `bai_truoc_ride` | 295 379 (step 1) | 211 386 | 213 041 |
+| `ba_cu_traffic` | 351 071 (this step, before the corrections) | 214 922 | 219 305 |
+| `ba_cu_no_traffic` | | | 198 287 |
+| `hem` | | | 162 033 |
+
+PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so that this fault cannot come back in silence. PT-85 of this build is in `docs/web/load.md`.
+
+**The traffic on the web (D11).** In the first PT-85 of this step, Ba Cu had 4.1 frames each second with the traffic and 4.7 without it: 87 %, and the limit is 90 %. The test now rides in the stream (see below), so more vehicles are near me. The web has no second thread, so the steps of the vehicles take a part of each frame. Most of the vehicles are farther than 60 m from me. On the web they now make fewer steps, down to one each 0.4 s. In one frame, such a vehicle can go 0.7 m too far, and I do not see this from 60 m. The frames each second are now 4.6 with the traffic and 4.7 without it. On a computer nothing changes.
+
+**My scooter stood still on Hạ Long.** In PT-85, my scooter rode along the edge of the sidewalk on the slope of Hạ Long, and stood still after 212 m. A scooter does not go down a step of more than 0.22 m by itself. The game counted the slope of the street as a part of the step, so a curb of 0.17 m was a step of 0.23 m. Now the slope of the ground under the wheels does not count (`tests/unit/test_ride_drop.gd`; a stair is still a stair). In the next measure, it stood still at one more place: on the end of the median of Quang Trung, at Hạ Long. I measured the floor there. The street slopes across, so the curb of the median is 0.14 m to 0.18 m high on its east side, and 0.24 m to 0.32 m on its west side. My scooter went up on the east side, and could not go down on the west side. Now a scooter goes down one curb alone of up to 0.35 m. When a second step comes just before it or after it, it is a stair, and the scooter stops as before.
+
+**The test rode badly on the web, too.** In the next measures, my scooter stood still two times more: again on that median, and at a tree on the sidewalk of Ba Cu. A scooter has nothing to do on these two places. The record shows the cause: on this computer the page has 3 to 4 frames in a second, and the touch of the test came about three frames late. So my scooter went from one side of the street to the other, up to 7 m from the line of its road, at 36 km/h. Now the test looks at the place where the scooter will be when the touch arrives, and it rides at most 26 km/h. A new test of the tool (`tools/web/tests/test_pt85_steering.py`) rides with such late touches. This changes the play test PT-85 only, not the game. On the median itself I can still stand: from the high road of Quang Trung, the floor goes down 0.54 m to the low road. I go back with the feet (the stick down).
+
 ## To correct later
 
+- **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
 - **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.
-- **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25.
+- **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.

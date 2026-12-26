@@ -55,6 +55,9 @@ const SOLID_MOVE := 6.0
 ## The solid wall is this much in front of the wall of the box: the front of the house (TownParts.FRONT).
 const SOLID_OUT := 0.2
 const FENCE_HIGH := 2.1
+## The trunk of a street tree is solid to this height (m), with this many sides (plan 0037, step 3).
+const TRUNK_HIGH := 3.0
+const TRUNK_SIDES := 6
 ## The cell of the grid of the roofs that the count of the boxes that show uses.
 const TOP_CELL := 4.0
 
@@ -387,7 +390,10 @@ func _make_solid(at: Vector2) -> void:
 		shape.shape = _solid_shape
 		_solid.add_child(shape)
 		add_child(_solid)
-	_solid_shape.set_faces(solid_faces(boxes_near(at, SOLID_RADIUS), fronts.fences_near(at, SOLID_RADIUS), at, SOLID_RADIUS))
+	var faces := solid_faces(boxes_near(at, SOLID_RADIUS), fronts.fences_near(at, SOLID_RADIUS), at, SOLID_RADIUS)
+	if world.street_trees != null:
+		faces.append_array(trunk_faces(world.street_trees.trunks_near(at, SOLID_RADIUS)))
+	_solid_shape.set_faces(faces)
 
 
 ## The triangles of the walls nearer than "radius" of the boxes [ring, base, top], and
@@ -406,6 +412,19 @@ static func solid_faces(some_boxes: Array, fences: Array, at: Vector2, radius: f
 	for fence: Array in fences:
 		_solid_quad(out, fence[0], fence[1], float(fence[2]) - 1.0, float(fence[2]) + FENCE_HIGH)
 		_solid_quad(out, fence[1], fence[0], float(fence[2]) - 1.0, float(fence[2]) + FENCE_HIGH)
+	return out
+
+
+## The sides of the trunks (x, y, z, radius). The front of a triangle is outside.
+static func trunk_faces(trunks: PackedVector4Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for trunk in trunks:
+		var middle := Vector2(trunk.x, trunk.z)
+		var before := middle + Vector2(trunk.w, 0.0)
+		for i in TRUNK_SIDES:
+			var next := middle + Vector2.from_angle(-TAU * (i + 1) / TRUNK_SIDES) * trunk.w
+			_solid_quad(out, before, next, trunk.y - 0.5, trunk.y + TRUNK_HIGH)
+			before = next
 	return out
 
 
