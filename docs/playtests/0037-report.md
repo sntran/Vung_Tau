@@ -458,7 +458,7 @@ PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so t
 **What is worse than before.**
 
 - The traffic has more triangles on Low, because a car has 2 478 and a scooter had less: see the table of the rides below. It stays in its budget (PT-94).
-- At 17:00 a vehicle can still stand at the junction of Lê Lợi and Ba Cu for more than 10 s, but this is rare: 11 s in one of 12 starts of 5 minutes (15 s in four of 12 before the corrections). In the test with one and a half times the usual number of wide vehicles, the longest stop was 25 s.
+- At 17:00 a vehicle can still stand at the junction of Lê Lợi and Ba Cu for more than 10 s, but this is rare: 11 s in one of 12 starts of 5 minutes (15 s in four of 12 before the corrections). In 16 tests of 10 minutes with one and a half times the usual number of wide vehicles, the longest stop was 36 s.
 - Two scooters can come 0.1 m to 0.7 m into each other for a moment when a row of them waits behind a truck. This is an old weakness of the rules of the boids (plan 0032). The wide vehicles touch nothing.
 
 **What changed.**
@@ -488,13 +488,13 @@ PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so t
 
 | Place | The least gap between two boxes | A corner of a body over the sidewalk | A wheel off the road | The longest stop |
 |---|---|---|---|---|
-| Lê Lợi and Ba Cu | 0.04 m | 0.00 m | 0.00 m | 25 s |
-| Ba Cu and Trương Công Định | 0.06 m | 0.01 m | 0.01 m | 8 s |
-| Hoàng Hoa Thám and Thùy Vân | 0.04 m | 0.12 m | 0.00 m | 9 s |
+| Lê Lợi and Ba Cu | 0.05 m | 0.00 m | 0.00 m | 16 s |
+| Ba Cu and Trương Công Định | 0.08 m | 0.01 m | 0.01 m | 4 s |
+| Hoàng Hoa Thám and Thùy Vân | 0.05 m | 0.01 m | 0.00 m | 9 s |
 
 The test has one and a half times the usual number of wide vehicles. No box goes into another one. **I changed this check:** it measured the corners of the body with the limit 0.12 m for "no wheel on a sidewalk". Now it measures the four wheels with the limit 0.03 m, and the corners with 0.2 m. A mini truck that turns can have its front corner 0.13 m over the edge of the sidewalk, with all its wheels on the road.
 
-**The junction that stopped.** In CI run 51770076311, the junction of Lê Lợi and Ba Cu stood for 81 s at 17:00, with a group of 7 vehicles (PT-92, limits 10 s and 6). I found 15 causes with a probe (22 starts of 5 minutes) and with the test above, and I corrected each one:
+**The junction that stopped.** In CI run 51770076311, the junction of Lê Lợi and Ba Cu stood for 81 s at 17:00, with a group of 7 vehicles (PT-92, limits 10 s and 6). I found 18 causes with a probe (22 starts of 5 minutes) and with the test above, and I corrected each one:
 
 1. A vehicle kept the whole junction until its last wheel was out. Now it gives back each part that it left.
 2. A vehicle also held the part of the junction after the way of the other one. Now it goes in up to that way.
@@ -511,12 +511,17 @@ The test has one and a half times the usual number of wide vehicles. No box goes
 13. A truck took the junction while a van came that could not stop any more. The van stood in its way, and all of them for 219 s. Now a vehicle that waited for a long time also lets such a vehicle go first, and one that waits with its front in the way goes back 2 m.
 14. A scooter rolled up to 4 cm behind a parked car and could not turn out, so a group stood behind it for 112 s. Now a rider stops 2.5 m before it.
 15. More wide vehicles came to a junction that was full. Now no new one comes while three of them stand near me, and a scooter comes in its place. A vehicle also starts to move faster (2 m/s², and not 1.3 m/s²), so more of them pass in the same time.
+16. A rider on the wrong side of the street stood at the curb before a row of cars for 230 s, because there was no room between them. Now the rider goes to the side with room.
+17. A rider between a car and the corner of a house wanted to go through the corner. The rule of the walls took each step back, and the car waited 103 s. Now the rider sees the walls.
+18. A rider between a truck and the curb of a street that becomes narrow went 0.5 m on and back for 119 s. Now, after 8 s, the rider goes over the edge of the sidewalk.
 
-**The junction now (PT-92).** I stood at Lê Lợi and Ba Cu for 90 s at 17:00. Vehicles came on each of the four ways: 17, 17, 15, and 15. The longest stop was 1.3 s, and at most one vehicle stood at one time.
+I found the last three with other starts of the same test: 13 more tests of 10 minutes at these places. The least gap between two boxes in all of them is 0.04 m.
+
+**The junction now (PT-92).** I stood at Lê Lợi and Ba Cu for 90 s at 17:00. Vehicles came on each of the four ways: 29, 32, 40, and 13. The longest stop was 2.3 s, and at most two vehicles stood at one time.
 
 **The colors on the web.** The renderer of the web made each near vehicle black. The other renderer did not show it, and no test found it. I saw it in the pictures, and I corrected it. From now on, I look at each picture of the vehicles in the renderer of the web.
 
-**The wide vehicles near me (PT-106).** I rode behind a mini truck and passed it (the least gap 4.63 m), I passed a xích lô (0.73 m) and a xe ba gác (0.61 m), and I met a van on Lê Lai, a street of 8 m (1.69 m). Nothing touched me. On foot I stood in front of a car. It stopped before me and sounded its horn, and it went on when I was over the street.
+**The wide vehicles near me (PT-106).** I rode behind a mini truck and passed it (the least gap 0.61 m), I passed a xích lô (0.61 m) and a xe ba gác (0.63 m), and I met a van on Lê Lai, a street of 8 m (2.68 m). Nothing touched me. On foot I stood in front of a car. It stopped before me and sounded its horn, and it went on when I was over the street.
 
 @RIDES@
 
@@ -541,7 +546,7 @@ The test has one and a half times the usual number of wide vehicles. No box goes
 | 160045060021 (part 7) | `geo_walk_road` run 1 | The walk stopped at 47 m in front of a parked car | The walker went straight on | The walker goes around it |
 | 160045060021 (part 7) | `town_ride_south` run 1 (PT-99) | The ride of 1 250 m on Thùy Vân took more than 170 s | The rider stayed behind each slow xích lô | The rider goes past a slow vehicle |
 | 160045060019 (part 8) | `geo_views` run 2 | The land had the mean value 0.39 (0.40 to 0.55) | See step 3 | Step 3 |
-| 160045060037 (part 11) | `traffic_junction` (PT-92) | A stop of 81.4 s, and a group of 7 | The 15 causes above | See above |
+| 160045060037 (part 11) | `traffic_junction` (PT-92) | A stop of 81.4 s, and a group of 7 | The 18 causes above | See above |
 | 160045060061 (part 12) | `traffic_budget` run 2 (PT-94) | The traffic added 43 draw calls (limit 40) | The wheels and the pedals of a wide vehicle were meshes of their own, and each motorbike near me had many | They turn in the mesh of the body, and a near motorbike is one mesh |
 | 160045060061 (part 12) | `walkers_boids` run 2 (PT-93) | A person walked into a trunk two times | A new tree stood on the way of that person | The ways go around the trunks (step 3) |
 

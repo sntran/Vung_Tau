@@ -263,6 +263,9 @@ const WAITS_M := 3.5
 ## CURB_M m from the asphalt, as on a real narrow street.
 const CURB_S := 8.0
 const CURB_M := 0.7
+## The same when it only goes to and fro in this distance (m) for that time (my probe of 2026-12-26: a rider between a truck and the
+## curb of a street that becomes narrow went 0.5 m on and back for 119 s, and the truck waited for it).
+const TO_AND_FRO_M := 2.0
 ## The middle of a two-wheeler beside a wide vehicle is at most this far from the asphalt (m).
 const NEAR_ROAD := 0.1
 ## A vehicle that cannot go on for this time (s) goes away when I do not see it, at least STUCK_M m from me.
@@ -492,6 +495,9 @@ class _Vehicle:
 	var wide_speed := INF
 	## How long a wide vehicle blocks it (s; _steer_near_wide()).
 	var blocked := 0.0
+	## Where it was when it last went on near a wide vehicle, and the time since then (s).
+	var fro_at := Vector2.INF
+	var fro := 0.0
 	## True while it goes round a wide vehicle on the edge of the sidewalk.
 	var curb := false
 	## True while a wide vehicle is near it.
@@ -1726,8 +1732,13 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	v.near_wide = not some.is_empty()
 	if some.is_empty():
 		v.close = false
+		v.fro = 0.0
 		return pos
 	var dt := sim.step_dt
+	if v.fro == 0.0 or v.fro_at.distance_squared_to(v.at) > TO_AND_FRO_M * TO_AND_FRO_M:
+		v.fro_at = v.at
+		v.fro = 0.0
+	v.fro += dt
 	var want := (pos - v.at) / dt
 	var box := Vector2(BODY_SIZE.x, BODY_SIZE.z)
 	var fast := want.length()
@@ -1777,8 +1788,14 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			boxes.append([_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, _step_vel])
 		else:
 			boxes.append([_step_player, v.h_now, Player.RADIUS + 0.2, Player.RADIUS + 0.2, _step_vel])
+	# The points on the walls of the houses: with no look at them, a scooter between a car and the corner of a house took a way into
+	# the wall in each step, the rule of the walls took each step back, and the car waited 103 s (test_wide_traffic, 2026-12-26).
+	for corner in routes.corners_near(v.at):
+		if corner.distance_squared_to(v.at) < near_reach * near_reach:
+			boxes.append([corner, v.h_now, 0.0, 0.0, Vector2.ZERO])
 	var goal := _close_goal(v, waits)
-	var past := CURB_M * CURB_M if v.blocked > CURB_S or v.curb else NEAR_ROAD * NEAR_ROAD
+	var stuck := v.blocked > CURB_S or v.fro > CURB_S
+	var past := CURB_M * CURB_M if stuck or v.curb else NEAR_ROAD * NEAR_ROAD
 	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < past
 	var speed := v.vel.dot(v.h_now)
 	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt)
@@ -1788,7 +1805,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			break
 	v.blocked = v.blocked + dt if absf(to[2]) < 0.15 or (to[2] < 0.0 and v.blocked < WIDE_BACK_S * 2.0) else 0.0
 	# On the edge of the sidewalk it goes on, until it is on the asphalt again.
-	v.curb = (v.curb or v.blocked > CURB_S) and routes.road_point(to[0]).distance_squared_to(to[0]) > 0.01
+	v.curb = (v.curb or stuck) and routes.road_point(to[0]).distance_squared_to(to[0]) > 0.01
 	# It goes on so until its way is clear and it goes along its lane.
 	v.close = absf(v.h_now.angle_to(want)) > 0.3 or fast < 0.5 or not easy and to[2] < 1.0
 	b.vel = (to[1] as Vector2) * to[2]
