@@ -152,7 +152,9 @@ func run(d: PlaytestDriver) -> void:
 	await d.end_ride()
 	d.set_time_scale(1.0)
 	player.bumped.disconnect(on_bump)
-	d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end])
+	if not d.expect(ok, "%s: I ride %.0f m, to the end" % [part.id, end]):
+		for line in rider.trace:
+			d.step("  " + line)
 	d.expect(record.bumps.is_empty(), "%s: no bump into a building or another thing on my lane: %s" % [part.id, record.bumps])
 	d.expect(record.ground.is_empty() and record.over.is_empty(), "%s: no step and no hole of the ground: %s %s" % [part.id, record.ground, record.over])
 	for place: Dictionary in record.places:

@@ -168,7 +168,9 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it%s" % [id, "" if ok or rider.why.is_empty() else " (the last time that I waited: %s)" % rider.why])
 	d.step("%s: at %.0f km/h; the least gap %.2f m, %d frames with a touch %s" % [
 			id, (v.vel as Vector2).length() * 3.6, touch.least, touch.count, touch.where])
-	d.expect(touch.count == 0, "%s: no box touches me: %s" % [id, touch.where])
+	if not d.expect(touch.count == 0, "%s: no box touches me: %s" % [id, touch.where]):
+		for line in rider.trace:
+			d.step("  " + line)
 	# I brake. With no hand on the stick, the scooter rolled on for 20 m into the back of a slow scooter (2026-12-26).
 	_what = "after the %s" % id
 	await d.hold_stick(Vector2(0, 1), 6.0, func() -> bool: return Vector2(player.velocity.x, player.velocity.z).length() < 0.3)
