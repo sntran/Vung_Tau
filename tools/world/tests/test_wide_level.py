@@ -14,10 +14,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import wide_level as wide  # noqa: E402
 
 RULES = json.loads(wide.CONFIG.read_text(encoding="utf-8"))["vehicles"]
-FACTS = json.loads(wide.MANIFEST.read_text(encoding="utf-8"))["models"]
+MODELS = json.loads(wide.MANIFEST.read_text(encoding="utf-8"))["models"]
+# The vehicles. The other models are groups of people (a person behind the rider, and the guests of a quán cóc).
+FACTS = {name: entry for name, entry in MODELS.items() if "wheels" in entry}
+GROUPS = {name: entry for name, entry in MODELS.items() if "people" in entry}
 # R16: the most triangles near me on Low.
 FOUR_WHEELS = 2500
 THREE_WHEELS = 3000
+# A person of a group near me on Low.
+PERSON = 800
 THREE = ("xich_lo", "xe_ba_gac", "xe_lam")
 
 
@@ -29,6 +34,7 @@ def nodes_of(model_id):
 
 def test_each_vehicle_of_the_rules_has_its_files():
     assert set(FACTS) == set(RULES)
+    assert set(FACTS) | set(GROUPS) == set(MODELS)
     for model_id, entry in FACTS.items():
         for name in entry["files"]:
             assert (wide.ASSETS / name).exists(), name
@@ -39,6 +45,9 @@ def test_the_triangles_are_in_the_limit_of_low():
     for model_id, entry in FACTS.items():
         most = THREE_WHEELS if model_id in THREE else FOUR_WHEELS
         assert entry["triangles"] <= most, f"{model_id}: {entry['triangles']} of {most}"
+    for name, entry in GROUPS.items():
+        for person in entry["people"]:
+            assert person["triangles"] <= PERSON, f"{name}, {person['name']}: {person['triangles']} of {PERSON}"
 
 
 @pytest.mark.parametrize("model_id", list(RULES))

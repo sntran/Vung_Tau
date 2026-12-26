@@ -63,6 +63,11 @@ const PASS_MOST_M := 65.0
 const CLEAR_ME_S := 0.4
 ## Around a parked vehicle it also goes in a bend that it takes with this speed (m/s).
 const BEND_SPEED := 5.0
+## Before a turn sharper than that it comes back to its line, because the line of a turn just fits on the road (test_wide_traffic,
+## 2026-12-26: a truck passed a car, turned beside it, and its wheel went 9 cm on the sidewalk). While a body is there, it waits
+## before the turn, at most HOLD_MOST_S s. A shift of TURN_SHIFT m is small enough.
+const HOLD_MOST_S := 10.0
+const TURN_SHIFT := 0.1
 ## It keeps this gap to the box of a body (m).
 const LEAST_GAP := 0.08
 ## Two vehicles side by side come this much nearer in a step with no stop (m), while they keep half of LEAST_GAP.
@@ -111,6 +116,14 @@ const ZONE_ROOM := 0.35
 const ZONE_STEP := 1.0
 ## It asks for a zone this far before it (m), and a vehicle that asks for this time (s) comes before the others.
 const ASK_M := 14.0
+## A slow one asks later: where it can still stop, and this long (s) and this far (m) before. A xích lô had the junction of Lê Lợi and
+## Ba Cu from 14 m before it, for 13 s, and a car that was there first waited (PT-92, my probe of 2026-12-26).
+const ASK_AHEAD_S := 1.0
+const ASK_NEAR_M := 1.5
+## Before a junction that is not free it rolls: its speed is the way to the stop in ROLL_S s, and at the end ROLL_SPEED (m/s). So
+## it comes when the junction is free, and does not stand for a long time (PT-92).
+const ROLL_S := 3.0
+const ROLL_SPEED := 0.3
 const ASK_S := 3.0
 const ASK_LONG_S := 6.0
 ## Two vehicles of the same edge that are nearer than this along it (m) are side by side at the line of a junction.
@@ -248,6 +261,7 @@ func drive(dt: float, bodies: Array) -> void:
 		most = minf(most, sqrt(_v[i] * _v[i] + 2.0 * SLOW_DOWN * far))
 		i += 1
 	most = minf(most, _speed_for_zones(dt))
+	most = minf(most, _speed_before_turn(bodies))
 	# In a junction that is its own it goes on: the two-wheelers go around it (PT-92: it stood there for each of them).
 	var pushes := stands > PUSH_S or not _has.is_empty()
 	var before := []
@@ -315,6 +329,30 @@ func drive(dt: float, bodies: Array) -> void:
 	_leave_zone()
 	_move(dt, bodies)
 	moves = speed
+
+
+## The most speed beside its line before a sharp turn (see HOLD_MOST_S). It comes back to its line when that is free.
+func _speed_before_turn(bodies: Array) -> float:
+	if absf(shift) < TURN_SHIFT and absf(shift_to) < TURN_SHIFT:
+		return INF
+	var front := _u + base
+	# It needs this way to come back.
+	var needs := absf(shift) / SHIFT_PART + 1.0
+	var far := INF
+	for i in range(_index(front), _d.size()):
+		if _d[i] > front + needs + 12.0:
+			break
+		if _v[i] < BEND_SPEED:
+			far = maxf(_d[i] - front, 0.0)
+			break
+	if far > needs + 4.0:
+		return sqrt(2.0 * SLOW_DOWN * (far - needs)) if far != INF else INF
+	if _free(bodies, 0.0, 3.0, 0.0):
+		_passes = -2
+		_beside = false
+		shift_to = 0.0
+		return INF
+	return sqrt(2.0 * SLOW_DOWN * maxf(far - needs, 0.0)) if stands < HOLD_MOST_S else INF
 
 
 static func _is_wide(bodies: Array, id: int) -> bool:
@@ -477,7 +515,8 @@ func _speed_for_zones(dt: float) -> float:
 	for zone: Array in _zones:
 		if zone[1] < _u or (not _has.is_empty() and _has.id == zone[4]):
 			continue
-		if zone[0] - front > ASK_M or not _has.is_empty() and zone[0] - front > 1.0:
+		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M) \
+				or not _has.is_empty() and zone[0] - front > 1.0:
 			break
 		if front > zone[0] + 1.0 and _has.is_empty() and _asks.get("id", -1) != zone[4]:
 			# It started in the zone.
@@ -492,7 +531,14 @@ func _speed_for_zones(dt: float) -> float:
 		else:
 			stop = minf(stop, zone[0] - front - 0.3)
 		break
-	return sqrt(2.0 * SLOW_DOWN * maxf(stop, 0.0)) if stop != INF else INF
+	if stop == INF:
+		return INF
+	return minf(sqrt(2.0 * SLOW_DOWN * maxf(stop, 0.0)), maxf(stop, 0.0) / ROLL_S + (ROLL_SPEED if stop > 0.1 else 0.0))
+
+
+## True while it goes through a junction that it has.
+func has_junction() -> bool:
+	return not _has.is_empty()
 
 
 func _take(zone: Array) -> void:

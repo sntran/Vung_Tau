@@ -110,8 +110,10 @@ func _on_foot(d: PlaytestDriver, id: String) -> void:
 		await d.screenshot("%s_curb_%d" % [id, 1 if side > 0.0 else 2])
 	var width := near.distance_to(far_side)
 	var start: Vector3 = d.state().player
+	# A car stops in front of me: I walk around it.
+	var around := func(way: PackedVector3Array, at: Vector3) -> Vector3: return Rider.walk_target(w, way, at)
 	var crossed := await d.stick_along(PackedVector3Array([start, Vector3(far_side.x, me.y, far_side.z)]), Vector2(start.x - far_side.x, start.z - far_side.z).length(),
-			Callable(), 12.0, true, 3.0)
+			Callable(), 12.0, true, 3.0, false, around)
 	d.expect(crossed, "%s: I cross the street of %.1f m on foot: I am at %s" % [id, width, d.state().player])
 	await d.look_at_point(Vector3(near.x, me.y + 1.6, near.z) + along * 14.0, 4.0, 60.0)
 	await d.screenshot("%s_other_side" % id)

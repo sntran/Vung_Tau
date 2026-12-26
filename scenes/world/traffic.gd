@@ -269,6 +269,9 @@ const STUCK_M := 25.0
 ## With no eye (a test), it goes away at this distance (m).
 const STUCK_BLIND_M := 60.0
 const WIDE_ASIDE_S := 2.0
+## The free place before a car that stands in a junction (m), and how long it stands before (s): _keeps_front_free().
+const FRONT_FREE_M := 2.4
+const FRONT_STANDS_S := 1.0
 const WIDE_BEHIND := 1.2
 ## The free way that it needs on the other half of the road to pass there (s).
 const WIDE_FREE_S := 3.0
@@ -1690,7 +1693,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		for w in some:
 			var its := Vector2(w.size.x, w.size.z)
 			if WideVehicle.box_gap(pos, heading, box, w.at, w.h_now, its) < WIDE_KEEP \
-					or WideVehicle.box_gap(pos + want * WIDE_AHEAD_S, heading, box, w.at + w.vel * WIDE_AHEAD_S, w.h_now, its) < WIDE_KEEP:
+					or WideVehicle.box_gap(pos + want * WIDE_AHEAD_S, heading, box, w.at + w.vel * WIDE_AHEAD_S, w.h_now, its) < WIDE_KEEP \
+					or _keeps_front_free(v, w) and WideVehicle.box_gap(pos + want * WIDE_AHEAD_S, heading, box, _front_of(w), w.h_now, Vector2(its.x, FRONT_FREE_M)) < WIDE_KEEP:
 				easy = false
 				break
 	# Riders who wait there: the rules of boids let two boxes come into each other when both are slow.
@@ -1720,6 +1724,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	for other in some:
 		if _still.has(other.id - STILL_ID):
 			boxes.append([other.at, other.h_now, other.size.x / 2.0, other.size.z / 2.0, Vector2.ZERO])
+		elif _keeps_front_free(v, other):
+			boxes.append([_front_of(other), other.h_now, other.size.x / 2.0, FRONT_FREE_M / 2.0, Vector2.ZERO])
 	if _step_player != Vector2.INF and _step_player.distance_squared_to(v.at) < 64.0:
 		if _step_riding and _step_forward != Vector2.ZERO:
 			boxes.append([_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, _step_vel])
@@ -1731,9 +1737,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	var speed := v.vel.dot(v.h_now)
 	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt)
 	for other: Array in boxes:
-		var its := Vector2(other[2], other[3]) * 2.0
-		var gap := WideVehicle.box_gap(to[0], to[1], box, other[0], other[1], its)
-		if gap < CloseSteering.LEAST and gap < WideVehicle.box_gap(v.at, v.h_now, box, other[0], other[1], its) - 0.0001:
+		if _comes_into(v, box, to, other, dt):
 			to = [v.at, v.h_now, 0.0]
 			break
 	v.blocked = v.blocked + dt if absf(to[2]) < 0.15 or (to[2] < 0.0 and v.blocked < WIDE_BACK_S * 2.0) else 0.0
@@ -1747,6 +1751,39 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	return to[0]
 
 
+## True when the step of a rider ("to": the place, the heading, the speed) comes too near to another box, at its end or between
+## its two ends: the game shows the places between two steps (test_wide_traffic, 2026-12-26: a scooter behind a truck went past
+## the rear corner, and in one picture it was 2 cm in the truck). The other one is at the start or at the end of its own step.
+static func _comes_into(v: _Vehicle, box: Vector2, to: Array, other: Array, dt: float) -> bool:
+	var at: Vector2 = other[0]
+	var its := Vector2(other[2], other[3]) * 2.0
+	if at.distance_to(v.at) > (its.length() + box.length()) / 2.0 + 1.5:
+		return false
+	var way: Vector2 = other[4] * dt
+	for part: float in [1.0, 0.67, 0.33]:
+		var here := v.at.lerp(to[0], part)
+		var heading := v.h_now.slerp(to[1], part)
+		for there: Vector2 in ([at] if way == Vector2.ZERO else [at, at + way * part, at - way * (1.0 - part)]):
+			var gap := WideVehicle.box_gap(here, heading, box, there, other[1], its)
+			if gap < CloseSteering.LEAST and gap < WideVehicle.box_gap(v.at, v.h_now, box, there, other[1], its) - 0.0001:
+				return true
+	return false
+
+
+## PT-92 (my probe of 12 busy times, 2026-12-26): a car stood in the middle of the junction of Lê Lợi and Ba Cu for 8 s, because one
+## scooter after another one went past its front, and the car behind it waited 14.5 s. When a car stands in a junction for
+## FRONT_STANDS_S, no other rider comes into the FRONT_FREE_M m before it: they go behind it, or wait until it goes on. A rider who is
+## there now goes on.
+static func _keeps_front_free(v: _Vehicle, w: _Vehicle) -> bool:
+	return w.wide != null and w.wide.stands > FRONT_STANDS_S and w.wide.has_junction() and WideVehicle.box_gap(v.at, v.h_now,
+			Vector2(BODY_SIZE.x, BODY_SIZE.z), _front_of(w), w.h_now, Vector2(w.size.x, FRONT_FREE_M)) > CloseSteering.LEAST
+
+
+## The middle of the place before a wide vehicle.
+static func _front_of(w: _Vehicle) -> Vector2:
+	return w.at + w.h_now * (w.size.z + FRONT_FREE_M) / 2.0
+
+
 ## The place that a rider wants to come to near a wide vehicle: on its line CLOSE_AHEAD m ahead, or out of the way of a wide
 ## vehicle that waits for it.
 func _close_goal(v: _Vehicle, waits: _Vehicle) -> Vector2:
@@ -1754,7 +1791,12 @@ func _close_goal(v: _Vehicle, waits: _Vehicle) -> Vector2:
 		var way := waits.wide.way_at(v.at)
 		var right := Vector2(-way.y, way.x)
 		var side := signf((v.at - waits.at).dot(right))
-		return v.at + (right * (side if side != 0.0 else 1.0) + v.h_now * 0.5) * CLOSE_AHEAD
+		side = side if side != 0.0 else 1.0
+		# Beside it, with no room to the side: along it, and past its end (my probe of 2026-12-26: a rider between a car and the
+		# curb went to and fro for 100 s, and the car waited for it).
+		if absf((v.at - waits.at).dot(right)) > (waits.size.x + BODY_SIZE.x) / 2.0:
+			return v.at + (way * (1.0 if v.h_now.dot(way) >= 0.0 else -1.0) + right * side * 0.2) * CLOSE_AHEAD
+		return v.at + (right * side + v.h_now * 0.5) * CLOSE_AHEAD
 	var edge := v.edge
 	var at := v.s + CLOSE_AHEAD
 	var line := v.wide_line

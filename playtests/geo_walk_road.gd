@@ -61,18 +61,24 @@ func run(d: PlaytestDriver) -> void:
 			debug_road[0] = true
 		if not s.on_floor:
 			return
-		# The surface under the eye: a sidewalk, or the road mesh, which is
-		# RoadBuilder.LIFT above the ground collision.
+		# The surfaces under the body: a sidewalk, or the road mesh, which is RoadBuilder.LIFT above the ground collision. At
+		# the curb of the middle strip, my body stands on the curb, and the road is under my eye.
 		var eye_point: Vector3 = s.eye
-		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye_point,
-				eye_point - Vector3(0, 4.0, 0), Layers.FLOOR))
-		if hit.is_empty():
-			heights.bad += 1
-			return
-		var surface: float = hit.position.y
-		if surface < float(s.ground) + 0.02 and not str(s.road_name).is_empty():
-			surface += RoadBuilder.LIFT
-		var eye: float = eye_point.y - surface
+		var low := INF
+		var high := -INF
+		for off: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var from_point := eye_point + off * Player.RADIUS
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from_point,
+					from_point - Vector3(0, 4.0, 0), Layers.FLOOR))
+			if hit.is_empty():
+				heights.bad += 1
+				return
+			var surface: float = hit.position.y
+			if surface < float(s.ground) + 0.02 and not str(s.road_name).is_empty():
+				surface += RoadBuilder.LIFT
+			low = minf(low, surface)
+			high = maxf(high, surface)
+		var eye: float = eye_point.y - clampf(eye_point.y - Player.EYE_HEIGHT, low, high)
 		heights.min = minf(heights.min, eye)
 		heights.max = maxf(heights.max, eye)
 		if absf(eye - Player.EYE_HEIGHT) > 0.1:

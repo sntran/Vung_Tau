@@ -4,8 +4,8 @@ extends RefCounted
 ## 12 s, and nothing said what the game did in it. Playtest calls frame() at the start of each frame. A frame longer than
 ## LONG_MS gives one line: the time of its parts, and what was new after it.
 
-const LONG_MS := 1500.0
-const MOST_LINES := 12
+const LONG_MS := 900.0
+const MOST_LINES := 20
 const PIPELINES := {
 	"2D": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
 	"new meshes": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,

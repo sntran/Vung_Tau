@@ -160,7 +160,7 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var rider: Object = Rider.new(w, player, lane, PASS_KMH)
 	ok = await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 90.0, past, "past_%s" % id, false, rider.speed, rider.aside)
 	var after := _of(w, number[0])
-	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it" % id)
+	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it%s" % [id, "" if ok or rider.why.is_empty() else " (the last time that I waited: %s)" % rider.why])
 	d.step("%s: at %.0f km/h; the least gap %.2f m, %d frames with a touch %s" % [
 			id, (v.vel as Vector2).length() * 3.6, touch.least, touch.count, touch.where])
 	d.expect(touch.count == 0, "%s: no box touches me: %s" % [id, touch.where])

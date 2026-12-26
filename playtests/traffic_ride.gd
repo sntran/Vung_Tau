@@ -5,7 +5,8 @@ extends RefCounted
 # Lê Lợi, on the line of the right lane, at RIDE_KMH: no bump. Then I stop on
 # that line for STOP_S s: the vehicles go around me, at most WAIT_MOST wait
 # behind me at the end, and a horn sounds at the vehicle (R9) with its
-# caption. Then I ride WRONG
+# caption. Run 3 (a run of its own from plan 0037, step 4: CI needed more than 300 s for
+# the two together, with four pictures of 5 s to 8 s): I ride WRONG
 # m on the line of the other lane, against the stream (from the time when a
 # vehicle of that lane comes toward me): no bump, and the vehicles go around
 # me. I pass the wide vehicles as a person does (scripts/playtest_rider.gd).
@@ -19,6 +20,7 @@ extends RefCounted
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --look=data --ride
 # phase: --world=vung_tau --start=le_loi --start-time=17:00 --quality=low --look=data
+# phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --look=data --ride
 
 const TrafficFlow := preload("res://playtests/traffic_flow.gd")
 const Rider := preload("res://scripts/playtest_rider.gd")
@@ -66,7 +68,7 @@ func run(d: PlaytestDriver) -> void:
 		return
 	var width := GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 40.0)), 12.0)
 	# Run 1 starts on the scooter of the start ba_cu, at the right curb.
-	if d.phase == 1 and not d.expect(d.state().riding, "run 1 starts on the scooter of the start (--ride)"):
+	if d.phase != 2 and not d.expect(d.state().riding, "run %d starts on the scooter of the start (--ride)" % d.phase):
 		return
 	if d.state().riding:
 		await _ride(d, w, route, width)
@@ -74,7 +76,7 @@ func run(d: PlaytestDriver) -> void:
 		await _cross(d, w, route, width)
 
 
-## Run 1: the ride on the right lane, the stop, and the ride on the wrong side.
+## Run 1: the ride on the right lane, and the stop. Run 3: the ride on the wrong side.
 func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: float) -> void:
 	var player: Player = d.main().player
 	var lane := _offset(route, width / 4.0)
@@ -106,6 +108,22 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 		_off_line(player, lane, off_line)
 	d.step("the traffic at the start of the ride: %d vehicles (the target %.1f, the most %d)" % [
 			w.traffic.vehicles().size(), w.traffic.target(at), w.traffic.most()])
+	if d.phase == 3:
+		await _wrong_side(d, w, player, route, width, touch)
+	else:
+		await _with_the_stream(d, w, player, lane, from, record, touch, off_line, bumps_at, frames)
+	player.bumped.disconnect(on_bump)
+	d.main().get_tree().process_frame.disconnect(look_in_boxes)
+	d.expect(bumps_at.is_empty(), "no bump in all the run: %s" % [bumps_at])
+	d.expect((in_box.vehicles as Dictionary).is_empty() and int(in_box.me) == 0,
+			"D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m, %d frames): %d vehicles, and my scooter in %d frames%s" % [
+			town.count, TrafficFlow.TOWN_RADIUS, in_box.frames, in_box.vehicles.size(), in_box.me,
+			(": " + "; ".join(in_box.where)) if not (in_box.where as Array).is_empty() else ""])
+
+
+## The ride on my line, and the stop.
+func _with_the_stream(d: PlaytestDriver, w: VungTau, player: Player, lane: PackedVector3Array, from: float, record: Callable,
+		touch: Dictionary, off_line: Dictionary, bumps_at: Array, frames: Array[float]) -> void:
 	var bumps_before: int = d.state().bumps
 	# Plan 0037, R15: with xích lô, trucks, and parked vehicles in the lane, I keep a distance and pass, as a person does.
 	var rider: Object = Rider.new(w, player, lane, RIDE_KMH)
@@ -118,14 +136,6 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 	_frames(d, frames)
 	await d.screenshot("ride_end")
 	await _stop(d, w, player, touch)
-	await _wrong_side(d, w, player, route, width, touch)
-	player.bumped.disconnect(on_bump)
-	d.main().get_tree().process_frame.disconnect(look_in_boxes)
-	d.expect(bumps_at.is_empty(), "no bump in all the run: %s" % [bumps_at])
-	d.expect((in_box.vehicles as Dictionary).is_empty() and int(in_box.me) == 0,
-			"D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m, %d frames): %d vehicles, and my scooter in %d frames%s" % [
-			town.count, TrafficFlow.TOWN_RADIUS, in_box.frames, in_box.vehicles.size(), in_box.me,
-			(": " + "; ".join(in_box.where)) if not (in_box.where as Array).is_empty() else ""])
 
 
 ## I stand still on the line of my lane for STOP_S s.

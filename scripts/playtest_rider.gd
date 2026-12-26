@@ -17,6 +17,8 @@ const PAST_M := 4.0
 ## No start of a pass before a bend: the way is straight for so many m.
 const STRAIGHT_M := 40.0
 const STRAIGHT_RAD := 0.2
+## The rider goes past behind a scooter that is so much faster than the slow vehicle (m/s).
+const FASTER := 1.5
 const HALF := Player.RIDE_RADIUS
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
@@ -30,6 +32,8 @@ var wants := 10.0
 var out := 0.0
 var passed := 0
 var _id := -1
+## Why the rider waited behind the vehicle the last time, for the record of a failure.
+var why := ""
 ## The most speed before a parked vehicle that stands on my line (m/s).
 var _before_still := INF
 
@@ -185,6 +189,7 @@ func _is_free(some: Array[Dictionary], one: Dictionary, p: Vector3) -> bool:
 	var width := GeoData.asphalt_of(w.road_at(p), 0.0)
 	# The route is in the middle of the right half of the road.
 	if -line > width * 0.75 - 0.6:
+		why = "no room: my line is %.1f m to the left on a road of %.1f m" % [-line, width]
 		return false
 	var time: float = (maxf(one.ahead, 0.0) + one.reach + PAST_M) / maxf(wants - one.speed, 2.0)
 	for body in some:
@@ -192,8 +197,14 @@ func _is_free(some: Array[Dictionary], one: Dictionary, p: Vector3) -> bool:
 			continue
 		if body.speed < -0.5:
 			if body.ahead > -4.0 and body.ahead < (wants - body.speed) * time + 5.0:
+				why = "a vehicle comes toward me, %.1f m ahead at %.1f m/s" % [body.ahead, -body.speed]
 				return false
 		elif body.ahead > -5.0 and body.ahead < one.ahead + one.reach + 8.0 and body.speed < wants:
+			# A scooter that goes past the slow vehicle before me: I go behind it. PT-106, CI run 51861570448: at 13:30 one
+			# scooter after the other went past the xích lô, and I waited behind it for 90 s.
+			if body.ahead > body.reach + Player.RIDE_LENGTH and body.speed > maxf(one.speed, 0.0) + FASTER:
+				continue
+			why = "a vehicle is %.1f m ahead at %.1f m/s on my line" % [body.ahead, body.speed]
 			return false
 	return true
 

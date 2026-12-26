@@ -996,6 +996,9 @@ func _make_quan_coc() -> void:
 ## many lines). The corner of a house between two looks counts as open: then a
 ## vehicle stays, or comes at another place.
 func _line_is_open(eye: Vector3, at: Vector3) -> bool:
+	# The table of the hidden parts answers for the far places at once (PT-94: a line of 250 m has 60 steps).
+	if hidden and eye.distance_squared_to(_focus) < 0.01 and hidden.place_hidden(at.x, at.z):
+		return false
 	return (data_lots == null or not data_lots.on_line(Vector2(eye.x, eye.z), Vector2(at.x, at.z), SIGHT_STEP)) \
 			and (town == null or town.clear_line(eye, at, SIGHT_STEP))
 

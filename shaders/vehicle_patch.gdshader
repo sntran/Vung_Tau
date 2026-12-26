@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://shaders/color_space.gdshaderinc"
+
 // How dark it is, and the part of it (from its middle) with the full dark.
 uniform float dark = 0.45;
 uniform float full = 0.0;
@@ -26,5 +28,6 @@ void fragment() {
 	float round_edge = length(max(from - vec2(full), vec2(0.0))) / max(1.0 - full, 0.001);
 	float soft = mix(length(from), round_edge, square);
 	ALBEDO = vec3(0.0);
+	ALBEDO = color_out(ALBEDO);
 	ALPHA = dark * part * (1.0 - smoothstep(0.0, 1.0, soft)) * step(edge, 1.0);
 }
