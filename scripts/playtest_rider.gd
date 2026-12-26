@@ -169,7 +169,9 @@ func near_me() -> String:
 	var text: PackedStringArray = []
 	for body: Dictionary in _bodies(w, p, Vector2(q.x - p.x, q.z - p.z).normalized(), true):
 		if body.ahead > -3.0 and body.ahead < 20.0 and absf(body.side) < 8.0:
-			text.append("%d: %.1f m ahead, %.1f m to the right, %.1f m/s, half %.2f" % [body.id, body.ahead, body.side, body.speed, body.half])
+			var one: WideVehicle = w.traffic.wide_of(body.id)
+			text.append("%d: %.1f m ahead, %.1f m to the right, %.1f m/s, half %.2f%s" % [body.id, body.ahead, body.side, body.speed, body.half,
+					"" if one == null else ", it stands %.1f s and waits for %d" % [one.stands, one.blocker]])
 	return "; ".join(text)
 
 
