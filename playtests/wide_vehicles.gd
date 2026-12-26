@@ -55,6 +55,9 @@ const GOODS := [
 	[["xe_tai_nho", 0, 6.4, 1.0, "#e9e7dd", "house"], ["xe_lam", 0, 7.4, -1.6, "#6f8b78", "vegetables"], ["xe_tai_nho", 0, 12.0, -1.2, "#3c5f8c", "rice"]],
 ]
 
+## What I do now, for the record of a bump.
+var _what := ""
+
 
 func run(d: PlaytestDriver) -> void:
 	var w := d.world()
@@ -80,7 +83,7 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 	var width := GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 40.0)), 12.0)
 	var lane := Ride._offset(route, width / 4.0)
 	var bumps: Array = []
-	var on_bump := func() -> void: bumps.append(Ride._nearest(w, player))
+	var on_bump := func() -> void: bumps.append("%s: %s" % [_what, Ride._nearest(w, player)])
 	player.bumped.connect(on_bump)
 	for id: String in PASS:
 		await _pass(d, w, player, route, lane, id)
@@ -145,6 +148,7 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 		return time[0] > BEHIND_S
 	var most := func() -> float:
 		return minf(TownRide._follow_speed(w, player), BaiTruocRide._most_speed(w, player, lane))
+	_what = "behind the %s" % id
 	var ok := await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 60.0, behind, "", false, most)
 	var v := _of(w, number[0])
 	if not d.expect(ok and not v.is_empty(), "%s: I ride behind it for %.0f s" % [id, BEHIND_S]):
@@ -158,12 +162,16 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 		var rel := (now.pos as Vector3) - player.ride_middle()
 		return Vector2(rel.x, rel.z).dot(Vector2(player.ride.forward().x, player.ride.forward().z)) < -PAST_M
 	var rider: Object = Rider.new(w, player, lane, PASS_KMH)
+	_what = "past the %s" % id
 	ok = await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 90.0, past, "past_%s" % id, false, rider.speed, rider.aside)
 	var after := _of(w, number[0])
 	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it%s" % [id, "" if ok or rider.why.is_empty() else " (the last time that I waited: %s)" % rider.why])
 	d.step("%s: at %.0f km/h; the least gap %.2f m, %d frames with a touch %s" % [
 			id, (v.vel as Vector2).length() * 3.6, touch.least, touch.count, touch.where])
 	d.expect(touch.count == 0, "%s: no box touches me: %s" % [id, touch.where])
+	# I brake. With no hand on the stick, the scooter rolled on for 20 m into the back of a slow scooter (2026-12-26).
+	_what = "after the %s" % id
+	await d.hold_stick(Vector2(0, 1), 6.0, func() -> bool: return Vector2(player.velocity.x, player.velocity.z).length() < 0.3)
 
 
 ## A van comes toward me on a street of about 7 m.
