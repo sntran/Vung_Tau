@@ -104,6 +104,8 @@ const WEB_MOST := 60
 const LEVELS := {"off": 0.0, "some": 0.5, "town": 1.0}
 ## Dodge brakes this near a junction (m).
 const NEAR_JUNCTION := 15.0
+## A vehicle that comes to a junction goes at most this far over the middle of the road (m; _on_my_side()).
+const OVER_MIDDLE_M := 0.3
 ## Dodge brakes this near me (m).
 const NEAR_PLAYER := 20.0
 ## The part of the half of the road on each side of the lane where the line
@@ -897,6 +899,9 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
 	pos = _off_corners(v, b, pos)
+	if v.place != INF and v.next >= 0 and s > routes.length(v.edge) - NEAR_JUNCTION and routes.ends_at_junction(v.edge) \
+			and not routes.is_oneway(v.edge):
+		pos = _on_my_side(v, b, pos, routes.side_at(v.edge, pos, s), half, frame[1])
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
 	if near_player:
@@ -1045,6 +1050,20 @@ func _off_corners(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		b.pos = pos
 		v.held = heading
 	return pos
+
+
+## A vehicle that comes to a junction stays on its side of the road, at most OVER_MIDDLE_M over the middle: the vehicles come
+## out of the junction on the other side. PT-98 (CI run 51906386784, and my probe of 780 rides through the turn from Quang Trung into
+## Nguyễn Trãi, 4 with a touch): a vehicle at the end of Nguyễn Trãi made room for one that cut the corner. It went 2.5 m over the
+## middle, and stood there in my way when I turned in. "place" is its place across its lane, + to the right.
+func _on_my_side(v: _Vehicle, b: BoidsBoid, pos: Vector2, place: float, half: float, way: Vector2) -> Vector2:
+	var least := minf(-half - OVER_MIDDLE_M, v.place)
+	if place >= least:
+		return pos
+	var right := Vector2(-way.y, way.x)
+	b.vel += right * maxf(0.0, -b.vel.dot(right))
+	b.pos = pos + right * (least - place)
+	return b.pos
 
 
 ## True when a wall of a house (TrafficRoutes.corners_near()) is in the box of a vehicle.
