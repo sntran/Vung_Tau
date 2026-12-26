@@ -721,6 +721,12 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | 160747914446 (part 2) | `traffic_flow` (PT-90) | A scooter stood on Ba Cu at (373.1, −722.3), 0.56 m over the edge of the asphalt, for 13 pictures (limit 0.5 m) | A rider that a wide vehicle blocks for 8 s can go past it on the edge of the sidewalk. My rule let the rider go 0.7 m from the asphalt | At most 0.45 m |
 | 160747914759 (part 7) | `old_center_streets` run 4 | My ride stopped after 136 m at (137.8, −576.5) | A taxi turned across my way. This old test rode on the line in the middle of the street, and did not look at the traffic | The rider stays in its lane, brakes, and goes past slow vehicles, as in PT-91 |
 
+**The run Test 52014847057** on the head `341a39db` (its Export 52014847080 was green):
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160825434172 (part 7) | `town_ride_south` run 2 (PT-99) | My ride on Thùy Vân stopped at (1981.5, 502.0), behind a vehicle that is parked there. It took more than 170 s | A footpath crosses the street at that place. The rider of the test took the width of the path, 2 m, for the width of the street, and saw no room to go past | The rider looks at the street before and behind the path too |
+
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
 ![Beside the photos](0037/step5_photos.jpg)
