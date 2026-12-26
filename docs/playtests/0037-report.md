@@ -793,6 +793,15 @@ Two of the six pairs of the frames fail (87 % and 75 %). The value of one page c
 | Ba Cu, High | 585, 1 360 477 | 49, 345 921 | 1.72 ms |
 | The junction, High | 520, 1 137 616 | 56, 435 041 | 1.83 ms and 1.93 ms (2.28 ms in the first run) |
 
+In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, and 1.69 ms at these four places. So the traffic holds its limit there, also on High.
+
+**The run Test 51992174877** on the head `3ba8d93d` (its Export 51992175175 was green). I corrected the cause of each failure, and it is in step 4 too:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160752722015 (part 12) | `traffic_ride_bai_truoc` run 1 (PT-98) | A bump at 13.7 km/h at (74.9, 204.3), where Quang Trung meets Trương Công Định | A scooter 2.7 m before me turned to the right and went slower, 3 m/s. The rider of the test went faster at that time, 4.8 m/s, because the two ways did not cross yet | The rider goes no faster than a vehicle just before it |
+| 160752722091 (part 9) | `geo_chunks` run 3 (PT-37) | I went 463 m of the 500 m on Thùy Vân in 201 taps (limit 200) | I walk in the middle of the street. A taxi stopped before me, a van stood beside it, and I tapped on the taxi until I had no taps left | When two taps do not move me, I go to the side of the vehicle with the joystick, as a person does |
+
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
 ![Beside the photos](0037/step6_photos.jpg)
