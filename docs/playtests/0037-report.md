@@ -639,6 +639,73 @@ Now one start of the 12 has a stand of 11 s. In the other 11, the longest stand 
 
 The rider of the test also rides more like a person now: against the stream it keeps to the curb, and it looks 3.5 s ahead for a wide vehicle before it crosses.
 
+## 5. Step 5: things that stand still (R17 to R19)
+
+**What is worse than before.**
+
+- Each parked car has a driver in it: see "To correct later".
+- The streets are narrower for the traffic: a row of parked cars takes 2 m of the half of the road. A truck behind one waits for the others, and after 2 s to 3 s it goes out slowly, as in the real street.
+
+**What changed.**
+
+- **R17.** 841 cars, mini trucks, and vans stand along the curb of the streets of 8 m or more. On a main street one stands each 25 m to 40 m. None stands at a corner, in the first 30 m after a junction, less than 50 m from a junction of two main streets, in front of a hẻm or a gate, at a crossing, or at a tree of the curb.
+- **R18.** Xích lô wait at 40 of the 239 places of the plan (23 with one, twelve with two, five with three), in the shade of a large crown (a palm and a casuarina do not count). In the morning, at noon, and in the afternoon they stand on the side with shade. At 16 places there is no shade in one part of the day, and no xích lô waits there then. A driver sleeps in his own front seat, talks with another driver, or looks for a guest. Five more wait in a row at Bãi Sau from 06:00. They stand 16 m to 60 m before a junction: in the first form one row stood 5 m from the middle of the junction of Lê Lợi and Ba Cu, and the traffic could not turn there.
+- **The shade is measured.** The first form of the tool took each crown as a full disc. I measured the shade in the game at all 40 places, at 09:00, 12:00, and 15:00: 14 of 120 rows had less than half of their points in the shade. Below the tall shade tree only 27 % of the points were in the shade, because its crown has holes. Now each kind of tree has its own size of shade. I measured again: 9 of 111 rows still had less than half of their points in the shade. These nine rows do not wait in that part of the day (`in_the_sun` in `data/world/standing.json`). 102 rows at 40 places stay.
+- **R19.** 42 quán cóc stand at corners and shady places: an umbrella, low plastic stools, iced tea, and coffee. They are open from 05:30 to 22:00, and most guests come in the morning and in the evening. Each one leaves a way of 1.3 m or more on the sidewalk, and no trunk and no pole stands on that way beside the stools.
+
+**A car gets past each of them.** In a test, a car goes from each street with a junction to the first parked vehicle of the next street: 341 ways. 339 of them end. In the two others, the test puts the car 4 m behind a parked vehicle, where the traffic puts none. In the first form of this step, 68 of 666 cars stood behind the parked vehicle for ever, because they took it for one that waits at the junction. The first form also had 1 036 parked vehicles. The 197 vehicles in the first 30 m after a junction are away, because a truck that had just turned had no room to go around them.
+
+**The ride and the walk past them (PT-107).** I rode 1 040 m on Ba Cu past 22 parked vehicles and 4 xích lô, and 300 m at Bãi Sau past the row of five xích lô. I walked to a quán cóc and between its stools. Nothing blocked me and nothing touched me. At six of the places of R18, at 09:00 and at 15:00, the xích lô stand in the shade: 75 % or more of the points beside each one.
+
+- **One failure that I did not find again:** on 2026-12-26, one ride on Ba Cu took more than 170 s. The next rides took 94 s, 95 s, and 92 s. The record had no reason then. Now the play test writes where the rider waits, for what, and which vehicles are there.
+- PT-105 also failed one time: a parked 7-seat car stands on Hoàng Hoa Thám beside a road with no sidewalk, and the walk of the test went straight to it. Now the walk goes around it, as a person does.
+
+![The quán cóc and the xích lô](0037/step5_waiting.jpg)
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00. The 16 runs passed:
+
+![The rides at four hours](0037/step5_ride.jpg)
+
+From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
+
+- **What is right now.** A mini truck, cars, and vans stand along the curb of Lê Lợi, Ba Cu, Thùy Vân, and Trương Công Định. A xích lô waits on Ba Cu.
+- **The largest difference from the photos:** in the photos, many vehicles carry something. Here, each xích lô, xe ba gác, and mini truck is empty. Step 6 adds the loads.
+- **Smaller differences.** The tall houses behind Quang Trung are plain and light grey.
+
+**The web.**
+
+| | Main before plan 0037 | Step 4 | Step 5 | Limit |
+|---|---|---|---|---|
+| The start pack | 106.6 MB | 105.8 MB | 105.8 MB | 109.6 MB |
+| "Can move" on Ba Cu (three starts) | 22.9 s | +2.5 % | 24.3 s (+6.4 %) | +10 % |
+| The middle frame time, the shade on against off | | +27 % | +19.5 % (552 ms, 462 ms) | +35 % |
+| The time of the scripts of the traffic | | 4.0 % to 4.5 % | 3.7 % to 4.2 % | 10 % |
+| The frames each second with the traffic, against those without | | 91 % (five pairs) | 96 % (three pairs: 93, 84, 110 %) | 90 % or more |
+| The most draw calls, triangles in PT-85 | | 464, 211 460 | 461, 217 193 | 600, 300 000 |
+
+One of the three pairs of the frames fails (84 %). The value changes by 20 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 0.9 s to 1.1 s while a pack loads.
+
+**The budget of the traffic (PT-94),** with nothing else on this computer, at 17:00. The limits on Low are 40 draw calls and 40 000 triangles for the traffic, and 2 ms on each level.
+
+| Place | Draw calls, triangles with the traffic | The traffic adds | The time of the traffic in a frame |
+|---|---|---|---|
+| Ba Cu, Low | 386, 176 960 | 31, 16 031 | 1.44 ms |
+| The junction, Low | 372, 165 445 | 31, 16 192 | 1.72 ms |
+| Ba Cu, High | 593, 1 372 437 | 58, 338 805 | 1.68 ms |
+| The junction, High | 506, 1 131 308 | 43, 437 311 | 1.89 ms |
+
+**One ride that left its line.** The ride of PT-99 from Bãi Trước to Ba Cu left its line at a bend one time and stopped 25 m away from it. The next four rides passed. The record did not show the frames at the bend. Now it keeps them, so the next failure can show the cause.
+
+**Beside the photos.** The web look at 14:00, with the phone settings:
+
+![Beside the photos](0037/step5_photos.jpg)
+
+The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công Định, 5.6 % and 36.2 on Lê Lợi, 6.6 % and 60.7 on Lê Hồng Phong, 2.8 % and 46.3 on Thùy Vân, 3.3 % and 57.1 on Ba Cu, 1.1 % and 58.6 on Hạ Long, 2.0 % and 62.7 in the hẻm, and 3.6 % and 56.3 at Bãi Trước. The dark part is still less than the 7 % of R5 at seven of the eight places. In the photos, most of the dark part is the shade below old, dense trees and the inside of the shops. The trees of these streets are younger in the game.
+
+- **The largest difference now** is on Trương Công Định and Lê Hồng Phong: the photo has large trees over the street and many scooters in front of the shops. The game has small trees there.
+- A parked van stands beside the eye in the first picture. Its rear window has a small step at its edge, 1.5 m from the eye.
+- The hotel on Thùy Vân has orange shutters. They are too loud. Step 6 corrects the color.
+
 ## To correct later
 
 - **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
@@ -646,3 +713,4 @@ The rider of the test also rides more like a person now: against the stream it k
 - The orange pools of light hide the pattern of a sidewalk below them.
 - **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.
 - **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.
+- **Each parked car has a driver in it.** The driver behind the dark window is a part of the body in the drawings of World. A model with no driver is one more drawing for each car.
