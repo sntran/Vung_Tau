@@ -1430,3 +1430,34 @@ func test_a_vehicle_does_not_go_away_at_a_dead_end_that_i_see() -> void:
 		t.update(eye, Vector3.RIGHT, DT)
 	assert_true(t.vehicles().all(func(v: Dictionary) -> bool: return v.id != id), "it goes when I do not see it")
 	t.close()
+
+
+## D11 on the web (PT-85, 2026-12-26): a vehicle far from me makes fewer steps. In one frame it can go one or two frames of its way
+## too far (at most 1 m, 60 m from me); a vehicle near me moves as on a computer.
+func test_on_the_web_a_far_vehicle_makes_fewer_steps() -> void:
+	var steps := {}
+	for web: bool in [false, true]:
+		var t := _traffic(17.0 * 60.0)
+		t.web = web
+		var eye := _ba_cu()
+		var last := {}
+		var most := {"near": 0.0, "far": 0.0}
+		_run(t, eye, 2.0)
+		var before := t.sim.steps
+		# The eye goes along the street, so the vehicles come from far to near and go away again.
+		for f in int(12.0 / DT):
+			eye += Vector3(-0.84, 0.0, 0.54) * 7.0 * DT
+			t.update(eye, Vector3.FORWARD, DT)
+			t.sim.finish()
+			for v: Dictionary in t.vehicles():
+				var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
+				if last.has(v.id):
+					var part := "near" if at.distance_to(Vector2(eye.x, eye.z)) < Traffic.FULL_STEPS_M - 5.0 else "far"
+					most[part] = maxf(most[part], at.distance_to(last[v.id]) - (v.vel as Vector2).length() * DT)
+				last[v.id] = at
+		steps[web] = t.sim.steps - before
+		gut.p("web %s: %d steps, too far in one frame at most %s m" % [web, steps[web], most])
+		assert_lt(float(most.near), 0.3)
+		assert_lt(float(most.far), 1.0)
+		t.close()
+	assert_lt(float(steps[true]), 0.6 * float(steps[false]), "the steps of the web and of a computer: %s" % [steps])

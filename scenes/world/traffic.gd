@@ -314,6 +314,11 @@ const ABOVE_GROUND := 2.5
 ## MOST_STEP_S s at MAX_SPEED: the longest step of a boid of TownSim).
 const STEP_REACH := 5.0
 const MOST_STEP_S := 0.4
+## D11 on the web, which has no thread for the steps: a vehicle nearer than FULL_STEPS_M makes a step each TICK, and one farther than
+## FEW_STEPS_M each MOST_STEP_S (between them, in proportion, so that a vehicle that comes near does not hop). The steps took 11 ms
+## of a frame of 200 ms on Ba Cu at 17:00, and 48 of the 57 vehicles were farther than 60 m (PT-85, 2026-12-26).
+const FULL_STEPS_M := 60.0
+const FEW_STEPS_M := 100.0
 ## D11, PT-69: on Low a frame has at most LOW_TRIANGLES triangles. The
 ## traffic takes for its meshes only what the last frame left of that budget,
 ## less BUDGET_MARGIN (the rest of a frame can change from one frame to the
@@ -762,6 +767,9 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 			_remove(v)
 			continue
 		past += 1 if is_past else 0
+		if web:
+			var far := clampf((sqrt(pos.distance_squared_to(center)) - FULL_STEPS_M) / (FEW_STEPS_M - FULL_STEPS_M), 0.0, 1.0)
+			sim.set_tick(id, lerpf(TICK, MOST_STEP_S, far))
 		var look := LOOK
 		var to_me := pos.distance_squared_to(player) if has_player else INF
 		var near := to_me < far_look * far_look
@@ -2366,7 +2374,8 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		if v == null:
 			continue
 		var i := k * TownSim.PACKED
-		var alpha := clampf((now - _values[i + 6]) / TICK, 0.0, 1.0)
+		# On the web a step has its own length (FEW_STEPS_M): it shows in that time.
+		var alpha := clampf((now - _values[i + 6]) / (maxf(_values[i + 7], TICK) if web else TICK), 0.0, 1.0)
 		var p := Vector2(_values[i + 4], _values[i + 5]).lerp(Vector2(_values[i], _values[i + 1]), alpha)
 		if v.slid:
 			# The line from the last place to the new one can cut the corner of

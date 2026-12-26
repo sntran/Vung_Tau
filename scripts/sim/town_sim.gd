@@ -286,6 +286,17 @@ func steps_of(id: Variant) -> int:
 	return 0 if r == null else r.steps
 
 
+## The time between two steps of a boid from now on (s): a boid far from the
+## player needs fewer steps. The time of one step stays at most its "max_dt".
+func set_tick(id: Variant, seconds: float) -> void:
+	var r: Record = _records.get(id)
+	if r == null or r.manual or r.tick == seconds:
+		return
+	_settle()
+	r.tick = seconds
+	r.due = minf(r.due, time + seconds)
+
+
 ## The boid itself (for a test and for the game: its rules, its body). Change
 ## it with update() only: the others see it through its view (_sync()).
 func boid(id: Variant) -> BoidsBoid:
