@@ -168,7 +168,7 @@ func _is_in_my_way(body: Dictionary) -> bool:
 
 ## True for a wide vehicle that turns out of the street of the route.
 func _turns(body: Dictionary, here: float) -> bool:
-	if body.id >= WideVehicle.STILL_ID:
+	if body.id >= WideVehicle.STILL_ID or TownRide.waits_for_me(w, body.id):
 		return false
 	var a := PlaytestDriver.route_point(route, here + body.ahead - 2.0)
 	var b := PlaytestDriver.route_point(route, here + body.ahead + 2.0)
