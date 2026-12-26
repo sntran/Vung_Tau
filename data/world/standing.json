@@ -1,5 +1,5 @@
 {
-	"note": "Plan 0037, step 5 (R17 to R19): the settings of tools/city/standing.py and of the things that stand still (scenes/world/standing.gd). cars: the streets of street_m or more get a parked vehicle each each_m on a main street and each others_each_m on the others, with a house within house_m; corner_m and way_gap_m keep the corners, the hẻm, and the gates free, and after_corner_m is the free way after a junction, where a truck has just turned. No vehicle stands within large_corner_m of a junction of two main streets: the traffic waits there. xich_lo: streets gives the most groups on each street; a group waits corner_m before a junction or after_corner_m after it (nearer, the vehicles that turn stand behind it), and each of its rows (parts) is deep_m deep in the shade of the trees of the types in \"below\" at the hours of that part. A group has a row in least_parts or more of the three parts of the day: in a part with no shade it does not wait there. beach: the row at Bãi Sau, from the minute \"from\". quan_coc: radius_m is the room of a stall, way_m the free way along the curb, and more_m how much farther from the curb a stall goes when a trunk stands on that way. The shade is that of day_of_year. All the values are builder values: check.",
+	"note": "Plan 0037, step 5 (R17 to R19): the settings of tools/city/standing.py and of the things that stand still (scenes/world/standing.gd). cars: the streets of street_m or more get a parked vehicle each each_m on a main street and each others_each_m on the others, with a house within house_m; corner_m and way_gap_m keep the corners, the hẻm, and the gates free, and after_corner_m is the free way after a junction, where a truck has just turned. No vehicle stands within large_corner_m of a junction of two main streets: the traffic waits there. xich_lo: streets gives the most groups on each street; a group waits corner_m before a junction or after_corner_m after it (nearer, the vehicles that turn stand behind it), and each of its rows (parts) is deep_m deep in the shade of the trees of the types in \"below\" at the hours of that part. A group has a row in least_parts or more of the three parts of the day: in a part with no shade it does not wait there. in_the_sun: the rows with less than half of their points in the shade, as I measured it in the game: they do not wait in that part. beach: the row at Bãi Sau, from the minute \"from\". quan_coc: radius_m is the room of a stall, way_m the free way along the curb, and more_m how much farther from the curb a stall goes when a trunk stands on that way. The shade is that of day_of_year. All the values are builder values: check.",
 	"status": "check",
 	"day_of_year": 20,
 	"hours": ["09", "11", "13", "15"],
@@ -12,7 +12,12 @@
 		"streets": {"Lê Lợi": 8, "Lý Thường Kiệt": 6, "Trần Hưng Đạo": 6, "Ba Cu": 6, "Trương Công Định": 5, "Lê Hồng Phong": 4, "Hoàng Hoa Thám": 4, "Nguyễn An Ninh": 4, "Thống Nhất": 4, "Thùy Vân": 4, "Quang Trung": 3, "Hạ Long": 3, "Nguyễn Trãi": 3, "Đồ Chiểu": 3, "Lê Quý Đôn": 3, "Nguyễn Văn Trỗi": 3, "Phan Chu Trinh": 3, "Trần Phú": 2},
 		"below": ["bang", "flame", "shade", "street", "tall_shade", "rain_tree"],
 		"street_m": 6.0, "corner_m": [16.0, 60.0], "after_corner_m": 22.0, "deep_m": 1.0, "least_parts": 2, "to_curb_m": 0.15, "gap_m": 0.55, "groups": 52, "apart_m": 60.0,
-		"parts": {"morning": ["09"], "noon": ["11", "13"], "afternoon": ["15"]}
+		"parts": {"morning": ["09"], "noon": ["11", "13"], "afternoon": ["15"]},
+		"in_the_sun": [
+			[610.05, -362.70, "noon"], [267.41, 131.04, "noon"], [418.91, -1248.01, "noon"], [-448.50, -640.70, "noon"],
+			[740.16, -958.78, "noon"], [364.54, -1019.06, "noon"], [1324.51, -2606.95, "morning"], [185.81, -826.04, "morning"],
+			[212.77, -210.89, "afternoon"]
+		]
 	},
 	"beach": {"street": "Thùy Vân", "at": [1848.0, 769.0], "within_m": 260.0, "count": 5, "gap_m": 0.55, "from": 360},
 	"quan_coc": {

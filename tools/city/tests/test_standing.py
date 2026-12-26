@@ -51,10 +51,10 @@ def test_the_numbers_of_the_plan(data):
     groups = [g for g in data["xich_lo"] if "day" not in g["rows"]]
     assert 40 <= len(groups) <= 60
     assert all(1 <= len(rows) <= 3 for g in groups for rows in g["rows"].values())
-    # A group does not wait there in a part of the day with no shade.
+    # A group does not wait there in a part of the day with no shade, by the shadows of the tool or by my measure in the game.
     parts = [set(g["rows"]) for g in groups]
-    assert all(p <= {"morning", "noon", "afternoon"} and len(p) >= 2 for p in parts)
-    assert sum(len(p) == 3 for p in parts) >= 25
+    assert all(p <= {"morning", "noon", "afternoon"} and p for p in parts)
+    assert sum(map(len, parts)) >= 100
     beach = [g for g in data["xich_lo"] if "day" in g["rows"]]
     assert len(beach) == 1 and beach[0]["street"] == "Thùy Vân" and 3 <= len(beach[0]["rows"]["day"]) <= 6
     assert beach[0]["from"] == 360

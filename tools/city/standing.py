@@ -300,7 +300,9 @@ def groups(town: Town, shade: Shade, rules: dict, size) -> list[dict]:
                 p, d, box = town.box(lane, s, offset, float(size[2]), float(size[0]))
                 rows.append([*row(p, d, town.ground), first["lane"], round(s, 1)])
                 town.take(box)
-            parts[part] = rows
+            # I measured the shade of each row in the game: a row that stands in the sun does not wait there in that part of the day.
+            if not any(p == part and math.hypot(r[0] - x, r[2] - z) < 2.0 for x, z, p in rules.get("in_the_sun", []) for r in rows):
+                parts[part] = rows
         out.append({"street": g["street"], "count": min(len(r) for r in parts.values()), "rows": parts})
     return out
 
