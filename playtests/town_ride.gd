@@ -53,6 +53,8 @@ const VEHICLE_BODY := "Body\\d+/BoxShape3D"
 ## The rider follows a vehicle that is less than FOLLOW_SIDE m beside its line, from
 ## FOLLOW_M m. It keeps FOLLOW_GAP m free, and closes the rest in FOLLOW_S s.
 const FOLLOW_SIDE := 1.4
+## A wide vehicle turns out of my street when the sine of its heading to mine is more than this.
+const TURNS := 0.15
 const FOLLOW_M := 25.0
 const FOLLOW_GAP := 2.5
 const FOLLOW_S := 1.5
@@ -230,9 +232,16 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 		var rel := Vector2(v.pos.x - me.x, v.pos.z - me.z)
 		var ahead := rel.dot(forward)
 		var speed := (v.vel as Vector2).dot(forward) * part
-		if ahead <= 0.0 or ahead > FOLLOW_M or absf(rel.cross(forward)) > FOLLOW_SIDE or (speed < 0.5 and not v.wide) or speed < -0.5:
-			continue
+		var side := FOLLOW_SIDE
 		var longer: float = (v.size.z - Traffic.BODY_SIZE.z) / 2.0 if v.wide else 0.0
+		var turned := absf((v.heading as Vector2).cross(forward))
+		if v.wide and turned > TURNS:
+			# It turns out of my street: its rear part is in my way for as long as its box is.
+			var c := sqrt(1.0 - minf(turned * turned, 1.0))
+			side = maxf(side, (v.size.x * c + v.size.z * turned) / 2.0 + Player.RIDE_RADIUS + 0.3)
+			longer = (v.size.z * c + v.size.x * turned - Traffic.BODY_SIZE.z) / 2.0
+		if ahead <= 0.0 or ahead > FOLLOW_M or absf(rel.cross(forward)) > side or (speed < 0.5 and not v.wide) or speed < -0.5:
+			continue
 		var gap := ahead - longer - Player.RIDE_LENGTH
 		if v.wide and v.id == passes:
 			# The rider goes past it: as fast as it and a little faster, until the rider is beside it.
