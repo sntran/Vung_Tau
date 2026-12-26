@@ -26,7 +26,6 @@ extends RefCounted
 # phase: --world=vung_tau --start=bai_truoc --start-time=17:20 --quality=low --ride
 
 const TrafficRide := preload("res://playtests/traffic_ride.gd")
-const TownRide := preload("res://playtests/town_ride.gd")
 
 ## OSM ways: the road of Quang Trung to the south, Nguyễn Trãi, the one-way road
 ## of Hạ Long to the west, and its last part, with two ways, to Cầu Đá.
@@ -65,6 +64,8 @@ const IN_WAY_BACK := 1.3
 ## A rider who goes slower than STANDS m/s and is PAST_ONE m or more from my line is not in the way.
 const STANDS := 0.3
 const PAST_ONE := 1.15
+## A vehicle with its rear at most this far before my front is just before me (m).
+const CLOSE := 2.0
 ## The brake of a calm rider (m/s²).
 const SLOW := 3.0
 ## A vehicle within this distance of me is near (m).
@@ -200,10 +201,8 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 		for v: Dictionary in w.traffic.vehicles():
 			if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < NEAR_M:
 				record.near[v.id] = true
-	# Behind a vehicle I also go no faster than it. CI run 51992174877: one turned to the right in front of me at 3 m/s, I went on at
-	# 4.8 m/s because our ways did not cross yet, and I rode into its rear.
 	var most := func() -> float:
-		var speed := minf(_most_speed(w, player, route), TownRide._follow_speed(w, player))
+		var speed := minf(_most_speed(w, player, route), _speed_behind(w, player))
 		if speed < 0.5:
 			record.waits += 1
 		return speed
@@ -268,6 +267,21 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 			if way[k].distance_to(at + (other.vel as Vector2) * k * LOOK_STEP) < (IN_WAY_BACK if behind else IN_WAY):
 				most = minf(most, sqrt(2.0 * SLOW * maxf(v * k * LOOK_STEP - STOP_BEFORE, 0.0)))
 				break
+	return most
+
+
+## Just behind a vehicle that goes on (CLOSE m), I go no faster than it. CI run 51992174877: one turned to the right in front of me
+## at 3 m/s, I went on at 4.8 m/s because our ways did not cross yet, and I rode into its rear.
+static func _speed_behind(w: VungTau, player: Player) -> float:
+	var me := player.ride_middle()
+	var forward := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
+	var most := INF
+	for other: Dictionary in w.traffic.vehicles():
+		var rel := Vector2(other.pos.x - me.x, other.pos.z - me.z)
+		var gap: float = rel.dot(forward) - (other.size.z + Player.RIDE_LENGTH) / 2.0
+		var its := (other.vel as Vector2).dot(forward)
+		if gap > -0.5 and gap < CLOSE and absf(rel.cross(forward)) < (other.size.x + Player.RIDE_RADIUS * 2.0) / 2.0 + 0.4 and its > STANDS:
+			most = minf(most, maxf(its + minf(gap - 1.0, 0.0), 0.0))
 	return most
 
 

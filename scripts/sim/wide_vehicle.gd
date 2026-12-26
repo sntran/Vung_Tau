@@ -82,6 +82,8 @@ const PUSH_S := 1.5
 const ME := -1
 ## After this time behind a two-wheeler that does not go (s) it goes back this far (m), at this speed (m/s).
 const BACK_AFTER_S := 4.0
+## It stops for me when I stand on foot in front of it, and it waits this long before it goes around me (s; PT-106).
+const WAITS_FOR_ME_S := 15.0
 const BACK_M := 1.3
 const BACK_SPEED := 0.8
 ## It goes back this far out of the way of a vehicle that has the junction (m).
@@ -302,12 +304,12 @@ func drive(dt: float, bodies: Array) -> void:
 	# A two-wheeler that goes past between it and a parked vehicle does not start its wait again.
 	_go_around(dt, bodies, parked if not parked.is_empty() and not before[0][5] else before, want)
 	# It goes back for a two-wheeler that stands too, and not for one that goes past. Also for me on my scooter (PT-91, 2026-12-26: a
-	# truck and I stood nose to nose for 60 s, and nobody had room to turn out), and not for me on foot.
+	# truck and I stood nose to nose for 60 s, and nobody had room to turn out), and for me on foot only after WAITS_FOR_ME_S.
 	if _backs <= 0.0 and stands > BACK_AFTER_S and _in_the_way():
 		_backs = OUT_OF_WAY_M
 		_gives = 0
 		_near_zone.clear()
-	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies)) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields())):
+	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies) or stands > WAITS_FOR_ME_S) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields())):
 		if _go_back(dt, bodies):
 			moves = -BACK_SPEED
 			return
@@ -790,6 +792,9 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 	var k := _nearest(body[0])
 	var way := _t[k]
 	var side := ((body[0] as Vector2) - _p[k]).dot(Vector2(-way.y, way.x))
+	if body[4] == ME and float(before[2]) < GOES_ON and stands < WAITS_FOR_ME_S and absf(side - _o[k] - shift) < size.x / 2.0 and not _i_ride(bodies):
+		pass_why = "a person"
+		return
 	var across := (body[2] as Vector2).x / 2.0 * absf((body[1] as Vector2).dot(way)) + (body[2] as Vector2).y / 2.0 * absf((body[1] as Vector2).cross(way))
 	var to := side - across - size.x / 2.0 - (PASS_ME_GAP if body[4] == ME else PASS_GAP)
 	if next_one:
