@@ -34,6 +34,9 @@ var passed := 0
 var _id := -1
 ## Why the rider waited behind the vehicle the last time, for the record of a failure.
 var why := ""
+## What I did in the last TRACE frames, for the record of a failure.
+const TRACE := 40
+var trace := PackedStringArray()
 ## The most speed before a parked vehicle that stands on my line (m/s).
 var _before_still := INF
 
@@ -99,7 +102,19 @@ func aside() -> float:
 		var need := -_line_past(body) - mine
 		if need > 0.15:
 			_before_still = minf(_before_still, maxf((gap - 0.6) / (need / SIDE_SPEED + 0.5), 1.0 if gap > 0.0 else 2.5))
+	_write(here, way, mine, goal, _of(some, _id))
 	return out
+
+
+func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary) -> void:
+	var f := player.ride.forward()
+	var text := "%.1f m: %.0f km/h, %.0f deg to the right of the way, %.2f m to the left of it; my line %.2f m, it goes to %.2f m; a frame of %.2f s" % [
+			here, player.ride_speed_kmh(), rad_to_deg(way.angle_to(Vector2(f.x, f.z))), mine, out, goal, w.get_process_delta_time()]
+	if not one.is_empty():
+		text += "; vehicle %d is %.1f m ahead, %.2f m to the right, %.1f m/s, half %.2f" % [one.id, one.ahead, one.side, one.speed, one.half]
+	trace.append(text)
+	if trace.size() > TRACE:
+		trace = trace.slice(-TRACE)
 
 
 ## The most speed for ride_along() against the stream: the scooters go around me, and I go around the wide vehicles.
