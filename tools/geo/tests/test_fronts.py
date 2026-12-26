@@ -331,6 +331,17 @@ def test_no_two_shops_side_by_side_have_the_same_sign(records, lots):
     assert np.sum(same) <= 0.01 * np.sum(pairs), (int(np.sum(same)), int(np.sum(pairs)))
 
 
+def test_a_large_house_has_no_shutters_in_the_color_of_an_awning(records, lots):
+    """Plan 0037, the look: a hotel with six floors of orange shutters was the loudest thing on Thùy Vân."""
+    flat = lots.reshape(-1, 2, 4)
+    wrong = []
+    for r in records:
+        if fronts.KINDS[r[10]] in fronts.LARGE_KINDS:
+            wrong += [k for i in range(0, len(r[9]), 5) for k in range(r[9][i + 1], r[9][i + 1] + r[9][i + 2])
+                      if int(flat[k, 1, 1]) % 16 in fronts.AWNING_ACCENTS]
+    assert not wrong, (len(wrong), wrong[:5])
+
+
 def test_no_rest_of_a_box_stands_at_the_curb_of_the_streets_of_the_lots(files):
     """D-0035-15: small rests of the boxes stood between the front line of the lots and the street."""
     strips = [strip for street in _streets() for strip in town_lots.strips(street)]

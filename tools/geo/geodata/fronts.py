@@ -126,6 +126,17 @@ LOT_GATES = (("gate", 65), ("door", 35))
 LOT_SIGNS = {("#C4362C", "#F2C33C"): 1, ("#1F5FA8", "#FFFFFF"): 2, ("#2E7D4F", "#FFFFFF"): 3, ("#F2C33C", "#C4362C"): 4,
              ("#FFFFFF", "#C4362C"): 5}
 
+# The accents 6 to 11 are the colors of the awnings and of the tiles (HousePalette.town_accents()). On a large house with
+# many shutters they made a loud orange or red grid: such a house takes the color of a shutter.
+LARGE_KINDS = ("hotel", "office", "school")
+AWNING_ACCENTS = range(6, 12)
+
+
+def accent(kind: str, seed: str) -> int:
+    """The number of the accent of a lot, 0 to 15."""
+    number = int(unit(seed + "a") * 15.99)
+    return number - 6 if kind in LARGE_KINDS and number in AWNING_ACCENTS else number
+
 
 def unit(seed: str) -> float:
     return town._unit(seed)
@@ -502,7 +513,7 @@ class Chooser:
             row["roof"] = self.other(ROOFS_OF[roof] if kind in ("tube", "low", "villa") else
                                      (("board", 1),) if kind == "hotel" else (("parapet", 1),) if kind != "warehouse" else (("metal", 1),),
                                      seed + "r", {r["roof"] for r in near}, ROOFS)
-            row["accent"] = int(unit(seed + "a") * 15.99) | (int(unit(seed + "g") * 15.99) << 4)
+            row["accent"] = accent(kind, seed) | (int(unit(seed + "g") * 15.99) << 4)
             # 0 is new. An old house is more often in a hẻm.
             row["flags"] |= min(AGE_BITS, int(unit(seed + "o") ** (1.4 if rank >= RANK_NAME else 0.8) * 8))
             if group == "strong":
@@ -593,7 +604,7 @@ class Chooser:
             row["upper"] = self.other(uppers, seed + "u", {r["upper"] for r in near}, UPPERS)
             row["roof"] = self.other(roofs, seed + "r", {r["roof"] for r in near}, ROOFS)
             pair = LOT_SIGNS[(sign["bg"], sign["fg"])] if sign else int(unit(seed + "g") * 15.99)
-            row["accent"] = int(unit(seed + "a") * 15.99) | (pair << 4)
+            row["accent"] = accent(kind, seed) | (pair << 4)
             row["flags"] |= min(AGE_BITS, round(float(lot["paint_age"]) * AGE_BITS)) | (FLAG_WHITE if lot["style"] == "new" else 0)
         number = 0
         # A house of the form of a hotel can have a shop on its ground floor.
