@@ -1823,6 +1823,11 @@ func _close_goal(v: _Vehicle, waits: _Vehicle) -> Vector2:
 		# curb went to and fro for 100 s, and the car waited for it).
 		if absf((v.at - waits.at).dot(right)) > (waits.size.x + BODY_SIZE.x) / 2.0:
 			return v.at + (way * (1.0 if v.h_now.dot(way) >= 0.0 else -1.0) + right * side * 0.2) * CLOSE_AHEAD
+		# With no room for it between that vehicle and the curb, it goes to the other side (test_wide_traffic, 2026-12-26: a
+		# rider on the wrong side of Hoàng Hoa Thám stood at the curb before a row of cars for 230 s).
+		var beside := waits.at + way * (v.at - waits.at).dot(way) + right * side * ((waits.size.x + BODY_SIZE.x) / 2.0 + CloseSteering.ROOM)
+		if routes.road_point(beside).distance_squared_to(beside) > NEAR_ROAD * NEAR_ROAD:
+			side = -side
 		return v.at + (right * side + v.h_now * 0.5) * CLOSE_AHEAD
 	var edge := v.edge
 	var at := v.s + CLOSE_AHEAD
