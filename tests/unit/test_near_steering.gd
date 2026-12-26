@@ -122,3 +122,27 @@ func test_a_truck_that_turns_waits_for_me_when_i_pass_it() -> void:
 	gut.p("%d turns; the least gap is %.2f m; %d faults: %s" % [turns, least, touches.size(), touches.slice(0, 12)])
 	assert_gt(turns, 20, "turns to look at")
 	assert_eq(touches.size(), 0, "no truck turns into me, and it goes on after me")
+
+
+## A slow computer has steps of 0.27 s: a step is not longer than the free part of the arc (PT-90, 2026-12-26: a scooter turned
+## out for a person, went 1.9 m in one step, and stood 0.6 m over the edge of the asphalt).
+func test_a_long_step_ends_on_the_road() -> void:
+	var road := func(p: Vector2) -> bool: return p.x < 1.6
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var looks := 0
+	var out := 0
+	var touches := 0
+	for i in 400:
+		var at := Vector2(random.randf_range(-0.6, 1.1), 0.0)
+		var heading := Vector2(0.0, -1.0).rotated(random.randf_range(-0.2, 0.5))
+		if not road.call(at + heading * CloseSteering.ALONG):
+			continue
+		var person := [Vector2(random.randf_range(-1.0, 1.2), random.randf_range(-4.5, -2.2)), Vector2(0.0, -1.0), 0.4, 0.4, Vector2.ZERO]
+		var to := CloseSteering.step(at, heading, random.randf_range(3.0, 9.0), Vector2(1.2, -8.0), 11.0, [person], road, false, 0.2667)
+		looks += 1
+		out += 0 if road.call(to[0] + to[1] * CloseSteering.ALONG) else 1
+		var size := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+		touches += 1 if WideVehicle.box_gap(to[0], to[1], size, person[0], person[1], Vector2(0.8, 0.8)) < 0.0 else 0
+	assert_eq(out, 0, "steps of %d that end over the edge" % looks)
+	assert_eq(touches, 0, "steps of %d that end in the person" % looks)

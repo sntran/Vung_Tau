@@ -70,6 +70,8 @@ static func step(at: Vector2, heading: Vector2, speed: float, goal: Vector2, mos
 		if absf(best_curve) > 0.5:
 			may = minf(may, 2.2)
 		var next := move_toward(maxf(speed, 0.0), may, (SPEED_UP if may > speed else BRAKE) * dt)
+		# In a long frame, one step can be longer than the free part of the arc: it ends at the end of the free part.
+		next = minf(next, best_free / dt)
 		var to := _along(at, heading, best_curve, next * dt)
 		return [to[0], to[1], next]
 	if back:
