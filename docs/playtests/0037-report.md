@@ -246,6 +246,26 @@ I looked at each of the 80 pictures of the four hours: Lê Lợi, Quang Trung, a
 
 I also corrected two errors of the branch of step 3 in this step, because they are not errors of the trees. The feet of a walker (`walk_feet`, PT-96): a walker that gave way to another one went up to 74° to the side of its way, but its body turned only 30°, and its foot slid. Now its body turns up to 60°, and it turns round the foot that is on the ground for the whole frame. In a unit test with four other walkers, 44 of 1 690 steps slid more than 3 cm before, and 7 now. The traffic at a low frame rate (`traffic_ride_bai_truoc`): the traffic saw me at the place where I was at the start of its step, and I rode on in that time. Its correction is in this step too: the traffic gets my place in the time of its step.
 
+**The run Test 51858009054** on the head `b6a8d60a` (its Export 51858008961 was green) was green the first time. The second time it had one failure:
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160360548233 (part 12) | `traffic_ride_bai_truoc` run 4 (PT-98, 17:15) | One bump at 4.5 km/h (limit 0), at (119.4, 91.6), where I turn from Quang Trung into Nguyễn Trãi. A scooter went past in front of me. The least gap to the traffic was 0.10 m, and no vehicle of the traffic touched me | My test, not the traffic. The rider of the test wanted to stop for that scooter, but under 1.5 m/s it did not use the brake: it only let go of the throttle. So it rolled on for up to 0.75 m, into the side of the other scooter | When the rider wants to stop, it brakes. Run 4 passed three times in the workspace at 3 pictures in a second, and the runs 1, 2, 3, and 5 one time each. The record now has the places of the vehicles before a bump |
+
+**The run Test 51885200583** on the head `c4304262` (its Export 51885200550 was green):
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160413655906 (part 1) | `traffic_ride` run 1 (PT-91, 17:00) | One vehicle was in a box of a house for a moment (limit 0): vehicle 160 at (219.0, −619.4), at the corner of Ba Cu and Lê Văn Tám. My ride had no bump, and no vehicle touched me | The game. In each step, one rule keeps a vehicle out of the wall of a house, and after it, other rules move the vehicle away from my scooter. At this corner, a vehicle that gave way to me went back into the wall. My probe of 168 rides past this corner found the same place: 0.28 m into the wall | After the rules near me, the game looks at the walls again. When the box is in a wall, the vehicle does not make this step: it waits at its place. In the probe, no box is in a wall now. A new unit test (`test_traffic.gd`) does 20 rides there: it fails without the correction |
+
+**The run Test 51895838210** on the head `cf2a88ea` (its Export 51895838196 was green):
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160447681873 (part 11) | `showcase_places` run 2 (PT-71) | In the view of Quang Trung 4 to 10, another model covered more of the picture (25 %) than the place (24 %) | The test, not the game. It gave the model one flat color, hid it, and counted each pixel that changed. In that time the leaves move in the wind, people walk past, and the shade changes: 2 to 6 points of each count. In nine older records the same model covers 19 % to 25 % | The test counts only the pixels with that color. In two runs, the place covers 23 % and the other model 18 %. The limits are the same |
+
+**The ride of PT-85 on the web.** The measures of step 3 showed that the test rode badly on this slow computer: up to 7 m from the line of the street, and one time up to a tree on the sidewalk. Its touch came about three frames late. Now it looks at the place where the scooter will be, and it rides at most 26 km/h. A test of the tool checks this (`tools/web/tests/test_pt85_steering.py`). PT-85 also has a check of 600 draw calls and 300 000 triangles on each page now.
+
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
 
 | Job | Play test | Value | Cause | Correction |

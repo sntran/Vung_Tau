@@ -93,11 +93,12 @@ const VIEW_CLEAR_M := 6.0
 ## Report 0026, D-0026-41: the place covers at least VIEW_MIN_COVER of the frame
 ## of its view, and no other model covers more of the frame than the place (the
 ## view of Cao ốc Sen Biển was the roof and the wall of the hall in front of it).
-## A pixel of a model is a pixel that changes by more than COVER_DIFFERENCE in a
-## channel between the model with the color COVER_COLOR and the hidden model. A place can give the distance of its view
+## A pixel of a model has COVER_COLOR when the model has it, and not when the
+## model is hidden: its red and blue are more than COVER_PAINT over its green.
+## A place can give the distance of its view
 ## from a photo ("view_m" in data/world/places/).
 const VIEW_MIN_COVER := 0.2
-const COVER_DIFFERENCE := 0.04
+const COVER_PAINT := 0.25
 const COVER_COLOR := Color(1.0, 0.0, 1.0)
 
 
@@ -261,12 +262,15 @@ func _small_frame(d: PlaytestDriver) -> Image:
 	return image
 
 
-## The part of the frame where the pixels change between the node with one flat
-## color that no place has and the hidden node: the node and its shade. Before
-## plan 0037, step 2, the test compared the node in its own colors: the blue
-## Khách sạn Hải Âu in front of the blue sky then counted as too small. The node
-## shows again at once: the next frame that the test reads comes after the next
-## change, or after the wait at the end of the check.
+## The part of the frame with the flat color COVER_COLOR, that no place has,
+## when the node has this color, and with no such color when the node is hidden.
+## Before plan 0037, step 2, the test compared the node in its own colors: the
+## blue Khách sạn Hải Âu in front of the blue sky then counted as too small. And
+## it counted each pixel that changed between the two pictures: the leaves in
+## the wind, the people, and the shade were 2 to 6 points of each count (PT-71 in
+## CI run 51895838210: 25 % for a model with 18 %). The node shows again at once:
+## the next frame that the test reads comes after the next change, or after the
+## wait at the end of the check.
 func _cover_of(d: PlaytestDriver, node: Node3D) -> float:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -283,14 +287,19 @@ func _cover_of(d: PlaytestDriver, node: Node3D) -> float:
 	await d.wait_frames(3)
 	var hidden := _small_frame(d)
 	node.visible = true
-	var changed := 0
+	var covered := 0
 	for y in painted.get_height():
 		for x in painted.get_width():
 			var a := painted.get_pixel(x, y)
 			var b := hidden.get_pixel(x, y)
-			if absf(a.r - b.r) > COVER_DIFFERENCE or absf(a.g - b.g) > COVER_DIFFERENCE or absf(a.b - b.b) > COVER_DIFFERENCE:
-				changed += 1
-	return float(changed) / maxf(float(painted.get_width() * painted.get_height()), 1.0)
+			if _paint_in(a) > COVER_PAINT and _paint_in(b) < COVER_PAINT:
+				covered += 1
+	return float(covered) / maxf(float(painted.get_width() * painted.get_height()), 1.0)
+
+
+## How much of COVER_COLOR a pixel has: red and blue, and no green.
+static func _paint_in(c: Color) -> float:
+	return minf(c.r, c.b) - c.g
 
 
 ## The part of the frame in the box of the node on the screen (1 when a corner
