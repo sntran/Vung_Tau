@@ -186,14 +186,40 @@ jobs:
       # Plan 0037, step 3 (D-0036-01): the graphics driver compiles a shader when the game draws a new thing for the first
       # time. With an empty cache, one frame took 3 s to 12 s (PT-37 and PT-69 failed with it). So the cache of the driver
       # stays from one run to the next. Each run keeps at most 64 MB for each part.
+      # The cache holds machine code for one type of processor. The runners have more than one type: in run 51949362271,
+      # attempt 2, each play test of part 8 stopped with "Illegal instruction". So each type of processor has its own cache.
+      - name: Read the type of the processor
+        id: processor
+        run: |
+          grep -m1 '^model name' /proc/cpuinfo
+          type=$(grep -E '^(vendor_id|cpu family|model|model name|stepping|flags)' /proc/cpuinfo | sort -u | sha256sum | cut -c1-12)
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+
       - name: Keep the shader cache of the graphics driver
         uses: actions/cache@v4
         with:
           path: /tmp/mesa-cache
-          key: mesa-26.0.8-${{ matrix.shard }}-${{ github.run_id }}
+          key: mesa-26.0.8-${{ steps.processor.outputs.type }}-${{ matrix.shard }}-${{ github.run_id }}
           restore-keys: |
-            mesa-26.0.8-${{ matrix.shard }}-
-            mesa-26.0.8-
+            mesa-26.0.8-${{ steps.processor.outputs.type }}-${{ matrix.shard }}-
+            mesa-26.0.8-${{ steps.processor.outputs.type }}-
+
+      # The first run on a new type of processor has no cache. These two rides draw most kinds of things one time, so that
+      # the driver compiles their shaders before the tests measure. Their results do not count here: they run again below.
+      - name: Fill an empty shader cache
+        env:
+          MESA_SHADER_CACHE_DIR: /tmp/mesa-cache
+          MESA_SHADER_CACHE_MAX_SIZE: 64M
+        run: |
+          mkdir -p "$MESA_SHADER_CACHE_DIR"
+          if [ -n "$(ls -A "$MESA_SHADER_CACHE_DIR")" ]; then
+            echo "The cache of this type of processor is there."
+            exit 0
+          fi
+          tools/playtest.sh geo_chunks --only-phase=2 || echo "The result does not count."
+          tools/playtest.sh old_center_streets --only-phase=4 || echo "The result does not count."
+          rm -rf build/playtest
+          du -sh "$MESA_SHADER_CACHE_DIR"
 
       - name: Play tests
         env:
