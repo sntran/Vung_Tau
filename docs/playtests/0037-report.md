@@ -264,6 +264,14 @@ I also corrected two errors of the branch of step 3 in this step, because they a
 |---|---|---|---|---|
 | 160447681873 (part 11) | `showcase_places` run 2 (PT-71) | In the view of Quang Trung 4 to 10, another model covered more of the picture (25 %) than the place (24 %) | The test, not the game. It gave the model one flat color, hid it, and counted each pixel that changed. In that time the leaves move in the wind, people walk past, and the shade changes: 2 to 6 points of each count. In nine older records the same model covers 19 % to 25 % | The test counts only the pixels with that color. In two runs, the place covers 23 % and the other model 18 %. The limits are the same |
 
+**The run Test 51906386784** on the head `912f8847` (its Export 51906386790 was green):
+
+| Job | Play test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160481326308 (part 12) | `traffic_ride_bai_truoc` run 4 (PT-98, 17:15) | One bump at 3.7 km/h (limit 0), at (118.1, 91.0), where I turn from Quang Trung into Nguyễn Trãi. Vehicle 66 was 1.8 m in front of me and came toward me | The game. A vehicle at the end of Nguyễn Trãi made room for another one that cut the corner. It went up to 3 m over the middle of the street, and stood there. I came into the same half of the street, and then it started across my way | Near a junction, a vehicle goes at most 0.3 m over the middle of a street with two ways. In a probe of 780 rides through this turn, I rode into such a vehicle 4 times before the correction, and 0 times after it. A new unit test rides through the turn (`test_traffic_ride_nguyen_trai`): it fails without the correction |
+
+In the same probe I found another touch, 3 times in 780 rides (at most 0.59 m into a vehicle, and only with 3 pictures in a second): a vehicle turns right from Nguyễn Trãi into Quang Trung and swings up to 4 m wide, into my way, while I turn left. The vehicles make this wide turn also when I am not there. It is in the list "To correct later".
+
 **The ride of PT-85 on the web.** The measures of step 3 showed that the test rode badly on this slow computer: up to 7 m from the line of the street, and one time up to a tree on the sidewalk. Its touch came about three frames late. Now it looks at the place where the scooter will be, and it rides at most 26 km/h. A test of the tool checks this (`tools/web/tests/test_pt85_steering.py`). PT-85 also has a check of 600 draw calls and 300 000 triangles on each page now.
 
 **The run before it, Test 51756920591** on the head `5704259b`: the parts 2, 3, 5, 6, 7, 9, 11, and 12 were green.
@@ -450,4 +458,5 @@ PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so t
 - **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
+- **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.
 - **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.
