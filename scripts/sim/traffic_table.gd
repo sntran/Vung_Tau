@@ -43,18 +43,25 @@ static func speed_range(traffic: Dictionary, hem: bool, vehicle := "") -> Vector
 ## shares of "market" come in too. A kind with "hours" comes only then, and "more" makes its share larger at some
 ## hours (plan 0037, R14). The two-wheelers of "mix.two_wheelers" have the rest of the shares.
 static func pick_vehicle(traffic: Dictionary, r: float, place := "main", minute := 600.0, market := false) -> String:
+	var total := 0.0
+	for one: Array in shares(traffic, place, minute, market):
+		total = one[1]
+		if r < total:
+			return one[0]
+	return pick_two_wheeler(traffic, (r - total) / maxf(1.0 - total, 0.001))
+
+
+## The vehicles of pick_vehicle() at a place and a minute, with the sum of the shares up to each one: [[vehicle, sum], …].
+static func shares(traffic: Dictionary, place: String, minute: float, market: bool) -> Array:
 	var mix: Dictionary = traffic.get("mix", {})
 	var total := 0.0
 	var m := fposmod(minute, 1440.0)
-	var parts: Array = [mix.get(place, {})]
-	if market:
-		parts.append(mix.get("market", {}))
-	for part: Dictionary in parts:
+	var out: Array = []
+	for part: Dictionary in [mix.get(place, {}), mix.get("market", {}) if market else {}]:
 		for vehicle: String in part:
 			total += float(part[vehicle]) * _part_at(traffic, vehicle, m)
-			if r < total:
-				return vehicle
-	return pick_two_wheeler(traffic, (r - total) / maxf(1.0 - total, 0.001))
+			out.append([vehicle, total])
+	return out
 
 
 ## A two-wheeler with an engine for a random number r from 0 to 1.

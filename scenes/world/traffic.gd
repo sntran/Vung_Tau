@@ -88,6 +88,15 @@ const SPAWN_HIDDEN := 45.0
 ## the end of the cards (TrafficView.CARD_END) or past a corner.
 const SOURCE_REACH := 200.0
 const SOURCE_STEP := 10.0
+## PT-94: _source() keeps the parts of the lanes (SEEN_M each) that I see, while my eye stays within SEEN_EYE_M and my look within
+## the angle with the cosine SEEN_LOOK. A vehicle does not come there, so an old answer puts no vehicle in my view.
+const SEEN_M := 4.0
+const SEEN_PARTS := 4096
+const SEEN_EYE_M := 1.5
+const SEEN_LOOK := 0.995
+## _stand_aside(): my body and PASS_GAP beside the asphalt (m), with a margin, and the speed under which I stand (m/s).
+const ASIDE_M := 0.7
+const ASIDE_SPEED := 0.2
 ## The first part of the way of a new vehicle, which I must not see (m).
 const SOURCE_AHEAD := 3.0
 ## D-0035-05: my eye looks at the middle and at the two ends of a vehicle, this
@@ -601,6 +610,13 @@ var _ring_past := 0.0
 var _rings := PackedFloat32Array()
 ## The looks of _stays() that are left in this frame (SIGHT_LOOKS).
 var _looks := 0
+## The parts of the lanes that I see (_source()), and the eye and the look of these answers.
+var _seen_parts := {}
+var _seen_eye := Vector3.INF
+var _seen_look := Vector2.ZERO
+## The shares of the vehicles at each place, and the minute of them (_pick_vehicle()).
+var _shares := {}
+var _shares_minute := -1
 ## After a jump: the samples of the lanes that I see (_look_along_lanes()).
 var _seen: Array = []
 ## The vehicles of the hour within reach() (by the density of their lanes).
@@ -888,6 +904,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 	# PT-94: a vehicle looks for me to give way only while I move (_give_way()).
 	var give_way_sq := GIVE_WAY_LOOK * GIVE_WAY_LOOK if Vector2(_player_vel.x, _player_vel.z).length() >= GIVE_WAY_SPEED else -1.0
 	_waiting_list.clear()
+	var aside := has_player and _stand_aside(player)
 	for k in _ids.size():
 		var id: int = _ids[k]
 		if id == PLAYER_ID:
@@ -915,7 +932,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 			sim.set_tick(id, lerpf(TICK, MOST_STEP_S, far))
 		var look := LOOK
 		var to_me := pos.distance_squared_to(player) if has_player else INF
-		var near := to_me < far_look * far_look
+		var near := not aside and to_me < far_look * far_look
 		if near:
 			look = _look(v)
 		if (near and to_me < look * look) or (to_me < give_way_sq and _gives_way_in(v, v.s)):
@@ -927,6 +944,14 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 			_set_limit(v)
 			_set_pass_line(v, INF)
 	_past = lerpf(_past, past, minf(delta / PAST_S, 1.0))
+
+
+## PT-94: true while I stand on foot beside the road, so far from the asphalt that I am in the band of no vehicle. Then no vehicle
+## has to look at me (_react() is a third of the time of _upkeep()).
+func _stand_aside(player: Vector2) -> bool:
+	if _riding or Vector2(_player_vel.x, _player_vel.z).length_squared() > ASIDE_SPEED * ASIDE_SPEED:
+		return false
+	return routes.road_point(player).distance_squared_to(player) > ASIDE_M * ASIDE_M
 
 
 ## D-0032-04, D-0035-05: true when a vehicle past the end of reach() stays: it
@@ -2651,7 +2676,7 @@ func _pick_kind(edge: int, s: float) -> int:
 		return _forced
 	var street := routes.name_of(edge)
 	var place := TrafficTable.place_of(table, routes.type_of(edge), routes.is_hem(edge), street)
-	var id := TrafficTable.pick_vehicle(table, rng.randf(), place, minute, _near_market(routes.point_at(edge, s)))
+	var id := _pick_vehicle(place, _near_market(routes.point_at(edge, s)))
 	var kind := maxi(0, TrafficView.VEHICLES.find(id))
 	var row := _rows[kind]
 	if row.has("streets") and street not in row.streets:
@@ -2663,6 +2688,23 @@ func _pick_kind(edge: int, s: float) -> int:
 			or _across(edge) < float(table.wide[row["class"]].get("start_m", 0.0))):
 		return _two_wheeler()
 	return kind
+
+
+## TrafficTable.pick_vehicle() with the shares of this minute, which it makes one time (PT-94).
+func _pick_vehicle(place: String, market: bool) -> String:
+	if int(minute) != _shares_minute:
+		_shares_minute = int(minute)
+		_shares.clear()
+	var key := place + ("+" if market else "")
+	if not _shares.has(key):
+		_shares[key] = TrafficTable.shares(table, place, minute, market)
+	var r := rng.randf()
+	var total := 0.0
+	for one: Array in _shares[key]:
+		total = one[1]
+		if r < total:
+			return one[0]
+	return TrafficTable.pick_two_wheeler(table, (r - total) / maxf(1.0 - total, 0.001))
 
 
 ## The width of the road of a lane (m).
@@ -3006,6 +3048,10 @@ func _source(edge: int, s: float, spread: float, eye: Vector3, look: Vector2) ->
 	var next := -1
 	var look_again := true
 	var went := 0.0
+	if _seen_eye.distance_squared_to(eye) > SEEN_EYE_M * SEEN_EYE_M or _seen_look.dot(look) < SEEN_LOOK:
+		_seen_parts.clear()
+		_seen_eye = eye
+		_seen_look = look
 	while went <= SOURCE_REACH:
 		var heading := routes.tangent_at(edge, s)
 		var p := routes.point_at(edge, s) + Vector2(-heading.y, heading.x) * spread * routes.half_of(edge)
@@ -3013,8 +3059,10 @@ func _source(edge: int, s: float, spread: float, eye: Vector3, look: Vector2) ->
 		if Vector2(at.x - eye.x, at.z - eye.z).length() > TrafficView.CARD_END:
 			return Vector3(edge, s, next)
 		if look_again:
-			if _in_sight(eye, look, at, heading):
+			var part := edge * SEEN_PARTS + int(s / SEEN_M)
+			if _seen_parts.has(part) or _in_sight(eye, look, at, heading):
 				look_again = false
+				_seen_parts[part] = true
 			elif not _in_sight(eye, look, at + Vector3(heading.x, 0.0, heading.y) * SOURCE_AHEAD, heading):
 				return Vector3(edge, s, next)
 		went += SOURCE_STEP

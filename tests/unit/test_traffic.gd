@@ -1482,3 +1482,39 @@ func test_on_the_web_a_far_vehicle_makes_fewer_steps() -> void:
 		assert_lt(float(most.far), 1.0)
 		t.close()
 	assert_lt(float(steps[true]), 0.6 * float(steps[false]), "the steps of the web and of a computer: %s" % [steps])
+
+
+## PT-94: no vehicle looks at me while I stand beside the asphalt. On the asphalt, near its edge, or when I walk or ride, they do.
+func test_nobody_looks_at_me_while_i_stand_beside_the_road() -> void:
+	var t := _traffic(17.0 * 60.0, "town", _road())
+	# The half of the road is 4 m wide on each side of its middle.
+	var beside := Vector2(0.0, 4.0)
+	while t.routes.road_point(beside) != beside:
+		beside.y -= 0.05
+	while t.routes.road_point(beside) == beside:
+		beside.y += 0.05
+	t._player_vel = Vector3.ZERO
+	assert_true(t._stand_aside(beside + Vector2(0.0, 0.8)))
+	assert_false(t._stand_aside(beside + Vector2(0.0, 0.4)), "my body is in the band of a vehicle")
+	assert_false(t._stand_aside(beside - Vector2(0.0, 1.0)), "on the asphalt")
+	t._player_vel = Vector3(0.0, 0.0, -1.4)
+	assert_false(t._stand_aside(beside + Vector2(0.0, 0.8)), "I walk")
+	t._player_vel = Vector3.ZERO
+	t._riding = true
+	assert_false(t._stand_aside(beside + Vector2(0.0, 0.8)), "I ride")
+	t.close()
+
+
+## PT-94: the traffic makes the shares of a place one time for each minute, and they are those of TrafficTable.pick_vehicle().
+func test_the_shares_of_a_minute_are_those_of_the_table() -> void:
+	var t := _traffic(6.0 * 60.0)
+	for minute: float in [360.0, 600.0]:
+		t.minute = minute
+		for place: String in ["main", "street", "hem", "coast"]:
+			for market: bool in [false, true]:
+				for k in 40:
+					t.rng.seed = k
+					var r := t.rng.randf()
+					t.rng.seed = k
+					assert_eq(t._pick_vehicle(place, market), TrafficTable.pick_vehicle(t.table, r, place, minute, market))
+	t.close()

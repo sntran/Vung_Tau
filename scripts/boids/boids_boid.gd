@@ -83,7 +83,8 @@ static func make(opts: Dictionary) -> BoidsBoid:
 	else:
 		_next_id += 1
 		b.id = _next_id
-	b.rules = _default_rules()
+	if not opts.has("rules"):
+		b.rules = _default_rules()
 	for key: String in opts:
 		if key == "id":
 			continue
