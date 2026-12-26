@@ -448,7 +448,7 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 	var cell: Dictionary = row.cells[0]
 	assert_eq(cell.near.size(), 0, "the near level is only for the other presets")
 	assert_gt(cell.near_high.size(), 0)
-	assert_eq((cell.close[0] as GeometryInstance3D).visibility_range_end, 6.0, "on Low the near form ends at 6 m")
+	assert_eq((cell.close[0] as GeometryInstance3D).visibility_range_end, 5.0, "on Low the near form ends at 5 m")
 	for node: GeometryInstance3D in cell.near_high:
 		assert_false(node.visible, "on Low the near level of World does not show")
 	# Plan 0037, R1 (PT-85, 2026-12-26): the near level of World has 44 000 to 48 000 triangles.
