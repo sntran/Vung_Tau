@@ -56,6 +56,7 @@ The builder writes questions and answers under "Open questions". The builder doe
 | 0036 | [The whole town has streets](0036-whole-town.md) | Built (2026-12-24): steps 1 to 5 (report 0036). Approved (2026-12-23) |
 | 0037 | [The look of the streets, and more vehicles](0037-the-look-and-the-vehicles.md) | In progress (2026-12-24). Approved (2026-12-24) |
 | 0038 | [How people use the street](0038-how-people-use-the-street.md) | Approved (2026-12-24) |
+| 0039 | [Leaves, shop fronts, and the things near me](0039-leaves-shop-fronts-and-near-things.md) | Draft (2026-12-27) |
 
 ## Proposed order of the next plans
 
