@@ -1144,8 +1144,10 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		pos = on
 		curbed += 1
 		s = routes.along_near(v.edge, pos, s, STEP_REACH)
-		if not near_player:
-			_along_curb_to_lane(v, b, pos, s, out, wanted)
+		var curbed_vel := b.vel
+		_along_curb_to_lane(v, b, pos, s, out, wanted)
+		if near_player and _comes_near_me(pos, b.vel):
+			b.vel = curbed_vel
 		frame = routes.frame_at(v.edge, pos, s)
 	var before := pos
 	pos = _body_on_road(v, b, pos, s, half, frame[1], absf(frame[2]))
@@ -1344,8 +1346,9 @@ func _in_wall(pos: Vector2, heading: Vector2) -> bool:
 ## along the curb at 3 m/s 1.3 m past the half of its lane, away from the
 ## nearest point of its lane, and a first form of this rule turned it back.
 ## When the curb goes along the lane, its lane is not along the curb, and
-## nothing changes. Near me (NEAR_PLAYER) the rules of my band and of my body
-## keep the vehicle out of my way, and this rule does not act.
+## nothing changes. When the way along the curb comes near me (NEAR_PLAYER),
+## this rule does not act: the rules of my band and of my body keep the vehicle
+## out of my way.
 ## D-0035-05 (the 12 m of Ba Cu): the curb of Ba Cu now comes to Lê Lợi 0.7 m
 ## from the band of its lane. A vehicle stood 4.7 s there: its lane was
 ## straight across the curb. Such a vehicle looks along the curb to each side
@@ -1367,6 +1370,12 @@ func _along_curb_to_lane(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, out:
 			if routes.road_point(at).distance_to(at) < CURB_CORNER_M / 2.0 and routes.road_point(at + to_lane) == at + to_lane:
 				b.vel = along * way * maxf(wanted, CURB_STAND)
 				return
+
+
+## True when a vehicle that goes on along its velocity comes into my band.
+func _comes_near_me(pos: Vector2, vel: Vector2) -> bool:
+	var to := _step_player - pos
+	return to.dot(vel) > 0.0 and absf(to.cross(vel.normalized())) < VEHICLE_RADIUS + _step_radius + PASS_GAP
 
 
 ## D9, PT-91: a vehicle beside me, or in front of me with its back less than
@@ -1832,9 +1841,9 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	past = maxf(past, routes.road_point(v.at).distance_squared_to(v.at))
 	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < past
 	var speed := v.vel.dot(v.h_now)
-	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt)
+	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt, box)
 	for other: Array in boxes:
-		if _comes_into(v, box, to, other, dt):
+		if CloseSteering.comes_into(v.at, v.h_now, box, to, other, dt):
 			to = [v.at, v.h_now, 0.0]
 			break
 	v.blocked = v.blocked + dt if absf(to[2]) < 0.15 or (to[2] < 0.0 and v.blocked < WIDE_BACK_S * 2.0) else 0.0
@@ -1846,25 +1855,6 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	b.pos = to[0]
 	v.held = to[1]
 	return to[0]
-
-
-## True when the step of a rider ("to": the place, the heading, the speed) comes too near to another box, at its end or between
-## its two ends: the game shows the places between two steps (test_wide_traffic, 2026-12-26: a scooter behind a truck went past
-## the rear corner, and in one picture it was 2 cm in the truck). The other one is at the start or at the end of its own step.
-static func _comes_into(v: _Vehicle, box: Vector2, to: Array, other: Array, dt: float) -> bool:
-	var at: Vector2 = other[0]
-	var its := Vector2(other[2], other[3]) * 2.0
-	if at.distance_to(v.at) > (its.length() + box.length()) / 2.0 + 1.5:
-		return false
-	var way: Vector2 = other[4] * dt
-	for part: float in [1.0, 0.67, 0.33]:
-		var here := v.at.lerp(to[0], part)
-		var heading := v.h_now.slerp(to[1], part)
-		for there: Vector2 in ([at] if way == Vector2.ZERO else [at, at + way * part, at - way * (1.0 - part)]):
-			var gap := WideVehicle.box_gap(here, heading, box, there, other[1], its)
-			if gap < CloseSteering.LEAST and gap < WideVehicle.box_gap(v.at, v.h_now, box, there, other[1], its) - 0.0001:
-				return true
-	return false
 
 
 ## PT-92 (my probe of 12 busy times, 2026-12-26): a car stood in the middle of the junction of Lê Lợi and Ba Cu for 8 s, because one

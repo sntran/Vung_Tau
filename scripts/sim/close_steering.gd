@@ -25,6 +25,10 @@ const CREEP := 0.9
 const BACK_SPEED := 0.7
 ## How fast the rider turns the scooter on its place (rad/s).
 const TURN_SPEED := 0.5
+## The directions that the rider looks at then, from the goal (rad).
+const LOOKS_ASIDE: Array[float] = [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5]
+## How fast the rider lifts it to the side for that (m/s, to its right; less than 0: to its left).
+const PULLS: Array[float] = [0.0, 0.2, -0.2, 0.4, -0.4]
 ## A rider stops this far behind a car that stands (m; the free length of the arc): nearer, the scooter cannot turn out (on
 ## 2026-12-25 a scooter stood 112 s with its front wheel at a parked car, and a group behind it).
 const TURN_OUT_M := 2.5
@@ -39,7 +43,7 @@ const SHORT_COST := 1.2
 ## length, velocity] each. "road" says if a point is on the road. With "back" it can go back.
 ## The result: [place, heading, speed (less than 0: back)].
 static func step(at: Vector2, heading: Vector2, speed: float, goal: Vector2, most: float, boxes: Array, road: Callable,
-		back: bool, dt: float) -> Array:
+		back: bool, dt: float, body := Vector2.ZERO) -> Array:
 	var gaps := PackedFloat32Array()
 	for box: Array in boxes:
 		gaps.append(_gap(at, heading, box, 0.0))
@@ -88,19 +92,59 @@ static func step(at: Vector2, heading: Vector2, speed: float, goal: Vector2, mos
 			return [to[0], to[1], -BACK_SPEED]
 		# Between a parked car and other scooters: around the rear wheel, the middle, or the front wheel (PT-92: a scooter
 		# stood 90 s behind a parked car, and a line of vehicles behind it).
-		var most_turn := heading.angle_to(goal - at)
-		var turned := heading.rotated(clampf(most_turn, -TURN_SPEED * dt, TURN_SPEED * dt))
-		for pivot: float in [-REAR, 0.0, REAR]:
-			var middle := at + (heading - turned) * pivot
-			var clear := true
-			for i in boxes.size():
-				var gap := _gap(middle, turned, boxes[i], 0.0)
-				if gap < LEAST and gap < gaps[i] - 0.0001:
-					clear = false
-					break
-			if clear:
-				return [middle, turned, 0.0]
+		var to := _turn_on_place(at, heading, goal, boxes, gaps, road, dt, body)
+		if not to.is_empty():
+			return to
 	return [at, heading, 0.0]
+
+
+## The rider turns the scooter on its place, toward the goal, or toward the free way that is the nearest to it (at a corner, the curb
+## is between the scooter and its goal): around the rear wheel, the middle, or the front wheel. When a corner of the scooter
+## is too near to a box, the rider turns it less, or lifts it a little to the side (PULLS). [] when nothing is free.
+static func _turn_on_place(at: Vector2, heading: Vector2, goal: Vector2, boxes: Array, gaps: PackedFloat32Array, road: Callable, dt: float,
+		body: Vector2) -> Array:
+	var to_goal := at.direction_to(goal)
+	for turn in LOOKS_ASIDE:
+		if _free(at, to_goal.rotated(turn), 0.0, 1.0, LOOKS, 1.2, boxes, gaps, road).x >= LOOKS[1]:
+			to_goal = to_goal.rotated(turn)
+			break
+	var most := clampf(heading.angle_to(to_goal), -TURN_SPEED * dt, TURN_SPEED * dt)
+	var right := Vector2(-heading.y, heading.x)
+	for part: float in [1.0, 0.4]:
+		var turned := heading.rotated(most * part)
+		for pull: float in PULLS:
+			for pivot: float in [-REAR, 0.0, REAR]:
+				var middle := at + (heading - turned) * pivot + right * pull * dt
+				if pull != 0.0 and not road.call(middle):
+					continue
+				var clear := true
+				for i in boxes.size():
+					var gap := _gap(middle, turned, boxes[i], 0.0)
+					if gap < LEAST and gap < gaps[i] - 0.0001 or body != Vector2.ZERO and comes_into(at, heading, body, [middle, turned], boxes[i], dt):
+						clear = false
+						break
+				if clear:
+					return [middle, turned, 0.0]
+	return []
+
+
+## True when the step of a rider ("to": the place, the heading, the speed) comes too near to another box, at its end or between
+## its two ends: the game shows the places between two steps (test_wide_traffic, 2026-12-26: a scooter behind a truck went past
+## the rear corner, and in one picture it was 2 cm in the truck). The other one is at the start or at the end of its own step.
+static func comes_into(at: Vector2, heading: Vector2, body: Vector2, to: Array, box: Array, dt: float) -> bool:
+	var its: Vector2 = box[0]
+	var its_size := Vector2(box[2], box[3]) * 2.0
+	if its.distance_to(at) > (its_size.length() + body.length()) / 2.0 + 1.5:
+		return false
+	var way: Vector2 = box[4] * dt
+	for part: float in [1.0, 0.67, 0.33]:
+		var here := at.lerp(to[0], part)
+		var turned := heading.slerp(to[1], part)
+		for there: Vector2 in ([its] if way == Vector2.ZERO else [its, its + way * part, its - way * (1.0 - part)]):
+			var gap := WideVehicle.box_gap(here, turned, body, there, box[1], its_size)
+			if gap < LEAST and gap < WideVehicle.box_gap(at, heading, body, there, box[1], its_size) - 0.0001:
+				return true
+	return false
 
 
 ## The free length of an arc (m), and the number of the box at its end or -1.

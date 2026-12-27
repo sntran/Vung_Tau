@@ -36,6 +36,91 @@ func test_a_scooter_does_not_stop_in_one_step_behind_a_parked_car() -> void:
 		assert_gt(gap, 0.0, "it does not touch a car")
 
 
+class SecondJunctionIsTaken extends WideVehicle:
+	## It gets the first junction that it asks for, and not the next ones.
+	var first := -1
+	func _may_take(zone: Array) -> bool:
+		first = zone[4] if first < 0 else first
+		return zone[4] == first
+
+
+## Two junctions are near each other, for example Trưng Nhị and Ba Cu on Lê Lợi, 20 m apart. A car that goes through the first
+## one stops before the line of the second one. Before, it did not look at the second one until 1 m before it, came at 39 km/h, and
+## stood 4 m after its line in the way of the others (PT-92, my probe of 2026-12-27: 10 vehicles stood there for 100 s).
+func test_a_car_stops_before_a_second_junction_that_is_near() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var tried := 0
+	var over := 0
+	var worst := 0.0
+	for lane in int(routes.count):
+		if routes.is_hem(lane) or routes.length(lane) < 45.0:
+			continue
+		var car := SecondJunctionIsTaken.new()
+		car.size = Vector3(1.83, 1.78, 4.7)
+		car.base = 2.6
+		car.kind_class = "car"
+		car.cruise = 11.0
+		car.chance = func() -> float: return 0.5
+		if not car.start(routes, ways, lane, routes.length(lane) - 40.0):
+			continue
+		car.speed = 9.0
+		var past := -INF
+		for i in int(40.0 / 0.267):
+			car.drive(0.267, [])
+			var front := car._u + (car.base + car.size.z) / 2.0
+			for zone: Array in car._zones:
+				if car.first >= 0 and zone[4] != car.first and zone[1] > car._u:
+					past = maxf(past, front - zone[0])
+					break
+			if car.stands > 2.0:
+				break
+		if past == -INF:
+			continue
+		tried += 1
+		over += 1 if past > 0.3 else 0
+		worst = maxf(worst, past)
+	gut.p("%d cars, %d of them stop after the line, %.1f m at most" % [tried, over, worst])
+	assert_gt(tried, 60)
+	assert_eq(over, 0, "each car stops before the second junction")
+
+
+## A scooter stands between the curb and a minibus that waits beside it, at the corner of Lê Lợi and Ba Cu. It can only turn on its
+## place, and its rear corner is 7 cm from the minibus. The rider lifts the rear wheel a little to the side, and gets out. PT-92 in CI
+## (run 52016683621): a vehicle stood 24.5 s there; my probe: the two stood for 125 s.
+func test_a_scooter_gets_out_between_a_minibus_and_the_curb() -> void:
+	var body := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+	var routes := TrafficRoutes.load_file()
+	var lane := -1
+	for edge in int(routes.count):
+		if routes.name_of(edge) == "Lê Lợi" and routes.point_at(edge, 9.1).distance_to(Vector2(23.98, -512.7)) < 0.5 and routes.tangent_at(edge, 9.1).y < -0.9:
+			lane = edge
+	assert_true(lane >= 0, "the lane of Lê Lợi")
+	for dt: float in [0.0667, 0.267]:
+		var at := Vector2(28.4448, -513.5549)
+		var heading := Vector2(-0.4764, -0.8792)
+		var goal := Vector2(22.92, -518.74)
+		var bus: Array = [Vector2(30.4467, -512.0847), Vector2(-0.9452, 0.3264), 0.975, 2.8, Vector2.ZERO]
+		# As in Traffic._steer_near_wide().
+		var road := func(p: Vector2) -> bool: return routes.in_band(lane, p, 9.1) or routes.road_point(p).distance_to(p) < Traffic.NEAR_ROAD
+		var from := at
+		var speed := 0.0
+		var least := INF
+		var time := 0.0
+		while time < 12.0 and at.distance_to(from) < 2.0:
+			var to := CloseSteering.step(at, heading, speed, goal, 3.0, [bus], road, true, dt, body)
+			if CloseSteering.comes_into(at, heading, body, to, bus, dt):
+				to = [at, heading, 0.0]
+			at = to[0]
+			heading = to[1]
+			speed = to[2]
+			least = minf(least, WideVehicle.box_gap(at, heading, body, bus[0], bus[1], Vector2(bus[2], bus[3]) * 2.0))
+			time += dt
+		gut.p("steps of %.2f s: it is 2 m away after %.1f s, the least gap %.2f m" % [dt, time, least])
+		assert_lt(time, 8.0, "steps of %.2f s: the scooter gets out" % dt)
+		assert_gt(least, 0.0, "it does not touch the minibus")
+
+
 ## A car that rolls slowly into a junction stops when I ride past in front of it.
 func test_a_slow_car_stops_before_my_way() -> void:
 	var routes := TrafficRoutes.load_file()

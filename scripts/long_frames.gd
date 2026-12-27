@@ -18,6 +18,8 @@ const COUNTS := {
 	"resources": Performance.OBJECT_RESOURCE_COUNT,
 }
 
+## A frame longer than this gives a line (ms).
+var long_ms := LONG_MS
 ## The lines of the long frames, and the times of the frame now (µs).
 var lines := PackedStringArray()
 var _start := 0
@@ -36,7 +38,7 @@ func frame(where := Callable()) -> String:
 	var now := Time.get_ticks_usec()
 	var values := _values()
 	var line := ""
-	if _start > 0 and (now - _start) / 1000.0 > LONG_MS and lines.size() < MOST_LINES:
+	if _start > 0 and (now - _start) / 1000.0 > long_ms and lines.size() < MOST_LINES:
 		var parts := PackedStringArray()
 		if _pre_draw >= _start:
 			parts.append("%d ms the scripts" % ((_pre_draw - _start) / 1000))

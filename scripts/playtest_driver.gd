@@ -1943,6 +1943,16 @@ func _vehicles_near(me: Vector3, far: float) -> String:
 	return ", ".join(out)
 
 
+## True when a vehicle of the traffic that stands or goes slowly is near me.
+func _a_vehicle_stops_me(me: Vector3) -> bool:
+	if world() == null or world().traffic == null:
+		return false
+	for v: Dictionary in world().traffic.vehicles():
+		if (v.vel as Vector2).length() < 1.5 and (v.pos as Vector3).distance_to(me) < 2.0 + (v.size as Vector3).z / 2.0:
+			return true
+	return false
+
+
 ## Walks along the route with the joystick from "from" to "to" meters: it turns
 ## the view to a point "ahead" meters further on the route, then holds the
 ## joystick forward. "check" runs each frame of the walk. With "may_stop", a
@@ -1961,6 +1971,8 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 	# 2026-12-26: after four of them the test said that I do not move). After three of them I stand still for WAIT_S, as a person
 	# does: the scooters stopped because of me, and now they go on.
 	var most_stuck := 12 if around.is_valid() else 4
+	# A curb or a wall does not go away. With no slow vehicle near me, four small steps are enough (PT-105, CI run 52014847057).
+	var before_a_wall := 0
 	var reached := false
 	while true:
 		var pos: Vector3 = state().player
@@ -2027,9 +2039,10 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 		if around.is_valid() and stuck > 0:
 			step("small step %d: I go %.2f m to (%.1f, %.1f), at %.1f m of %.1f m, with the aim (%.1f, %.1f). Near me: %s" % [stuck, moved, after.x, after.z,
 					route_distance(route, after), to, target.x, target.z, _vehicles_near(after, 4.0)])
+		before_a_wall = before_a_wall + 1 if moved < 0.05 and not _a_vehicle_stops_me(after) else 0
 		if around.is_valid() and stuck > 0 and stuck % 3 == 0:
 			await wait_seconds(WAIT_S)
-		if stuck >= most_stuck:
+		if stuck >= most_stuck or (stuck >= 4 and before_a_wall >= 4):
 			if not may_stop:
 				var at: Vector3 = state().player
 				var player: Player = main().player
