@@ -853,6 +853,10 @@ I rode again with these corrections and the loads of step 6, with no pictures, a
 
 After the corrections 1 to 5, 7 of 72 runs still had a stand of more than 60 s with the rule off: four on streets of 5 m, where many scooters fill the road around two cars, and three at the junction of Lê Lợi and Ba Cu (cause 6). The rule for stuck vehicles did not work for a vehicle that went to and fro, because each move started its clock again. Now the clock runs until the vehicle comes farther on its way. With the rule on, as in the game, the longest stand of the 72 runs is 25 s. The rule takes away only a vehicle that I do not see.
 
+With these corrections, with pictures and nothing else on the computer: PT-90 passes two times (48 vehicles pass me in 60 s of the game), and PT-92 two times (the longest stand 6.4 s and 1.3 s, limit 10 s; at most 5 and 2 stand at one time). PT-106, PT-107, run 4 of PT-100, and runs 1 and 2 of PT-108 pass.
+
+**The time of the traffic (PT-94, run 4).** I ran `main` and this step in turns, three times each: `main` needs 1.88, 1.97, and 2.14 ms, and this step 2.05, 1.97, and 2.00 ms. So this step does not make the traffic slower. But this computer was slower than on the other days, and the limit of 2 ms is near: one run of `main` and one run of this step were over it. The computers of CI need about 1.2 ms to 1.7 ms.
+
 **The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
 
 `walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).
