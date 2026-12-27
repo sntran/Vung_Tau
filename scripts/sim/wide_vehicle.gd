@@ -83,9 +83,11 @@ const ASIDE_M := 0.4
 const ASIDE_S := 1.5
 ## It stands until it is this far from the place where it stopped (m).
 const CREEP_M := 0.5
+## It comes on when it is this much farther on its way than before (m).
 const WENT_M := 1.0
 ## After this time at rest (s) it goes on between bodies that are beside its way.
 const PUSH_S := 1.5
+## After it could not go back, the other one goes back for this time (s).
 const NO_BACK_S := 8.0
 const ME := -1
 ## After this time behind a two-wheeler that does not go (s) it goes back this far (m), at this speed (m/s).
@@ -101,8 +103,11 @@ const BACK_TURN := 0.35
 ## After it went back for a two-wheeler, it stands GIVE_S (s), so that the rider can go past its front. The next time at the
 ## same place (nearer than SAME_M) it goes back BACK_M more, BACKS_MOST times at most.
 const GIVE_S := 2.0
+## When there is no room for two, it stands this long after it went back, so that the other one goes first (s).
 const PAST_S := 8.0
+## The most vehicles in a ring that it looks for (_opens_the_ring()).
 const RING_MOST := 6
+## It is on its own half of the road when it is at most this far beside its line (m).
 const HOME_M := 0.3
 const SAME_M := 4.0
 const BACKS_MOST := 3
