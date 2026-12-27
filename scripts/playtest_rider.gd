@@ -89,15 +89,22 @@ func aside() -> float:
 		elif one.speed < -0.5 and one.ahead > 0.0:
 			# It turned, and comes toward me now: back to the right (a cyclo in a hẻm, 2026-12-27).
 			_id = -1
+		elif _is_left_of_the_route(one):
+			# A slow scooter went to the left before me: back to the right. The rider kept its line on its left side, and stood against
+			# it (PT-99, 2026-12-27: 1 ride of 40).
+			_id = -1
 		elif one.ahead > one.reach + Player.RIDE_LENGTH and (_turns(one, here) or not _is_free(some, one, p)):
 			_id = -1
-	if _id < 0 and _is_straight(here):
+	if _id < 0:
 		var nearest := LOOK_M
 		for body: Dictionary in some:
 			if body.ahead < nearest and _is_in_my_way(body):
 				nearest = body.ahead
 				one = body
-		if nearest < LOOK_M and one.speed < wants * SLOW_PART and not _turns(one, here) and _is_free(some, one, p):
+		# Around a thing that stands, the way is straight until I am past it. With STRAIGHT_M there too, the rider stood behind a parked
+		# car before a bend for 170 s (PT-99, 2026-12-27, day 24 of the traffic).
+		if nearest < LOOK_M and one.speed < wants * SLOW_PART and not _turns(one, here) and _is_free(some, one, p) \
+				and _is_straight(here, STRAIGHT_M if one.id < WideVehicle.STILL_ID else maxf(one.ahead + one.reach + 2.0, 10.0)):
 			_id = one.id
 	var goal := maxf(-_line_past(one), 0.0) if _id >= 0 else 0.0
 	if _id >= 0 and _turns(one, here):
@@ -264,7 +271,13 @@ static func _stands_beside(some: Array[Dictionary], body: Dictionary, line: floa
 
 ## True for a wide vehicle or a slow bicycle ahead in my lane that I touch when I go on.
 func _is_in_my_way(body: Dictionary) -> bool:
-	return (body.wide or body.speed < SLOW_BIKE) and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 and body.side + body.half > -HALF - 0.3 - out
+	return (body.wide or body.speed < SLOW_BIKE) and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 \
+			and body.side + body.half > -HALF - 0.3 - out and not _is_left_of_the_route(body)
+
+
+## True for a two-wheeler ahead that leaves the route itself free for me: it is on the left side of it.
+func _is_left_of_the_route(body: Dictionary) -> bool:
+	return not body.wide and body.ahead > 0.0 and body.side + body.half < -HALF - 0.3
 
 
 ## True for a wide vehicle that turns out of the street of the route.
@@ -311,9 +324,9 @@ static func _line_past(body: Dictionary) -> float:
 	return body.side - body.half - FREE_M - HALF
 
 
-func _is_straight(here: float) -> bool:
+func _is_straight(here: float, far: float) -> bool:
 	var a := PlaytestDriver.route_point(route, here + 5.0) - PlaytestDriver.route_point(route, here)
-	var b := PlaytestDriver.route_point(route, here + STRAIGHT_M) - PlaytestDriver.route_point(route, here + STRAIGHT_M - 5.0)
+	var b := PlaytestDriver.route_point(route, here + far) - PlaytestDriver.route_point(route, here + far - 5.0)
 	return a.length() > 1.0 and b.length() > 1.0 and Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) < STRAIGHT_RAD \
 			and Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) > -STRAIGHT_RAD
 

@@ -105,6 +105,7 @@ func _add_start_scooters(world: VungTau) -> void:
 		point.y = world.ground_height(point.x, point.z)
 		var xform := Transform3D(Basis.looking_at(-front, Vector3.UP), point)
 		if not scooters.park(xform, Parked.pick_color(rng)).is_empty():
+			_tell_traffic(xform, true)
 			_start_scooters[str(record.id)] = scooters.parked.size() - 1
 
 
@@ -180,6 +181,7 @@ func ride(index: int) -> void:
 	if taken.is_empty():
 		return
 	paint = taken.paint
+	_tell_traffic(taken.at, false)
 	_main.player.start_ride(taken.model, taken.at)
 	# D12: the hint on the first rides.
 	var rides := int(GameState.flags.get("scooter_rides", 0)) + 1
@@ -203,7 +205,19 @@ func get_off() -> bool:
 	var left := player.end_ride()
 	engine.stop()
 	scooters.park(left.transform, paint, left.model)
+	_tell_traffic(left.transform, true)
 	return true
+
+
+## The traffic goes around a scooter that stands on the road.
+func _tell_traffic(at: Transform3D, stays: bool) -> void:
+	var world: VungTau = _main.vung_tau
+	if world == null or world.traffic == null:
+		return
+	if stays:
+		world.traffic.leave(at)
+	else:
+		world.traffic.take(at)
 
 
 func _on_bumped() -> void:

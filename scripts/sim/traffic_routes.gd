@@ -327,6 +327,11 @@ func lanes_of_tile(tile: Vector2i) -> PackedInt32Array:
 	return lanes if lanes != null else PackedInt32Array()
 
 
+## The lanes of the tile of a place.
+func lanes_near(p: Vector2) -> PackedInt32Array:
+	return lanes_of_tile(_tile_of(p))
+
+
 ## The lane at a place whose direction is nearest to "way", or -1 when no lane there goes less than 60 degrees from it.
 func lane_at(p: Vector2, way: Vector2) -> int:
 	var best := -1

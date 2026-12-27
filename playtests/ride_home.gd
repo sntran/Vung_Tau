@@ -79,7 +79,12 @@ func _on_foot(d: PlaytestDriver, id: String) -> void:
 	if not d.expect(tapped and not d.state().riding, "%s: I get off the scooter" % id):
 		return
 	var w := d.world()
+	# My scooter stands beside me, in my way to the curb and across the street: I walk past its front first. CI run 52112166395,
+	# 2026-12-27: it stood in the middle of Ba Cu, and I walked against its side.
 	var me: Vector3 = d.state().player
+	var front := Basis(Vector3.UP, deg_to_rad(d.state().yaw)) * Vector3(0.0, 0.0, -1.0)
+	await d.stick_along(PackedVector3Array([me, me + front * 3.2]), 3.2, Callable(), 12.0, true)
+	me = d.state().player
 	# The nearest point of the middle of the street, and the direction across it.
 	var best := INF
 	var road := {}
