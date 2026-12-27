@@ -307,7 +307,9 @@ def import_params(model: dict, in_set: bool = False) -> dict[str, str]:
     (PICTURE_PARAMS). Godot 4.7 with form 2 makes a copy of each of those
     files in each scene, so a member imports with form 3."""
     params = dict(IMPORT_PARAMS)
-    if model.get("order", {}).get("blueprint") == "person" and not in_set:
+    # Plan 0037, R16: the traffic uses the pictures of the vehicles as they are in the scene.
+    compressed = model.get("order", {}).get("blueprint") == "person" or model.get("pictures") == "compressed"
+    if compressed and not in_set:
         params["gltf/embedded_image_handling"] = "2"
     return params
 

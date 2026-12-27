@@ -22,6 +22,7 @@ const LIFT := 0.5
 
 var engines: Array[AudioStreamPlayer3D] = []
 var horn: AudioStreamPlayer3D
+var car_horn: AudioStreamPlayer3D
 ## The id of the vehicle of each engine, or -1.
 var heard: Array[int] = []
 ## The distance from the ear to the nearest engine that sounds (m), or INF.
@@ -35,6 +36,7 @@ func _init() -> void:
 		engines.append(_player("Engine%d" % i, loop, ENGINE_DB))
 		heard.append(-1)
 	horn = _player("Horn", Tones.horn(), HORN_DB)
+	car_horn = _player("CarHorn", Tones.car_horn(), HORN_DB)
 
 
 func _player(node_name: String, stream: AudioStream, volume_db: float) -> AudioStreamPlayer3D:
@@ -78,10 +80,11 @@ func update(vehicles: Array, ear: Vector3) -> void:
 		engines[i].pitch_scale = lerpf(PITCH.x, PITCH.y, clampf(float(v[2]) / Traffic.MAX_SPEED, 0.0, 1.0))
 
 
-## D9: a horn at the point.
-func honk(at: Vector3) -> void:
-	horn.global_position = at + Vector3(0.0, LIFT, 0.0)
-	horn.play()
+## D9: a horn at the point: the horn of a scooter, or the horn of a car (plan 0037, R15).
+func honk(at: Vector3, car := false) -> void:
+	var sound := car_horn if car else horn
+	sound.global_position = at + Vector3(0.0, LIFT, 0.0)
+	sound.play()
 
 
 ## No sound (no traffic).

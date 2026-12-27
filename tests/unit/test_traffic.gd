@@ -171,6 +171,43 @@ func test_a_vehicle_that_a_curb_holds_off_its_lane_goes_to_its_lane() -> void:
 		t.close()
 
 
+## PT-92 (my probe of 2026-12-27): I stand on the sidewalk at the corner of Lê Lợi and Ba Cu, 5 m from a scooter that went past its
+## turn into Lê Lợi. The curb held it there for 26 s, because the rule of the curb was off near me. The scooter goes along the curb
+## away from me.
+func test_the_curb_does_not_hold_a_vehicle_near_me() -> void:
+	var lane := -1
+	for e in routes.edges.size():
+		if routes.name_of(e) == "Lê Lợi" and routes.point_at(e, 9.1).distance_to(Vector2(23.98, -512.7)) < 0.5 and routes.tangent_at(e, 9.1).y < -0.9:
+			lane = e
+	assert_gt(lane, -1, "the lane of Lê Lợi from the junction of Ba Cu")
+	var empty := {"levels": {"none": {}}, "hours": [{"from": 0, "before": 1440, "level": "none"}],
+			"mix": {"scooter_tay_ga_1": 1.0}, "speed_kmh": {"street": [25.341, 25.341], "hem": [10.0, 15.0]}}
+	for dt: float in [DT, 0.267]:
+		var t := _traffic(1020.0, "town", routes, empty)
+		var eye := Vector3(29.82, 4.7, -518.93)
+		var place := Vector2(29.7086, -514.2905)
+		t.update(eye, Vector3.FORWARD, dt)
+		assert_true(t._add(lane, 0.0, false), "a vehicle on the lane")
+		t.sim.finish()
+		var id: int = t._cars.keys()[0]
+		var v = t._cars[id]
+		v.h_now = Vector2(0.84, -0.54).normalized()
+		v.spread = -0.3458
+		v.brake = true
+		v.s = 0.0
+		# Almost no speed, away from its lane: the rule cruise pushes it that way.
+		t.sim.update(id, {"pos": place, "vel": v.h_now * 0.01, "rules": t._rules(v)})
+		v.s = 9.8
+		var time := 0.0
+		while time < 12.0 and t._cars.has(id) and (time < 1.0 or absf(routes.side_at(lane, v.at, routes.along(lane, v.at))) > routes.half_of(lane)):
+			t.set_player(eye - Vector3(0, 1.6, 0), Vector3.ZERO, false)
+			t.update(eye, Vector3.FORWARD, dt)
+			t.sim.finish()
+			time += dt
+		assert_lt(time, 3.0, "steps of %.2f s: it is on its lane after %.1f s, at %s" % [dt, time, v.at])
+		t.close()
+
+
 func test_a_vehicle_far_from_its_lane_takes_the_lane_where_it_is() -> void:
 	# PT-99, CI run 51802021720: at the junction of Lê Hồng Phong and 2 Tháng 9 a scooter came 23 m away from its lane. I stood
 	# on my scooter 2.4 m behind it, between it and its lane, and it stood there for ever.
@@ -710,7 +747,8 @@ func test_the_view_has_no_far_vehicle_out_of_the_sight_of_the_eye() -> void:
 			var at: Vector3 = v.pos
 			var to := Vector2(at.x - eye.x, at.z - eye.z)
 			var ahead := to.dot(Vector2(forward.x, forward.z))
-			if eye.distance_to(at) > Traffic.BODY_RANGE and ahead < cos_half * to.length():
+			# A long vehicle (plan 0037, R12) is in the view when a part of it is.
+			if eye.distance_to(at) > Traffic.BODY_RANGE and ahead < cos_half * to.length() - float(v.size.z) / 2.0:
 				behind += 1 if ahead < 0.0 else 0
 				side += 1 if ahead >= 0.0 else 0
 			elif eye.distance_to(at) <= TrafficView.CARD_END:
@@ -1046,7 +1084,8 @@ func test_on_low_the_traffic_takes_only_the_triangles_that_the_budget_has_left()
 ## MESH_COUNT vehicles to the end of the far level (40 m).
 func _meshes_of_low(t: Traffic, eye: Vector3) -> int:
 	var end: float = TrafficView.LEVEL_ENDS.low.y
-	var near := t.vehicles().filter(func(v: Dictionary) -> bool: return (v.pos as Vector3).distance_to(eye) <= end)
+	# A vehicle behind my back, farther than Traffic.BODY_RANGE, does not show (D-0035-14).
+	var near := t._list.filter(func(v: Dictionary) -> bool: return (v["at"] as Transform3D).origin.distance_to(eye) <= end)
 	return mini(TrafficView.MESH_COUNT.low, near.size())
 
 
@@ -1140,7 +1179,7 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 	var band := Traffic.BODY_SIZE.x / 2.0 + Player.RIDE_RADIUS
 	var least := [INF, ""]
 	var came := 0
-	for ride in 4:
+	for ride in 12:
 		var me := Vector2(-150.0, 6.5)
 		var beside := {}
 		var in_band := {}
@@ -1235,7 +1274,8 @@ func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter
 	# the bodies of the last update(). A vehicle that is at my place when I
 	# come there (I jump back to the start) cannot go around me: the first
 	# settle_s s of the stand are not in the measure (PT-91 waits 5 s after
-	# start_at()).
+	# start_at()). I slow down behind a slow vehicle that goes ahead of me on my
+	# line, as a person does: a bicycle goes at 3 m/s (plan 0037).
 	var settle_s := 2.0
 	var lanes: Array[int] = []
 	for e in routes.edges.size():
@@ -1263,11 +1303,14 @@ func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter
 			var bodies := t.vehicles()
 			var me := routes.point_at(lane, s)
 			var forward := routes.tangent_at(lane, s)
+			var most := minf(_most_behind(bodies, me, forward * speed, forward, frame), top)
 			for k in int(round(frame / h)):
 				if stand > 0.0:
 					stand -= h
+				elif speed <= most:
+					speed = minf(speed + ScooterMotion.ACCELERATION * h, most)
 				else:
-					speed = minf(speed + ScooterMotion.ACCELERATION * h, top)
+					speed = maxf(speed - ScooterMotion.BRAKE * h, most)
 				s += speed * h
 				me = routes.point_at(lane, s)
 				forward = routes.tangent_at(lane, s)
@@ -1294,6 +1337,21 @@ func test_i_start_from_rest_on_ba_cu_after_le_loi_and_no_body_touches_my_scooter
 	assert_gt(passed.size(), 10, "the vehicles pass me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d steps with a touch" % [least[0], least[1], touches])
 	t.close()
+
+
+## The most speed of my scooter behind the vehicles that go my way on my line, at least 4 m ahead of my middle. A vehicle that
+## comes into my line nearer than that is its own fault: I do not slow down for it.
+func _most_behind(bodies: Array, me: Vector2, my_vel: Vector2, forward: Vector2, frame: float) -> float:
+	var most := INF
+	for v: Dictionary in bodies:
+		var to := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z) - me
+		var ahead := to.dot(forward)
+		var its := (v.vel as Vector2).dot(forward)
+		if ahead > 4.0 and ahead < 25.0 and its > -0.5 and absf(forward.cross(to)) < (float(v.size.x) + Player.RIDE_RADIUS * 2.0) / 2.0 + 0.2:
+			# I see it one frame late, and it can slow down too.
+			var gap := ahead - float(v.size.z) / 2.0 - Player.RIDE_LENGTH / 2.0 - 1.5 - maxf(my_vel.dot(forward) - its, 0.0) * frame * 2.0
+			most = minf(most, maxf(its, 0.0) * 0.8 + sqrt(ScooterMotion.BRAKE * maxf(gap, 0.0)))
+	return most
 
 
 ## PT-91 (CI on af1f3c32): the stop of PT-91 on Ba Cu at 17:00, 5 m after
@@ -1391,7 +1449,7 @@ func test_i_stop_my_scooter_after_the_junction_of_ly_thuong_kiet_and_no_vehicle_
 
 ## The gap between the capsule of my scooter (Player.RIDE_RADIUS, along
 ## "forward", Player.RIDE_LENGTH long) and the box of a vehicle
-## (Traffic.BODY_SIZE along its velocity), as PT-91 measures it. "least" gets
+## (its size, along its velocity), as PT-91 measures it. "least" gets
 ## the least gap and its place.
 func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictionary) -> void:
 	var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
@@ -1400,7 +1458,7 @@ func _least_scooter_gap(least: Array, me: Vector2, forward: Vector2, v: Dictiona
 	var c := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 	for k: float in [0.0, -1.0, -0.5, 0.5, 1.0]:
 		var rel := me + forward * reach * k - c
-		var q := Vector2(absf(rel.dot(Vector2(-h.y, h.x))) - Traffic.BODY_SIZE.x / 2.0, absf(rel.dot(h)) - Traffic.BODY_SIZE.z / 2.0)
+		var q := Vector2(absf(rel.dot(Vector2(-h.y, h.x))) - v.size.x / 2.0, absf(rel.dot(h)) - v.size.z / 2.0)
 		var g := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - Player.RIDE_RADIUS
 		if g < float(least[0]):
 			least[0] = g
@@ -1461,3 +1519,39 @@ func test_on_the_web_a_far_vehicle_makes_fewer_steps() -> void:
 		assert_lt(float(most.far), 1.0)
 		t.close()
 	assert_lt(float(steps[true]), 0.6 * float(steps[false]), "the steps of the web and of a computer: %s" % [steps])
+
+
+## PT-94: no vehicle looks at me while I stand beside the asphalt. On the asphalt, near its edge, or when I walk or ride, they do.
+func test_nobody_looks_at_me_while_i_stand_beside_the_road() -> void:
+	var t := _traffic(17.0 * 60.0, "town", _road())
+	# The half of the road is 4 m wide on each side of its middle.
+	var beside := Vector2(0.0, 4.0)
+	while t.routes.road_point(beside) != beside:
+		beside.y -= 0.05
+	while t.routes.road_point(beside) == beside:
+		beside.y += 0.05
+	t._player_vel = Vector3.ZERO
+	assert_true(t._stand_aside(beside + Vector2(0.0, 0.8)))
+	assert_false(t._stand_aside(beside + Vector2(0.0, 0.4)), "my body is in the band of a vehicle")
+	assert_false(t._stand_aside(beside - Vector2(0.0, 1.0)), "on the asphalt")
+	t._player_vel = Vector3(0.0, 0.0, -1.4)
+	assert_false(t._stand_aside(beside + Vector2(0.0, 0.8)), "I walk")
+	t._player_vel = Vector3.ZERO
+	t._riding = true
+	assert_false(t._stand_aside(beside + Vector2(0.0, 0.8)), "I ride")
+	t.close()
+
+
+## PT-94: the traffic makes the shares of a place one time for each minute, and they are those of TrafficTable.pick_vehicle().
+func test_the_shares_of_a_minute_are_those_of_the_table() -> void:
+	var t := _traffic(6.0 * 60.0)
+	for minute: float in [360.0, 600.0]:
+		t.minute = minute
+		for place: String in ["main", "street", "hem", "coast"]:
+			for market: bool in [false, true]:
+				for k in 40:
+					t.rng.seed = k
+					var r := t.rng.randf()
+					t.rng.seed = k
+					assert_eq(t._pick_vehicle(place, market), TrafficTable.pick_vehicle(t.table, r, place, minute, market))
+	t.close()

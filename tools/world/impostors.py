@@ -450,7 +450,9 @@ def main(argv=None) -> int:
     parser.add_argument("--only", nargs="*")
     args = parser.parse_args(argv)
 
-    models = [m for m in wf.load_orders() if m.get("impostor")]
+    # The vehicles of the traffic with their drivers have the cards of wide_level.py (plan 0037, R16).
+    wide = json.loads((ROOT / "data" / "world" / "wide_level.json").read_text(encoding="utf-8"))["vehicles"]
+    models = [m for m in wf.load_orders() if m.get("impostor") and m["id"] not in wide]
     if args.only:
         models = [m for m in models if m["id"] in args.only]
     materials = json.loads(MATERIALS.read_text(encoding="utf-8"))

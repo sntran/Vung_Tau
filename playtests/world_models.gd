@@ -78,7 +78,7 @@ func run(d: PlaytestDriver) -> void:
 		return
 	var group := d.phase - 1
 	_build_ground(w)
-	var ids := WorldModel.ids()
+	var ids := WorldModel.shown_ids()
 	d.expect(ids.size() <= GROUP_SIZE * GROUPS, "the phases have room for the %d models" % ids.size())
 	var models: Array[WorldModel] = []
 	# In the town, a row of houses goes into the ground of its street (WorldModel.grounds). Here each model stands on the floor of
@@ -266,7 +266,7 @@ static func _build_ground(w: VungTau) -> void:
 ## two parts ("# parts: 2"): each part makes the sheets of its own models.
 static func _make_sheets(d: PlaytestDriver, quality: String) -> void:
 	var files := DirAccess.get_files_at(d.out_dir)
-	for model_id: String in WorldModel.ids():
+	for model_id: String in WorldModel.shown_ids():
 		var levels := WorldModel.levels_of(model_id)
 		var rows: Array[String] = []
 		for level: String in levels:

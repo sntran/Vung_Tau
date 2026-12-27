@@ -1,0 +1,320 @@
+extends RefCounted
+## The rider and the walker of a play test in the traffic (plan 0037, R15). They do what a person does: the rider goes past a
+## slow vehicle on its left side when nobody comes there, and the walker goes around a vehicle that stands in the way.
+## PlaytestDriver.ride_along() asks aside(), and PlaytestDriver.stick_along() asks walk_target().
+
+const TownRide := preload("res://playtests/town_ride.gd")
+const BaiTruocRide := preload("res://playtests/traffic_ride_bai_truoc.gd")
+
+## The rider goes past a wide vehicle that is slower than SLOW_PART of the speed that the rider wants.
+const SLOW_PART := 0.75
+const LOOK_M := 30.0
+## The free width between the rider and the vehicle (m), and how fast the line goes to the side (m/s).
+const FREE_M := 0.6
+const SIDE_SPEED := 1.8
+## The rider goes back to the lane when the vehicle is so far behind (m).
+const PAST_M := 4.0
+## No start of a pass before a bend: the way is straight for so many m.
+const STRAIGHT_M := 40.0
+const STRAIGHT_RAD := 0.2
+## The rider goes past behind a scooter that is so much faster than the slow vehicle (m/s).
+const FASTER := 1.5
+const HALF := Player.RIDE_RADIUS
+## A wide vehicle turns out of my street when its heading is so far from the direction of the street (the sine). A person does not
+## go past it then. PT-106 and PT-99, 2026-12-26: a truck turned to the left, and the rider went to the left with it, out of the way.
+const TURNS := 0.15
+## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
+const STAND_M := 8.0
+
+var w: VungTau
+var player: Player
+var route: PackedVector3Array
+## The speed that the rider wants (m/s).
+var wants := 10.0
+## How far the line of the rider is to the left of the route (m), and how many vehicles it went past.
+var out := 0.0
+var passed := 0
+var _id := -1
+## Why the rider waited behind the vehicle the last time, for the record of a failure.
+var why := ""
+## What I did in the last TRACE frames, for the record of a failure.
+const TRACE := 40
+var trace := PackedStringArray()
+## The most speed before a parked vehicle that stands on my line (m/s).
+var _before_still := INF
+
+
+func _init(world: VungTau, me: Player, way: PackedVector3Array, kmh: float) -> void:
+	w = world
+	player = me
+	route = way
+	wants = kmh / 3.6
+
+
+## The most speed for ride_along().
+func speed() -> float:
+	if w.traffic == null:
+		return INF
+	return minf(minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id)), _before_still)
+
+
+## How far to the left of the route the rider goes now (m), for ride_along().
+func aside() -> float:
+	if w.traffic == null:
+		return 0.0
+	var me := player.ride_middle()
+	var here := PlaytestDriver.route_distance(route, me)
+	var p := PlaytestDriver.route_point(route, here)
+	var q := PlaytestDriver.route_point(route, here + 4.0)
+	var way := Vector2(q.x - p.x, q.z - p.z).normalized()
+	var some := _bodies(w, p, way, true)
+	var one := _of(some, _id)
+	if _id >= 0:
+		if one.is_empty():
+			_id = -1
+		elif one.ahead < -(one.reach + PAST_M):
+			_id = -1
+			passed += 1
+		elif one.ahead > one.reach + Player.RIDE_LENGTH and (_turns(one, here) or not _is_free(some, one, p)):
+			_id = -1
+	if _id < 0 and _is_straight(here):
+		var nearest := LOOK_M
+		for body: Dictionary in some:
+			if body.ahead < nearest and _is_in_my_way(body):
+				nearest = body.ahead
+				one = body
+		if nearest < LOOK_M and one.speed < wants * SLOW_PART and not _turns(one, here) and _is_free(some, one, p):
+			_id = one.id
+	var goal := maxf(-_line_past(one), 0.0) if _id >= 0 else 0.0
+	if _id >= 0 and _turns(one, here):
+		# I am beside it: I keep my line, and it waits for me.
+		goal = out
+	if goal < out and some.any(func(body: Dictionary) -> bool:
+			return absf(body.ahead) < body.reach + 2.5 and body.side > -out and body.side < -goal + body.half + HALF + 0.3):
+		# A vehicle is beside the rider in the lane.
+		goal = out
+	out = move_toward(out, goal, SIDE_SPEED * minf(w.get_process_delta_time(), 0.2))
+	_before_still = INF
+	var mine := -Vector2(me.x - p.x, me.z - p.z).dot(Vector2(-way.y, way.x))
+	for body: Dictionary in some:
+		if body.id < WideVehicle.STILL_ID or body.ahead < 0.0 or body.ahead > LOOK_M:
+			continue
+		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
+		if body.id != _id:
+			if _is_in_my_way(body):
+				_before_still = minf(_before_still, sqrt(4.0 * maxf(gap - STAND_M, 0.0)))
+			continue
+		# It goes so slowly that it is beside the line of the vehicle before it comes to it.
+		var need := -_line_past(body) - mine
+		if need > 0.15:
+			_before_still = minf(_before_still, maxf((gap - 0.6) / (need / SIDE_SPEED + 0.5), 1.0 if gap > 0.0 else 2.5))
+	_write(here, way, mine, goal, _of(some, _id))
+	return out
+
+
+func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary) -> void:
+	var f := player.ride.forward()
+	var text := "%.1f m: %.0f km/h, %.0f deg to the right of the way, %.2f m to the left of it; my line %.2f m, it goes to %.2f m; a frame of %.2f s" % [
+			here, player.ride_speed_kmh(), rad_to_deg(way.angle_to(Vector2(f.x, f.z))), mine, out, goal, w.get_process_delta_time()]
+	if not one.is_empty():
+		text += "; vehicle %d is %.1f m ahead, %.2f m to the right, %.1f m/s, half %.2f" % [one.id, one.ahead, one.side, one.speed, one.half]
+	trace.append(text)
+	if trace.size() > TRACE:
+		trace = trace.slice(-TRACE)
+
+
+## The most speed for ride_along() against the stream: the scooters go around me, and I go around the wide vehicles.
+func speed_against() -> float:
+	return _before_still
+
+
+## Against the stream: how far to the left of the route the rider goes now (m; less than 0: to the right). A wide vehicle has
+## little room to go around me. A person keeps to the curb of the wrong side then, and the car goes past on the side of the
+## middle of the road (2026-12-25: the rider went to the middle, the car also, and they met). Where the curb has no room, the
+## rider goes to the middle.
+func aside_against() -> float:
+	var me := player.ride_middle()
+	var here := PlaytestDriver.route_distance(route, me)
+	var p := PlaytestDriver.route_point(route, here)
+	var q := PlaytestDriver.route_point(route, here + 4.0)
+	var way := Vector2(q.x - p.x, q.z - p.z).normalized()
+	var mine := -Vector2(me.x - p.x, me.z - p.z).dot(Vector2(-way.y, way.x))
+	# The route is in the middle of the left half of the road.
+	var most := _width(here) / 4.0 - 0.6
+	var goal := 0.0
+	var nearest := INF
+	_before_still = INF
+	var some := _bodies(w, p, way, true)
+	for body: Dictionary in some:
+		var to_left := -_line_past(body)
+		var to_right: float = body.side + body.half + FREE_M + HALF
+		if not body.wide or body.ahead > LOOK_M or body.ahead < -(body.reach + 2.0) or to_left < 0.0 or to_right < 0.0:
+			continue
+		var past := to_left if to_left <= most else -to_right
+		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
+		# A scooter waits beside the vehicle on that side: I go to the other side when that one is free (CI run 51986953260,
+		# 2026-12-26: a truck, a scooter beside it, and I stood for 60 s).
+		if gap < 5.0 and past == to_left and _stands_beside(some, body, -to_left) and not _stands_beside(some, body, to_right):
+			past = -to_right
+		if absf(gap) < nearest:
+			nearest = absf(gap)
+			goal = past
+		if gap > 0.0 and absf(past - mine) > 0.15:
+			# It is beside the way of the vehicle before the two meet, and it stops before it touches the vehicle.
+			_before_still = minf(_before_still, maxf((gap - 1.0) / (absf(past - mine) / SIDE_SPEED + 0.5) - maxf(-body.speed, 0.0), 1.0 if gap > 0.8 else 0.0))
+	out = move_toward(out, goal, SIDE_SPEED * minf(w.get_process_delta_time(), 0.2))
+	return out
+
+
+## True when another vehicle is on this line (m to the right of the route) beside a vehicle or just before it.
+static func _stands_beside(some: Array[Dictionary], body: Dictionary, line: float) -> bool:
+	return some.any(func(one: Dictionary) -> bool:
+		return one.id != body.id and absf(one.side - line) < one.half + HALF + 0.2 \
+				and one.ahead + one.reach > body.ahead - body.reach - 2.0 and one.ahead - one.reach < body.ahead + body.reach)
+
+
+## True for a wide vehicle ahead in my lane that I touch when I go on.
+func _is_in_my_way(body: Dictionary) -> bool:
+	return body.wide and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 and body.side + body.half > -HALF - 0.3 - out
+
+
+## True for a wide vehicle that turns out of the street of the route.
+func _turns(body: Dictionary, here: float) -> bool:
+	if body.id >= WideVehicle.STILL_ID or TownRide.waits_for_me(w, body.id):
+		return false
+	var a := PlaytestDriver.route_point(route, here + body.ahead - 2.0)
+	var b := PlaytestDriver.route_point(route, here + body.ahead + 2.0)
+	var way := Vector2(b.x - a.x, b.z - a.z).normalized()
+	if way == Vector2.ZERO or absf((body.heading as Vector2).cross(way)) < TURNS:
+		return false
+	why = "the vehicle %.1f m ahead turns" % body.ahead
+	return true
+
+
+## The bodies near a point: how far ahead and to the right of it each one is, its speed along the way, and its half size.
+static func _bodies(world: VungTau, p: Vector3, way: Vector2, still := false) -> Array[Dictionary]:
+	var right := Vector2(-way.y, way.x)
+	var found: Array[Dictionary] = []
+	var all := world.traffic.vehicles()
+	if still:
+		all.append_array(world.traffic.still_vehicles())
+	for v: Dictionary in all:
+		var to := Vector2(v.pos.x - p.x, v.pos.z - p.z)
+		if to.length() > 150.0:
+			continue
+		var c := absf((v.heading as Vector2).dot(way))
+		var s := absf((v.heading as Vector2).cross(way))
+		var vel: Vector2 = v.get("vel", Vector2.ZERO)
+		found.append({"id": int(v.id), "heading": v.heading, "ahead": to.dot(way), "side": to.dot(right), "speed": vel.dot(way), "moves": vel.length() > 0.6,
+				"half": (v.size.x * c + v.size.z * s) / 2.0, "reach": (v.size.z * c + v.size.x * s) / 2.0, "wide": v.get("wide", true)})
+	return found
+
+
+static func _of(some: Array[Dictionary], id: int) -> Dictionary:
+	for body in some:
+		if body.id == id:
+			return body
+	return {}
+
+
+## The line of the rider past a body, to the right of the route (m; less than 0: to the left).
+static func _line_past(body: Dictionary) -> float:
+	return body.side - body.half - FREE_M - HALF
+
+
+func _is_straight(here: float) -> bool:
+	var a := PlaytestDriver.route_point(route, here + 5.0) - PlaytestDriver.route_point(route, here)
+	var b := PlaytestDriver.route_point(route, here + STRAIGHT_M) - PlaytestDriver.route_point(route, here + STRAIGHT_M - 5.0)
+	return a.length() > 1.0 and b.length() > 1.0 and Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) < STRAIGHT_RAD \
+			and Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) > -STRAIGHT_RAD
+
+
+## The width of the asphalt of my street (m). A footpath can cross the street at my place, so I look 6 m before me and behind me
+## too (PT-99, CI run 52014847057: on Thùy Vân the rider saw a road of 2 m, and it waited behind a parked vehicle).
+func _width(here: float) -> float:
+	var widest := 0.0
+	for d: float in [0.0, 6.0, -6.0]:
+		widest = maxf(widest, GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, here + d)), 0.0))
+	return widest
+
+
+## True when the line past a body is on the road, and nobody comes there or is there.
+func _is_free(some: Array[Dictionary], one: Dictionary, p: Vector3) -> bool:
+	var line := _line_past(one)
+	var width := _width(PlaytestDriver.route_distance(route, p))
+	# The route is in the middle of the right half of the road.
+	if -line > width * 0.75 - 0.6:
+		why = "no room: my line is %.1f m to the left on a road of %.1f m" % [-line, width]
+		return false
+	var time: float = (maxf(one.ahead, 0.0) + one.reach + PAST_M) / maxf(wants - one.speed, 2.0)
+	for body in some:
+		if body.id == one.id or absf(body.side - line) > body.half + HALF + 0.35:
+			continue
+		if body.speed < -0.5:
+			if body.ahead > -4.0 and body.ahead < (wants - body.speed) * time + 5.0:
+				why = "a vehicle comes toward me, %.1f m ahead at %.1f m/s" % [body.ahead, -body.speed]
+				return false
+		elif body.ahead > -5.0 and body.ahead < one.ahead + one.reach + 8.0 and body.speed < wants:
+			# A scooter that goes past the slow vehicle before me: I go behind it. PT-106, CI run 51861570448: at 13:30 one
+			# scooter after the other went past the xích lô, and I waited behind it for 90 s.
+			if body.ahead > body.reach + Player.RIDE_LENGTH and body.speed > maxf(one.speed, 0.0) + FASTER:
+				continue
+			why = "a vehicle is %.1f m ahead at %.1f m/s on my line" % [body.ahead, body.speed]
+			return false
+	return true
+
+
+## The next point for a walker on a route: around the vehicle that stands in the way, or Vector3.INF when the way is free.
+static func walk_target(world: VungTau, way_of: PackedVector3Array, me: Vector3) -> Vector3:
+	if world.traffic == null:
+		return Vector3.INF
+	var here := PlaytestDriver.route_distance(way_of, me)
+	var p := PlaytestDriver.route_point(way_of, here)
+	var q := PlaytestDriver.route_point(way_of, here + 2.0)
+	var way := Vector2(q.x - p.x, q.z - p.z).normalized()
+	var right := Vector2(-way.y, way.x)
+	var mine := Vector2(me.x - p.x, me.z - p.z).dot(right)
+	var some := _bodies(world, p, way, true)
+	var keep := Player.RADIUS + 0.35
+	var first := {}
+	for body in some:
+		# The vehicles that move go around me (R15). A vehicle is in the way when it is before me, or on the line that I go back to.
+		if not body.moves and body.ahead - body.reach < 4.0 and body.ahead + body.reach > -0.5 \
+				and body.side + body.half + keep > minf(mine, 0.0) and body.side - body.half - keep < maxf(mine, 0.0) \
+				and (first.is_empty() or body.ahead - body.reach < first.ahead - first.reach):
+			first = body
+	if first.is_empty():
+		return Vector3.INF
+	# The nearest free line: the route, or one beside the vehicle and the other ones there.
+	var best := INF
+	for toward: float in [0.0, -1.0, 1.0]:
+		var line: float = first.side + toward * (first.half + keep + 0.1) if toward != 0.0 else 0.0
+		var free := true
+		for again in 3:
+			free = true
+			for body in some:
+				if not body.moves and body.ahead - body.reach < first.ahead + first.reach + 1.0 and body.ahead + body.reach > -0.5 and absf(body.side - line) < body.half + keep:
+					free = false
+					if toward != 0.0:
+						line = body.side + toward * (body.half + keep + 0.1)
+		if (free or toward != 0.0) and absf(line - mine) < absf(best - mine):
+			best = line
+	var ahead: float = 0.3 if absf(best - mine) > 0.35 and first.ahead - first.reach < 1.6 else first.ahead + first.reach + 0.6
+	var to := PlaytestDriver.route_point(way_of, here + maxf(ahead, 0.3))
+	return to + Vector3(right.x, 0.0, right.y) * best
+
+
+## True when a vehicle that stands is in a part of a lane.
+static func is_still(w: VungTau, lane: PackedVector3Array, from: float, to: float, wide := 3.2) -> bool:
+	if w.standing == null:
+		return false
+	var start := PlaytestDriver.route_point(lane, maxf(from, 0.0))
+	# All of them: the traffic has only the ones near me now.
+	for row in w.standing.rows:
+		if row.at.distance_to(start) > to - from + 40.0:
+			continue
+		var along := PlaytestDriver.route_distance(lane, row.at)
+		var on := PlaytestDriver.route_point(lane, along)
+		if along > from and along < to and Vector2(row.at.x - on.x, row.at.z - on.z).length() < wide:
+			return true
+	return false

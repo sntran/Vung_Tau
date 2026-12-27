@@ -19,7 +19,10 @@ extends RefCounted
 # phase: --world=vung_tau --start=le_loi --start-time=09:30 --quality=low --look=data --ride --part=ride
 
 const FrameWalk := preload("res://playtests/frame_walk.gd")
+const TrafficRide := preload("res://playtests/traffic_ride.gd")
+const Rider := preload("res://scripts/playtest_rider.gd")
 const RIDE := 400.0
+const RIDE_KMH := 25.0
 ## The places of the screenshots: [name, road, a point near it (x, z), the
 ## distance along the road from that point, the distance to look ahead]. The
 ## route goes from the point in one direction, thus the distances are not
@@ -89,10 +92,14 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 	var route := d.road_route("Ba Cu", start, RIDE + 30.0)
 	if not d.expect(PlaytestDriver._length(route) >= RIDE, "Ba Cu is %.0f m long from Lê Lợi" % PlaytestDriver._length(route)):
 		return
+	# I ride in my lane, and I look at the traffic (CI run 51990668545, 2026-12-26: I rode on the middle line with no look, and into the
+	# side of a taxi that turned).
+	route = TrafficRide._offset(route, GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 20.0)), 12.0) / 4.0)
 	var from := PlaytestDriver.route_distance(route, start) + 8.0
 	var at := PlaytestDriver.route_point(route, from)
 	var next := PlaytestDriver.route_point(route, from + 10.0)
 	await d.start_at(at, rad_to_deg(atan2(-(next - at).x, -(next - at).z)))
+	var rider: Object = Rider.new(w, d.main().player, route, RIDE_KMH)
 	if data_look:
 		w.data_lots.build_all()
 	await d.wait_seconds(5.0)
@@ -119,7 +126,7 @@ func _ride(d: PlaytestDriver, w: VungTau, data_look: bool) -> void:
 	for part in 4:
 		# The time of the screenshots and of the counts between the parts is not a frame of the ride.
 		last[0] = Time.get_ticks_usec()
-		if not await d.ride_along(route, from + RIDE * (part + 1) / 4.0, 25.0, record, false, 60.0):
+		if not await d.ride_along(route, from + RIDE * (part + 1) / 4.0, RIDE_KMH, record, false, 60.0, Callable(), "", false, rider.speed, rider.aside):
 			reached = false
 			break
 		await d.screenshot("ride_%d" % (part + 1))

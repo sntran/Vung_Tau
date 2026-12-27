@@ -33,12 +33,16 @@ var _still := {}
 
 ## One frame of "dt" s. Each walker is {"id", "at" (Vector2), "front"
 ## (Vector2), "ends", "holds"}: "ends" counts its turns at the end of its way,
-## "holds" its turns back where it did not go on.
+## "holds" its turns back where it did not go on. "still" (when it is there): the longest time that it stood without a stop until now,
+## measured in the steps of the simulation. A frame of 3 s of the game says only that the walker is near its last
+## place: it can have stepped aside and come back (PT-93, 2026-12-27: "stood 3.8 s", and in the steps it stood 0.4 s).
 func observe(dt: float, walkers: Array) -> void:
 	for w: Dictionary in walkers:
 		var id := int(w.id)
 		var at: Vector2 = w.at
-		if dt > 0.0 and _last.has(id) and at.distance_to(_last[id]) < STILL_SPEED * dt:
+		if w.has("still"):
+			_still[id] = float(w.still)
+		elif dt > 0.0 and _last.has(id) and at.distance_to(_last[id]) < STILL_SPEED * dt:
 			_still[id] = float(_still.get(id, 0.0)) + dt
 		else:
 			_still[id] = 0.0

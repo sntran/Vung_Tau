@@ -432,6 +432,12 @@ def check(models: list[dict], lock: dict, assets: Path = ASSETS, sets: list[dict
             problems.append(f"{model_id}: in lock.json, but not in orders.json")
     expected.update(_check_sets(models, lock, assets, sets, problems))
     if assets.exists():
+        # The files of wide_level.py (plan 0037, R16): its manifest has their names, and its --check looks at them.
+        wide = assets / "wide_level.json"
+        if wide.exists():
+            expected.update({"wide_level.json", "taxi_sign.png"})
+            for entry in json.loads(wide.read_text(encoding="utf-8"))["models"].values():
+                expected.update(entry["files"])
         for path in sorted(assets.iterdir()):
             # The impostors and the levels "low" are files of the game (impostors.py, low_level.py), not of World.
             if path.suffix == ".import" or path.name.endswith(("_impostor.png", "_impostor_normal.png", ".low.glb")) \

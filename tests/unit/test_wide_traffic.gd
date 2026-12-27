@@ -1,0 +1,179 @@
+extends GutTest
+## Tests for the wide vehicles of the traffic (plan 0037, R15): the ways of WideWays, the rails of
+## WideVehicle, and the traffic of a street with cars, trucks, and three-wheelers among the scooters.
+
+const DT := 1.0 / 30.0
+## The middle of a wheel is this far in from the side of the body (m).
+const WHEEL_IN_M := 0.1
+## Three junctions: Ba Cu and Lê Lợi, Trương Công Định and Ba Cu, Thùy Vân and Hoàng Hoa Thám.
+const PLACES := [Vector2(-39.0, -478.0), Vector2(262.0, -716.0), Vector2(2130.0, -120.0)]
+
+var routes: TrafficRoutes
+var ways: WideWays
+
+
+func before_all() -> void:
+	routes = TrafficRoutes.load_file()
+	ways = WideWays.load_file()
+
+
+func _table(more := 1.0) -> Dictionary:
+	var table: Dictionary = Content.traffic.duplicate(true)
+	for place: String in ["main", "street", "hem", "coast", "market"]:
+		for id: String in table.mix[place]:
+			table.mix[place][id] = float(table.mix[place][id]) * more
+	return table
+
+
+func _near_lane(at: Vector2) -> Vector3:
+	var best := INF
+	var out := Vector3.ZERO
+	for sample: Array in routes.samples_in(at, 0.0, 60.0):
+		var p := routes.point_at(int(sample[0]), float(sample[1]))
+		if p.distance_squared_to(at) < best and not routes.is_hem(int(sample[0])):
+			best = p.distance_squared_to(at)
+			out = Vector3(p.x, routes.height_at(int(sample[0]), float(sample[1])), p.y)
+	return out
+
+
+func _off_road(box: PackedVector2Array) -> float:
+	var most := 0.0
+	for c in box:
+		most = maxf(most, c.distance_to(routes.road_point(c)))
+	return most
+
+
+## R15: 10 minutes of the clock at three junctions, with one and a half times the usual share of the wide vehicles: no box
+## goes into another one, no wheel is on a sidewalk, and no vehicle stands for ever.
+func test_ten_minutes_at_three_junctions() -> void:
+	for place: Vector2 in PLACES:
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(routes, _table(1.5), {"seed": 11, "view": false, "ways": ways}))
+		t.minute = 1020.0
+		t.preset = "low"
+		var eye := _near_lane(place)
+		var kinds := {}
+		var stands := {}
+		var longest := [0.0, ""]
+		var least := [INF, ""]
+		var off := [0.0, ""]
+		var wheels := [0.0, ""]
+		var steps := 0
+		for f in int(600.0 / DT):
+			t.update(eye, Vector3.FORWARD, DT)
+			t.sim.finish()
+			if f % 6 != 0:
+				continue
+			steps += 1
+			var all := t.vehicles()
+			for i in all.size():
+				var v: Dictionary = all[i]
+				if not v.wide:
+					continue
+				kinds[TrafficView.VEHICLES[v.kind]] = kinds.get(TrafficView.VEHICLES[v.kind], 0) + 1
+				var at := Vector2(v.pos.x, v.pos.z)
+				var size := Vector2(v.size.x, v.size.z)
+				if (v.vel as Vector2).length() < 0.2:
+					stands[v.id] = stands.get(v.id, 0.0) + 6.0 * DT
+					if stands[v.id] > float(longest[0]):
+						longest = [stands[v.id], "%s %d at %s" % [TrafficView.VEHICLES[v.kind], v.id, at]]
+				else:
+					stands.erase(v.id)
+				if f % 30 == 0:
+					var out := _off_road(Traffic.body_corners(at, v.heading, size))
+					if out > float(off[0]):
+						off = [out, "%s %d at %s heading %s" % [TrafficView.VEHICLES[v.kind], v.id, at, v.heading]]
+					# The four places where the wheels stand: the middle of the box is between the axles.
+					var base: float = t._cars[v.id].wide.base if t._cars.has(v.id) else size.y * 0.6
+					out = _off_road(Traffic.body_corners(at, v.heading, Vector2(size.x - 2.0 * WHEEL_IN_M, base)))
+					if out > float(wheels[0]):
+						wheels = [out, "%s %d at %s heading %s" % [TrafficView.VEHICLES[v.kind], v.id, at, v.heading]]
+				for j in all.size():
+					var u: Dictionary = all[j]
+					if j == i or (u.wide and j < i):
+						continue
+					var there := Vector2(u.pos.x, u.pos.z)
+					if there.distance_squared_to(at) > 49.0:
+						continue
+					var gap := WideVehicle.box_gap(at, v.heading, size, there, u.heading, Vector2(u.size.x, u.size.z))
+					if gap < float(least[0]):
+						least = [gap, "%s %d at %s and %s %d at %s, frame %d" % [TrafficView.VEHICLES[v.kind], v.id, at,
+								TrafficView.VEHICLES[u.kind], u.id, there, f]]
+		gut.p("%s: %s; the least gap %.2f m (%s); a corner off the road %.2f m (%s), a wheel %.2f m; the longest stop %.0f s (%s)" % [
+				place, kinds, least[0], least[1], off[0], off[1], wheels[0], longest[0], longest[1]])
+		assert_gt(kinds.size(), 3, "the wide vehicles come")
+		assert_gt(float(least[0]), 0.0, "no box goes into another one: %s" % least[1])
+		assert_lt(float(wheels[0]), 0.03, "no wheel on a sidewalk: %s" % wheels[1])
+		assert_lt(float(off[0]), 0.2, "no corner of a body far over a sidewalk: %s" % off[1])
+		assert_lt(float(longest[0]), 60.0, "no vehicle stands for ever: %s" % longest[1])
+		t.close()
+
+
+## R20, R21: the goods: at most 800 triangles, ropes or straps, and a box as large as the goods.
+## PT-92: at the busy hour, no wide vehicle stands for a long time near the junction of Lê Lợi and Ba Cu. Before 2026-12-25,
+## scooters went into the gap between a xích lô and the curb. The gap ended behind a parked van, and all of them stood for 134 s.
+func test_the_junction_of_the_center_does_not_stop() -> void:
+	var middle := Vector2(23.16, -503.41)
+	var t := Traffic.new()
+	add_child_autofree(t)
+	assert_true(t.setup(routes, Content.traffic, {"seed": 2, "view": false, "ways": ways, "standing": Standing.load_file()}))
+	t.minute = 1020.0
+	t.preset = "low"
+	var eye := Vector3(29.82, 4.7, -518.93)
+	var step := 1.0 / 15.0
+	var stands := {}
+	var longest := [0.0, ""]
+	for f in int(140.0 / step):
+		t.set_player(eye - Vector3(0.0, 1.6, 0.0), Vector3.ZERO, false)
+		t.update(eye, Vector3(-0.4, 0.0, 0.9), step)
+		t.sim.finish()
+		for v: Dictionary in t.vehicles():
+			var at := Vector2(v.pos.x, v.pos.z)
+			if (v.vel as Vector2).length() < 0.5 and at.distance_to(middle) < 70.0:
+				stands[v.id] = stands.get(v.id, 0.0) + step
+				if stands[v.id] > float(longest[0]):
+					longest = [stands[v.id], "%s %d at %s" % [TrafficView.VEHICLES[v.kind], v.id, at]]
+			else:
+				stands.erase(v.id)
+	gut.p("the longest stop: %.0f s (%s)" % longest)
+	assert_lt(float(longest[0]), 40.0, "no vehicle stands for a long time: %.0f s, %s" % longest)
+	t.close()
+
+
+func test_the_goods_have_their_size_and_few_triangles() -> void:
+	var higher := 0
+	var longer := 0
+	for id: String in ["xich_lo", "xe_ba_gac", "xe_lam", "xe_tai_nho"]:
+		var size: Array = Content.traffic.vehicles[id].size
+		var own := Vector3(size[0], size[1], size[2])
+		var some := WideModel.goods_of(id)
+		assert_gt(some.size(), 1, "%s has more than one load" % id)
+		for i in some.size():
+			assert_lte(int(some[i].triangles), 800, "%s with %s" % [id, some[i].name])
+			var with_goods := WideModel.size_with(id, own, i)
+			assert_true(with_goods.x >= own.x and with_goods.y >= own.y and with_goods.z >= own.z, "%s with %s: %s" % [id, some[i].name, with_goods])
+			higher += 1 if with_goods.y > 2.0 and id != "xe_lam" else 0
+			longer += 1 if with_goods.z > own.z + 1.0 else 0
+	assert_gt(higher, 2, "some goods are higher than the driver")
+	assert_gt(longer, 1, "some goods are 1 m longer than the vehicle")
+
+
+## R13: two people on about one motorbike in four, and more school children at the hours of the school.
+func test_the_persons_with_the_rider_of_a_motorbike() -> void:
+	var numbers := RandomNumberGenerator.new()
+	numbers.seed = 11
+	var rows := WideModel.people_of(TrafficView.WITH)
+	assert_gt(rows.size(), 4)
+	var children := {}
+	for minute: float in [600.0, 420.0]:
+		var some := 0
+		var school := 0
+		for i in 4000:
+			var with := TrafficTable.pick_with(Content.traffic, rows, minute, numbers.randf(), numbers.randf())
+			if with >= 0:
+				some += 1
+				school += 1 if rows[with].get("school", false) else 0
+		assert_almost_eq(some / 4000.0, 0.25, 0.03, "with one more person at %d" % minute)
+		children[minute] = school / float(some)
+	assert_gt(children[420.0], children[600.0] + 0.2, "to school: %s" % children)

@@ -112,5 +112,11 @@ func patch_hidden(x: float, z: float) -> bool:
 	return not _bit((_columns * _rows + 7) / 8 * 8 + r * size + c)
 
 
+## True when the eye does not see the ground at this point (m), and nothing up to 2 m above it (OVER_M of tools/geo/geodata/hidden.py).
+func place_hidden(x: float, z: float) -> bool:
+	return chunk_hidden(Vector2i(floori(x / _chunk_m), floori(z / _chunk_m))) \
+			or patch_hidden(floorf(x / _patch_m) * _patch_m, floorf(z / _patch_m) * _patch_m)
+
+
 func _bit(i: int) -> bool:
 	return (_masks[(cell - 1) * _mask_bytes + (i >> 3)] >> (i & 7)) & 1 == 1

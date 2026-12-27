@@ -206,6 +206,62 @@
 				"ghe_danh_ca.receipt.json": "8506f447c76a2f3b9ba94b534ebbd00811633b5cb6d817738039b887648ba042"
 			}
 		},
+		"hang_bao_gao": {
+			"hash": "95a9178ed53997641c41b160198d8f39",
+			"files": {
+				"hang_bao_gao.far.glb": "e13dee1a47c456d0e9eecd05d434341b6a73afba542a320cb40b57cee5db4c16",
+				"hang_bao_gao.parts.json": "fb1c78e49dfa3868125fb4fe79a42e3ddfacb10f21f8f0d4ab1d69b4623ddd11",
+				"hang_bao_gao.receipt.json": "36c6a5a804124dee70a5cf5d812669cec42a1f25bef8d3d71653888185634254"
+			}
+		},
+		"hang_binh_ga": {
+			"hash": "bfdbfaffe2dd0cf12509085cfe52cdaa",
+			"files": {
+				"hang_binh_ga.far.glb": "ba692cd692cdb6b583c4ebefefa9fdf13f2436fc86e37d550007213f4dd1b84e",
+				"hang_binh_ga.parts.json": "738a9ce5810b31ae1cb50cac18ba4711c4dddf9d0ab1e930ae9880c7511f5b46",
+				"hang_binh_ga.receipt.json": "cd393d83888f74da7bc7cf9b30ec5524f04117d8201fbfdd0b22df4c8e11db33"
+			}
+		},
+		"hang_ghe_nhua": {
+			"hash": "733b6ee2188031706f24dbb48eb23650",
+			"files": {
+				"hang_ghe_nhua.far.glb": "46a1cc49e88eee7dc543c2072c9a4b60dddccbafc9f54767c4e02ea9a09d3627",
+				"hang_ghe_nhua.parts.json": "d922169d3eba023935baa92b0219c7d0aff2f4c13be52da589a5198c6abe2d12",
+				"hang_ghe_nhua.receipt.json": "6325fceea08026e72ea4536359cb15fabf97c2b45068a031ced215a1d4906a63"
+			}
+		},
+		"hang_ket_nuoc": {
+			"hash": "75135f8f7e34baa28296cc9e1fe26e09",
+			"files": {
+				"hang_ket_nuoc.far.glb": "a69964049cf68e487b0a6f65a1ac0fb4a43509e00eb374365d78965cea15f40b",
+				"hang_ket_nuoc.parts.json": "375897693e593ab8cb2ff368d45e31cfafca63070643f404c6fee85909be1d99",
+				"hang_ket_nuoc.receipt.json": "780e53dfd78372483a7b5418e7bf70c568719594631954a1da910262db076e6e"
+			}
+		},
+		"hang_long_ga": {
+			"hash": "65974656ef5fafa77b8f822b61414961",
+			"files": {
+				"hang_long_ga.far.glb": "011fa1f28f7d64702f34db391aa8e27edd716452b10a5b77718fa66872fe8720",
+				"hang_long_ga.parts.json": "e9cf6b75c390afb6895350bf14501a6f2db701ad4e87369d445dcfb798743930",
+				"hang_long_ga.receipt.json": "872894e13f32482e76b529bce9eebbdc56de757d2f314e34d894708d73afd62b"
+			}
+		},
+		"hang_nem": {
+			"hash": "12cc463630a00b8d932bb8956d4fc47b",
+			"files": {
+				"hang_nem.far.glb": "3d27df9a7b4b3f7d7c3e24d54ada76010d5bd46692dd706b29364aec81b189e4",
+				"hang_nem.parts.json": "a83a53a22fc92a61b65e9d5345b120115580a59ce9cd9e8798f92d3d11952cf5",
+				"hang_nem.receipt.json": "e995c0cdbd5664c22b256f4e829be00bda87c295daf2957e70cb657ca2f1499c"
+			}
+		},
+		"hang_ong_nuoc": {
+			"hash": "f7a9bb24fb33d4391f14e18531e22d76",
+			"files": {
+				"hang_ong_nuoc.far.glb": "d16456b3199a994cfd7354078d4ae9ee707e94148748481d8fad2b3d4df2c845",
+				"hang_ong_nuoc.parts.json": "c79f661dcee9589aa2de9588354515aa99bb43b98ac7841caa3aeadf3ff325ae",
+				"hang_ong_nuoc.receipt.json": "c57cf2d8af6a47060015dbd6b730deb39b006af7dc3fbf83b120c58fb450b58a"
+			}
+		},
 		"hang_rao_cong_vien": {
 			"hash": "f5b1de0205a135cfa13ad9d7d2b28b55",
 			"files": {
@@ -224,6 +280,46 @@
 				"hang_rao_khach_san_grand.mid.glb": "eb9b92baf3c62879f97557fbe68b25e14a15c2c79ebffa77b419fdbde0f11fdd",
 				"hang_rao_khach_san_grand.parts.json": "d43a1a0b5322870ec00da3a65000d99d497628f7a06ecd832901d237675d814d",
 				"hang_rao_khach_san_grand.receipt.json": "99f0a23987443f75224a81ac036e1365545dd67e6951e4374f8072d233eebd2c"
+			}
+		},
+		"hang_rau": {
+			"hash": "3379fbc658205ed7de18b4257397e418",
+			"files": {
+				"hang_rau.far.glb": "c9c1b380f1c703fa39f1e716e8070bd7ce776c361dfa99727766cd614cdb2e25",
+				"hang_rau.parts.json": "8039656929930be227159097fb2d13e11952d41e9ffdbbcb5aa65489c9ee3793",
+				"hang_rau.receipt.json": "d65e6dbe47c1eff6a721052e79a8ff61bb3ee2b72259666b36dcb3ad3dab22e3"
+			}
+		},
+		"hang_ro_ca": {
+			"hash": "cdf04478e1a5902abf0a7860ab561ea7",
+			"files": {
+				"hang_ro_ca.far.glb": "8b1df323b5df556725e3253c958681e6d6447a1da52c70565d6b8e0384cced04",
+				"hang_ro_ca.parts.json": "f7b786c9b817d7b41f40d7e7fc134605c06fa3e65afdf0354f7378888d9fca1c",
+				"hang_ro_ca.receipt.json": "813365da2d625f42cf1cfdb22a3b44e9b0c6fbad20d021d975c7de72ed5fabe4"
+			}
+		},
+		"hang_thung_xop": {
+			"hash": "06b04b5a0bab746e6f8a3e5ba6f7d916",
+			"files": {
+				"hang_thung_xop.far.glb": "0301afd4e34617979701694c86da080bd5f6e8c61de7e0959801fed7521336e3",
+				"hang_thung_xop.parts.json": "f110c570f966355254c653c8f8474556105d2b1158c1ab08c5d443a973268c16",
+				"hang_thung_xop.receipt.json": "59c7973615875b8fb65718b5ead62cb250aea38faa154e47c170bfabefdf9fbf"
+			}
+		},
+		"hang_tu_ao": {
+			"hash": "2e75254a266462f6a45011fd77cacbf8",
+			"files": {
+				"hang_tu_ao.far.glb": "3b063911eeff773def0915abc275b757a620f65c2e320b3b6fe0a134ccaf0266",
+				"hang_tu_ao.parts.json": "5fb97807cdf7aeea95d5f121503988327a778a06f25358f2b2b944f8d8c148aa",
+				"hang_tu_ao.receipt.json": "ed4a9cdd54ddea8c35a507fe297c1dddd578fe9bff8070e9ff844b87ceba7e9e"
+			}
+		},
+		"hang_tu_lanh": {
+			"hash": "5f0a1dd13b18cbc82a529c63fbaca4bc",
+			"files": {
+				"hang_tu_lanh.far.glb": "633170790439c0d889af8e219ea42d61e3375efa74a1fa227a2cf066a859a177",
+				"hang_tu_lanh.parts.json": "e764a6da3ac07c061119832abe0cb03e102a541410dbe3d217146599ee3ed210",
+				"hang_tu_lanh.receipt.json": "985579a92220105f78074923c76d5ffa110225a033cc52e1f8f5b720c878c24c"
 			}
 		},
 		"ke_da_bai_truoc": {
@@ -294,6 +390,54 @@
 				"lan_can_ha_long.mid.glb": "b36cd98e734c0df2a13137bead7ec093448702ed7ab3dd642e683bdb30706bf6",
 				"lan_can_ha_long.parts.json": "a50fa240a8580c61518eabf4b249b1d58441d55a19f7be428cb0f13521e295f4",
 				"lan_can_ha_long.receipt.json": "404a4b8199729b74ab3016a6bd01256b045294478cb08ed9cf75d077a5e1560a"
+			}
+		},
+		"nguoi_dap_xich_lo": {
+			"hash": "9738d430091379ee95816b3a917f6f89",
+			"files": {
+				"nguoi_dap_xich_lo.far.glb": "b9b2b650984dae83baccf0d52c261772aa9d27b3eccb8bbdeb29e25c5fda3b9d",
+				"nguoi_dap_xich_lo.parts.json": "599c4248a6e68bc6443ab8eec87030d1e0743d05c6aeab7b3948089cb46192fd",
+				"nguoi_dap_xich_lo.receipt.json": "fe273d8b2ad6d9255e122dda2512b014811048b88d3ef5bf89916a2cea8c7115"
+			}
+		},
+		"nguoi_xe_ba_gac": {
+			"hash": "f35203b24deaceabc6d0afd7d4eb743e",
+			"files": {
+				"nguoi_xe_ba_gac.far.glb": "2811e115a7c4b287653ed57274c11873fe63e0defc379ad3ea5ff28608127d29",
+				"nguoi_xe_ba_gac.parts.json": "e5f367911dea043c91e9c99cefa78ef2ba9e08cb63fab849b56fa52f8f646e23",
+				"nguoi_xe_ba_gac.receipt.json": "9a96e278f004c6f037b40a3b9f0a495a23ee98fe5d19eb1b92229261befbe430"
+			}
+		},
+		"nguoi_xe_dap_1": {
+			"hash": "9fa056b6add23df7c10213c1d0e14c6c",
+			"files": {
+				"nguoi_xe_dap_1.far.glb": "6c8c547a32fc1c5ca8232f3843e147b6d38ac546f9d584c9ff75cc4f8abccfdd",
+				"nguoi_xe_dap_1.parts.json": "63da2743c4daab93cf408551b91fed0a0dc67d9eb942edcff9ab65359190ee25",
+				"nguoi_xe_dap_1.receipt.json": "761599d803a9e7dcec93537aeef2d96745486919a0af2c236d8a9a44457cdbf5"
+			}
+		},
+		"nguoi_xe_dap_2": {
+			"hash": "a1b3784ce968f64a20f2a1a4bbdcf7a9",
+			"files": {
+				"nguoi_xe_dap_2.far.glb": "e6c107b8d6ff74515304a7969e98f637a42c459770f3ac54d4687276557af192",
+				"nguoi_xe_dap_2.parts.json": "47e6987018fd7b45ade5ae3b3992b98e794a8d2325b4c5d6fae43e7746b0052f",
+				"nguoi_xe_dap_2.receipt.json": "b23e7b3e739091f66f3c987becbf7eb1b852d6127c20a4ddcbc99eede9584d4a"
+			}
+		},
+		"nguoi_xe_dap_3": {
+			"hash": "21e21ebd316f085f559a68f0918a4346",
+			"files": {
+				"nguoi_xe_dap_3.far.glb": "b2c9c75642a8cdb6a33fe77aa829308f920b62c26b8b5ec1fe609770e290fbce",
+				"nguoi_xe_dap_3.parts.json": "3799053d5425a757c0116d61927a6b980d6ff2557d5d5c932431dbed4340a8ea",
+				"nguoi_xe_dap_3.receipt.json": "a1f7fcc710a975e01742126ac8a5173613cbe7e73d4d5d0467962c2fe385d709"
+			}
+		},
+		"nguoi_xe_dien": {
+			"hash": "d586e124d81d2a616a908ebffb9636b8",
+			"files": {
+				"nguoi_xe_dien.far.glb": "71345cd9e98269700c51232ead85d568a12b8af041736cb4f01a1332da03f8c6",
+				"nguoi_xe_dien.parts.json": "7669c7c992cca7e8d7761087b46ba40437cf86fc77df6cf49dbfbcb197a8cc0d",
+				"nguoi_xe_dien.receipt.json": "538fe9cb7fc61b54f1d18389aaed53374aebf675c93385379598cb7cf1e74ad2"
 			}
 		},
 		"nha_khach_ha_long": {
@@ -604,6 +748,96 @@
 				"walker_6.mid.glb": "be6536fd53ee8a7431624c330969af011de8740e9aa5bf4dd7134e08ced8437b",
 				"walker_6.parts.json": "39f9f5166ce702052b12d0b30087d8e786892b8dc44129a7a2b05e2f577844d2",
 				"walker_6.receipt.json": "e8ec3ddb615fc028df6b48d1648577f589910dbadfe15758724559bd600d4eea"
+			}
+		},
+		"xe_16_cho": {
+			"hash": "3e3d50e16fbf512a61036e1ed642c4de",
+			"files": {
+				"xe_16_cho.far.glb": "f901f1cfa3700b851c734f0b29bceb42cc2e70f584b401cbc3b662ba684473dd",
+				"xe_16_cho.mid.glb": "8d82d34d1c66cedccbaa172b78c9d85de527882ce3f2f5bdbee63e7fde7dffa2",
+				"xe_16_cho.parts.json": "a69a5c800c5f77f98b03d3bfd740a502d36fd496e86211f1f79ca59681b80dce",
+				"xe_16_cho.receipt.json": "ed19135ba6773f1aed9345b14700b99bea388f947593b9c6bd082fd9f9a086e2"
+			}
+		},
+		"xe_7_cho": {
+			"hash": "573f9982d1f7b76bf0f74e835e95a21e",
+			"files": {
+				"xe_7_cho.far.glb": "e0c0ee310f1c6b4861eea588228e0266eb883e43bda6f6b815fd4632df8cb62b",
+				"xe_7_cho.mid.glb": "976a6f241d3eba4e761906d54b97e6b378f923025fc4afb44492568dd726f48e",
+				"xe_7_cho.parts.json": "47cf900a2a901fb15f9670e0e080183e3ef787edb1582e4e8dc93ec766f27faf",
+				"xe_7_cho.receipt.json": "58e26f40d6985481087df0787d445d9bc84854c3363ee57c466cc8896982ca39"
+			}
+		},
+		"xe_ba_gac": {
+			"hash": "3c9d056d247d5d87a9238fa63b07ed05",
+			"files": {
+				"xe_ba_gac.far.glb": "0780339186daa813bb789e7823f56a8b945a7f8597d2bd9cfeae01754716c948",
+				"xe_ba_gac.mid.glb": "5455a6e2b5368e1e0ca987d661329b1f50363063bd001bd20d7417e70824b6d5",
+				"xe_ba_gac.parts.json": "0dd86def8ce1d819482119cbc00adb49ea228e0ba4ae4de1218a88384248d987",
+				"xe_ba_gac.receipt.json": "13650e3fadfb13bab6f5ff1cc34a1c84bb82cd3c408f0a3cdc635fef880e9069"
+			}
+		},
+		"xe_con_nho": {
+			"hash": "c01647e533d0f663e6af5b5305be9ad1",
+			"files": {
+				"xe_con_nho.far.glb": "e6245538d1b24979ad537245a1c846744440515cbfc67d3f15f3e8775186f821",
+				"xe_con_nho.mid.glb": "ab37a247afd5523fa1a42b1760b2a1760311c90ffeea3fa0c1c28fe25d9f1fb4",
+				"xe_con_nho.parts.json": "9cea4b477630284c2b662f078cf11db3e2296043290f7dd59bde68fd55806fa8",
+				"xe_con_nho.receipt.json": "d7e1afc5cc69e4671594e9325f23e20b8f0dd09844e5461bd9e260ffd71c3a11"
+			}
+		},
+		"xe_con_sedan": {
+			"hash": "1cf37805aa0311ea3d931fe151c6c7a4",
+			"files": {
+				"xe_con_sedan.far.glb": "e768e43f0a0fdf3832a3d152fb83ce3cbf1a458fe90b32020df9000c1949d8dd",
+				"xe_con_sedan.mid.glb": "cdb371676e853b9e6d67dfef5cc6a1b9bc61ddb33e7e7698e64d5bfb59bb72b2",
+				"xe_con_sedan.parts.json": "970dc6607081535ce9ffd677a2c8f0149002a1e81d9a00d750603c0b743a883c",
+				"xe_con_sedan.receipt.json": "acd12ee5dfacf877f647a9f5ce76128f8875062d7ae431f5e5b75c7c90cea847"
+			}
+		},
+		"xe_dap": {
+			"hash": "ef569a86c0a722a2e02872d9018c3ba7",
+			"files": {
+				"xe_dap.far.glb": "ff5ee9fa88af22899d370e4a0cf58fd3a196f55f89636c66767c2d6dd24036f4",
+				"xe_dap.mid.glb": "9a946383f149411c1867208ac52ce0def65ce69ff8638345769ba516b5498347",
+				"xe_dap.parts.json": "3ffbbae23d064dcf163d239c7c5ac8dc9bd521f5aa10a687669d5a24fc0e6e40",
+				"xe_dap.receipt.json": "e87c8aa0b06ab08410ca26f6a65c7371ed93fdbdcc24e0f604b9bee94ab5ff85"
+			}
+		},
+		"xe_dien_du_lich": {
+			"hash": "dc08cdba6a8124e21fc3d42a5ea9a3c1",
+			"files": {
+				"xe_dien_du_lich.far.glb": "24085c3befd2ed41d383f2b0008f3c80ab2a6782a836ce5b728384dce008fd6b",
+				"xe_dien_du_lich.mid.glb": "76a9b93980dd67b792a7a544df42a2272b1d31ec8eae45bdf90acb30af811ed3",
+				"xe_dien_du_lich.parts.json": "db283005cc4ebda4de9cda06f69b2c9387543dff6d6ad1d3bdb5a7ce7b4f4eb6",
+				"xe_dien_du_lich.receipt.json": "91f38d560a82e85f85396d9d8b1df8faa18153299997ea1d62055c06162d00f0"
+			}
+		},
+		"xe_lam": {
+			"hash": "4b2a73247a7d005a599dc0bdb598fa67",
+			"files": {
+				"xe_lam.far.glb": "9745058e8525aa2d4d5ad0066995258782dd3d8a497a5d3d88cbc3a6c173ee3f",
+				"xe_lam.mid.glb": "b4c0cb3b760a7a0292abb0bec597fcac4bb4ea4ee9b5a0b66849e9a0726eac7e",
+				"xe_lam.parts.json": "62270c727c368e637e83a83d96432e3590ce509cd9e64cca47545c3ebea47bf9",
+				"xe_lam.receipt.json": "0c3fcd1565c93d34deffa10478b187123fa474c364738e679f16f3b3d548cc16"
+			}
+		},
+		"xe_tai_nho": {
+			"hash": "2d250093628623889c73d800973625b8",
+			"files": {
+				"xe_tai_nho.far.glb": "d0a8c1d7b26434b04ae65ba1e891d718ddd5f7dcabcf941af5af0d7e1a140855",
+				"xe_tai_nho.mid.glb": "484b417d26d91b4def92eab04d164eacc9b3b23bf2229d4e7830e55618f6fdc2",
+				"xe_tai_nho.parts.json": "05579b8918a2c3900bb4cc2637a8ec9f0a42e0a05b36bfbae690bda0713c673f",
+				"xe_tai_nho.receipt.json": "c5e1856089add7d91ec33c9b62fb5599cd68f065d920aee09d7aa8aed0069b01"
+			}
+		},
+		"xich_lo": {
+			"hash": "7bdd43ce1e75cc7b727c9d95aeb5d90a",
+			"files": {
+				"xich_lo.far.glb": "00fe8ecf90c3515cd1c236182a934707d94b8abf8fc2bb790025d7d459ff8855",
+				"xich_lo.mid.glb": "67b1066f55a887452f8bb28681ac46be12c027f4025df1a03d624fb049d20fb9",
+				"xich_lo.parts.json": "136f75bce5d949ea323ff928f9cabf6ce5b8c5569019c87d7a04389615e5fcfc",
+				"xich_lo.receipt.json": "e1064838d1fd110652210077afc5b71d50aa3869ff058cb2d783321096a219c6"
 			}
 		}
 	},

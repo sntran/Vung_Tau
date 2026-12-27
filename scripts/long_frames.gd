@@ -4,8 +4,8 @@ extends RefCounted
 ## 12 s, and nothing said what the game did in it. Playtest calls frame() at the start of each frame. A frame longer than
 ## LONG_MS gives one line: the time of its parts, and what was new after it.
 
-const LONG_MS := 1500.0
-const MOST_LINES := 12
+const LONG_MS := 900.0
+const MOST_LINES := 20
 const PIPELINES := {
 	"2D": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
 	"new meshes": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
@@ -18,6 +18,8 @@ const COUNTS := {
 	"resources": Performance.OBJECT_RESOURCE_COUNT,
 }
 
+## A frame longer than this gives a line (ms).
+var long_ms := LONG_MS
 ## The lines of the long frames, and the times of the frame now (µs).
 var lines := PackedStringArray()
 var _start := 0
@@ -36,7 +38,7 @@ func frame(where := Callable()) -> String:
 	var now := Time.get_ticks_usec()
 	var values := _values()
 	var line := ""
-	if _start > 0 and (now - _start) / 1000.0 > LONG_MS and lines.size() < MOST_LINES:
+	if _start > 0 and (now - _start) / 1000.0 > long_ms and lines.size() < MOST_LINES:
 		var parts := PackedStringArray()
 		if _pre_draw >= _start:
 			parts.append("%d ms the scripts" % ((_pre_draw - _start) / 1000))

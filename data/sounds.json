@@ -50,6 +50,12 @@
 			"range_m": 30.0,
 			"status": "check",
 			"note": "Plan 0032, D9, R9: the horn of a vehicle of the traffic that has me in its line, at the vehicle (TrafficSounds). Made in code (Tones.horn())."
+		},
+		"car_horn": {
+			"caption": "[tin tin]",
+			"range_m": 30.0,
+			"status": "check",
+			"note": "Plan 0037, R15: the horn of a car, a truck, or a van that waits behind me (TrafficSounds). Made in code (Tones.car_horn())."
 		}
 	}
 }

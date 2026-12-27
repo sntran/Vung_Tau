@@ -92,3 +92,32 @@ func test_the_player_steps_over_a_thin_border() -> void:
 	assert_lt(_player.global_position.x, -1.5, "the player is over the border (x %.2f)" % _player.global_position.x)
 	assert_lt(highest, 0.18 + 0.03, "the body does not go up over the border (%.3f m)" % highest)
 	assert_true(_player.is_on_floor(), "the player stands on the floor after the border")
+
+
+## A vehicle of the traffic stands in front of my scooter (PT-106, plan 0037): I stop at it. In very small moves the
+## scooter went up on the roof of a parked car, one step after the other.
+func test_the_scooter_stops_at_a_car_and_does_not_go_up_on_it() -> void:
+	var car := AnimatableBody3D.new()
+	car.sync_to_physics = false
+	car.collision_layer = Layers.MOVING
+	car.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.8, 1.42, 4.4)
+	shape.shape = box
+	shape.position = Vector3(0.0, 0.71, 0.0)
+	car.add_child(shape)
+	add_child_autofree(car)
+	# It stands across a part of my way, as a car at the curb.
+	car.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(12.0)), Vector3(-6.4, 0.0, -5.0))
+	_player.start_ride(WorldModel.new(), Transform3D(Basis(Vector3.UP, PI), Vector3(-6.0, 0.05, 5.0)))
+	await wait_physics_frames(10)
+	var highest := -INF
+	for i in 420:
+		# To the car, and then again and again with a small push.
+		_player.move_input = Vector2(0.15 if i % 60 < 30 else -0.15, 1.0 if i < 200 or i % 3 == 0 else 0.0)
+		await wait_physics_frames(1)
+		highest = maxf(highest, _player.global_position.y)
+	_player.move_input = Vector2.ZERO
+	assert_lt(highest, 0.1, "the scooter stays on the road beside the car (%.2f m over it)" % highest)
+	assert_lt(_player.ride_middle().z, 0.0, "the scooter came to the car: z %.2f" % _player.ride_middle().z)

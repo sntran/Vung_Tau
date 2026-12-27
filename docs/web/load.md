@@ -1132,3 +1132,32 @@ This build came from a server on this computer, 1280 × 720, a new browser for e
 - **With the shade off**, the most triangles are 211 386 on `bai_truoc_ride` and 214 922 on `ba_cu_traffic`: R1 of plan 0037 (at most 240 000 before the shade) holds.
 - **R16** and **D11** pass. **The console** has no script error. **R18** fails as before: the pack `models` still has one frame of 0.9 s to 1.1 s on this computer.
 - **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 22.7 s, and at 23.4 s on `main` before plan 0037. The middle frame time of the first seconds is 531 ms with the shade and 423 ms without it (+26 %, limit +35 %).
+
+**The live build** `dbfb5d6650e0`, a new browser, Ba Cu at 17:00: the first frame at 22.5 s, "can move" at 25.7 s, at most 383 draw calls and 170 601 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 43.7 s | 48.4 s | 302 m | 229 ms / 1 102 ms | 283, 61.3 s, 1 233 ms, 26 | 2.0 % | **1 092 ms** / **663 ms** (479 ms) | 848 MB (2 150 MB) | 462, 219 994 | FAIL (R18) |
+| `hem` | 40.8 s | 45.8 s | – | 214 ms / 941 ms | 39, 8.9 s, 354 ms, 21 | 4.0 % | **925 ms** / 441 ms (464 ms) | 935 MB (2 137 MB) | 445, 162 035 | FAIL (R18) |
+| `ba_cu_traffic` | 40.1 s | 45.9 s | 302 m | 231 ms / 1 012 ms | 255, 59.5 s, 1 728 ms, 60 | 2.9 % | **1 007 ms** / 451 ms (481 ms) | 753 MB (2 158 MB) | 442, 216 244 | FAIL (R18) |
+| `ba_cu_no_traffic` | 39.1 s | 44.1 s | 303 m | 233 ms / 973 ms | 257, 59.8 s, 14 ms, 0 | – | **986 ms** / 398 ms (483 ms) | 924 MB (2 279 MB) | 416, 199 504 | FAIL (R18) |
+
+The frames each second are 4.3 with the traffic and 4.3 without it. **R1**, **R16**, and **D11** pass. **R18** fails as before. The console has no script error.
+
+## Plan 0037, step 4: the vehicles (2026-12-26)
+
+**PT-85** on the local build of the branch, one time all pages, with the shade. The start pack has 105 791 244 bytes (the limit of plan 0037 is 109 626 844).
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 47.9 s | 53.1 s | 302 m | 239 ms / 1 101 ms | 280, 59.3 s, 1 690 ms, 26 | – | **1 123 ms** / **861 ms** (489 ms) | 854 MB (2 192 MB) | 464, 211 460 | FAIL (R18) |
+| `hem` | 46.1 s | 53.5 s | – | 319 ms / 1 324 ms | 37, 9.3 s, 804 ms, 21 | – | **1 316 ms** / **604 ms** (569 ms) | 946 MB (2 265 MB) | 443, 162 036 | FAIL (R18) |
+| `ba_cu_traffic` | 45.3 s | 52.0 s | 304 m | 295 ms / 1 260 ms | 247, 63.1 s, 2 871 ms, 60 | 4.5 % | **1 265 ms** / 425 ms (545 ms) | 855 MB (2 245 MB) | 440, 209 799 | FAIL (R18) |
+| `ba_cu_no_traffic` | 44.8 s | 51.5 s | 304 m | 230 ms / 1 007 ms | 258, 59.7 s, 16 ms, 0 | – | **1 027 ms** / 386 ms (480 ms) | 857 MB (2 166 MB) | 418, 199 349 | FAIL (R18) |
+
+- **An error that this test found.** In the first build, the console had 29 errors: "vehicle has no model". The check of the data ran at the start, before the pack `models` with the near models was there. The far pictures are there from the start, and the check looks for them too now. The table is from the build with this correction, and its console has no script error.
+- **The start pack** had 108.4 MB in the first build. The light pictures of the far vehicles were 4 MB of it. They have half the size now, and the pack is 2.6 MB smaller. I see no difference in the pictures.
+- **D11, the time of the scripts**: the traffic takes 4.0 % to 4.5 % of the time of a frame (at most 10 %). In step 3 it was 2.7 %.
+- **D11, the frames each second**: at least 90 % of those without the traffic. I measured five pairs of the page `ba_cu`: 3.7 and 3.6 (103 %), 3.4 and 4.3 (**79 %**), 3.8 and 3.9 (97 %), 3.4 and 4.4 (**77 %**), 3.9 and 3.9 (100 %). The mean is **91 %**. Two of the five pairs fail. The page without the traffic also changes between 3.6 and 4.4 from run to run, so one pair cannot show a difference of 10 %. In step 3, one pair had 4.6 and 4.7.
+- **R16** passes. **R18** fails as before: the pack `models` has one frame of 1.0 s to 1.3 s on this computer.
+- **The start** (`ba_cu`, 14:00, three starts of each page, one after the other): "can move" at 24.7 s, and at 24.1 s on `main` before plan 0037 (+2.5 %, limit +10 %). The middle frame time of the first seconds is 657 ms with the shade and 516 ms without it (+27 %, limit +35 %).

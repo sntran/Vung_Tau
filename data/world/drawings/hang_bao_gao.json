@@ -1,0 +1,136 @@
+{
+	"id": "hang_bao_gao",
+	"what": "Bao gạo: a sack of rice",
+	"way": "drawing",
+	"order": {
+		"blueprint": "drawing",
+		"options": {
+			"drawing": {
+				"name": "hang_bao_gao",
+				"kind": "prop",
+				"sources": [
+					"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+					"No name and no brand on the model."
+				],
+				"materials": {
+					"paint": {
+						"color": "#ffffff",
+						"roughness": 0.8,
+						"metalness": 0.0
+					},
+					"part_02": {
+						"color": "#d9d3bf",
+						"roughness": 0.8,
+						"metalness": 0.0
+					}
+				},
+				"parts": {
+					"goods": {
+						"shapes": [
+							{
+								"loft": {
+									"rows": [
+										[
+											-0.37,
+											0.05,
+											0.12,
+											0.15,
+											3
+										],
+										[
+											-0.28,
+											0.0,
+											0.17,
+											0.215,
+											3
+										],
+										[
+											0.0,
+											0.0,
+											0.19,
+											0.23,
+											3
+										],
+										[
+											0.28,
+											0.0,
+											0.17,
+											0.215,
+											3
+										],
+										[
+											0.37,
+											0.05,
+											0.12,
+											0.15,
+											3
+										]
+									],
+									"x": 0.0
+								},
+								"sides": 10,
+								"material": "part_02"
+							},
+							{
+								"loft": {
+									"rows": [
+										[
+											-0.075,
+											-0.003,
+											0.194,
+											0.234,
+											3
+										],
+										[
+											0.075,
+											-0.003,
+											0.194,
+											0.234,
+											3
+										]
+									],
+									"x": 0.0
+								},
+								"sides": 10,
+								"material": "paint"
+							}
+						]
+					}
+				},
+				"nodes": [
+					{
+						"name": "goods",
+						"part": "goods"
+					}
+				]
+			}
+		}
+	},
+	"sources": [],
+	"sizes": {
+		"width": {
+			"value": 0.47,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"length": {
+			"value": 0.74,
+			"unit": "m",
+			"source": "estimate (no source)"
+		},
+		"height": {
+			"value": 0.19,
+			"unit": "m",
+			"source": "estimate (no source)"
+		}
+	},
+	"looks": [],
+	"status": "Check",
+	"approved": "2026-12-24, plan 0037",
+	"levels": [
+		"far"
+	],
+	"impostor": false,
+	"raw": true,
+	"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck."
+}

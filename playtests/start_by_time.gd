@@ -26,6 +26,8 @@ const MAX_RATIO := 1.5
 ## Plan 0031, R18 and R19: no frame after "can move" longer than the median
 ## frame of the same time plus this (ms).
 const OVER_MEDIAN_MS := 250.0
+## A frame longer than this has a line in the record (ms).
+const RECORD_MS := 400.0
 ## Run 4 (R19) records the frames after "can move" until the world is settled, at most this long (s).
 const SETTLE_S := 180.0
 const FILE := "start_wait.json"
@@ -86,10 +88,15 @@ func _after_can_move(d: PlaytestDriver, main: Node) -> void:
 	d.expect(town_left > 0, "the scooter can start before the town is complete: %d chunks of the town are left" % town_left)
 	var frames: Array[float] = []
 	var last := {"usec": Time.get_ticks_usec()}
+	# What a long frame did (CI, 2026-12-27: one frame of 757 ms, and the record did not say why).
+	var long := LongFrames.new()
+	long.long_ms = RECORD_MS
+	long.frame()
 	var record := func() -> void:
 		var now := Time.get_ticks_usec()
 		frames.append((now - int(last.usec)) / 1000.0)
 		last.usec = now
+		long.frame()
 	main.get_tree().process_frame.connect(record)
 	var settled := await d.wait_until(func() -> bool: return w.is_settled(), SETTLE_S, "the rest of the world is built")
 	main.get_tree().process_frame.disconnect(record)
@@ -102,6 +109,8 @@ func _after_can_move(d: PlaytestDriver, main: Node) -> void:
 	var longest: float = sorted[-1]
 	d.step("after the scooter can start: %d frames until the world is settled (%s), the median frame %.0f ms, the longest %.0f ms" % [
 			frames.size(), "yes" if settled else "no", median, longest])
+	for line in long.lines:
+		d.step(line)
 	d.expect(longest <= median + OVER_MEDIAN_MS, "no frame after the scooter can start is longer than the median frame plus %.0f ms: %.0f ms (the median %.0f ms)" % [
 			OVER_MEDIAN_MS, longest, median])
 	await d.screenshot("settled")

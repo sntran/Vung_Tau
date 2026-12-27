@@ -3,7 +3,7 @@
 		"bui_cay_tron": {
 			"glb": "e07e54eca2ef94a0e1a8885bf9ac6310c172f307f5e725300ac85f4287dd9002",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.7721,
 			"views": 8,
@@ -16,7 +16,7 @@
 		"cay_hoa_tim_bon_hoa": {
 			"glb": "a9e7e173a0cac2e08ec06766c9c655d0b653457238496a9fe40149325daaa8ba",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 0.4284,
 			"views": 8,
@@ -29,7 +29,7 @@
 		"cub_50": {
 			"glb": "a2caebcc7a22e7596da5dbaf4f1920c2cdbee4aa59aedbddeb63fdd5c2edf27f",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.9693,
 			"views": 8,
@@ -42,7 +42,7 @@
 		"dream_100": {
 			"glb": "8224c8208a0440a82eb2d9fb9112278fa57b10a259054018001cdfc32041c939",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 2.1372,
 			"views": 8,
@@ -55,7 +55,7 @@
 		"rider_1": {
 			"glb": "d55b98d90559ec5bfd4640fb3759eb7d1e72375053ea94d03a9482f42e3b0efe",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.3267,
 			"views": 8,
@@ -68,7 +68,7 @@
 		"rider_2": {
 			"glb": "f880d1346455fd5ef4927815e9375ba7842b7f59c9ffe90eaccf24c431f000f3",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.3119,
 			"views": 8,
@@ -81,7 +81,7 @@
 		"rider_3": {
 			"glb": "a9daa3046406b5a916daca51af0cb17bff37ad1a20583187b2eddd5730cd0928",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.3697,
 			"views": 8,
@@ -94,7 +94,7 @@
 		"rider_4": {
 			"glb": "b06d79ea2884c1ff0e96fecb5e919b005624dcd3cd818dc43eb8d8243b4898f8",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.192,
 			"views": 8,
@@ -107,7 +107,7 @@
 		"rider_5": {
 			"glb": "14bb7d4826f90ab6f96bf865942c2a4474c54426fd7d58a3148efc878dbde050",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.1818,
 			"views": 8,
@@ -120,7 +120,7 @@
 		"rider_6": {
 			"glb": "03cd90d453c9f4af170826cdb78aa6f268d45ca32b0d644cf462ae208305d09c",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 1.1722,
 			"views": 8,
@@ -133,7 +133,7 @@
 		"scooter_tay_ga_1": {
 			"glb": "c7aaded4ef4a664bdd297404a2fc0e1f708223ef82073ae43fe982693e9fc0ff",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
-			"script": "68ac059f568d52c2e573f40a77daa97557f5a9a39e6494aa7094f2c119fd30f0",
+			"script": "1e46f5888165825a1c21fb903342871b1386ec410d36047d9bcfc5005328d9fa",
 			"version": 1,
 			"size": 2.0002,
 			"views": 8,

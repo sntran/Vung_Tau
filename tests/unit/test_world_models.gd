@@ -9,7 +9,7 @@ const MAX_PERSON_HEIGHT := 2.1
 
 
 func _models() -> Array[String]:
-	return WorldModel.ids()
+	return WorldModel.shown_ids()
 
 
 func test_each_order_has_its_files() -> void:
