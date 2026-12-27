@@ -750,6 +750,13 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | 160825434172 (part 7) | `town_ride_south` run 2 (PT-99) | My ride on Thùy Vân stopped at (1981.5, 502.0), behind a vehicle that is parked there. It took more than 170 s | A footpath crosses the street at that place. The rider of the test took the width of the path, 2 m, for the width of the street, and saw no room to go past | The rider looks at the street before and behind the path too |
 | 160825434227 (part 1) | `street_trees` run 7 (PT-105) | More than 180 s | At the curb of 0.29 m on Nguyễn An Ninh (see "To correct later"), my walk waited for traffic that was not there: twelve small steps in place of four, two times | With no slow vehicle near me, four small steps are enough. The run now takes 142 s |
 
+**The run Test 52048388200** on the head `3f3f0592` (its Export 52048388191 was green):
+
+| Job, part | Test | Value | Cause and correction |
+|---|---|---|---|
+| 160933315519, part 3 | `town_ride` run 1 (PT-99) | I stand for 17 s at 147 m of 1250 m, at (77.7, 204.6) | A fault of the test. In the junction at Bãi Trước a taxi stood at my left side, and the rider turned into it again and again. Now the rider goes straight on, slowly, until the car is behind it, as a person does. |
+| 160933315687, part 11 | `tree_gallery` run 7 (PT-52) | The flame tree at 400 m, 3 June, 07:00: 4.8 % of the crown has a leaf color (limit 5 % or more) | The new neutral light of the morning. In June this tree is full of red flowers, and I looked at the pictures before and after: the tree looks the same. The check knew green, olive, and orange, but not red. Now it counts the red of the flowers: 9.3 %. The limit did not change. |
+
 **The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
 
 `walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).

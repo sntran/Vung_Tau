@@ -1725,8 +1725,14 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		var steer := rad_to_deg(atan(ScooterMotion.WHEELBASE * curvature))
 		var max_steer := ScooterMotion.max_steer_at(v)
 		var steer_input := clampf(steer / max_steer, -1.0, 1.0)
+		var beside: int = aside.get_object().beside() if aside.is_valid() and aside.get_object().has_method("beside") else 0
+		if steer_input * beside > 0.0:
+			# A car is there: straight on, and slowly.
+			steer_input = 0.0
+		else:
+			beside = 0
 		# The speed: less in the turns of the next 25 m, and near the end with "stop".
-		var want := speed_kmh / 3.6
+		var want := speed_kmh / 3.6 if beside == 0 else minf(speed_kmh / 3.6, RIDE_BESIDE)
 		var knob: Vector2
 		if stick_only:
 			# Plan 0018, D10, D11: up for the speed, then hard to the side for a
@@ -1796,6 +1802,8 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 	return reached
 
 
+## The speed of the rider beside a car, on the side where the way goes (m/s).
+const RIDE_BESIDE := 2.5
 ## The finger that holds the stick of the scooter: its place, and where it is now (on the screen); empty for no finger.
 var _ride_finger: Array = []
 ## True: ride_along() leaves the finger on the stick at the end of its part, and the next one goes on with it. To let go and

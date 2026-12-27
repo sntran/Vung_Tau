@@ -26,6 +26,9 @@ const TURNS := 0.15
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
 
+## See beside() (m).
+const BESIDE_M := 0.3
+
 var w: VungTau
 var player: Player
 var route: PackedVector3Array
@@ -110,6 +113,28 @@ func aside() -> float:
 			_before_still = minf(_before_still, maxf((gap - 0.6) / (need / SIDE_SPEED + 0.5), 1.0 if gap > 0.0 else 2.5))
 	_write(here, way, mine, goal, _of(some, _id))
 	return out
+
+
+## The side on which a wide vehicle is BESIDE_M or less from my scooter (-1 left, 1 right), or 0. The rider does not turn to that
+## side: it goes straight on until the vehicle is behind it. PT-99, CI run 52048388200 (2026-12-27): in the junction at Bãi Trước a
+## taxi stood at my left, and the rider turned into its side again and again for 17 s.
+func beside() -> int:
+	if w.traffic == null:
+		return 0
+	var middle := player.ride_middle()
+	var me := Vector2(middle.x, middle.z)
+	var front := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	for v: Dictionary in w.traffic.vehicles():
+		if not v.wide:
+			continue
+		var to := Vector2(v.pos.x, v.pos.z) - me
+		var reach: float = (v.size.z * absf(front.dot(v.heading)) + v.size.x * absf(front.cross(v.heading))) / 2.0
+		if to.length() > v.size.z + 2.0 or to.dot(front) - reach > mine.y / 2.0:
+			continue
+		if WideVehicle.box_gap(me, front, mine, Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z)) < BESIDE_M:
+			return 1 if front.cross(to) > 0.0 else -1
+	return 0
 
 
 func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary) -> void:
