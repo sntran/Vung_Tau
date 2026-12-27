@@ -323,3 +323,59 @@ func test_a_car_stops_before_me_on_foot() -> void:
 		round_me += 1 if past > 0.0 else 0
 	assert_gt(tries, 3, "some lanes of Ba Cu")
 	assert_gt(round_me, tries / 2, "after a long time, most cars go around me")
+
+
+## PT-98 (2026-12-27, 4 pictures in a second): in the junction at Bãi Trước, the front corner of a cyclo was 0.1 m from my scooter.
+## It went back one time and then stood there for 60 s, because in a long step its time of standing began again.
+func test_a_cyclo_goes_back_again_in_the_long_steps_of_a_slow_computer() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var me := Vector2(116.42, 95.0)
+	var front := Vector2(0.84, 0.54).normalized()
+	# The lane of Quang Trung toward me, and the place on it 4 m before me.
+	var lane := -1
+	var at := 0.0
+	var best := 3.0
+	for sample: Array in routes.samples_in(me, 0.0, 12.0):
+		var p := routes.point_at(int(sample[0]), float(sample[1]))
+		if routes.tangent_at(int(sample[0]), float(sample[1])).dot(Vector2(0.15, -0.99)) > 0.9 and p.distance_to(Vector2(118.4, 101.0)) < best:
+			best = p.distance_to(Vector2(118.4, 101.0))
+			lane = int(sample[0])
+			at = float(sample[1])
+	assert_true(lane >= 0, "the lane of Quang Trung")
+	var from := at
+	for step: float in [1.0 / 30.0, 0.25]:
+		var worst := 0.0
+		var where := 0.0
+		# My front end comes beside its front corner while it goes: the gap between us is 0 to 0.15 m.
+		for k in 16:
+			var cyclo := WideVehicle.new()
+			cyclo.kind_class = "three"
+			cyclo.size = Vector3(1.05, 1.75, 2.45)
+			cyclo.base = 1.5
+			cyclo.cruise = 2.5
+			cyclo.chance = func() -> float: return 0.5
+			from = at
+			while from > 1.0 and not cyclo.start(routes, ways, lane, from):
+				from -= 1.0
+			assert_gt(from, 1.0, "it starts on the lane %d" % lane)
+			while (me - cyclo.pos).dot(cyclo.heading) > 1.2:
+				cyclo.drive(1.0 / 30.0, [])
+			cyclo.speed = 0.0
+			var left := Vector2(cyclo.heading.y, -cyclo.heading.x)
+			var it := cyclo.pos + cyclo.heading * 1.12
+			while WideVehicle.box_gap(it, front, mine, cyclo.pos, cyclo.heading, Vector2(cyclo.size.x, cyclo.size.z)) < k * 0.01:
+				it += left * 0.005
+			var bodies := [[it, front, mine, Vector2.ZERO, WideVehicle.ME, false]]
+			var still := 0.0
+			for i in int(40.0 / step):
+				cyclo.drive(step, bodies)
+				still = still + step if absf(cyclo.moves) < 0.01 else 0.0
+				if still > worst:
+					worst = still
+					where = k * 0.01
+				if cyclo.pos.distance_to(it) > 6.0 and cyclo.heading.dot(it - cyclo.pos) < 0.0:
+					break
+		gut.p("steps of %.2f s: it stands %.1f s at most, with %.2f m between us" % [step, worst, where])
+		assert_lt(worst, 10.0, "it goes back again after some seconds")

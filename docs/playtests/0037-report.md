@@ -757,6 +757,20 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | 160933315519, part 3 | `town_ride` run 1 (PT-99) | I stand for 17 s at 147 m of 1250 m, at (77.7, 204.6) | A fault of the test. In the junction at Bãi Trước a taxi stood at my left side, and the rider turned into it again and again. Now the rider goes straight on, slowly, until the car is behind it, as a person does. |
 | 160933315687, part 11 | `tree_gallery` run 7 (PT-52) | The flame tree at 400 m, 3 June, 07:00: 4.8 % of the crown has a leaf color (limit 5 % or more) | The new neutral light of the morning. In June this tree is full of red flowers, and I looked at the pictures before and after: the tree looks the same. The check knew green, olive, and orange, but not red. Now it counts the red of the flowers: 9.3 %. The limit did not change. |
 
+**The run Test 52058576865** on the head `8cc7f54a` (its Export 52058576857 was green): 17 of 18 jobs green.
+
+| Job, part | Test | Value | Cause and correction |
+|---|---|---|---|
+| 160966043257, part 7 | `town_ride_south` run 3 (PT-99) | I stand for 100 s at 910 m of 1229 m on Hạ Long, at (1028.9, 2133.6) | At a parked car, a scooter stood 0.9 m to the right of my line and waited for me, and the rider of the test waited for it. This run had 1.9 pictures in a second. Now the rider looks at the box of a vehicle that stands or creeps, and goes past it when there is room. |
+
+Then I ran the rides of PT-98 and PT-99 many times with no picture, with frames of 0.5 s, on other days of the traffic. They found more:
+
+- **A fault of the game, from step 4.** At 4 pictures in a second, a cyclo and I stood nose to nose in the junction at Bãi Trước for 60 s. A vehicle that waits for a two-wheeler goes back after 4 s. In a long step its time began again and again, so the cyclo went back one time only. Now the time counts after the step (`WideVehicle.drive()`, with a test that failed before: 39 s, now 4 s).
+- The rider of the test went past cars and trucks, but it stayed for 300 m behind a bicycle, and 140 s before a cart in a hẻm of 3.5 m that had 0.3 m of room beside it. Now it goes past them.
+- In a long frame, the brake of the test took the speed from 12 to -2 km/h, and I rolled back into the vehicle behind me. Now it takes only the speed that is too much.
+
+After this, 24 of 24 rides of PT-99 came to their end, and 9 of 9 runs of PT-98 had no touch.
+
 **The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
 
 `walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).

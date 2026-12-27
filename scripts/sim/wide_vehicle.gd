@@ -323,14 +323,16 @@ func drive(dt: float, bodies: Array) -> void:
 	speed = minf(speed + SPEED_UP * dt, most) if most > speed else maxf(most, speed - BRAKE * dt)
 	if speed < 0.05 and most < 0.05:
 		speed = 0.0
+	_leave_zone()
+	_move(dt, bodies)
+	# After the step: a body beside it can stop it there. In a step of 0.25 s it got 0.3 m/s first, so its time began again in each
+	# step, and a cyclo and I stood nose to nose in a junction for 60 s (PT-98, 2026-12-27).
 	if speed < 0.2 or (stands > 0.0 and pos.distance_squared_to(_stood) < CREEP_M * CREEP_M):
 		if stands <= 0.0:
 			_stood = pos
 		stands += dt
 	else:
 		stands = 0.0
-	_leave_zone()
-	_move(dt, bodies)
 	moves = speed
 
 

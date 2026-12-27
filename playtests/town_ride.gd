@@ -244,10 +244,14 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 			var c := sqrt(1.0 - minf(turned * turned, 1.0))
 			side = maxf(side, (v.size.x * c + v.size.z * turned) / 2.0 + Player.RIDE_RADIUS + 0.3)
 			longer = (v.size.z * c + v.size.x * turned - Traffic.BODY_SIZE.z) / 2.0
+		if v.wide and (v.heading as Vector2).dot(forward) < -0.5:
+			# It comes toward me: BaiTruocRide._before_a_box() tells if there is room beside it (2026-12-27: I stood 140 s before a cart in
+			# a hẻm).
+			continue
 		if ahead <= 0.0 or ahead > FOLLOW_M or absf(rel.cross(forward)) > side or (speed < 0.5 and not v.wide) or speed < -0.5:
 			continue
 		var gap := ahead - longer - Player.RIDE_LENGTH
-		if v.wide and v.id == passes:
+		if v.id == passes:
 			# The rider goes past it: as fast as it and a little faster, until the rider is beside it.
 			most = minf(most, maxf(speed, 0.0) + 2.0 if gap > 0.8 else maxf(speed, 0.0))
 			continue
