@@ -470,7 +470,8 @@ PT-85 now has a check of 600 draw calls and 300 000 triangles on each page, so t
 
 - On the web, the frames each second with the traffic are 91 % of those without it, as the mean of five pairs, and the limit is 90 %. Two of the five pairs fail (77 % and 79 %).
 - The traffic has more triangles on Low, because a car has 2 478 and a scooter had less: see the table of the rides below. It stays in its budget (PT-94).
-- At 17:00 a vehicle can still stand at the junction of Lê Lợi and Ba Cu for more than 10 s, but this is rare: 11 s in one of 12 starts of 5 minutes (15 s in four of 12 before the corrections). In 16 tests of 10 minutes with one and a half times the usual number of wide vehicles, the longest stop was 36 s.
+- At 17:00 a vehicle can still stand at the junction of Lê Lợi and Ba Cu for more than 10 s, but this is rare: in 4 of 120 starts of 5 minutes, for 10 s to 48 s. In 16 tests of 10 minutes with one and a half times the usual number of wide vehicles, the longest stop was 36 s.
+- In the town, away from that junction, a slow vehicle can stand for 10 s to 25 s behind a parked one, because the street has traffic on its other half, and the others wait behind it. In 6 of 120 starts this was longer, one time 135 s (a 7-seat car on Lê Lợi).
 - Two scooters can come 0.1 m to 0.7 m into each other for a moment when a row of them waits behind a truck. This is an old weakness of the rules of the boids (plan 0032). The wide vehicles touch nothing.
 
 **What changed.**
@@ -629,6 +630,20 @@ The colors of R5 with the vehicles: dark part and median L are 7.4 % and 55.9 on
 | 160736105195 (part 1) | `traffic_ride` run 3 (PT-91) | My ride of 50 m against the stream took more than 60 s | A truck and I stood nose to nose, 0.8 m apart. A scooter stood beside the truck at the curb. The truck had no room to turn out, and I had none. 27 other vehicles went around me, with no touch | A wide vehicle goes back 1.3 m for a scooter that stands before it for 4 s. Now it does so for me too, when I am on my scooter (a new unit test, which failed before). The rider of the test takes the side that is free |
 | 160736105090 (part 4) | `ride_home` run 1 (PT-108) | On Quang Trung I went only 1 m of the 8.4 m across the street | A scooter stopped before me. I went around it in steps of less than 0.5 m, and after four of them the test said that I did not move | The walker of the test has more patience in the traffic: 12 small steps, and after three of them it stands still for 3 s, as a person does, so that the scooters go on. I saw this one more time in 16 runs on this computer. The record now writes each small step with the vehicles near me |
 
+**The run Test 52012542178** on the head `50f4a6f2` (its Export 52012542162 was green):
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160818064554 (part 8) | `old_center_streets` run 4 (PT-69) | One frame of 6 285 ms on the ride (limit 746 ms: 400 ms over the median) | The driver of the graphics compiled two new shaders in that frame. The store of the driver came from `main`, which does not have the new vehicles. The step of CI that fills the store ran only for an empty store | The step runs for each commit that changes a shader, a scene, a model, or a color. It also draws each vehicle one time (PT-106 run 3) |
+
+**The run Test 52022840813** on the head `07cabf2b` (its Export 52022840709 was green):
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160850958180 (part 2) | `parked_rows` (PT-57) | The change of level at 21 m changed the row by 9.2 % (limit 6 %) | The test compares two pictures of the parked row, some seconds apart. In the first one, the light of a scooter was on the road, and in the second one, a rider passed. The row itself did not change | The traffic and the people do not show while the test takes these pictures. Now the change is 0.7 % at 21 m and 1.8 % at 5 m |
+| 160850958139 (part 7) | `start_by_time` run 4 | One frame of 757 ms after the scooter can start (limit 654 ms: 250 ms over the median of 404 ms) | The driver of the graphics compiled six forms of shaders in that frame, when a new part of the town came. Here I had 719 ms with an empty store and 452 ms to 480 ms with a full one (median 290 ms). In CI, the store came from another part of the tests, which does not run this test | The step of CI that fills the store also runs this test one time. The test now writes what each long frame did |
+
+
 **Three more faults,** from CI and from this computer, corrected here too:
 
 - **A car did not stop for a person (PT-106).** I stood in front of a car on Ba Cu, and it went slowly around me. A car at 3 m/s to 4.5 m/s did not stop at all. Now each wide vehicle stops for a person who stands before it, at 2 m, and it waits. After 15 s it goes back a little, and then around the person. The new unit test failed before.
@@ -642,6 +657,13 @@ The colors of R5 with the vehicles: dark part and median L are 7.4 % and 55.9 on
 - A scooter does not go into the place just in front of a car that stands in the junction. A scooter that is between a car and the curb goes along the car and past it. Before, one went to and fro there for 100 s, and the car waited for it.
 
 Now one start of the 12 has a stand of 11 s. In the other 11, the longest stand is 1 s to 6 s.
+
+**The junction, a third time (PT-92).** The run Test 52016683621 of step 6 had a stand of 24.5 s (job 160831258659, part 8; limit 10 s). This step has the same traffic, so I corrected it here. I made the probe larger: 120 starts of 5 minutes at 17:00, with the long steps of a slow computer (0.27 s). In 17 of them, a vehicle stood near me for more than 10 s, and up to 125 s. I found four causes. Each one has a unit test that failed before:
+
+- A scooter stood between the curb and a minibus. It turned only toward its goal, and there was the curb. The minibus waited for the scooter. Now the rider also looks to the other side, and lifts the scooter a little to the side.
+- Trưng Nhị and Ba Cu are 20 m apart on Lê Lợi. A car that went through the first junction did not look at the second one until 1 m before it. It came at 39 km/h, stood 4 m after the line, and 10 vehicles waited for 100 s. The same was possible on 54 of 2 753 ways of the town. Now a car goes only so fast that it can stop before the second junction.
+- Two cars side by side waited for each other when a scooter stood in front of one of them. Now the one farther from its line goes back, as before.
+- A scooter went past its turn, and the curb held it at the corner for 26 s. The rule that helps it was off near me. Now it is off only when the scooter would come to me.
 
 **The rides in the stream (PT-91 and PT-106) found nine faults of the game.** I looked for them with a probe: 64 rides on Ba Cu at 3 to 60 pictures in a second.
 
@@ -720,6 +742,21 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 |---|---|---|---|---|
 | 160747914446 (part 2) | `traffic_flow` (PT-90) | A scooter stood on Ba Cu at (373.1, −722.3), 0.56 m over the edge of the asphalt, for 13 pictures (limit 0.5 m) | A rider that a wide vehicle blocks for 8 s can go past it on the edge of the sidewalk. My rule let the rider go 0.7 m from the asphalt | At most 0.45 m |
 | 160747914759 (part 7) | `old_center_streets` run 4 | My ride stopped after 136 m at (137.8, −576.5) | A taxi turned across my way. This old test rode on the line in the middle of the street, and did not look at the traffic | The rider stays in its lane, brakes, and goes past slow vehicles, as in PT-91 |
+
+**The run Test 52014847057** on the head `341a39db` (its Export 52014847080 was green):
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160825434172 (part 7) | `town_ride_south` run 2 (PT-99) | My ride on Thùy Vân stopped at (1981.5, 502.0), behind a vehicle that is parked there. It took more than 170 s | A footpath crosses the street at that place. The rider of the test took the width of the path, 2 m, for the width of the street, and saw no room to go past | The rider looks at the street before and behind the path too |
+| 160825434227 (part 1) | `street_trees` run 7 (PT-105) | More than 180 s | At the curb of 0.29 m on Nguyễn An Ninh (see "To correct later"), my walk waited for traffic that was not there: twelve small steps in place of four, two times | With no slow vehicle near me, four small steps are enough. The run now takes 142 s |
+
+**The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
+
+`walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).
+
+**The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
+
+![The light of the morning, before and now](0037/step5_morning.jpg)
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 

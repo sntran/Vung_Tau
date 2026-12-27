@@ -7,7 +7,7 @@ extends RefCounted
 # frame stay under the limit of 300 000; at 20 m a cell of the row shows the
 # mid level and at 50 m the impostor; at the end of the near and of the mid
 # level, two screenshots 0.5 m apart are almost the same (the change of level
-# does not pop).
+# does not pop; the traffic and the people do not show in these screenshots).
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=19:00 --quality=low --renderer=forward_plus
 
@@ -130,6 +130,10 @@ static func _check_levels(d: PlaytestDriver, w: VungTau, row: WorldRow) -> void:
 	# The ends of the levels of this row (report 0009, D-0009-30: a parked row
 	# has ranges of its own on Low).
 	var r: Vector3 = row.custom_ranges.get(WorldModel.preset, WorldModel.ranges)
+	# The two pictures of a level are some seconds apart. A rider in front of the row, or its light on the road, is not a change of
+	# the row (CI, 2026-12-27: 9.2 %). So the traffic and the people of the town do not show here.
+	w.traffic.hide()
+	w.town.people.hide()
 	for end: float in [r.x, r.y]:
 		var means: Array[Color] = []
 		for distance: float in [end - 0.25, end + 0.25]:
@@ -142,6 +146,8 @@ static func _check_levels(d: PlaytestDriver, w: VungTau, row: WorldRow) -> void:
 		d.step("the change of level at %.0f m: %.1f %%" % [end, change * 100.0])
 		d.expect(change <= MAX_POP, "the change of level at %.0f m does not pop: the row area changes by %.1f %%, it must be %.0f %% or less" % [
 				end, change * 100.0, MAX_POP * 100.0])
+	w.traffic.show()
+	w.town.people.show()
 	d.fly_end()
 
 

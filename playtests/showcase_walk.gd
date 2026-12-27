@@ -32,8 +32,9 @@ extends RefCounted
 
 const RUNS := 8
 const TIME_SCALE := 6.0
-## Beside a person (m) the walk goes at this speed.
-const BESIDE_PERSON := 5.0
+## Beside a person (m) the walk goes at this speed. At 6 times the speed, one frame of a slow computer is 1.6 s of the game: the
+## person and I come 4.2 m nearer in it (CI run 52016683621: 16 steps in a person, with 5 m here).
+const BESIDE_PERSON := 7.0
 const SLOW_SCALE := 2.0
 const PHYSICS_STEPS := 48
 const SHOT_EVERY := 50.0
@@ -113,7 +114,8 @@ func run(d: PlaytestDriver) -> void:
 	var player: Player = d.main().player
 	var people: ShowcasePeople = w.showcase.people
 	var stats := {"under": 0.0, "under_at": Vector3.ZERO, "over": 0.0, "over_at": Vector3.ZERO, "overlaps": 0, "overlap_at": Vector3.ZERO, "overlap_names": {},
-			"near_person": INF, "frames": 0, "off_floor": 0, "drawn": 0}
+			"overlap_frame": "", "near_before": INF, "near_person": INF, "frames": 0, "off_floor": 0, "drawn": 0}
+	var tree := d.main().get_tree()
 	var check := func() -> void:
 		stats.frames += 1
 		var p := player.global_position
@@ -145,6 +147,8 @@ func run(d: PlaytestDriver) -> void:
 		if not hits.is_empty():
 			if stats.overlaps == 0:
 				stats.overlap_at = p
+				stats.overlap_frame = "a frame of %.2f s of the game at speed %.0f, and the nearest person was %.1f m from me one frame before" % [
+						tree.root.get_process_delta_time(), Engine.time_scale, stats.near_before]
 			stats.overlaps += 1
 			for hit: String in hits:
 				stats.overlap_names[hit] = true
@@ -154,7 +158,6 @@ func run(d: PlaytestDriver) -> void:
 				if model.visible:
 					var gap := Vector2(model.global_position.x - p.x, model.global_position.z - p.z).length()
 					stats.near_person = minf(stats.near_person, gap)
-	var tree := d.main().get_tree()
 	var steps := Engine.max_physics_steps_per_frame
 	Engine.max_physics_steps_per_frame = PHYSICS_STEPS
 	tree.physics_frame.connect(check)
@@ -169,6 +172,7 @@ func run(d: PlaytestDriver) -> void:
 				for entry: Dictionary in people.walkers + people.sitters:
 					if (entry.model as Node3D).visible:
 						near = minf(near, (entry.model as Node3D).global_position.distance_to(player.global_position))
+			stats.near_before = near
 			d.set_time_scale(TIME_SCALE if near > BESIDE_PERSON else SLOW_SCALE)
 	tree.process_frame.connect(count_frame)
 	var started := Time.get_ticks_msec()
@@ -215,8 +219,8 @@ func run(d: PlaytestDriver) -> void:
 			d.phase, stats.under, stats.under_at.x, stats.under_at.z])
 	d.expect(stats.over <= MAX_OVER, "run %d: the player stays on the ground (%.2f m over it at %.0f, %.0f)" % [
 			d.phase, stats.over, stats.over_at.x, stats.over_at.z])
-	d.expect(stats.overlaps == 0, "run %d: the player is never inside a wall, a part, or a person: %s (%d steps, the first at %.1f, %.2f, %.1f)" % [
-			d.phase, ", ".join(stats.overlap_names.keys()), stats.overlaps, stats.overlap_at.x, stats.overlap_at.y, stats.overlap_at.z])
+	d.expect(stats.overlaps == 0, "run %d: the player is never inside a wall, a part, or a person: %s (%d steps, the first at %.1f, %.2f, %.1f; %s)" % [
+			d.phase, ", ".join(stats.overlap_names.keys()), stats.overlaps, stats.overlap_at.x, stats.overlap_at.y, stats.overlap_at.z, stats.overlap_frame])
 	d.expect(stats.near_person >= Player.RADIUS + ShowcasePeople.BODY_RADIUS - 0.1,
 			"run %d: the player does not walk through a person (the nearest at %.2f m)" % [d.phase, stats.near_person])
 	if d.phase == RUNS:
