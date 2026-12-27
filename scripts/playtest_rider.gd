@@ -26,6 +26,9 @@ const TURNS := 0.15
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
 
+## The rider also goes past a bicycle that is slower than this (m/s). 2026-12-27: on day 8 the rider stayed 300 m behind one at
+## 10 km/h, and the part of the ride took more than 170 s.
+const SLOW_BIKE := 4.5
 ## See beside() (m).
 const BESIDE_M := 0.3
 
@@ -78,6 +81,9 @@ func aside() -> float:
 		elif one.ahead < -(one.reach + PAST_M):
 			_id = -1
 			passed += 1
+		elif one.speed < -0.5 and one.ahead > 0.0:
+			# It turned, and comes toward me now: back to the right (a cyclo in a hẻm, 2026-12-27).
+			_id = -1
 		elif one.ahead > one.reach + Player.RIDE_LENGTH and (_turns(one, here) or not _is_free(some, one, p)):
 			_id = -1
 	if _id < 0 and _is_straight(here):
@@ -212,9 +218,9 @@ static func _stands_beside(some: Array[Dictionary], body: Dictionary, line: floa
 				and one.ahead + one.reach > body.ahead - body.reach - 2.0 and one.ahead - one.reach < body.ahead + body.reach)
 
 
-## True for a wide vehicle ahead in my lane that I touch when I go on.
+## True for a wide vehicle or a slow bicycle ahead in my lane that I touch when I go on.
 func _is_in_my_way(body: Dictionary) -> bool:
-	return body.wide and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 and body.side + body.half > -HALF - 0.3 - out
+	return (body.wide or body.speed < SLOW_BIKE) and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 and body.side + body.half > -HALF - 0.3 - out
 
 
 ## True for a wide vehicle that turns out of the street of the route.
