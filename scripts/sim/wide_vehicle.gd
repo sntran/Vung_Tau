@@ -133,6 +133,13 @@ const ROLL_S := 3.0
 const ROLL_SPEED := 0.3
 const ASK_S := 3.0
 const ASK_LONG_S := 6.0
+## One that stands for this time (s) with nothing in its way asks for the junction too, also when it is farther from its line: it
+## stopped before the way of another one (PT-92, 2026-12-27: a xích lô never asked, all the others went first, and it stood 14 s).
+const ASK_STANDS_S := 1.0
+## It starts when it comes to the way of a vehicle in the junction this long (s) after that one left it. The other one goes faster
+## than AFTER_LEAST_MS (m/s).
+const AFTER_S := 0.5
+const AFTER_LEAST_MS := 1.0
 ## Two vehicles of the same edge that are nearer than this along it (m) are side by side at the line of a junction.
 const BESIDE_M := 1.0
 const REST_M := 40.0
@@ -542,7 +549,7 @@ func _speed_for_zones(dt: float) -> float:
 		if other == self or other._has.is_empty():
 			continue
 		var u := _near(other._has)
-		if u != INF and front < u + 0.5 and _has.is_empty():
+		if u != INF and front < u + 0.5 and _has.is_empty() and not _comes_after(other):
 			stop = minf(stop, u - front - 0.3)
 	for zone: Array in _zones:
 		if zone[1] < _u or (not _has.is_empty() and _has.id == zone[4]):
@@ -552,7 +559,8 @@ func _speed_for_zones(dt: float) -> float:
 			# it (PT-92, 2026-12-27: a car came at 39 km/h, stood 4 m after the line, and held the others for 100 s).
 			most = sqrt(2.0 * SLOW_DOWN * (zone[0] - front - 0.3))
 			break
-		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M):
+		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M) \
+				and (blocker != -3 or stands < ASK_STANDS_S or zone[0] - front > ASK_M):
 			break
 		if front > zone[0] + 1.0 and _has.is_empty() and _asks.get("id", -1) != zone[4]:
 			# It started in the zone.
@@ -656,7 +664,7 @@ func _may_take(zone: Array) -> bool:
 	for other in others:
 		if other == self or other.pos.distance_squared_to(_asks.middle) > 3600.0:
 			continue
-		if not other._has.is_empty() and _zones_touch(_asks, other._has):
+		if not other._has.is_empty() and _zones_touch(_asks, other._has) and not _comes_after(other):
 			zone_why = "%d goes through" % other.id
 			return false
 		if other.edge == edge and not _is_before(other):
@@ -665,6 +673,8 @@ func _may_take(zone: Array) -> bool:
 			zone_why = "%d is before it" % other.id
 			return false
 		var its := Vector2(other.size.x, other.size.z)
+		if _goes_first(other):
+			continue
 		if other._has.is_empty() and _in_zone(_asks, other.pos, other.heading, its, ZONE_ROOM):
 			zone_why = "%d is there" % other.id
 			return false
@@ -723,6 +733,28 @@ func _zones_touch(a: Dictionary, b: Dictionary) -> bool:
 					break
 		_touching[key] = out
 	return int(_touching[key]) >= int(b.passed)
+
+
+## True when the two stand before the junction, each one in the way of the other one, and this one waits longer: it goes, and the
+## other one goes back (_in_the_way()). PT-92, 2026-12-27: a truck and a xích lô each said "you are there" for 19 s.
+func _goes_first(other: WideVehicle) -> bool:
+	return other._has.is_empty() and other.speed < 0.1 and not other._asks.is_empty() and _asks_s > ASK_S \
+			and (_asks_s > other._asks_s or _asks_s == other._asks_s and id < other.id) \
+			and _in_zone(other._asks, pos, heading, Vector2(size.x, size.z), ZONE_ROOM)
+
+
+## True when it comes to the way of a vehicle in the junction only after that one left it: it starts then, as a driver does who sees
+## the slow xích lô go away (PT-92).
+func _comes_after(other: WideVehicle) -> bool:
+	if _asks.is_empty() or other.speed < AFTER_LEAST_MS or not _zones_touch(_asks, other._has):
+		return false
+	var out := int(_touching[Vector2i(_asks.id, other._has.id)])
+	var clear := (out + 1 - int(other._has.passed)) * ZONE_STEP / other.speed + AFTER_S
+	for i in (_asks.places as PackedVector2Array).size():
+		if _in_zone(other._has, _asks.places[i], _asks.ways[i], _asks.size, ZONE_ROOM):
+			var far := float(_asks.start) + i * ZONE_STEP - _u
+			return far > 0.0 and (sqrt(speed * speed + 2.0 * SPEED_UP * far) - speed) / SPEED_UP > clear
+	return true
 
 
 ## Where its box comes into the zone of another vehicle: the distance of its front along its way, or INF (nowhere, or

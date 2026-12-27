@@ -277,3 +277,107 @@ func test_a_scooter_that_passes_me_beside_a_parked_car_does_not_cut_in_before_me
 	assert_gt(float(least[0]), 0.0, "it does not touch me: %s" % least[1])
 	assert_gt(float(least_car[0]), 0.0, "it does not touch the parked vehicle: %s" % least_car[1])
 	assert_eq(stays, 0, "each scooter goes on past the parked vehicle")
+
+
+## PT-90, CI run 52112163484, 2026-12-27: at the corner of Đồ Chiểu, two scooters stood in each other for 14.9 s. In my probe of two
+## hours of the game, nine pairs stayed for more than 1 s, up to 8.4 s: behind a parked car they went to the same open line.
+func test_two_scooters_in_one_place_go_apart() -> void:
+	var used := 0
+	var tried := 0
+	var slow: Array[String] = []
+	for i in standing.rows.size():
+		var row := standing.rows[i]
+		if used >= 6 or row.group >= 0 or routes.name_of(row.edge) != "Ba Cu" or row.s < 45.0 or routes.length(row.edge) < row.s + 20.0 \
+				or not standing.is_there(i, 1000.0):
+			continue
+		used += 1
+		for start: float in [5.0, 12.0, 24.0]:
+			for speed: float in [0.0, 7.0]:
+				for beside: float in [0.0, 0.3]:
+					var t := Quiet.new()
+					add_child_autofree(t)
+					assert_true(t.setup(routes, Content.traffic, {"seed": 3, "view": false, "ways": WideWays.load_file(), "standing": standing}))
+					t.minute = 1000.0
+					t.level = "town"
+					var s: float = row.s - start
+					var f := routes.tangent_at(row.edge, s)
+					var at := routes.point_at(row.edge, s) + Vector2(-f.y, f.x) * 2.3
+					t.update(Vector3(at.x, 1.6, at.y), Vector3(f.x, 0.0, f.y), DT)
+					t.sim.finish()
+					if not t._free_of_still(at, Traffic.VEHICLE_REACH + 0.5):
+						t.close()
+						continue
+					tried += 1
+					# They come at free places of the lane, and then go to this place.
+					var ids: Array[int] = []
+					for from in range(5, int(routes.length(row.edge)) - 5, 6):
+						var id := t.put("dream_100", row.edge, float(from), -1) if ids.size() < 2 else -1
+						if id >= 0:
+							ids.append(id)
+					assert_eq(ids.size(), 2, "two scooters")
+					for k in 2:
+						var one: Traffic._Vehicle = t._cars[ids[k]]
+						one.at = at - f * 0.2 * k + Vector2(-f.y, f.x) * beside * k
+						one.vel = f * speed
+						one.h_now = f
+						one.s = s
+						t.sim.update(ids[k], {"pos": one.at, "vel": one.vel})
+					var near := 0.0
+					for step in int(8.0 / DT):
+						t.update(Vector3(at.x, 1.6, at.y), Vector3(f.x, 0.0, f.y), DT)
+						t.sim.finish()
+						if t._cars.has(ids[0]) and t._cars.has(ids[1]) and (t._cars[ids[0]] as Traffic._Vehicle).at.distance_to((t._cars[ids[1]] as Traffic._Vehicle).at) < 0.5:
+							near += DT
+					if near > 1.3:
+						slow.append("%.0f m before the %s at (%.0f, %.0f), %.0f m/s, %.1f m beside: %.1f s" % [start, row.kind, row.at.x, row.at.z, speed, beside, near])
+					t.close()
+	assert_eq(used, 6)
+	assert_gt(tried, 40)
+	assert_eq(slow, [] as Array[String], "each pair is apart in 1.3 s")
+
+
+## PT-108, CI run 52112166395, 2026-12-27: my scooter stood in the middle of Ba Cu, and the traffic rode through it.
+func test_the_traffic_goes_around_a_scooter_that_i_left() -> void:
+	while routes.warm(Vector2(271.9, -664.6), 60.0):
+		pass
+	var edge := routes.lane_at(Vector2(271.9, -664.6), Vector2(-0.84, 0.54))
+	assert_gt(edge, -1)
+	var s := routes.along(edge, Vector2(271.9, -664.6))
+	var f := routes.tangent_at(edge, s)
+	# At the middle of the road, in the middle of the lane, and near the curb.
+	for part: float in [-0.95, 0.0, 0.6]:
+		var place := routes.point_at(edge, s) + Vector2(-f.y, f.x) * routes.half_of(edge) * part
+		var t := _traffic()
+		t.minute = 1000.0
+		var at := Transform3D(Basis(Vector3(f.y, 0.0, -f.x), Vector3.UP, Vector3(f.x, 0.0, f.y)), Vector3(place.x, 8.9, place.y))
+		var least := [INF, ""]
+		var passed := {}
+		var longest := 0.0
+		var slow := ""
+		t.leave(at)
+		var eye := Vector3(place.x, 10.5, place.y) - Vector3(f.x, 0.0, f.y) * 12.0
+		for step in int(150.0 / DT):
+			t.update(eye, Vector3(f.x, 0.0, f.y), DT)
+			t.sim.finish()
+			if step * DT < 5.0:
+				continue
+			for v: Dictionary in t.vehicles():
+				var there := Vector2(v.pos.x, v.pos.z)
+				if there.distance_to(place) > 9.0:
+					continue
+				passed[v.id] = float(passed.get(v.id, 0.0)) + DT
+				if passed[v.id] > longest:
+					longest = passed[v.id]
+					slow = "%s %d at %.1f %.1f, %.0f s" % [v.kind, v.id, there.x, there.y, step * DT]
+				var gap := WideVehicle.box_gap(there, v.heading, Vector2(v.size.x, v.size.z), place, f, Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z))
+				if gap < least[0]:
+					least = [gap, "%s at %.1f %.1f, %.0f s" % [v.kind, there.x, there.y, step * DT]]
+		gut.p("LEFT %s: %d vehicles, the least gap %s, the longest time near it %.1f s: %s" % [place, passed.size(), least, longest, slow])
+		assert_gt(passed.size(), 20)
+		assert_gt(float(least[0]), 0.0, str(least))
+		assert_lt(longest, 25.0, "nobody waits there for long: " + slow)
+		t.take(at)
+		t.update(eye, Vector3(f.x, 0.0, f.y), DT)
+		t.sim.finish()
+		assert_eq(t._left.size(), 0)
+		t.close()

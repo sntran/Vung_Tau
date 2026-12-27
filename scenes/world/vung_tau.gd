@@ -396,6 +396,7 @@ func setup(folder := GeoData.ROOT) -> bool:
 		town = null
 	elif town.people != null and traffic != null:
 		town.people.vehicles = traffic.near
+		town.people.my_ride = traffic.my_ride
 	StartProfile.mark("setup(): the town")
 	sun_shade = SunShade.new()
 	sun_shade.name = "SunShade"

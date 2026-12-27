@@ -158,6 +158,37 @@ func test_the_walkers_pass_each_other_and_go_around_me() -> void:
 	_people.people.clear()
 
 
+## I stand on my scooter with its front at a wall. A walker who comes along the wall does not go through the front of the scooter.
+func test_a_walker_does_not_push_my_scooter() -> void:
+	var line := PackedVector2Array()
+	var lifts := PackedFloat32Array()
+	for i in 30:
+		line.append(Vector2(i, 0.0))
+		lifts.append(0.0)
+	for case: Array in [[Vector2(12.0, -1.0), Vector2(0.0, 1.0)], [Vector2(12.0, 0.6), Vector2(0.0, -1.0)], [Vector2(12.0, 0.4), Vector2(1.0, 0.0)]]:
+		for steps: float in [0.1, 0.4]:
+			var p := _people._person()
+			while p.is_empty():
+				await wait_physics_frames(2)
+				p = _people._person()
+			p.merge({"line": line, "lifts": lifts, "at": 5.0, "sign": 1.0, "speed": 1.2, "now": 0.0, "aside": 0.0, "stand": false,
+					"face": Vector2.ZERO, "y": 0.0}, true)
+			_people.people.append(p)
+			_people._place(p, 0.0)
+			var mine := [case[0], Vector2.ZERO, case[1], Vector3(2.0 * Player.RIDE_RADIUS, 1.7, Player.RIDE_LENGTH)]
+			_people.my_ride = func() -> Array: return mine
+			var eye: Vector2 = case[0] - case[1] * Player.RIDE_EYE_BACK
+			var least := INF
+			for i in roundi(20.0 / steps):
+				_people.step(steps, Vector3(eye.x, 1.2, eye.y))
+				var place: Vector3 = p.model.position
+				least = minf(least, WideVehicle.box_gap(case[0], case[1], Vector2(2.0 * Player.RIDE_RADIUS, Player.RIDE_LENGTH),
+						Vector2(place.x, place.z), case[1], Vector2.ONE * 2.0 * ShowcasePeople.BODY_RADIUS))
+			assert_gt(least, 0.0, "scooter at %s, steps of %.1f s: the walker does not come into my scooter: %.2f m" % [case[0], steps, least])
+			_people.people.clear()
+	_people.my_ride = Callable()
+
+
 ## A walker does not step on a road in front of a vehicle or of me. It goes when the road is free.
 func test_a_walker_looks_before_it_goes_over_a_road() -> void:
 	var line := PackedVector2Array()

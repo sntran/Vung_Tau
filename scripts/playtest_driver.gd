@@ -2059,8 +2059,8 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 		var progress := route_distance(route, after) - here
 		stuck = stuck + 1 if moved < 0.5 or (need_progress and progress < 0.3) else 0
 		if around.is_valid() and stuck > 0:
-			step("small step %d: I go %.2f m to (%.1f, %.1f), at %.1f m of %.1f m, with the aim (%.1f, %.1f). Near me: %s" % [stuck, moved, after.x, after.z,
-					route_distance(route, after), to, target.x, target.z, _vehicles_near(after, 4.0)])
+			step("small step %d: I go %.2f m to (%.1f, %.1f), at %.1f m of %.1f m, with the aim (%.1f, %.1f). Near me: %s; beside me: %s" % [stuck, moved, after.x,
+					after.z, route_distance(route, after), to, target.x, target.z, _vehicles_near(after, 4.0), ", ".join(things_beside(main().player))])
 		before_a_wall = before_a_wall + 1 if moved < 0.05 and not _a_vehicle_stops_me(after) else 0
 		if around.is_valid() and stuck > 0 and stuck % 3 == 0:
 			await wait_seconds(WAIT_S)
