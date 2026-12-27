@@ -960,7 +960,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 		if (v.gone and not _ends_in_sight(v, eye, look_to)) or (is_past and not _stays(v, eye, look_to)):
 			_remove(v)
 			continue
-		if (v.blocked > STUCK_S or (v.wide != null and v.wide.stands > STUCK_S)) and _goes_away(v, eye, look_to):
+		if (v.blocked > STUCK_S or v.fro > STUCK_S or (v.wide != null and v.wide.no_way > STUCK_S)) and _goes_away(v, eye, look_to):
 			_remove(v)
 			continue
 		past += 1 if is_past else 0
