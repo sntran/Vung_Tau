@@ -1179,6 +1179,17 @@ The frames each second are 4.3 with the traffic and 4.3 without it. **R1**, **R1
 - **R16** passes. **R18** fails as before: the pack `models` has one frame of 1.0 s to 1.3 s on this computer.
 - **The start** (`ba_cu`, 14:00, three starts of each page, one after the other): "can move" at 24.7 s, and at 24.1 s on `main` before plan 0037 (+2.5 %, limit +10 %). The middle frame time of the first seconds is 657 ms with the shade and 516 ms without it (+27 %, limit +35 %).
 
+**The live build** `023e0a701e56`, a new browser, Ba Cu at 17:00 (2026-12-27): the first frame at 22.5 s, "can move" at 26.6 s, at most 376 draw calls and 170 601 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 42.9 s | 47.9 s | 301 m | 251 ms / 982 ms | 270, 59.6 s, 1 530 ms, 26 | – | **822 ms** / **730 ms** (501 ms) | 854 MB (2 223 MB) | 464, 211 688 | FAIL (R18) |
+| `hem` | 40.8 s | 46.8 s | – | 263 ms / 1 114 ms | 38, 9.5 s, 642 ms, 21 | – | **1 102 ms** / 485 ms (513 ms) | 930 MB (2 185 MB) | 443, 162 036 | FAIL (R18) |
+| `ba_cu_traffic` | 39.4 s | 45.5 s | 303 m | 288 ms / 1 127 ms | 237, 60.1 s, 2 425 ms, 60 | 4.0 % | **1 125 ms** / **676 ms** (538 ms) | 855 MB (2 220 MB) | 429, 214 486 | FAIL (R18) |
+| `ba_cu_no_traffic` | 39.2 s | 44.5 s | 303 m | 257 ms / 1 071 ms | 245, 59.9 s, 20 ms, 0 | – | **1 074 ms** / **674 ms** (507 ms) | 852 MB (2 082 MB) | 415, 199 020 | FAIL (R18) |
+
+The frames each second are 3.5 with the traffic and 3.9 without it (89.7 %, limit 90 %: the check **fails** by a little). **R1** and **R16** pass, and **R18** fails as before. The console has no script error.
+
 ## Plan 0037, step 5: the things that stand (2026-12-26)
 
 **PT-85** on the local build of the branch, one time all pages, with the shade. The start pack has 105 816 932 bytes (the limit of plan 0037 is 109 626 844).

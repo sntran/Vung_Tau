@@ -15,6 +15,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
 | 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
 | 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
+| 4 | `e5c7ff03`: 52037255259, 52037255248 | `023e0a70`: 52058576991, 52058577024 | `023e0a701e56` | 22.5 s, 26.6 s | 852 MB to 930 MB in the pages of PT-85, 376, 170 601 |
 
 In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
 
@@ -834,6 +835,10 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 - **What is right now.** On Quang Trung a mini truck with red and yellow crates goes past me, so near that I can read the crates. On Lê Lợi a girl in a white áo dài rides a bicycle, and beside her go two red scooters: a child in a blue helmet sits behind one rider, and a girl in pink behind the other. On Trương Công Định a blue mini truck with sacks stands at the curb.
 - **The largest difference from the photos:** in the photos of Trương Công Định and Lê Hồng Phong, many scooters stand in front of each shop, and the crowns of the trees are larger. Here, some shops have an empty sidewalk.
 - **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. At 07:00 the light was a little pink on each wall. I corrected this in step 5 ("The light of the morning"). The sheet above still shows the light before.
+
+**The light of the late afternoon.** On the live build of step 4, I rode on Ba Cu at 17:00 toward the low sun. The road was brown, and one warm color was over the whole street. From 16:30 to 17:12 the sun is less orange now, and the shade takes more of the blue of the sky. From 17:30 on the light is as before: the sun is near the horizon then, and gold is right. The road in the sun at 16:30 was (152, 141, 130), and it is (149, 145, 142) now. A little gold stays on the walls and near the sun.
+
+![The light of the late afternoon](0037/step6_evening.jpg)
 
 **The web.**
 
