@@ -150,6 +150,9 @@ var _ride_shape: CollisionShape3D
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = Layers.FLOOR | Layers.SOLID | Layers.MOVING
+	# A vehicle that touches me does not carry me. The engine takes the last body that I touched as a floor that moves, and the bodies
+	# of the traffic go from one vehicle to another: my scooter went 5 to 7 m in one step (PT-98, 2026-12-27).
+	platform_floor_layers = Layers.FLOOR | Layers.SOLID
 	floor_snap_length = STEP_HEIGHT + 0.05
 	floor_max_angle = deg_to_rad(40.0)
 	safe_margin = 0.01

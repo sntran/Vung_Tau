@@ -253,7 +253,8 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 		var gap := ahead - longer - Player.RIDE_LENGTH
 		if v.id == passes:
 			# The rider goes past it: as fast as it and a little faster, until the rider is beside it.
-			most = minf(most, maxf(speed, 0.0) + 2.0 if gap > 0.8 else maxf(speed, 0.0))
+			# In the last metres it comes nearer slowly (PT-106, 2026-12-27: a cyclo went out around a parked car, and I touched it by 0.03 m).
+			most = minf(most, maxf(speed, 0.0) + clampf((gap - 0.8) / 0.8, 0.0, 2.0))
 			continue
 		most = minf(most, maxf(speed + (gap - FOLLOW_GAP - (WIDE_MORE if v.wide else 0.0)) / FOLLOW_S, 0.0))
 	return most

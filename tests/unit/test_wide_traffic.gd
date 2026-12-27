@@ -141,6 +141,49 @@ func test_the_junction_of_the_center_does_not_stop() -> void:
 	t.close()
 
 
+## PT-106, 2026-12-27: a truck followed a scooter at 31 km/h, "touched" it in a long step, and stood at once. I rode into its back.
+## A wide vehicle slows down as fast as its brakes do, also in the long steps of a slow computer.
+func test_a_wide_vehicle_does_not_stop_at_once() -> void:
+	for dt: float in [0.1, 0.25, 0.4]:
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(routes, _table(1.5), {"seed": 11, "view": false, "ways": ways}))
+		t.minute = 1020.0
+		t.preset = "low"
+		var eye := _near_lane(PLACES[1])
+		var speeds := {}
+		var stops := []
+		var crossed := 0
+		var least := INF
+		for f in int(400.0 / dt):
+			t.update(eye, Vector3.FORWARD, dt)
+			t.sim.finish()
+			for id: int in t._cars:
+				var wide: WideVehicle = t._cars[id].wide
+				if wide == null:
+					continue
+				var before: float = speeds.get(id, 0.0)
+				speeds[id] = wide.speed
+				if before - wide.speed > WideVehicle.BRAKE * dt + 1.0:
+					var it: Traffic._Vehicle = t._cars.get(wide._touched if wide._touched != -3 else wide.blocker)
+					if it != null and it.h_now.dot(wide.heading) < 0.7:
+						crossed += 1
+						continue
+					stops.append("%s %d: %.1f to %.1f m/s, %s" % [TrafficView.VEHICLES[t._cars[id].kind], id, before, wide.speed, wide.last_why])
+				if wide.speed < 4.0:
+					continue
+				for other: Traffic._Vehicle in t._cars.values():
+					var to := other.at - wide.pos
+					if other.id != id and to.dot(wide.heading) > 0.0 and other.h_now.dot(wide.heading) > 0.9 and to.length() < 8.0 \
+							and absf(to.cross(wide.heading)) < (other.size.x + wide.size.x) / 2.0:
+						least = minf(least, WideVehicle.box_gap(wide.pos, wide.heading, Vector2(wide.size.x, wide.size.z), other.at, other.h_now,
+								Vector2(other.size.x, other.size.z)))
+		gut.p("steps of %.2f s: %d stops at once, and %d for one that crosses; the least gap to the one before it %.2f m" % [dt, stops.size(), crossed, least])
+		# One that cuts across just before it: before, 12 of them in this time.
+		assert_lt(crossed, 4, "few stops at once for one that crosses in steps of %.2f s" % dt)
+		assert_eq(stops.size(), 0, "no stop at once in steps of %.2f s: %s" % [dt, "; ".join(stops.slice(0, 6))])
+
+
 func test_the_goods_have_their_size_and_few_triangles() -> void:
 	var higher := 0
 	var longer := 0

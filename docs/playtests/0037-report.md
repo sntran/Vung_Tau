@@ -772,6 +772,47 @@ Then I ran the rides of PT-98 and PT-99 many times with no picture, with frames 
 
 After this, 24 of 24 rides of PT-99 came to their end, and 9 of 9 runs of PT-98 had no touch.
 
+**The run Test 52069735237** on the head `40704ed4` (its Export 52069735236 was green): 16 of 18 jobs green.
+
+| Job, part | Test | Value | Cause and correction |
+|---|---|---|---|
+| 161001560973, part 12 | `traffic_ride_bai_truoc` run 5 (PT-98) | One bump at 7.0 km/h, at (115.9, 75.8), the corner of Quang Trung and Nguyễn Trãi | **A fault of the game, in the traffic since plan 0032**, and one of the test. See below. |
+| 161001560880, part 8 | `wide_vehicles` run 2 (PT-106) | No horn in 6.1 s (limit 6 s) | A fault of the test. The log does not name the body before the car. In my runs with no picture, a scooter or another car stood between the car and me in some runs, and waited for me: then my car has no cause to sound its horn at me. Now the test waits until the car waits for me. In other runs the car turned into another street before it came to me. The test takes a car that comes to me, and looks at the first one that stops. |
+
+**When a vehicle touched me, it could carry me 5 to 8 m away in one step, also when I stood.** The engine takes the last body that I touched as a floor that moves, and moves me with it. The traffic has 16 bodies for the vehicles near me, and a body goes from one vehicle to another when I ride. So it went some meters in one step, and I went with it. In a street with many scooters this was a jump to another place, for each player. Now only the ground and the solid things can carry me (`Player`, with a test that failed before: 7.81 m in one step, now 0.06 m). After such a jump the rider of PT-98 was 2 m beside its route, looked along the route and not along its own way, and rode into a scooter. Now it looks from its place, and stops 0.5 m before a vehicle that stands on its way.
+
+I ran the rides again with no picture, with frames of 0.25 s, on more days of the traffic. They found five more faults of the test, not of the game:
+
+- PT-91, day 6: against the stream, I rode into the back of a car that crossed Ba Cu. Now the rider brakes for a car or a truck that goes across its way.
+- PT-91, day 2: the scooter that came toward me turned into another street, so nobody met me. Now I ride again, at most three times.
+- PT-98, day 6: before the corner I went to the left side, and a scooter 1.4 m behind me was there. Now the rider goes parallel to a scooter beside it, a little slower, until that one is past.
+- PT-106, day 3: after I passed the cargo tricycle, I held the brake too long and rolled back into a scooter behind me. Now the test uses the brake of the other rides.
+- PT-106, day 5: the truck turned into another street before I was past it. Now I try again with a new one, at most three times.
+
+**And one fault of the game, from this step: the scooters and the parked cars.** PT-91, day 7: a scooter went past me on the right, came to a parked car, cut in 4 m before me, and went slower. I rode into its back. A new unit test puts a scooter beside me before each parked car of Ba Cu (165 rides). It showed three faults:
+
+- With no moving car near, a scooter rode **through** the parked car. The rule for cars looked only at the cars that move. Now it looks at the parked ones too.
+- A scooter braked to 3 km/h behind each parked car, also when it had the time to go around. Then it stood in my way. Now it goes to its line at once, and rides around the car with almost no brake, as a person does.
+- A scooter that stood before me did not go on when I came from behind. Now my way from behind does not stop it, and a scooter beside me stays behind the parked car until I am past.
+
+After the corrections: 165 of 165 rides with no touch, the least gap to me 0.38 m, and the least gap to the parked car 0.15 m. In a probe of 200 more rides on Ba Cu, with 861 vehicles that went past me, nothing touched me. A smaller form of this probe is a test now (`test_i_ride_past_the_parked_vehicles_of_ba_cu`).
+
+A ride against the stream (PT-91 run 3, day 1) showed one more. A car and I stood nose to nose. The line of a scooter around the car went through my place, and the scooter and I waited for 60 s. Now my place closes a part of the road too when I stand, and a scooter that comes toward me keeps its line beside me. After this, ten of ten rides against the stream pass, and the least gap to me is 0.56 m.
+
+**And a fault of step 4: a car or a truck stopped at once.** In PT-106 (day 4) a small truck went from 31 km/h to 0 in one step, and I rode into its back. Each vehicle makes its step in its turn. The truck measured its distance to a scooter that had made its step already. So it followed only 0.1 to 0.2 m behind the scooter, and in a long step it "touched" the scooter and stood. Now both places are of the same time, and the distance is 0.85 m or more. In its junction, a car now rolls slower (2.5 m/s) when a scooter will cross just before it. In 400 s of the game with many cars:
+
+| Steps of | Stops at once, before | Stops at once, now | Least gap to the vehicle before it, before and now |
+|---|---|---|---|
+| 0.1 s | 8 | 1 | 0.22 m, 0.85 m |
+| 0.25 s | 14 | 0 | 0.10 m, 1.03 m |
+| 0.4 s | 22 | 2 | 0.08 m, 0.95 m |
+
+The three that stay are for scooters that cut across just before the car. This is a test now (`test_a_wide_vehicle_does_not_stop_at_once`).
+
+In the same place, the truck went to its left while I was beside its rear. It looked only 1 m behind itself. Now it looks in the mirror: it sees me when I come past in the next 2 s. PT-106 has a better rider too: it comes slowly nearer in the last metres behind a vehicle, and it tries again when the truck turns off or the street ends before I am past. After this, 30 of 30 runs on ten days of the traffic pass.
+
+The junction of Lê Lợi and Ba Cu is better too, after all these corrections. In a probe of 24 starts of 5 min at 17:00, with 7671 vehicles, at most 4 vehicles stand at one time, and the longest stand is 8.2 s.
+
 **The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
 
 `walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).

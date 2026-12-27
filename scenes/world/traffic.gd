@@ -502,6 +502,10 @@ class _Vehicle:
 	## Its line around a wide vehicle (m from the middle of its lane), or INF, and its most
 	## speed behind one that it cannot pass (_round_wide()).
 	var wide_line := INF
+	## The time of its last step (TownSim.time).
+	var stepped := -INF
+	## It goes around a thing on its lane, on a line that is not beside me.
+	var goes_round := false
 	var wide_speed := INF
 	## How long a wide vehicle blocks it (s; _steer_near_wide()).
 	var blocked := 0.0
@@ -1044,6 +1048,7 @@ func _after_step(id: Variant, b: BoidsBoid) -> void:
 	var v: _Vehicle = _cars.get(id)
 	if v == null:
 		return
+	v.stepped = sim.time
 	if v.gone:
 		# It stands at the end of its lane while I see it (_ends_in_sight()).
 		b.pos = v.at
@@ -1068,7 +1073,8 @@ func _drive(v: _Vehicle, b: BoidsBoid, dt: float) -> void:
 	var some: Array = []
 	for other: _Vehicle in _cars.values():
 		if other != v and other.at.distance_squared_to(here) < WIDE_SEES * WIDE_SEES:
-			some.append([other.at, other.h_now, Vector2(other.size.x, other.size.z), other.vel, other.id, other.wide != null])
+			some.append([other.at, other.h_now, Vector2(other.size.x, other.size.z), other.vel, other.id, other.wide != null,
+					clampf(sim.time - other.stepped, 0.0, dt)])
 	for other: _Vehicle in _still.values():
 		if other.at.distance_squared_to(here) < WIDE_SEES * WIDE_SEES:
 			some.append([other.at, other.h_now, Vector2(other.size.x, other.size.z), Vector2.ZERO, other.id, true])
@@ -1157,7 +1163,8 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		pos = _on_my_side(v, b, pos, routes.side_at(v.edge, pos, s), half, frame[1])
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
-	if not _wide.is_empty():
+	# Also with no other car there: a parked one alone stands in the way too (my unit test, 2026-12-27: scooters rode through it).
+	if not _wide.is_empty() or _still_on.has(v.edge):
 		_round_wide(v, b, pos, s, half, frame[1], frame[2])
 		pos = _steer_near_wide(v, b, pos)
 	if near_player:
@@ -1414,7 +1421,8 @@ func _out_of_my_band(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vecto
 	var s_me := _along_past_ends(edge, _step_player, routes.along_near(edge, _step_player, s_on, NEAR_PLAYER + STEP_REACH))
 	var past := (s_v - VEHICLE_REACH) - (s_me + _step_reach)
 	var coming := _comes_toward_me(edge, s_on, pos, _step_player, _step_vel, _step_forward if _step_riding else Vector2.ZERO)
-	if (s_v + VEHICLE_REACH < s_me - _step_reach and not coming) or past >= _clear_past(v, _step_vel):
+	# Around a parked car it goes on: out of my band there is only the car.
+	if (s_v + VEHICLE_REACH < s_me - _step_reach and not coming) or past >= _clear_past(v, _step_vel) or (v.goes_round and not coming):
 		v.cuts = false
 		return pos
 	var side := routes.side_at(edge, _step_player, s_me)
@@ -1642,11 +1650,34 @@ func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2, way: Vector2) -> Vect
 	return pos
 
 
+## I am past a scooter that waits behind a parked car when my back is so far before its front (m).
+const PAST_ME_M := 1.0
+
+## A scooter before me that goes around a parked car comes into my way only when its back is more than CUT_IN_M before my front,
+## and CUT_IN_S of the difference of our speeds when it is slower than me. The game shows it at its place one step before.
+const CUT_IN_M := 2.0
+const CUT_IN_S := 3.0
+
+## The speed to the side of a two-wheeler that goes around a thing that stands (m/s; at most, and as a part of its speed), its
+## acceleration (m/s²), and the mean that the rider reckons with. Slower than WIDE_TURN_MS, the near steering turns it.
+const WIDE_SIDE_MOST := 1.3
+const WIDE_SIDE_PART := 0.17
+const WIDE_SIDE_ACCEL := 3.0
+const WIDE_SIDE_MS := 0.8
+const WIDE_TURN_MS := 2.0
+
+## Its speed past a thing with a small gap (m/s).
+const PAST_NEAR_MS := 2.5
+
+
 ## Plan 0037, R15: a two-wheeler goes around the wide vehicles that are slower, or that come
 ## toward it. Each of them closes a part of the road across the lane. The two-wheeler takes the
 ## open line that is the nearest to its place: on its own half of the road, else on the other half when
 ## nothing comes there. With no open line it stays behind the nearest one. "way" is the direction of the
 ## lane at the vehicle, and "place" its distance to the right of the line of the lane.
+## While it goes past me, on its line beside me (pass_line), my side of that line is closed too: with no open line before a parked
+## car, it stays behind the car until I am past. PT-91, 2026-12-27, day 7 of the traffic: a scooter went past me on the right, came to
+## a parked car 5 m ahead, went across in front of me, and I rode into its back.
 func _round_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float, way: Vector2, place: float) -> void:
 	var own := clampf(v.spread * half, -half + CURB_CORNER_M, half - CURB_CORNER_M)
 	var far := maxf(WIDE_LOOK + v.speed * WIDE_LOOK_S, WIDE_ROW_M)
@@ -1684,6 +1715,7 @@ func _round_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float,
 		nearest = minf(nearest, gap)
 	var line := INF
 	var most := INF
+	v.goes_round = false
 	if not some.is_empty():
 		var edge_line := half - CURB_CORNER_M
 		var closed: Array = some.filter(func(x: Array) -> bool: return x[0] < maxf(nearest, 0.0) + WIDE_LOOK)
@@ -1692,21 +1724,64 @@ func _round_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float,
 		for x: Array in row:
 			if closed.any(func(y: Array) -> bool: return float(y[3]) < 1.0 and float(x[0]) < float(y[4]) + WIDE_LOOK):
 				closed.append(x)
+		var beside := _step_player != Vector2.INF and _step_vel.length_squared() > 1.0 and pos.distance_squared_to(_step_player) < far * far \
+				and (v.pass_line != INF or absf(_step_vel.normalized().dot(way)) > 0.7)
+		var coming := _step_vel.dot(way) < 0.0
+		if beside:
+			var me := (_step_player - pos).dot(way)
+			beside = me > -(VEHICLE_REACH + RIDING_REACH) if coming else me < VEHICLE_REACH + RIDING_REACH + PAST_ME_M \
+					and -me < VEHICLE_REACH + RIDING_REACH + CUT_IN_M + v.vel.length() * sim.step_dt \
+					+ maxf(_step_vel.dot(way) - v.vel.dot(way), 0.0) * CUT_IN_S
+		# One that is in my way already goes on around the car: when it stopped there, I rode into it (my probe, 2026-12-27: 14 of
+		# 120 rides). One that comes toward me keeps its line beside me: with the line around the car alone, it went past me with a gap
+		# of 0.02 m (PT-91, 2026-12-27, day 1).
+		if beside and not coming and absf((_step_player - pos).dot(Vector2(-way.y, way.x))) < VEHICLE_RADIUS + RIDING_RADIUS:
+			beside = false
+		if beside:
+			var my_side := place + (_step_player - pos).dot(Vector2(-way.y, way.x))
+			own = v.pass_line if v.pass_line != INF else my_side + signf(place - my_side) * (VEHICLE_RADIUS + _step_radius + PASS_GAP)
+		# When I stand there, I close a part of the road too (PT-91, 2026-12-27, day 1 of the traffic: a car and I stood nose to nose,
+		# and the line of a scooter around the car went through my place: it and I waited 60 s).
+		if _step_player != Vector2.INF and _step_vel.length_squared() <= 1.0:
+			var before := (_step_player - pos).dot(way)
+			var mine := place + (_step_player - pos).dot(Vector2(-way.y, way.x))
+			var from_me := VEHICLE_RADIUS + _step_radius + PASS_GAP
+			if before > -(VEHICLE_REACH + _step_reach) and before < maxf(nearest, 0.0) + WIDE_LOOK and absf(mine) < half + from_me:
+				closed.append([before - VEHICLE_REACH - _step_reach, mine - from_me, mine + from_me, 0.0, before + _step_reach])
 		var crossed := closed.filter(func(x: Array) -> bool: return own > x[1] and own < x[2])
 		if not crossed.is_empty():
-			line = _open_line(closed, place, own, -edge_line, edge_line)
-			if line == INF and not routes.is_oneway(v.edge):
+			if beside:
+				var right_of_me := place + (_step_player - pos).dot(Vector2(-way.y, way.x)) < own
+				line = _open_line(closed, place, own, own if right_of_me else -edge_line, edge_line if right_of_me else own)
+			else:
+				line = _open_line(closed, place, own, -edge_line, edge_line)
+			if line == INF and not beside and not routes.is_oneway(v.edge):
 				line = _open_line(closed, place, own, -half - edge_line, edge_line)
 				if line != INF and not _other_half_free(v, pos, way, maxf(nearest, 0.0) + 8.0 + v.speed * WIDE_FREE_S, line - place):
 					line = INF
+			v.goes_round = line != INF and not beside and not coming
 			for x: Array in closed:
 				# Behind it, until the way beside it is open: slower, so that it can turn out before it.
 				if place > float(x[1]) + WIDE_GAP * 0.6 and place < float(x[2]) - WIDE_GAP * 0.6 and float(x[0]) > -VEHICLE_REACH:
 					var its := maxf(float(x[3]), 0.0)
-					var creep := 0.0 if line == INF else 0.9
-					most = minf(most, sqrt(its * its + 2.0 * BRAKING * maxf(float(x[0]) - WIDE_BEHIND, 0.0)) + creep)
+					# With its box just free of the other box it goes past, not at the speed of a walker.
+					var creep := 0.0 if line == INF else (0.9 if place > float(x[1]) + WIDE_GAP * 0.9 else PAST_NEAR_MS)
+					var its_most := sqrt(its * its + 2.0 * BRAKING * maxf(float(x[0]) - WIDE_BEHIND, 0.0)) + creep
+					if line != INF and line < place and its < 1.0:
+						# It goes to its left beside a thing that stands, in the time until it is there: with no brake when the time is
+						# enough. Before, each scooter braked to 0.9 m/s behind a parked car, 0.15 m from its open line, in my way.
+						its_most = maxf(its_most, maxf(float(x[0]), 0.0) / ((place - float(x[1]) - WIDE_GAP * 0.6) / WIDE_SIDE_MS + 0.1))
+					most = minf(most, its_most)
 			if line == INF:
 				line = own
+			elif v.vel.length() > WIDE_TURN_MS and nearest > -VEHICLE_REACH:
+				# To that line at once, as a rider does: the rule of its line alone was slow, and it braked behind the parked car.
+				var right := Vector2(-way.y, way.x)
+				var most_side := minf(WIDE_SIDE_MOST, v.vel.length() * WIDE_SIDE_PART)
+				var side_ms := clampf((line - place) * 1.5, -most_side, most_side)
+				var now_ms := b.vel.dot(right)
+				if absf(line - place) > 0.1 and now_ms * signf(side_ms) < absf(side_ms):
+					b.vel += right * clampf(side_ms - now_ms, -WIDE_SIDE_ACCEL * sim.step_dt, WIDE_SIDE_ACCEL * sim.step_dt)
 	var changes := (line == INF) != (v.wide_line == INF) or (line != INF and absf(line - v.wide_line) > PASS_LINE_STEP)
 	if changes:
 		v.wide_line = line
@@ -1809,6 +1884,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 		v.held = v.h_now.rotated(turn)
 		return pos
 	var boxes: Array = []
+	var speed_now := v.vel.dot(v.h_now)
 	# In a knot of riders, it goes between them, as a rider who pushes the scooter with the feet.
 	var push := KNOT_M if v.blocked > KNOT_S else 0.0
 	var near_reach := WIDE_STEER_M + VEHICLE_REACH
@@ -1826,7 +1902,9 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			boxes.append([_front_of(other), other.h_now, other.size.x / 2.0, FRONT_FREE_M / 2.0, Vector2.ZERO])
 	if _step_player != Vector2.INF and _step_player.distance_squared_to(v.at) < 64.0:
 		if _step_riding and _step_forward != Vector2.ZERO:
-			boxes.append([_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, _step_vel])
+			# When I come from behind, it goes on: it stopped in my way, because no way was free of me (my probe, 2026-12-27).
+			var from_behind := (_step_player - v.at).dot(v.h_now) < -(VEHICLE_REACH + RIDING_REACH) and _step_vel.dot(v.h_now) > maxf(speed_now, 0.0)
+			boxes.append([_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, v.vel if from_behind else _step_vel])
 		else:
 			boxes.append([_step_player, v.h_now, Player.RADIUS + 0.2, Player.RADIUS + 0.2, _step_vel])
 	# The points on the walls of the houses: with no look at them, a scooter between a car and the corner of a house took a way into
@@ -1840,12 +1918,17 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	# Over the edge already: its ways are the ones that do not go farther out (it stood there for 16 s in PT-90, 2026-12-26).
 	past = maxf(past, routes.road_point(v.at).distance_squared_to(v.at))
 	var road := func(p: Vector2) -> bool: return routes.in_band(v.edge, p, v.s) or routes.road_point(p).distance_squared_to(p) < past
-	var speed := v.vel.dot(v.h_now)
-	var to := CloseSteering.step(v.at, v.h_now, speed, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt, box)
-	for other: Array in boxes:
-		if CloseSteering.comes_into(v.at, v.h_now, box, to, other, dt):
-			to = [v.at, v.h_now, 0.0]
-			break
+	var to := CloseSteering.step(v.at, v.h_now, speed_now, goal, minf(v.limit, CLOSE_SPEED), boxes, road, v.blocked > WIDE_BACK_S, dt, box)
+	if boxes.any(func(other: Array) -> bool: return CloseSteering.comes_into(v.at, v.h_now, box, to, other, dt)):
+		# A shorter step on the same way, when that one is free: a scooter that went past a parked car at 32 km/h stood in one step.
+		var short: Array = [v.at, v.h_now, 0.0]
+		if to[2] > 1.0:
+			for part: float in [0.75, 0.5, 0.25]:
+				var less := [v.at.lerp(to[0], part), v.h_now.slerp(to[1], part), to[2] * part]
+				if not boxes.any(func(other: Array) -> bool: return CloseSteering.comes_into(v.at, v.h_now, box, less, other, dt)):
+					short = less
+					break
+		to = short
 	v.blocked = v.blocked + dt if absf(to[2]) < 0.15 or (to[2] < 0.0 and v.blocked < WIDE_BACK_S * 2.0) else 0.0
 	# On the edge of the sidewalk it goes on, until it is on the asphalt again.
 	v.curb = (v.curb or stuck) and routes.road_point(to[0]).distance_squared_to(to[0]) > 0.01
@@ -2059,7 +2142,8 @@ func _speed_of(v: _Vehicle) -> float:
 func _rules(v: _Vehicle) -> Array:
 	var length := routes.length(v.edge)
 	var to := v.s + FOLLOW_M
-	var side := v.pass_line if v.pass_line != INF else (v.wide_line if v.wide_line != INF else v.spread * routes.half_of(v.edge))
+	# The line around a vehicle in its way comes first: _round_wide() knows its line beside me.
+	var side := v.wide_line if v.wide_line != INF else (v.pass_line if v.pass_line != INF else v.spread * routes.half_of(v.edge))
 	var line := routes.line(v.edge, side, v.s, to)
 	v.follow_end = to if to < length else INF
 	if v.next >= 0 and to > length:

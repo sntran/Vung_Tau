@@ -295,6 +295,79 @@ func _sees_ba_cu(_from: Vector3, p: Vector3) -> bool:
 	return false
 
 
+## Plan 0037, R17: the ride of PT-91 with the vehicles that stand at the curbs of Ba Cu, at 17:00 and at 08:00. I ride at 25 km/h
+## and brake for a vehicle in front of me, as a person does. The scooters go around the parked vehicles with no box that touches me.
+## Before (my probes of 60 to 200 rides, 2026-12-27): with no moving car near, they rode through the parked ones. Then they braked to
+## 0.9 m/s behind each one, came into my way, and stood there, because they feared me from behind (14 of 120 rides).
+func test_i_ride_past_the_parked_vehicles_of_ba_cu() -> void:
+	const H := 1.0 / 60.0
+	const TOP := 25.0 / 3.6
+	var chain := _ba_cu_chain(330.0)
+	var standing := Standing.load_file()
+	var body := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var least := [INF, ""]
+	var touches := 0
+	var rides := 0
+	var passed := {}
+	var beside := {}
+	for frame: float in [0.1, 0.25]:
+		for seed_value: int in [1, 17, 21, 30, 34, 45, 57, 59]:
+			rides += 1
+			var t := Traffic.new()
+			add_child_autofree(t)
+			assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false, "standing": standing}))
+			t.minute = (17.0 if seed_value % 2 == 0 else 8.0) * 60.0
+			t.level = "town"
+			t.preset = "low"
+			var s := 10.0
+			var speed := 0.0
+			var time := 0.0
+			var me := _chain_point(chain, s)
+			var f := _chain_tangent(chain, s)
+			var bodies: Array = []
+			while s < 309.0 and time < 120.0:
+				for k in int(round(frame / H)):
+					time += H
+					var want := TOP if time > 5.0 else 0.0
+					for v: Dictionary in bodies:
+						var to := Vector2(v.pos.x, v.pos.z) - me
+						var before: float = to.dot(f) - (v.size.z + Player.RIDE_LENGTH) / 2.0
+						if before > -0.5 and before < 12.0 and absf(to.dot(Vector2(-f.y, f.x))) < (v.size.x + body.x) / 2.0 + 0.15:
+							var its := maxf((v.vel as Vector2).dot(f), 0.0) * clampf(before / 1.5, 0.0, 1.0)
+							want = minf(want, its + sqrt(2.0 * 3.0 * maxf(before - 1.5, 0.0)))
+					speed = minf(speed + ScooterMotion.ACCELERATION * H, want) if speed < want else maxf(speed - ScooterMotion.BRAKE * H, want)
+					s += speed * H
+					me = _chain_point(chain, s)
+					f = _chain_tangent(chain, s)
+					if time < 2.0:
+						continue
+					for v: Dictionary in bodies:
+						if Vector2(v.pos.x, v.pos.z).distance_to(me) > 6.0:
+							continue
+						var gap := WideVehicle.box_gap(me, f, body, Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z))
+						touches += 1 if gap < 0.0 else 0
+						if gap < float(least[0]):
+							least = [gap, "vehicle %d at (%.1f, %.1f), my speed %.1f m/s, %.0f m along Ba Cu, frame %.2f s, seed %d" % [
+									v.id, v.pos.x, v.pos.z, speed, s, frame, seed_value]]
+				t.set_player(Vector3(me.x, 0.0, me.y), Vector3(f.x, 0.0, f.y) * speed, true)
+				t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), frame)
+				t.sim.finish()
+				bodies = t.vehicles()
+				for v: Dictionary in bodies:
+					if (Vector2(v.pos.x, v.pos.z) - me).dot(f) > 3.0 and Vector2(v.pos.x, v.pos.z).distance_to(me) < 8.0 and (v.vel as Vector2).dot(f) > 0.0:
+						passed["%s_%d_%d" % [frame, seed_value, v.id]] = true
+				for i: int in t._still:
+					if (t._still[i] as Traffic._Vehicle).at.distance_to(me) < 5.0:
+						beside[i] = true
+			assert_gt(s, 300.0, "I come to the end (seed %d, frame %.2f s): %.0f m" % [seed_value, frame, s])
+			t.close()
+	gut.p("%d rides, %d parked vehicles beside my way, %d vehicles passed me, %d steps with a touch, the least gap %.2f m (%s)" % [
+			rides, beside.size(), passed.size(), touches, least[0], least[1]])
+	assert_gt(beside.size(), 3)
+	assert_gt(passed.size(), 20)
+	assert_gte(float(least[0]), 0.0, "no box touches me: %s" % least[1])
+
+
 ## The nearest point to "p" on a lane of Ba Cu of the other way ("f" is my
 ## direction), within 15 m.
 func _other(p: Vector2, f: Vector2) -> Vector2:

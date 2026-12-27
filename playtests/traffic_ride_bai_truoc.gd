@@ -66,6 +66,14 @@ const FAR_GAP := 0.15
 static var stops_for := ""
 const MY_BOX := Vector2(2.0 * Player.RIDE_RADIUS, Player.RIDE_LENGTH)
 const CREEPS := 1.5
+## Faster than this, I also look at the whole length of a wide vehicle that comes across my way (m/s).
+const FAST := 4.0
+## I keep this from a vehicle that comes toward me on my line (m).
+const HEAD_ON_M := 0.3
+## I stop this far before a vehicle that stands on my way (m).
+const STOP_M := 0.5
+## When I am beside my route, my way comes to it in this distance (m).
+const BACK_M := 6.0
 const SAME_WAY := 0.95
 const BESIDE_IT := 0.35
 const ASIDE := 0.8
@@ -199,7 +207,7 @@ static func _is_free_on_left(w: VungTau, player: Player, right: PackedVector3Arr
 func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, to: float, record: Dictionary,
 		until := Callable(), passes := false) -> bool:
 	# With "passes" the rider goes past the slow vehicles, as in PT-99. Hạ Long, 2026-12-27: I stayed behind a bicycle for 90 s.
-	var rider: Object = load("res://scripts/playtest_rider.gd").new(w, player, route, RIDE_KMH) if passes else null
+	var rider: Object = load("res://scripts/playtest_rider.gd").new(w, player, route, RIDE_KMH)
 	var watch := func() -> void:
 		var touches: int = record.touch.count
 		_ride._touch(w, player, record.touch)
@@ -216,7 +224,7 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 		if speed < 0.5:
 			record.waits += 1
 		return speed
-	var ok := await d.ride_along(route, to, RIDE_KMH, watch, not until.is_valid(), 90.0, until, "", false, most, rider.aside if passes else Callable())
+	var ok := await d.ride_along(route, to, RIDE_KMH, watch, not until.is_valid(), 90.0, until, "", false, most, rider.aside if passes else rider.on_route)
 	if not ok:
 		var me := player.ride_middle()
 		var near := ""
@@ -257,6 +265,7 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 	var forward: Vector3 = player.ride.forward()
 	var here := PlaytestDriver.route_distance(route, me)
 	var v := maxf(Vector2(player.velocity.x, player.velocity.z).length(), 3.0)
+	var fast := v > FAST
 	var steps := roundi(LOOK_S / LOOK_STEP)
 	var way := PackedVector2Array()
 	for k in steps + 1:
@@ -266,6 +275,11 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 			var next := PlaytestDriver.route_point(route, here + v * k * LOOK_STEP + 1.0)
 			p += Vector3(next.x - p.x, 0.0, next.z - p.z).normalized().cross(Vector3.DOWN) * out
 		way.append(Vector2(p.x, p.z))
+	# My way starts at my place, and comes to the route in BACK_M: PT-98, 2026-12-27, I was 2 m beside the route after a bump, and
+	# looked along the route: I rode into a scooter that came toward me.
+	var beside := Vector2(me.x, me.z) - way[0]
+	for k in steps + 1:
+		way[k] += beside * maxf(1.0 - v * k * LOOK_STEP / BACK_M, 0.0)
 	var most := INF
 	for other: Dictionary in w.traffic.vehicles():
 		var rel: Vector3 = other.pos - me
@@ -294,12 +308,19 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 		for k in steps + 1:
 			var then := at + (other.vel as Vector2) * k * LOOK_STEP
 			var meets := way[k].distance_to(then) < in_way
-			if not meets and k > 0 and my_way > 0.7 and other.get("wide", false):
-				# The box of a van is longer than IN_WAY (PT-98, 2026-12-27: I changed my lane into a van that went beside me).
+			if not meets and k > 0 and (my_way > 0.7 or fast) and other.get("wide", false):
+				# The box of a van is longer than IN_WAY (PT-98, 2026-12-27: I changed my lane into a van that went beside me). For one
+				# that comes across my way, only when I go fast: PT-99, 2026-12-27, 38 km/h into the front of a truck that turned.
 				var heading := (way[k] - way[k - 1]).normalized()
 				meets = WideVehicle.box_gap(way[k], heading, MY_BOX, then, other.heading, Vector2(other.size.x, other.size.z)) < BESIDE_IT
 			if meets:
 				var free := sqrt(2.0 * SLOW * maxf(v * k * LOOK_STEP - STOP_BEFORE, 0.0))
+				if my_way < -0.5:
+					# It comes toward me: a part of the way between us is for it. PT-98, CI run 52069735237 (2026-12-27): I started to
+					# go when a scooter came at 2.7 m/s, it stopped, and I rolled into it at 7 km/h.
+					var late := 2.0 * clampf(player.get_process_delta_time(), 0.05, 0.5)
+					var gap: float = rel.length() - (other.size.z + Player.RIDE_LENGTH) / 2.0 - (other.vel as Vector2).length() * late - HEAD_ON_M
+					free = minf(free, maxf(gap, 0.0) / late)
 				most = minf(most, free)
 				if free < 0.5:
 					stops_for = "%d (%s) at (%.1f, %.1f) heading (%.2f, %.2f) %.1f m/s, %.1f s ahead" % [other.id, other.get("name", ""), at.x, at.y, other.heading.x, other.heading.y, (other.vel as Vector2).length(), k * LOOK_STEP]
@@ -318,15 +339,19 @@ static func _before_a_box(route: PackedVector3Array, here: float, player: Player
 		return INF
 	var front := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
 	var now := WideVehicle.box_gap(me, front, MY_BOX, it, other.heading, its)
-	var from := PlaytestDriver.route_point(route, here)
 	var free := 0.0
+	var from := PlaytestDriver.route_point(route, here)
+	var beside := me - Vector2(from.x, from.z)
 	for far: float in [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.5, 2.0, 3.0, 4.5, 6.0, 8.0, 10.0, 12.5, 15.0]:
 		var p := PlaytestDriver.route_point(route, here + far)
 		var next := PlaytestDriver.route_point(route, here + far + 0.5)
-		var way := Vector2(next.x - p.x, next.z - p.z).normalized()
-		var gap := WideVehicle.box_gap(me + Vector2(p.x - from.x, p.z - from.z), way, MY_BOX, it, other.heading, its)
+		# Near me my way goes beside the route, and then it comes to the route.
+		var there := Vector2(p.x, p.z) + beside * clampf(1.0 - (far - 2.0) / BACK_M, 0.0, 1.0)
+		var way := (Vector2(next.x, next.z) + beside * clampf(1.0 - (far - 1.5) / BACK_M, 0.0, 1.0) - there).normalized()
+		var gap := WideVehicle.box_gap(there, way, MY_BOX, it, other.heading, its)
 		if gap < (BOX_GAP if far < 1.5 else FAR_GAP) and gap < now - 0.01:
 			# The stick works one frame later: two frames of the way must be free.
+			free = maxf(free - STOP_M, 0.0)
 			return minf(free / (2.0 * clampf(player.get_process_delta_time(), 0.05, 0.5)), sqrt(2.0 * SLOW * free))
 		free = far
 	return INF

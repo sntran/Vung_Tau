@@ -34,6 +34,8 @@ const WAIT_MOST := 5
 ## A vehicle slower than this waits (m/s).
 const WAIT_SPEED := 1.0
 const WRONG := 50.0
+## The most rides against the stream until a vehicle meets me.
+const RIDES := 3
 ## Against the stream, the ride starts when a vehicle of the other way is
 ## this far ahead (m).
 const COMING_FROM := 25.0
@@ -109,7 +111,10 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 	d.step("the traffic at the start of the ride: %d vehicles (the target %.1f, the most %d)" % [
 			w.traffic.vehicles().size(), w.traffic.target(at), w.traffic.most()])
 	if d.phase == 3:
-		await _wrong_side(d, w, player, route, width, touch)
+		# The vehicle that comes toward me can turn into another street before me: then I ride again (day 2 of the traffic).
+		for go in RIDES:
+			if await _wrong_side(d, w, player, route, width, go == RIDES - 1):
+				break
 	else:
 		await _with_the_stream(d, w, player, lane, from, record, touch, off_line, bumps_at, frames)
 	player.bumped.disconnect(on_bump)
@@ -212,14 +217,15 @@ static func place_is_free(w: VungTau, at: Vector3, along: Vector3) -> bool:
 
 
 ## I ride WRONG m on the line of the lane of the other way, against its stream.
-func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, width: float, touch: Dictionary) -> void:
+## The result is false when no vehicle met me: that is a failure in the last ride only.
+func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, width: float, last: bool) -> bool:
 	var lane := _offset(route, -width / 4.0)
 	# No parked vehicle stands there: the vehicles that come would wait behind it, on my line (plan 0037, R17).
 	var from := 40.0
 	while Rider.is_still(w, lane, from - FREE_BEHIND - 5.0, from + WRONG + COMING_FROM):
 		from += 5.0
 	if not d.expect(from + WRONG + COMING_FROM < PlaytestDriver.route_length(lane), "a place of %.0f m with no parked vehicle in the other lane" % (WRONG + COMING_FROM)):
-		return
+		return true
 	var at := PlaytestDriver.route_point(lane, from)
 	var next := PlaytestDriver.route_point(lane, from + 10.0)
 	var along := (next - at)
@@ -229,7 +235,7 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 	# 51126891687 a vehicle was at that place: it went to the side to pass me, and
 	# its body pushed my scooter 8.5 m across the road. Thus I wait for a free place.
 	if not await d.wait_until(place_is_free.bind(w, at, along), 60.0, "a place with no vehicle in the other lane"):
-		return
+		return true
 	await d.start_at(at, rad_to_deg(atan2(-(next - at).x, -(next - at).z)))
 	var placed := player.ride_middle()
 	await d.wait_seconds(3.0)
@@ -250,7 +256,7 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 	if not await d.wait_until(coming, 60.0, "a vehicle of the other way that comes toward me"):
 		# A record for the next look (CI run 48882016958: no vehicle came).
 		d.step("the vehicles within %.0f m of me along the road at the timeout: %s" % [AROUND_M, _around(w, player, along, right)])
-		return
+		return true
 	var bumps_before: int = d.state().bumps
 	var touch_wrong := {"least": INF, "where": [], "count": 0}
 	var ahead := {}
@@ -274,9 +280,11 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 	await d.screenshot("wrong_side")
 	d.step("against the stream: %d vehicles went around me, bumps %d; the least gap %.2f m, %d frames with a touch %s" % [
 			met.size(), s.bumps - bumps_before, touch_wrong.least, touch_wrong.count, touch_wrong.where])
-	d.expect(met.size() >= 1, "the vehicles of the other way go around me: %d" % met.size())
+	if met.size() >= 1 or last:
+		d.expect(met.size() >= 1, "the vehicles of the other way go around me: %d" % met.size())
 	d.expect(s.bumps == bumps_before, "no bump against the stream: %d" % (s.bumps - bumps_before))
 	d.expect(touch_wrong.count == 0, "no vehicle touches me against the stream: the least gap %.2f m %s" % [touch_wrong.least, touch_wrong.where])
+	return met.size() >= 1
 
 
 ## Run 2: I cross Ba Cu on foot, straight over, at a steady walk.
@@ -396,7 +404,7 @@ func _touch(w: VungTau, player: Player, touch: Dictionary) -> void:
 	if float(gap.gap) < 0.0:
 		touch.count += 1
 		if touch.where.size() < 6:
-			var f := player.ride.forward()
+			var f := player.ride.forward() if player.is_riding() else -player.head.global_basis.z
 			touch.where.append("%.2f m to vehicle %d (%s) at (%.1f, %.1f), heading (%.2f, %.2f), %.1f m/s; me at (%.1f, %.1f), heading (%.2f, %.2f), %.1f km/h" % [
 					gap.gap, gap.id, TrafficView.VEHICLES[gap.kind], gap.at.x, gap.at.y, gap.heading.x, gap.heading.y, (gap.vel as Vector2).length(),
 					gap.me.x, gap.me.z, f.x, f.z, player.ride_speed_kmh()])

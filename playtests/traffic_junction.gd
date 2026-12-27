@@ -85,6 +85,8 @@ func run(d: PlaytestDriver) -> void:
 		d.expect(int(through[k]) >= 1, "vehicles of way %d (%.0f°) pass through the junction: %d" % [
 				k, rad_to_deg(ways[k]), int(through[k])])
 	d.expect(float(c.longest) <= STAND_MOST_S, "no vehicle stands for more than %.0f s: the longest %.1f s" % [STAND_MOST_S, c.longest])
+	for line: String in c.group_why:
+		d.step(line)
 	d.expect(int(c.group) <= GROUP_MOST, "no group of more than %d vehicles stands at one time: %d" % [GROUP_MOST, c.group])
 	await _horns(d, w)
 
@@ -192,7 +194,7 @@ static func _why(w: VungTau, v: Dictionary, stands: float) -> String:
 
 
 func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
-	var c := {"through": [0, 0, 0, 0], "longest": 0.0, "longest_id": -1, "group": 0, "where": "", "record": PackedStringArray()}
+	var c := {"through": [0, 0, 0, 0], "longest": 0.0, "longest_id": -1, "group": 0, "where": "", "record": PackedStringArray(), "group_why": PackedStringArray()}
 	var player: Player = d.main().player
 	var me := Vector2(player.global_position.x, player.global_position.z)
 	var came := {}
@@ -233,5 +235,11 @@ func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
 				if now_stands[v.id] > 5.0 and int(now_stands[v.id] / 3.0) != int(float(stands.get(v.id, 0.0)) / 3.0):
 					c.record.append("%.0f s: %s" % [time, _why(w, v, now_stands[v.id])])
 		stands = now_stands
+		if group > maxi(int(c.group), GROUP_MOST):
+			# What the group waits for, for the record of a failure.
+			c.group_why = PackedStringArray()
+			for v: Dictionary in w.traffic.vehicles():
+				if now_stands.has(v.id):
+					c.group_why.append("%.0f s: %s" % [time, _why(w, v, now_stands[v.id])])
 		c.group = maxi(int(c.group), group)
 	return c
