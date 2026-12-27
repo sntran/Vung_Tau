@@ -918,9 +918,11 @@ The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công �
 
 From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
 
-- **What is right now.** On Quang Trung a mini truck with red and yellow crates goes past me, so near that I can read the crates. On Lê Lợi a girl in a white áo dài rides a bicycle, and beside her go two red scooters: a child in a blue helmet sits behind one rider, and a girl in pink behind the other. On Trương Công Định a blue mini truck with sacks stands at the curb.
+- **What is right now.** On Trương Công Định a blue mini truck with sacks stands at the curb. On Thùy Vân, a woman with a nón lá rides a bicycle in the morning, beside a car that comes toward me. In the hẻm, a scooter with two people comes past me, near enough to touch. At 07:00, 14:00, and 17:00 the road is neutral grey and the shade is cool. Only on Cầu Đá, toward the low sun, the road at 17:00 is warm.
 - **The largest difference from the photos:** in the photos of Trương Công Định and Lê Hồng Phong, many scooters stand in front of each shop, and the crowns of the trees are larger. Here, some shops have an empty sidewalk.
-- **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. At 07:00 the light was a little pink on each wall. I corrected this in step 5 ("The light of the morning"). The sheet above still shows the light before.
+- **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. In this sheet, only one vehicle carries a load. In the traffic of 17:00, one xích lô in three does.
+
+**With the corrected junctions of step 5,** I rode again with no pictures, at 4 frames in a second of the game, on two new days of the traffic. All 45 runs of PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108 pass. In the 16 long rides of PT-99 I bumped five times into a vehicle, at 4 km/h to 11 km/h. The test counts such a bump and does not fail.
 
 **The light of the late afternoon.** On the live build of step 4, I rode on Ba Cu at 17:00 toward the low sun. The road was brown, and one warm color was over the whole street. From 16:30 to 17:12 the sun is less orange now, and the shade takes more of the blue of the sky. From 17:30 on the light is as before: the sun is near the horizon then, and gold is right. The road in the sun at 16:30 was (152, 141, 130), and it is (149, 145, 142) now. A little gold stays on the walls and near the sun.
 
