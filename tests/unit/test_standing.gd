@@ -15,10 +15,10 @@ func before_all() -> void:
 	standing = Standing.load_file()
 
 
-func _traffic() -> Traffic:
+func _traffic(table: Dictionary = Content.traffic) -> Traffic:
 	var t := Traffic.new()
 	add_child_autofree(t)
-	assert_true(t.setup(routes, Content.traffic, {"seed": 5, "view": false, "ways": ways, "standing": standing}))
+	assert_true(t.setup(routes, table, {"seed": 5, "view": false, "ways": ways, "standing": standing}))
 	t.preset = "low"
 	return t
 
@@ -186,3 +186,94 @@ func test_a_car_gets_past_the_first_vehicle_after_each_junction() -> void:
 	assert_gt(ran, 250)
 	# The two that are left start between two parked vehicles, or have a parked vehicle at the end of their turn.
 	assert_lte(bad.size(), 2, "; ".join(bad))
+
+
+## A scooter goes past me on my right, and a parked car stands there in its line. It stays behind the car until I am past, or it is
+## far enough before me, and then goes around the car. PT-91, 2026-12-27, day 7 of the traffic: it went across 4 m in front of me,
+## slower than me, and I rode into its back. With no other car there, it went through the parked one.
+func test_a_scooter_that_passes_me_beside_a_parked_car_does_not_cut_in_before_me() -> void:
+	const TOP := 25.0 / 3.6
+	const FRAME := 0.25
+	var least := [INF, ""]
+	var least_car := [INF, ""]
+	var tried := 0
+	var stays := 0
+	var used := 0
+	var times: Array[float] = []
+	var nobody: Dictionary = Content.traffic.duplicate(true)
+	for name: String in nobody.levels:
+		for kind: String in nobody.levels[name]:
+			if nobody.levels[name][kind] is float:
+				nobody.levels[name][kind] = 0.0
+	for i in standing.rows.size():
+		var row := standing.rows[i]
+		if used >= 8 or row.group >= 0 or routes.name_of(row.edge) != "Ba Cu" or row.s < 45.0 or routes.length(row.edge) < row.s + 20.0 \
+				or not standing.is_there(i, 1000.0):
+			continue
+		used += 1
+		for start: float in range(14, 38, 3):
+			for behind: float in [-1.0, 1.0, 3.0]:
+				var t := _traffic(nobody)
+				t.minute = 1000.0
+				var s: float = row.s - start
+				var me := routes.point_at(row.edge, s)
+				var f := routes.tangent_at(row.edge, s)
+				# A new vehicle comes at 15 m or more from me.
+				t.set_player(Vector3(me.x + 40.0, 0.0, me.y), Vector3.ZERO, true)
+				t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), FRAME)
+				t.sim.finish()
+				assert_true(t._still.has(i), "the vehicle stands there")
+				var id := t.put("dream_100", row.edge, s - behind, -1)
+				if id < 0:
+					t.close()
+					continue
+				tried += 1
+				var one: Traffic._Vehicle = t._cars[id]
+				one.spread = 0.13
+				one.pace = 1.0
+				one.speed = t._speed_of(one)
+				# It is beside me now, near the curb.
+				var place := routes.point_at(row.edge, s - behind) + Vector2(-f.y, f.x) * 2.3
+				t.sim.update(id, {"pos": place, "vel": f * one.speed})
+				one.at = place
+				var car: Traffic._Vehicle = t._still[i]
+				var text := "I start %.0f m before the %s at %.0f m of lane %d, the scooter %.0f m behind me" % [start, row.kind, row.s, row.edge, behind]
+				var goes_past := false
+				var took := 0.0
+				for k in int(40.0 / FRAME):
+					for h in 15:
+						if s < routes.length(row.edge) - 1.0:
+							s += TOP / 60.0
+							me = routes.point_at(row.edge, s)
+							f = routes.tangent_at(row.edge, s)
+						else:
+							# At the end of the lane I am away.
+							me = Vector2(5000.0, 5000.0)
+						# vehicles() gives the places between two steps: the first ones are from before the new place.
+						if k <= 2 or me.x > 4000.0 or not t._cars.has(id):
+							continue
+						for v: Dictionary in t.vehicles():
+							var gap := WideVehicle.box_gap(me, f, Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH),
+									Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z))
+							if gap < float(least[0]):
+								least = [gap, text]
+							var beside := WideVehicle.box_gap(car.at, car.h_now, Vector2(car.size.x, car.size.z),
+									Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z))
+							if beside < float(least_car[0]):
+								least_car = [beside, text]
+					t.set_player(Vector3(me.x, 0.0, me.y), Vector3(f.x, 0.0, f.y) * TOP, true)
+					t.update(Vector3(car.at.x, 1.6, car.at.y), Vector3(f.x, 0.0, f.y), FRAME)
+					t.sim.finish()
+					took += 0.0 if goes_past else FRAME
+					goes_past = goes_past or not t._cars.has(id) or (one.at - car.at).dot(car.h_now) > 4.0
+				stays += 0 if goes_past else 1
+				times.append(took)
+				t.close()
+	times.sort()
+	gut.p("the times to get past: middle %.1f s, 90 %% %.1f s, most %.1f s" % [times[times.size() / 2], times[times.size() * 9 / 10], times[-1]])
+	gut.p("%d rides beside %d parked vehicles: the least gap to me %.2f m (%s), to the parked vehicle %.2f m (%s); %d scooters stay behind it" % [
+			tried, used, least[0], least[1], least_car[0], least_car[1], stays])
+	assert_gt(tried, 100)
+	assert_gt(float(least[0]), 0.0, "it does not touch me: %s" % least[1])
+	assert_gt(float(least_car[0]), 0.0, "it does not touch the parked vehicle: %s" % least_car[1])
+	assert_eq(stays, 0, "each scooter goes on past the parked vehicle")

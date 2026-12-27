@@ -55,6 +55,9 @@ const PUSH_COME_M := 5.0
 ## It goes around a parked vehicle that is at most this far before its front (m). A vehicle with this speed goes on (m/s).
 const PARKED_M := 14.0
 const GOES_ON := 1.0
+## Its speed in its junction when a body crosses just before it (m/s), and the times at which it looks (s).
+const ROLL_ON_MS := 2.5
+const ROLL_ON_S := [0.35, 0.7]
 const PASS_GAP := 0.6
 const PASS_ME_GAP := 0.9
 const PASS_MOST_M := 65.0
@@ -110,6 +113,8 @@ const MIRROR_SLOW := 3.0
 const MIRROR_BACK_M := 1.0
 const MIRROR_AHEAD_M := 7.0
 const MIRROR_TURN := 0.3
+## The time that it needs to go out to its left (s; _free()).
+const OUT_S := 2.0
 ## When it goes back beside a body, it goes to the other side at most this fast (m/s), and at most this far from its line (m).
 const BACK_ASIDE := 0.4
 const BACK_ASIDE_M := 0.35
@@ -277,6 +282,11 @@ func drive(dt: float, bodies: Array) -> void:
 		var gap := gap_to(body[0], body[1], body[2], body[3], ROOM_ME if mine else (0.0 if pushes else ROOM))
 		var keep := STOP_ME if mine else (STOP_PARKED if int(body[4]) >= STILL_ID and _passes != int(body[4]) else STOP_GAP)
 		var its := maxf(gap.y, 0.0)
+		if its > 0.0 and body.size() > 6:
+			# It made its step already, and I did not: its place at the start of my step. With its new place, a truck was 0.2 m behind a
+			# scooter in steps of 0.1 s, and in steps of 0.25 s it "touched" the scooter and stopped from 31 km/h at once (PT-106,
+			# 2026-12-27: I rode into its back).
+			gap.x -= its * (dt - float(body[6]))
 		if gap.x == INF and not body[5] and (mine or not pushes):
 			# A body that comes into its way from the side. For me it also stops when it is slow and can stop just before my way
 			# (2026-12-25: a car at 1 m/s went on into me).
@@ -286,6 +296,14 @@ func drive(dt: float, bodies: Array) -> void:
 				if then.x != INF and then.x > minf(can_stop, 1.0) and absf(then.y) < 0.8 * (body[3] as Vector2).length():
 					gap = then
 					its = 0.0
+					break
+		if gap.x == INF and not body[5] and pushes and speed > ROLL_ON_MS:
+			# In its junction, a body will cross just before it: it rolls slower, and does not stop. Before, it saw the body only in its
+			# way, and it stood at once.
+			for time: float in ROLL_ON_S:
+				var then := gap_to((body[0] as Vector2) + (body[3] as Vector2) * time, body[1], body[2], body[3], 0.0)
+				if then.x != INF:
+					most = minf(most, sqrt(ROLL_ON_MS * ROLL_ON_MS + 2.0 * SLOW_DOWN * maxf(then.x - keep, 0.0)))
 					break
 		if gap.x == INF:
 			continue
@@ -848,7 +866,10 @@ func _free(bodies: Array, to: float, far: float, time: float, but := -3, waits :
 		var its := (body[3] as Vector2).dot(way)
 		var reach := (body[2] as Vector2).y / 2.0
 		var end := _u + base + far + (maxf(-its, 0.0) + 1.0) * time
-		if along + reach < rear or along - reach > end:
+		# In the mirror it sees me when I come past in the time that it needs to go out (PT-106, 2026-12-27: a truck went to the left
+		# for a scooter before it, into me).
+		var mirror := maxf(its - speed, 0.0) * OUT_S if body[4] == ME else 0.0
+		if along + reach < rear - mirror or along - reach > end:
 			continue
 		# One that stands behind it is not in its way (test_wide_traffic, 2026-12-25: a truck stood 253 s behind a parked car,
 		# because of the truck behind it).
@@ -860,7 +881,7 @@ func _free(bodies: Array, to: float, far: float, time: float, but := -3, waits :
 		if parked and its > GOES_ON and along - reach > _u + base + START_M / 2.0:
 			continue
 		# A rider who waits behind it does not hold it.
-		if waits > PUSH_OUT_S and not body[5] and (its > 1.0 or (its > -0.5 and along + reach < _u + base / 2.0) or (waits > PUSH_COME_S and along - reach > _u + base + PUSH_COME_M)):
+		if waits > PUSH_OUT_S and not body[5] and (body[4] != ME or its < GOES_ON) and (its > 1.0 or (its > -0.5 and along + reach < _u + base / 2.0) or (waits > PUSH_COME_S and along - reach > _u + base + PUSH_COME_M)):
 			continue
 		if absf(side - to) < size.x / 2.0 + (body[2] as Vector2).x / 2.0 + 0.3:
 			return false
@@ -906,11 +927,20 @@ func _move(dt: float, bodies: Array) -> void:
 	_u += speed * dt
 	shift = move_toward(shift, shift_to, minf(SHIFT_SPEED, speed * SHIFT_PART) * dt)
 	_place()
-	if _touches(bodies, keep[2], keep[3]) != -3:
+	if _touches(bodies, keep[2], keep[3], true) != -3:
 		# Straight on along its line, if the step to the side is the cause.
 		shift = keep[1]
 		_place()
-		var touched := _touches(bodies, keep[2], keep[3])
+		var touched := _touches(bodies, keep[2], keep[3], true)
+		if touched != -3 and speed > 1.0:
+			# The free part of a long step (0.4 s at 30 km/h is 3.3 m).
+			var wanted := speed
+			for part: float in [0.75, 0.5, 0.25]:
+				speed = wanted * part
+				_u = keep[0] + speed * dt
+				_place()
+				if _touches(bodies, keep[2], keep[3], true) == -3:
+					return
 		if touched != -3:
 			blocker = touched
 			_touched = touched
@@ -944,14 +974,18 @@ func _is_outer(other: WideVehicle) -> bool:
 	return absf(shift) > absf(other.shift) + 0.01 or (absf(absf(shift) - absf(other.shift)) <= 0.01 and id > other.id)
 
 
-## The id of a body that the box comes nearer to than LEAST_GAP, or -3.
-func _touches(bodies: Array, from: Vector2, its: Vector2) -> int:
+## The id of a body that the box comes nearer to than LEAST_GAP, or -3. "forward": the box goes forward. Then a body before it
+## that goes the same way and has its step still to make is at its next place.
+func _touches(bodies: Array, from: Vector2, its: Vector2, forward := false) -> int:
 	var box := Vector2(size.x, size.z)
 	for body: Array in bodies:
 		var far := (size.z + (body[2] as Vector2).y) / 2.0 + 1.5
 		if pos.distance_squared_to(body[0]) > far * far:
 			continue
-		var gap := box_gap(pos, heading, box, body[0], body[1], body[2])
+		var at: Vector2 = body[0]
+		if forward and body.size() > 6 and (body[1] as Vector2).dot(its) > 0.7 and (at - from).dot(its) > size.z / 2.0:
+			at += (body[1] as Vector2) * maxf((body[3] as Vector2).dot(body[1]), 0.0) * float(body[6])
+		var gap := box_gap(pos, heading, box, at, body[1], body[2])
 		if gap < (LEAST_GAP * 2.0 if body[4] == ME else LEAST_GAP):
 			var nearer := box_gap(from, its, box, body[0], body[1], body[2]) - gap
 			if nearer > (ALONG_GAP if gap > LEAST_GAP / 2.0 and body[4] != ME else 0.0):

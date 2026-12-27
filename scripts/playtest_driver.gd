@@ -761,7 +761,8 @@ const STEP_FRAMES := 6.0
 
 
 func _stick_straight(point: Vector3) -> bool:
-	for attempt in 3:
+	# At four frames in a second, each walk goes past the point or stops before it by some tenths of a meter.
+	for attempt in 5:
 		var pos: Vector3 = state().player
 		var flat := Vector2(point.x - pos.x, point.z - pos.z)
 		if flat.length() < 0.4:
@@ -1728,13 +1729,21 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		var max_steer := ScooterMotion.max_steer_at(v)
 		var steer_input := clampf(steer / max_steer, -1.0, 1.0)
 		var beside: int = aside.get_object().beside() if aside.is_valid() and aside.get_object().has_method("beside") else 0
-		if steer_input * beside > 0.0:
-			# A car is there: straight on, and slowly.
+		if absi(beside) == 1:
+			# As the scooter there, or away from it.
+			var with_it := Vector2(front.x, front.z).angle_to(aside.get_object().beside_way)
+			var turn := clampf(rad_to_deg(atan(ScooterMotion.WHEELBASE * 2.0 * sin(with_it) / 5.0)) / max_steer, -1.0, 1.0)
+			if steer_input * beside > 0.0 or turn * beside < 0.0:
+				steer_input = minf(minf(steer_input, turn), 0.0) if beside > 0 else maxf(maxf(steer_input, turn), 0.0)
+			else:
+				beside = 0
+		elif steer_input * beside > 0.0:
+			# A car is there: straight on, and slowly. A scooter: a little slower, and it goes past.
 			steer_input = 0.0
 		else:
 			beside = 0
 		# The speed: less in the turns of the next 25 m, and near the end with "stop".
-		var want := speed_kmh / 3.6 if beside == 0 else minf(speed_kmh / 3.6, RIDE_BESIDE)
+		var want := speed_kmh / 3.6 if beside == 0 else minf(speed_kmh / 3.6, RIDE_BESIDE if absi(beside) == 2 else maxf(v * 0.75, RIDE_BESIDE))
 		var knob: Vector2
 		if stick_only:
 			# Plan 0018, D10, D11: up for the speed, then hard to the side for a

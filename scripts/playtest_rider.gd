@@ -23,6 +23,8 @@ const HALF := Player.RIDE_RADIUS
 ## A wide vehicle turns out of my street when its heading is so far from the direction of the street (the sine). A person does not
 ## go past it then. PT-106 and PT-99, 2026-12-26: a truck turned to the left, and the rider went to the left with it, out of the way.
 const TURNS := 0.15
+## A wide vehicle goes across my way when its heading is so far from my direction (the sine).
+const ACROSS := 0.5
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
 
@@ -31,6 +33,7 @@ const STAND_M := 8.0
 const SLOW_BIKE := 4.5
 ## See beside() (m).
 const BESIDE_M := 0.3
+const BESIDE_BIKE_M := 0.5
 
 var w: VungTau
 var player: Player
@@ -48,6 +51,8 @@ const TRACE := 40
 var trace := PackedStringArray()
 ## The most speed before a parked vehicle that stands on my line (m/s).
 var _before_still := INF
+## The direction of the scooter that rides beside me (beside()).
+var beside_way := Vector2.ZERO
 
 
 func _init(world: VungTau, me: Player, way: PackedVector3Array, kmh: float) -> void:
@@ -121,9 +126,16 @@ func aside() -> float:
 	return out
 
 
-## The side on which a wide vehicle is BESIDE_M or less from my scooter (-1 left, 1 right), or 0. The rider does not turn to that
-## side: it goes straight on until the vehicle is behind it. PT-99, CI run 52048388200 (2026-12-27): in the junction at Bãi Trước a
-## taxi stood at my left, and the rider turned into its side again and again for 17 s.
+## For ride_along() on the route itself, with no pass: beside() still counts.
+func on_route() -> float:
+	return 0.0
+
+
+## The side on which a wide vehicle is BESIDE_M or less from my scooter (-2 left, 2 right), or a scooter that rides BESIDE_BIKE_M or
+## less from it (-1 left, 1 right, and beside_way is its direction), or 0. The rider does not turn to that side: it goes straight on
+## until the vehicle is behind it. PT-99, CI run 52048388200 (2026-12-27): in the junction at Bãi Trước a taxi stood at my left, and
+## the rider turned into its side again and again for 17 s. PT-98, 2026-12-27, day 6 of the traffic: before the corner I went to the
+## left, and a scooter there, 1.4 m behind me, was at my side.
 func beside() -> int:
 	if w.traffic == null:
 		return 0
@@ -131,16 +143,23 @@ func beside() -> int:
 	var me := Vector2(middle.x, middle.z)
 	var front := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
 	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var found := 0
 	for v: Dictionary in w.traffic.vehicles():
-		if not v.wide:
-			continue
 		var to := Vector2(v.pos.x, v.pos.z) - me
-		var reach: float = (v.size.z * absf(front.dot(v.heading)) + v.size.x * absf(front.cross(v.heading))) / 2.0
-		if to.length() > v.size.z + 2.0 or to.dot(front) - reach > mine.y / 2.0:
+		if to.length() > v.size.z + 2.0:
 			continue
-		if WideVehicle.box_gap(me, front, mine, Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z)) < BESIDE_M:
-			return 1 if front.cross(to) > 0.0 else -1
-	return 0
+		var reach: float = (v.size.z * absf(front.dot(v.heading)) + v.size.x * absf(front.cross(v.heading))) / 2.0
+		var ahead := to.dot(front)
+		if ahead - reach > mine.y / 2.0:
+			continue
+		var side := 1 if front.cross(to) > 0.0 else -1
+		var gap := WideVehicle.box_gap(me, front, mine, Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z))
+		if v.wide and gap < BESIDE_M:
+			return 2 * side
+		if not v.wide and gap < BESIDE_BIKE_M and ahead + reach > -mine.y / 2.0 and front.dot(v.heading) > 0.7 and (v.vel as Vector2).length() > 2.0:
+			found = side
+			beside_way = v.heading
+	return found
 
 
 func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary) -> void:
@@ -156,7 +175,32 @@ func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary
 
 ## The most speed for ride_along() against the stream: the scooters go around me, and I go around the wide vehicles.
 func speed_against() -> float:
-	return _before_still
+	return minf(_before_still, _before_crossing())
+
+
+## The most speed before a car, a truck, or a van that goes across my way (PT-91, 2026-12-27, day 6 of the traffic: the rider went
+## into the back of a truck that crossed Ba Cu).
+func _before_crossing() -> float:
+	var me := player.ride_middle()
+	var here := PlaytestDriver.route_distance(route, me)
+	var now := maxf(player.ride_speed_kmh() / 3.6, 2.0)
+	var frame := minf(w.get_process_delta_time(), 0.3)
+	var most := INF
+	for v: Traffic._Vehicle in w.traffic._wide:
+		var p := PlaytestDriver.route_point(route, here)
+		var q := PlaytestDriver.route_point(route, here + 4.0)
+		var way := Vector2(q.x - p.x, q.z - p.z).normalized()
+		if v.at.distance_to(Vector2(me.x, me.z)) > LOOK_M or absf(v.h_now.cross(way)) < ACROSS:
+			continue
+		for k in range(1, 13):
+			var time := k * 0.25
+			var mine := Vector2(me.x, me.z) + way * now * time
+			if (v.at + v.vel * time - mine).dot(way) < -v.size.z / 2.0:
+				continue
+			if WideVehicle.box_gap(mine, way, Vector2(HALF * 2.0, Player.RIDE_LENGTH), v.at + v.vel * time, v.h_now, Vector2(v.size.x, v.size.z)) < FREE_M + time * 0.5:
+				most = minf(most, sqrt(6.0 * maxf(now * (time - 0.25 - frame) - 0.5, 0.0)))
+				break
+	return most
 
 
 ## Against the stream: how far to the left of the route the rider goes now (m; less than 0: to the right). A wide vehicle has
