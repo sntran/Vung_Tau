@@ -157,7 +157,7 @@ static func _crown_box(d: PlaytestDriver, crown: Dictionary) -> Rect2:
 
 
 ## The part of the leaf box with a leaf color: green or olive (green is the
-## largest channel, or near it), or the red and orange of the dry season.
+## largest channel, or near it), or the red and orange of the dry season and of the flowers.
 static func _leaf_share(d: PlaytestDriver, crown: Dictionary) -> float:
 	var stats := _crown_stats(d, crown, true)
 	return stats.leaf_share
@@ -198,7 +198,10 @@ static func _crown_stats(d: PlaytestDriver, crown: Dictionary, leaf_box := false
 			sum += c
 			var greenish := c.g >= c.r * 0.92 and c.g > c.b * 1.05
 			var autumn := c.r > c.g and c.g > c.b * 1.1 and c.r > c.b * 1.4
-			if greenish or autumn:
+			# In June the flame tree is full of red flowers. In the neutral light of the morning their red has no more green than
+			# blue, and at 400 m only 4.8 % counted, on a tree that is all red (CI run 52048388200, plan 0037, step 5).
+			var flower := c.r > c.g * 1.3 and c.r > c.b * 1.3
+			if greenish or autumn or flower:
 				leaf += 1
 	var n := maxf(total, 1)
 	return {"leaf_share": leaf / n, "mean": Color(sum.r / n, sum.g / n, sum.b / n), "pixels": total}
