@@ -812,7 +812,7 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 
 - **What is right now.** On Quang Trung a mini truck with red and yellow crates goes past me, so near that I can read the crates. On Lê Lợi a girl in a white áo dài rides a bicycle, and beside her go two red scooters: a child in a blue helmet sits behind one rider, and a girl in pink behind the other. On Trương Công Định a blue mini truck with sacks stands at the curb.
 - **The largest difference from the photos:** in the photos of Trương Công Định and Lê Hồng Phong, many scooters stand in front of each shop, and the crowns of the trees are larger. Here, some shops have an empty sidewalk.
-- **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. At 07:00 the light is a little pink on each wall.
+- **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. At 07:00 the light was a little pink on each wall. I corrected this in step 5 ("The light of the morning"). The sheet above still shows the light before.
 
 **The web.**
 
@@ -844,6 +844,14 @@ In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, 
 |---|---|---|---|---|
 | 160752722015 (part 12) | `traffic_ride_bai_truoc` run 1 (PT-98) | A bump at 13.7 km/h at (74.9, 204.3), where Quang Trung meets Trương Công Định | A scooter 2.7 m before me turned to the right and went slower, 3 m/s. The rider of the test went faster at that time, 4.8 m/s, because the two ways did not cross yet | The rider goes no faster than a vehicle just before it |
 | 160752722091 (part 9) | `geo_chunks` run 3 (PT-37) | I went 463 m of the 500 m on Thùy Vân in 201 taps (limit 200) | I walk in the middle of the street. A taxi stopped before me, a van stood beside it, and I tapped on the taxi until I had no taps left | When two taps do not move me, I go to the side of the vehicle with the joystick, as a person does |
+
+**The run Test 52016683621** on the head `d115cdb8` (its Export 52016683680 was green): 15 of 18 jobs green. The three corrections are in steps 4 and 5 too:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160831258659 (part 8) | `traffic_junction` (PT-92) | A vehicle stood for 24.5 s at Lê Lợi and Ba Cu (limit 10 s) | Four causes at that junction, see "The junction, a third time" in step 4 | A car stops before a second junction, a scooter gets out from between a minibus and the curb, and the outer one of two cars goes back |
+| 160831259113 (part 10) | `showcase_walk` run 3 (PT-74) | I was in a person for 16 steps, at (29.9, 90.8) | The test goes at 6 times the speed, and one frame of a slow computer brings a person 4.2 m nearer | The test goes slower from 7 m on |
+| 160831258722 (part 1) | `street_trees` run 7 (PT-105) | More than 180 s | At the curb of 0.29 m on Nguyễn An Ninh, my walk waited for traffic that was not there | It waits only for a vehicle that it can see |
 
 **The junction (PT-92) failed in one of seven runs on this computer:** seven vehicles stood at one time, and the limit is six. The longest stand was 9.9 s (the limit is 10 s). The other runs had one to three vehicles and 1.8 s to 5.9 s. My probe with no picture (72 starts of 5 minutes at 17:00) had two stands over 10 s at this junction (12 s and 14 s), and never more than six vehicles. So a long stand is rare, but it is not gone. I did not change the limits.
 
