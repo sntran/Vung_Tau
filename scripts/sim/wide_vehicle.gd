@@ -390,7 +390,8 @@ func _yields() -> bool:
 				and not other._asks.is_empty() and _zones_touch(other._asks, _has):
 			_has = {}
 			return true
-		return other.blocker == id and _is_outer(other)
+		# The side of the other one can hold it when a scooter is in front of the other one too (PT-92, 2026-12-27).
+		return (other.blocker == id or other._touched == id) and _is_outer(other)
 	return false
 
 
@@ -516,6 +517,7 @@ func _side_of(bodies: Array, id: int) -> float:
 func _speed_for_zones(dt: float) -> float:
 	var front := _u + (base + size.z) / 2.0
 	var stop := INF
+	var most := INF
 	for other in others:
 		if other == self or other._has.is_empty():
 			continue
@@ -525,8 +527,12 @@ func _speed_for_zones(dt: float) -> float:
 	for zone: Array in _zones:
 		if zone[1] < _u or (not _has.is_empty() and _has.id == zone[4]):
 			continue
-		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M) \
-				or not _has.is_empty() and zone[0] - front > 1.0:
+		if not _has.is_empty() and zone[0] - front > 1.0:
+			# It asks for this junction when it is out of the one that it has. Until then it goes only so fast that it can stop before
+			# it (PT-92, 2026-12-27: a car came at 39 km/h, stood 4 m after the line, and held the others for 100 s).
+			most = sqrt(2.0 * SLOW_DOWN * (zone[0] - front - 0.3))
+			break
+		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M):
 			break
 		if front > zone[0] + 1.0 and _has.is_empty() and _asks.get("id", -1) != zone[4]:
 			# It started in the zone.
@@ -542,8 +548,8 @@ func _speed_for_zones(dt: float) -> float:
 			stop = minf(stop, zone[0] - front - 0.3)
 		break
 	if stop == INF:
-		return INF
-	return minf(sqrt(2.0 * SLOW_DOWN * maxf(stop, 0.0)), maxf(stop, 0.0) / ROLL_S + (ROLL_SPEED if stop > 0.1 else 0.0))
+		return most
+	return minf(most, minf(sqrt(2.0 * SLOW_DOWN * maxf(stop, 0.0)), maxf(stop, 0.0) / ROLL_S + (ROLL_SPEED if stop > 0.1 else 0.0)))
 
 
 ## True while it goes through a junction that it has.

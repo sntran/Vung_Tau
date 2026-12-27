@@ -212,7 +212,8 @@ jobs:
             mesa-26.0.8-${{ steps.processor.outputs.type }}-
 
       # The first run on a new type of processor has no cache, and a cache from a commit with other things does not have the
-      # shaders of the new things (run 52012542178: one frame of 6.3 s on the ride of part 8). These runs draw most kinds of
+      # shaders of the new things (run 52012542178: one frame of 6.3 s on the ride of part 8; run 52022840813: 757 ms in the
+      # start of the web, with the cache of another part). These runs draw most kinds of
       # things one time, so that the driver compiles their shaders before the tests measure. Their results do not count here:
       # they run again below.
       - name: Fill the shader cache with the things of this commit
@@ -229,6 +230,7 @@ jobs:
           tools/playtest.sh geo_chunks --only-phase=2 || echo "The result does not count."
           tools/playtest.sh old_center_streets --only-phase=4 || echo "The result does not count."
           tools/playtest.sh wide_vehicles --only-phase=3 || echo "The result does not count."
+          tools/playtest.sh start_by_time --only-phase=4 || echo "The result does not count."
           rm -rf build/playtest
           echo "$THINGS" > "$MESA_SHADER_CACHE_DIR/things"
           du -sh "$MESA_SHADER_CACHE_DIR"

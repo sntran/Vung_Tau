@@ -171,6 +171,43 @@ func test_a_vehicle_that_a_curb_holds_off_its_lane_goes_to_its_lane() -> void:
 		t.close()
 
 
+## PT-92 (my probe of 2026-12-27): I stand on the sidewalk at the corner of Lê Lợi and Ba Cu, 5 m from a scooter that went past its
+## turn into Lê Lợi. The curb held it there for 26 s, because the rule of the curb was off near me. The scooter goes along the curb
+## away from me.
+func test_the_curb_does_not_hold_a_vehicle_near_me() -> void:
+	var lane := -1
+	for e in routes.edges.size():
+		if routes.name_of(e) == "Lê Lợi" and routes.point_at(e, 9.1).distance_to(Vector2(23.98, -512.7)) < 0.5 and routes.tangent_at(e, 9.1).y < -0.9:
+			lane = e
+	assert_gt(lane, -1, "the lane of Lê Lợi from the junction of Ba Cu")
+	var empty := {"levels": {"none": {}}, "hours": [{"from": 0, "before": 1440, "level": "none"}],
+			"mix": {"scooter_tay_ga_1": 1.0}, "speed_kmh": {"street": [25.341, 25.341], "hem": [10.0, 15.0]}}
+	for dt: float in [DT, 0.267]:
+		var t := _traffic(1020.0, "town", routes, empty)
+		var eye := Vector3(29.82, 4.7, -518.93)
+		var place := Vector2(29.7086, -514.2905)
+		t.update(eye, Vector3.FORWARD, dt)
+		assert_true(t._add(lane, 0.0, false), "a vehicle on the lane")
+		t.sim.finish()
+		var id: int = t._cars.keys()[0]
+		var v = t._cars[id]
+		v.h_now = Vector2(0.84, -0.54).normalized()
+		v.spread = -0.3458
+		v.brake = true
+		v.s = 0.0
+		# Almost no speed, away from its lane: the rule cruise pushes it that way.
+		t.sim.update(id, {"pos": place, "vel": v.h_now * 0.01, "rules": t._rules(v)})
+		v.s = 9.8
+		var time := 0.0
+		while time < 12.0 and t._cars.has(id) and (time < 1.0 or absf(routes.side_at(lane, v.at, routes.along(lane, v.at))) > routes.half_of(lane)):
+			t.set_player(eye - Vector3(0, 1.6, 0), Vector3.ZERO, false)
+			t.update(eye, Vector3.FORWARD, dt)
+			t.sim.finish()
+			time += dt
+		assert_lt(time, 3.0, "steps of %.2f s: it is on its lane after %.1f s, at %s" % [dt, time, v.at])
+		t.close()
+
+
 func test_a_vehicle_far_from_its_lane_takes_the_lane_where_it_is() -> void:
 	# PT-99, CI run 51802021720: at the junction of Lê Hồng Phong and 2 Tháng 9 a scooter came 23 m away from its lane. I stood
 	# on my scooter 2.4 m behind it, between it and its lane, and it stood there for ever.

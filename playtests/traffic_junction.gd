@@ -78,6 +78,9 @@ func run(d: PlaytestDriver) -> void:
 	var through: Array = c.through
 	d.step("in %.0f s: through the junction by each way %s; the longest stand %.1f s (vehicle %d, %s); the most that stand at one time %d" % [
 			WATCH_S, through, c.longest, c.longest_id, c.where, c.group])
+	if float(c.longest) > STAND_MOST_S:
+		for line: String in (c.record as PackedStringArray).slice(0, 30):
+			d.step(line)
 	for k in 4:
 		d.expect(int(through[k]) >= 1, "vehicles of way %d (%.0f°) pass through the junction: %d" % [
 				k, rad_to_deg(ways[k]), int(through[k])])
@@ -168,8 +171,28 @@ static func _way_of(ways: Array, at: Vector2) -> int:
 	return -1
 
 
+## A vehicle that stands: what it waits for, and what is nearer than 8 m, for the record of a failure.
+static func _why(w: VungTau, v: Dictionary, stands: float) -> String:
+	var its := Vector2(v.pos.x, v.pos.z)
+	var forward: Vector2 = v.heading
+	var right := Vector2(-forward.y, forward.x)
+	var text := "%s %d stands %.1f s at (%.1f, %.1f) on %s, heading (%.2f, %.2f)" % [
+			TrafficView.VEHICLES[v.kind], v.id, stands, its.x, its.y, v.name, forward.x, forward.y]
+	var wide: WideVehicle = w.traffic.wide_of(v.id)
+	if wide != null:
+		text += ", %.1f s of the game; it waits for %d: %s | %s | %s" % [wide.stands, wide.blocker, wide.last_why, wide.pass_why, wide.zone_why]
+	text += "; near:"
+	for other: Dictionary in w.traffic.vehicles() + w.traffic.still_vehicles():
+		var to := Vector2(other.pos.x, other.pos.z) - its
+		if other.id == v.id or to.length() > 8.0:
+			continue
+		text += " %s %d (%.1f ahead, %.1f right, %.1f m/s)" % [TrafficView.VEHICLES[other.kind] if other.has("kind") else "parked", other.id,
+				to.dot(forward), to.dot(right), (other.get("vel", Vector2.ZERO) as Vector2).length()]
+	return text
+
+
 func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
-	var c := {"through": [0, 0, 0, 0], "longest": 0.0, "longest_id": -1, "group": 0, "where": ""}
+	var c := {"through": [0, 0, 0, 0], "longest": 0.0, "longest_id": -1, "group": 0, "where": "", "record": PackedStringArray()}
 	var player: Player = d.main().player
 	var me := Vector2(player.global_position.x, player.global_position.z)
 	var came := {}
@@ -207,6 +230,8 @@ func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
 					c.longest_id = v.id
 					c.where = "at (%.1f, %.1f) on %s, %.1f m from me, %.1f m from the middle" % [
 							at.x, at.y, v.name, at.distance_to(me), rel.length()]
+				if now_stands[v.id] > 5.0 and int(now_stands[v.id] / 3.0) != int(float(stands.get(v.id, 0.0)) / 3.0):
+					c.record.append("%.0f s: %s" % [time, _why(w, v, now_stands[v.id])])
 		stands = now_stands
 		c.group = maxi(int(c.group), group)
 	return c
