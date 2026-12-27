@@ -53,6 +53,22 @@ func test_two_walkers_at_a_corner_where_the_two_ways_go_apart_pass() -> void:
 		assert_eq(count.not_passed, [], "frames of %.2f s: no meeting fails" % frame)
 
 
+func test_a_long_frame_is_not_a_long_stand() -> void:
+	# PT-93, 2026-12-27: on a slow computer a frame was 3.8 s of the game. A walker stepped aside and came back in it: its two places
+	# are near each other, and the count said that it stood for 3.8 s.
+	for stood: float in [0.4, 3.5]:
+		var count := WalkerMeetings.new()
+		var places := [[Vector2(-4, 0), Vector2(4, 0.4)], [Vector2(-0.8, 0), Vector2(0.8, 0.4)], [Vector2(-0.6, 0.2), Vector2(4, 0.4)], [Vector2(3, 0), Vector2(8, 0.4)]]
+		for at: Array in places:
+			var a := _walker(0, [at[0], Vector2.RIGHT])
+			var b := _walker(1, [at[1], Vector2.LEFT])
+			a.still = stood
+			b.still = 0.0
+			count.observe(3.8, [a, b])
+		assert_eq(count.met, 1)
+		assert_eq(count.passed, 1 if stood < 3.0 else 0, "it stood %.1f s" % stood)
+
+
 func test_two_walkers_that_change_places_on_one_line_pass() -> void:
 	var way_a := PackedVector2Array([Vector2(10, 0.4), Vector2(-10, 0.4)])
 	var way_b := PackedVector2Array([Vector2(-10, -0.4), Vector2(10, -0.4)])

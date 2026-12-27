@@ -732,6 +732,15 @@ One of the three pairs of the frames fails (84 %). The value changes by 20 % fro
 | Job | Test | Value | Cause | Correction |
 |---|---|---|---|---|
 | 160825434172 (part 7) | `town_ride_south` run 2 (PT-99) | My ride on Thùy Vân stopped at (1981.5, 502.0), behind a vehicle that is parked there. It took more than 170 s | A footpath crosses the street at that place. The rider of the test took the width of the path, 2 m, for the width of the street, and saw no room to go past | The rider looks at the street before and behind the path too |
+| 160825434227 (part 1) | `street_trees` run 7 (PT-105) | More than 180 s | At the curb of 0.29 m on Nguyễn An Ninh (see "To correct later"), my walk waited for traffic that was not there: twelve small steps in place of four, two times | With no slow vehicle near me, four small steps are enough. The run now takes 142 s |
+
+**The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
+
+`walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).
+
+**The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
+
+![The light of the morning, before and now](0037/step5_morning.jpg)
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 

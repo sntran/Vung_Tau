@@ -94,7 +94,7 @@ func _new_stats() -> Dictionary:
 			"longest_hold": 0.0, "hold_at": Vector3.ZERO, "hold_walker": Vector2.ZERO, "in_me": 0, "least_gap": INF,
 			"gap_note": "",
 			"in_solid": 0, "solid_names": {}, "solid_at": Vector3.ZERO, "still": {}, "longest_still": 0.0,
-			"last": {}, "meetings": WalkerMeetings.new(),
+			"last": {}, "still_most": {}, "meetings": WalkerMeetings.new(),
 			"ends": 0, "holds": 0, "turns_at_start": {}}
 
 
@@ -250,6 +250,7 @@ func _check_step(id: Variant, at: Vector2, time: float, stats: Dictionary) -> vo
 		stats.longest_still = maxf(stats.longest_still, stats.still[id])
 	else:
 		stats.still[id] = 0.0
+	stats.still_most[id] = maxf(float(stats.still_most.get(id, 0.0)), stats.still[id])
 
 
 ## Two walkers that come near from the front, and if they pass each other
@@ -259,7 +260,8 @@ func _check_meetings(people: ShowcasePeople, places: Dictionary, stats: Dictiona
 	for id: int in places:
 		var entry: Dictionary = people.walkers[id]
 		list.append({"id": id, "at": places[id], "front": _front(entry.model), "ends": int(entry.walk.ends),
-				"holds": int(entry.walk.holds)})
+				"holds": int(entry.walk.holds), "still": float(stats.still_most.get(id, 0.0))})
+	stats.still_most.clear()
 	(stats.meetings as WalkerMeetings).observe(dt, list)
 
 
