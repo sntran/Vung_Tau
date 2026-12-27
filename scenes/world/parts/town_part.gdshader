@@ -10,6 +10,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://scenes/world/parts/town_look.gdshaderinc"
+#include "res://shaders/surface_detail.gdshaderinc"
 
 const float FLAT_M = 8.0;
 // The distance where the parts go flat into the wall, and where the small things go.
@@ -26,6 +27,7 @@ varying flat vec4 lot_values;  // the age, the seed, the sign, the colors of the
 varying flat vec3 lot_accent;
 varying flat vec2 size;
 varying flat float floor_number;
+varying flat float on_front;
 
 void vertex() {
 	tint = CUSTOM0;
@@ -43,6 +45,7 @@ void vertex() {
 	lot_accent = color_in(accents[int(b.g + 0.5) % 16].rgb);
 	lot_values = vec4(mod(b.a, 8.0) / 7.0, float(lot % 251), group == 3 ? INSTANCE_CUSTOM.w : float(number), floor(b.g / 16.0));
 	floor_number = mod(INSTANCE_CUSTOM.z, 64.0);
+	on_front = group == 0 ? 1.0 : 0.0;
 	// A lot with no sign has no board.
 	if (look == LOOK_SIGN && number == 0) {
 		VERTEX = vec3(0.0);
@@ -87,7 +90,9 @@ void fragment() {
 			if (lot_paint.a < 0.9) {
 				paint = mix(paint, vec3(0.86, 0.84, 0.78), lines(at.y / 0.9, 0.5));
 			}
-			vec3 old = old_paint(s.trim > s.paint ? trim : paint, w + vec2(0.0, floor_number * size.y), at.y + floor_number * 50.0, size.y - at.y, lot_values.x, seed);
+			float wall_height;
+			vec3 old = old_paint_and_height(s.trim > s.paint ? trim : paint, w + vec2(0.0, floor_number * size.y), at.y + floor_number * 50.0, size.y - at.y, lot_values.x, seed, wall_height);
+			s.height += wall_height * (1.0 - smoothstep(12.0, 28.0, -VERTEX.z));
 			paint = old;
 			trim = s.trim > s.paint ? old : trim;
 		}
@@ -100,6 +105,25 @@ void fragment() {
 		ROUGHNESS = s.roughness;
 		METALLIC = s.metallic;
 		SPECULAR = 0.35;
+		if (look != LOOK_ROOM && look != LOOK_LEAVES) {
+			NORMAL = relief(VERTEX, NORMAL, s.height);
+		}
+		// The corners of a front get less light: under the ledge of each floor, at the
+		// ground, in a recess, and below a balcony or an awning.
+		float corner = s.open;
+		if (on_front > 0.5) {
+			float near_wall = 1.0 - smoothstep(0.02, 0.3, at.z);
+			corner *= 1.0 - 0.5 * near_wall * exp(-max(size.y - at.y, 0.0) / 0.28);
+			corner *= floor_number < 0.5 ? 1.0 - 0.45 * exp(-max(at.y, 0.0) / 0.16) : 1.0;
+			corner *= 1.0 - 0.4 * clamp(-at.z / 0.25, 0.0, 1.0);
+			corner *= facing.y < -0.5 ? 0.6 : 1.0;
+		}
+		AO = clamp(corner, 0.0, 1.0);
+		AO_LIGHT_AFFECT = 0.45;
+		// The sun comes through the cloth of an awning.
+		if (look == LOOK_ACCENT) {
+			BACKLIGHT = ALBEDO * 0.55;
+		}
 	}
 	ALBEDO = color_out(ALBEDO);
 	EMISSION = color_out(EMISSION);

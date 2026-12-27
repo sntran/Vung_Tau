@@ -80,6 +80,7 @@ uniform float paved_side = 1024.0;
 // The ground of the houses (plan 0037, R7): red is the look of the house (0 to 1,
 // street_ground.gdshaderinc), green the direction of its front (a quarter of a turn is 1).
 uniform sampler2D yard_mask : filter_linear, repeat_enable, hint_default_black;
+#include "res://shaders/surface_detail.gdshaderinc"
 #include "res://shaders/street_ground.gdshaderinc"
 
 // The ground of the house that has the most of the 4 square meters round a point
@@ -357,6 +358,8 @@ void fragment() {
 	paved = smoothstep(0.3, 0.6, paved + (value_noise(world_position.xz * 1.9) - 0.5) * 0.25 * step(0.02, paved));
 	float grain = clamp(luminance(town_floor) * 7.7, 0.6, 1.4);
 	float pixel = max(length(dFdx(world_position.xz)), length(dFdy(world_position.xz)));
+	float yard_height = 0.0;
+	float yard_shade = 1.0;
 	if (paved > 0.0) {
 		// The ground of one house: a mean of two houses has the look of a third one.
 		vec2 yard = nearest_yard(world_position.xz);
@@ -366,6 +369,9 @@ void fragment() {
 		float wide_noise = value_noise(world_position.xz * 0.35) * 0.6 + value_noise(world_position.xz * 1.1) * 0.4;
 		float fine_noise = value_noise(world_position.xz * 2.7) * 0.6 + value_noise(world_position.xz * 6.0) * 0.4;
 		color = mix(color, house_ground(along, house, grain, wide_noise, fine_noise, pixel), paved);
+		yard_height = house_height(along, house, grain, pixel) * paved;
+		// The foot of a wall: the paved ground ends there.
+		yard_shade = 1.0 - 0.5 * smoothstep(0.95, 0.45, town_mask.r) * paved;
 	}
 	// The grass of the medians, with low plants in patches.
 	float green = smoothstep(0.3, 0.6, town_mask.g);
@@ -539,6 +545,9 @@ void fragment() {
 	SPECULAR = mix(0.5, 0.42, forest);
 	// The domes of the crowns of the far forest (report 0026, D-0026-23).
 	NORMAL = normalize((VIEW_MATRIX * vec4(shaded_normal, 0.0)).xyz);
+	NORMAL = relief(VERTEX, NORMAL, yard_height);
+	AO = yard_shade;
+	AO_LIGHT_AFFECT = 0.4;
 	ALBEDO = color_out(ALBEDO);
 	EMISSION = color_out(EMISSION);
 }

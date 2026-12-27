@@ -923,6 +923,7 @@ func update_time(minutes: int, day: int) -> void:
 	var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color = colors[0]
 	sky_material.sky_horizon_color = colors[1]
+	sky_material.sky_cover_modulate = Color(1, 1, 1).lerp(sun.light_color, 0.6) * Color(high, high, high, 1.0)
 	sky_material.ground_horizon_color = colors[1].darkened(0.2)
 	sky_material.ground_bottom_color = colors[0].darkened(0.6)
 	if not grade.is_empty():
@@ -2060,6 +2061,8 @@ func _make_environment() -> void:
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sun_angle_max = 20.0
 	sky_material.sun_curve = 0.1
+	# A trial (plan 0039): the clouds of the dry season.
+	sky_material.sky_cover = load("res://assets/textures/look/clouds.png")
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	environment = Environment.new()

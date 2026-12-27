@@ -109,7 +109,7 @@ uniform sampler2D plaster : source_color, filter_linear_mipmap, repeat_enable;
 // Old paint on old plaster (plan 0037, R8): stains from the top and from each ledge,
 // small peeled spots, and moss at the foot. "over" is the height over the ground,
 // "under" the distance to the top (m), "age" from 0 (new) to 1.
-vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float seed) {
+vec3 old_paint_and_height(vec3 paint, vec2 w, float over, float under, float age, float seed, out float height) {
 	vec2 s = w + vec2(seed * 17.3, seed * 5.7);
 	vec3 rough = color_in(texture(plaster, s * 0.36).rgb);
 	float grain = dot(rough, vec3(0.299, 0.587, 0.114)) / 0.26;
@@ -144,7 +144,14 @@ vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float see
 	c = mix(c, c * vec3(0.5, 0.5, 0.43), foot * (0.45 + 0.4 * age));
 	float moss = foot * smoothstep(0.52, 0.7, fine) * (0.3 + 0.5 * age);
 	c = mix(c, vec3(0.075, 0.105, 0.04), moss * 0.6);
+	// The relief (m): the hand of the mason, the grain, the edge of the paint, and the moss.
+	height = 0.012 * tone + 0.0022 * grain - 0.004 * off + 0.004 * moss;
 	return c;
+}
+
+vec3 old_paint(vec3 paint, vec2 w, float over, float under, float age, float seed) {
+	float height;
+	return old_paint_and_height(paint, w, over, under, age, seed, height);
 }
 
 // What a surface shows: a color of its own, and the parts of it that take the
@@ -159,6 +166,8 @@ struct Surface {
 	float roughness;
 	float metallic;
 	bool cut;
+	float height;  // the relief (m)
+	float open;  // the part of the light of the sky that comes to it
 };
 
 // A line of "wide" (from 0 to 1) in each period of p, soft when it is far.
@@ -275,7 +284,7 @@ vec4 room_look(int kind, vec2 at, vec3 room, vec3 ray, float seed) {
 // the floor; "ray": from the eye, in the space of the lot; "seed": 0 to 255 for the lot;
 // "pixel": the place on the screen.
 Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3 ray, float seed, vec2 pixel) {
-	Surface s = Surface(vec3(0.0), 0.0, 0.0, 0.0, 0.0, 0.85, 0.0, false);
+	Surface s = Surface(vec3(0.0), 0.0, 0.0, 0.0, 0.0, 0.85, 0.0, false, 0.0, 1.0);
 	float shade = tint.r;
 	// Along the surface: x on a front, z on a side.
 	float along = abs(n.x) > 0.5 ? at.z : at.x;
@@ -303,7 +312,9 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		glass = mix(glass, vec3(0.5, 0.46, 0.4), curtain * 0.55);
 		s.own = mix(glass, hash1(seed + 1.0) < 0.55 ? vec3(0.62, 0.64, 0.64) : vec3(0.26, 0.17, 0.11), frame) * shade;
 		s.light = (1.0 - frame);
-		s.roughness = mix(0.18, 0.6, frame);
+		s.roughness = mix(0.08, 0.5, frame);
+		s.height = 0.025 * frame;
+		s.open = 1.0 - 0.55 * exp(-uv.y / 0.09) - 0.25 * (exp(-uv.x / 0.05) + exp(-(1.0 - uv.x) / 0.05));
 		s.metallic = 0.0;
 	} else if (look == LOOK_LOUVER) {
 		// Two leaves of wood with slats (cửa chớp).
@@ -312,6 +323,9 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		float w = fwidth(at.y / 0.085);
 		float slat = mix(0.62 + 0.38 * fract(at.y / 0.085), 0.81, clamp(w * 2.0 - 0.5, 0.0, 1.0));
 		s.accent = shade * mix(slat * 0.85, 0.95, frame);
+		s.height = mix(0.03 * fract(at.y / 0.085) * step(w, 0.4), 0.03, frame);
+		s.open = (1.0 - 0.45 * exp(-uv.y / 0.08)) * mix(0.55 + 0.45 * fract(at.y / 0.085), 1.0, max(frame, step(0.4, w)));
+		s.roughness = 0.6;
 	} else if (look == LOOK_BARS) {
 		float style = floor(hash1(seed + 5.0) * 3.0);
 		float share = lines(along / 0.115, 0.2);
@@ -332,8 +346,10 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		float painted = step(hash1(seed + 3.0), 0.45);
 		s.accent = slat * painted;
 		s.own = vec3(0.5, 0.52, 0.53) * slat * (1.0 - painted);
-		s.roughness = 0.5;
+		s.roughness = 0.42;
 		s.metallic = 0.2;
+		s.height = 0.02 * sin(fract(at.y / 0.1) * 3.1416) * step(w, 0.4);
+		s.open = 1.0 - 0.5 * exp(-uv.y / 0.07);
 	} else if (look == LOOK_ROOM) {
 		int kind = int(tint.r * 16.0);
 		vec3 room = vec3(size.x * 0.89, size.y * 0.77, 4.5);
@@ -356,14 +372,16 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		} else {
 			s.paint = wave * shade * (1.0 - rust * 0.3);
 		}
-		s.roughness = 0.65;
+		s.roughness = 0.5;
+		s.height = 0.02 * cos(at.x / 0.2 * 6.2831) * step(w, 0.4);
 	} else if (look == LOOK_TILES) {
 		vec2 w = abs(n.y) > 0.5 ? at.xz : vec2(along, at.y);
 		vec2 f = abs(fract(w / 0.4) - 0.5);
 		float grout = step(max(f.x, f.y), 0.475);
 		vec3 c = hash1(seed + 7.0) < 0.5 ? vec3(0.46, 0.42, 0.37) : vec3(0.4, 0.27, 0.21);
 		s.own = c * (0.8 + 0.2 * grout) * shade;
-		s.roughness = 0.6;
+		s.roughness = mix(0.8, 0.22, grout);
+		s.height = 0.003 * grout;
 	} else if (look == LOOK_LATTICE) {
 		// A folding iron gate (cửa xếp): bars, and crossed bars between them.
 		float share = lines(at.x / 0.13, 0.22);
@@ -424,12 +442,15 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		float painted = step(hash1(seed + 10.0), 0.5);
 		s.accent = 0.8 * k * painted;
 		s.own = vec3(0.3, 0.17, 0.09) * k * (1.0 - painted);
-		s.roughness = 0.55;
+		s.roughness = 0.45;
+		s.height = 0.014 * panel - 0.012 * leaf;
+		s.open = 1.0 - 0.5 * exp(-uv.y / 0.06) - 0.25 * (exp(-uv.x / 0.05) + exp(-(1.0 - uv.x) / 0.05));
 	} else if (look == LOOK_ROOF_TILES) {
 		float row = fract(uv.y * 5.0);
 		float wave = 0.78 + 0.22 * cos(at.x / 0.22 * 6.2831) * step(fwidth(at.x / 0.22), 0.5);
 		s.own = vec3(0.5, 0.21, 0.11) * wave * (0.65 + 0.35 * smoothstep(0.0, 0.3, 1.0 - row))
 				* (0.8 + 0.35 * hash2(vec2(floor(at.x / 0.22), floor(uv.y * 5.0) + seed)));
+		s.height = (0.04 * cos(at.x / 0.22 * 6.2831) - 0.04 * row) * step(fwidth(at.x / 0.22), 0.4);
 	} else if (look == LOOK_GOODS) {
 		vec2 w = abs(n.y) > 0.5 ? at.xz : vec2(along, at.y);
 		vec2 cell = w / vec2(0.13, 0.27);
@@ -437,6 +458,8 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		float gap = step(0.08, f.x) * step(0.12, f.y);
 		vec2 group = vec2(floor(cell.x / 3.0), floor(cell.y));
 		s.own = mix(vec3(0.1, 0.08, 0.06), goods_color(group + seed + tint.r * 50.0) * (0.85 + 0.3 * hash2(floor(cell))), gap);
+		s.height = 0.03 * gap * (0.6 + 0.4 * hash2(floor(cell))) * step(fwidth(cell.x), 0.4);
+		s.roughness = 0.5;
 	}
 	return s;
 }

@@ -96,3 +96,32 @@ vec3 house_ground(vec2 p, float house, float grain, float wide, float fine, floa
 	vec4 leaf = dry_leaves(p, 0.015 + 0.1 * smoothstep(0.5, 0.8, wide));
 	return mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
 }
+
+// The heights (m) of the same patterns, for the relief (plan 0039, a trial).
+float brick_height(vec2 p, float pixel) {
+	vec2 q = p / vec2(0.2, 0.1);
+	q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 cell = floor(q);
+	vec2 c = fract(q) - 0.5;
+	vec2 f = abs(c);
+	float joint = max(smoothstep(0.43, 0.49, f.x), smoothstep(0.38, 0.47, f.y));
+	// Each brick leans a little: its feet and its roots moved it.
+	vec2 lean = vec2(street_hash(cell + 5.0), street_hash(cell + 8.0)) - 0.5;
+	return (-0.006 * joint + dot(c, lean) * 0.006 + 0.004 * street_hash(cell)) * shows(0.1, pixel);
+}
+
+float concrete_height(vec2 p, float grain, float pixel) {
+	vec2 slab = p / vec2(2.4, 3.1);
+	vec2 f = (0.5 - abs(fract(slab) - 0.5)) * vec2(2.4, 3.1);
+	float joint = 1.0 - smoothstep(0.004, 0.03, min(f.x, f.y));
+	return -0.008 * joint * shows(0.05, pixel) + 0.002 * grain * shows(0.04, pixel);
+}
+
+float house_height(vec2 p, float house, float grain, float pixel) {
+	if (house < 0.55) {
+		return concrete_height(p, grain, pixel);
+	}
+	vec2 q = p / ((house - 0.55) / 0.45 < 0.5 ? 0.3 : 0.4);
+	vec2 f = abs(fract(q) - 0.5);
+	return -0.003 * smoothstep(0.46, 0.488, max(f.x, f.y)) * shows(0.05, pixel);
+}

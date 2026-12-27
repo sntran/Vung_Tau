@@ -37,6 +37,7 @@ varying vec3 facing;
 
 #include "res://shaders/color_space.gdshaderinc"
 #include "res://shaders/street_ground.gdshaderinc"
+#include "res://shaders/surface_detail.gdshaderinc"
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -50,6 +51,7 @@ void fragment() {
 	float rough = clamp(dot(color_in(texture(grain_texture, p * 0.6).rgb), vec3(0.333)) / grain_mean, 0.4, 1.5);
 	float pixel = max(length(dFdx(p)), length(dFdy(p)));
 	vec3 c;
+	float height = 0.0;
 	if (look == LOOK_WALK) {
 		// UV is in meters: x from the curb (below 0 the gutter), y along the street.
 		// The red of the vertex is 1 on a street with brick.
@@ -59,6 +61,9 @@ void fragment() {
 			// The joints of the curb stones each meter, and the dirt of the gutter.
 			float joint = 1.0 - smoothstep(0.008, 0.02, abs(fract(UV.y) - 0.5));
 			c *= 1.0 - 0.45 * joint * step(0.0, UV.x) * shows(0.05, pixel);
+			height = (-0.012 * joint + 0.004 * rough) * shows(0.05, pixel);
+			// The gutter gets less light at the foot of the curb.
+			AO = 1.0 - 0.5 * smoothstep(-0.16, 0.0, UV.x) * (1.0 - step(0.002, UV.x));
 			float dirt = smoothstep(-0.12, 0.0, UV.x) * (1.0 - step(0.002, UV.x)) + (1.0 - smoothstep(-0.42, -0.26, UV.x));
 			c = mix(c, vec3(0.17, 0.16, 0.14), clamp(dirt, 0.0, 1.0) * (0.25 + 0.6 * fine));
 			if (abs(facing.y) > 0.5 && pixel < LEAF_PIXEL) {
@@ -67,9 +72,11 @@ void fragment() {
 			}
 		} else if (COLOR.r > 0.5 && UV.x < brick_wide) {
 			c = brick_ground(UV, line, fine, pixel);
+			height = brick_height(UV, pixel);
 		} else {
 			float house = texture(yard_mask, p / paved_side).r;
 			c = house_ground(UV, house > 0.0 && UV.x > 2.0 ? house : 0.28, rough, line, fine, pixel);
+			height = house_height(UV, house > 0.0 && UV.x > 2.0 ? house : 0.28, rough, pixel);
 		}
 		ROUGHNESS = 0.92;
 		SPECULAR = 0.2;
@@ -80,6 +87,7 @@ void fragment() {
 		c = concrete_ground(UV * 4.0 + vec2(1.2, 0.0), 0.2, rough, line, fine, pixel) * (0.6 + 0.3 * line);
 		c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.25);
 		c = mix(c, c * 0.6, smoothstep(0.55, 0.76, fine * 0.6 + line * 0.4));
+		height = concrete_height(UV * 4.0 + vec2(1.2, 0.0), rough, pixel);
 		ROUGHNESS = 0.92;
 		SPECULAR = 0.2;
 	} else {
@@ -98,9 +106,20 @@ void fragment() {
 			float worn = smoothstep(0.35, 0.8, fine * 0.6 + rough * 0.35);
 			c = mix(c, COLOR.rgb * COLOR.rgb, 0.92 - 0.45 * worn);
 		}
-		ROUGHNESS = 0.88;
-		SPECULAR = 0.3;
+		// The tires polish two bands of each half of the road, and the oil makes the middle darker.
+		float side = abs(UV.x * 4.0);
+		float band = exp(-pow((side - 1.35) / 0.45, 2.0)) + exp(-pow((side - 3.1) / 0.45, 2.0));
+		float oil = exp(-pow((side - 2.2) / 0.4, 2.0)) * smoothstep(0.25, 0.7, wide);
+		float polish = clamp(band, 0.0, 1.0) * (0.55 + 0.45 * fine);
+		if (look == LOOK_ASPHALT) {
+			c *= 1.0 + 0.1 * polish - 0.22 * oil;
+		}
+		height = 0.0035 * rough * shows(0.045, pixel) * (1.0 - 0.6 * polish) + 0.02 * fine * shows(0.6, pixel) - 0.004 * patched * shows(0.05, pixel);
+		ROUGHNESS = 0.9 - 0.32 * polish - 0.12 * oil;
+		SPECULAR = 0.5;
 	}
+	NORMAL = relief(VERTEX, NORMAL, height);
+	AO_LIGHT_AFFECT = 0.4;
 	ALBEDO = c;
 	ALBEDO = color_out(ALBEDO);
 }
