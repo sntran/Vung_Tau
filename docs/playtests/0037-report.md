@@ -683,6 +683,7 @@ The rider of the test also rides more like a person now: against the stream it k
 
 **What is worse than before.**
 
+- **I changed how PT-90 counts its time.** It counted the vehicles that pass me in 60 s of the clock of the computer. A slow computer makes only 34 s of the game in that time, and the test failed there. Now it counts for 60 s of the game, and at most 90 s of the clock of the computer. The limit is the same: at least 20 vehicles. See the run Test 52147847459 below.
 - Each parked car has a driver in it: see "To correct later".
 - The streets are narrower for the traffic: a row of parked cars takes 2 m of the half of the road. A truck behind one waits for the others, and after 2 s to 3 s it goes out slowly, as in the real street.
 
@@ -832,6 +833,25 @@ The junction of Lê Lợi and Ba Cu is better too, after all these corrections. 
 - **People and my scooter.** A person now stops 0.1 m before my scooter, or goes around it, and turns back after 3 s. A person who turned round also jumped to the other side of their line, up to 1.25 m. This is corrected too. Two new unit tests are for these.
 
 I rode again with these corrections and the loads of step 6, with no pictures, at 4 frames in a second of the game: 12 of 12 runs of PT-91, 23 of 24 runs of PT-106, 15 of 15 runs of PT-98, 24 of 24 parts of PT-99, 6 of 6 runs of PT-107, 6 of 6 runs of PT-93, 6 of 6 runs of PT-100, and 12 of 12 parts of PT-108. In the one that failed (PT-106 run 1, day 5), I rode at 8.2 km/h into the back of a scooter that went 6 km/h, after I was past the truck. The same day passes in a second run.
+
+**The run Test 52147847459** on the head `94f7259d` (its Export 52147847473 was green): 17 of 18 jobs green. **The run Test 52147862650** of step 6 on the head `c02bfea1`: I stopped it after two red jobs. The failures:
+
+| Run, job, part | Test | Value | Cause and correction |
+|---|---|---|---|
+| 52147847459, 161251592853, part 2 | `traffic_flow` run 1 (PT-90) | 19 vehicles pass me at 17:00 (at least 20) | The computer made 34 s of the game in the 60 s of its own clock: 126 frames. In 35 records of this test, 33 to 60 vehicles pass me in one minute of the game, also in this one (34). Only the runs with 34 s of the game or less miss the limit. The test counts 60 s of the game now. |
+| 52147862650, 161251641337 | Unit tests: `test_ten_minutes_at_three_junctions` | A small truck stood 172.4 s at (2075.5, -105.0) near Thùy Vân (limit 60 s) | **A fault of the game, from step 4.** Vehicles in a junction could wait for each other for ever. See below. |
+| 52147862650, 161251641818, part 8 | `wide_vehicles` run 1 (PT-106) | The run took more than 180 s | The truck that I must pass turned into another street two times, and I started again each time, on a slow computer. The test now gives this vehicle a way that stays on Ba Cu. |
+
+**Cars that wait for each other for ever.** I ran the traffic at three places for 10 min from 24 different starts, with 1.5 times as many cars and trucks as in the game, and with the rule off that takes away a vehicle that is stuck. Before, a vehicle stood for more than 60 s in 16 of 72 runs, 531 s in the worst one. The causes, each one corrected:
+
+1. A car waited for the junction of the car behind it, and that one waited for the car.
+2. A car started into a junction too early. It took the speed of the other one before its turn, and not the lower speed in the turn. The two stood there with their corners together.
+3. A vehicle that had no room to go back did not let the other one go back. Now the other one goes back, or the one behind it does.
+4. Two vehicles met on a street of 5 m. One went back and came again at once, for 270 s. Now it waits, and the other one goes.
+5. A car on the other half of the road wanted to come home, and stood 199 s before a scooter that it could go past.
+6. Three or more vehicles stood in a ring, each one behind the next one. Now the one that came into the junction last goes back.
+
+After the corrections 1 to 5, 7 of 72 runs still had a stand of more than 60 s with the rule off: four on streets of 5 m, where many scooters fill the road around two cars, and three at the junction of Lê Lợi and Ba Cu (cause 6). The rule for stuck vehicles did not work for a vehicle that went to and fro, because each move started its clock again. Now the clock runs until the vehicle comes farther on its way. With the rule on, as in the game, the longest stand of the 72 runs is 25 s. The rule takes away only a vehicle that I do not see.
 
 **The run Test 52016683621** of step 6 also failed in `showcase_walk` run 3 (PT-74, job 160831259113, part 10): I was in a person for 16 steps, at (29.9, 90.8). This play test walks at 6 times the speed, and at 2 times the speed when a person is nearer than 5 m. On the slow computer of CI, a frame at 6 times the speed is 1.6 s of the game, and the person and I come 4.2 m nearer in one frame. Now the test goes slower from 7 m on.
 

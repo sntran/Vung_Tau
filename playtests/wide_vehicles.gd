@@ -31,6 +31,10 @@ const PASS_KMH := 42.0
 ## When the vehicle turns into another street before I am past it, I try with a new one.
 const TRIES := 3
 const TURNED_OFF_M := 9.0
+## Its next lanes: at most LANES_MOST, each one with its place LANE_LOOK_M (m) after its start at most LANE_FAR_M (m) from the street.
+const LANES_MOST := 12
+const LANE_LOOK_M := 12.0
+const LANE_FAR_M := 8.0
 ## I am past it when it is this far behind me (m).
 const PAST_M := 7.0
 const PASS := ["xe_tai_nho", "xich_lo", "xe_ba_gac"]
@@ -116,8 +120,9 @@ static func _goods_of(id: String, name: String) -> int:
 	return -1
 
 
-## Puts a vehicle on the lane at a place of the road that goes to "along"; its number, or -1.
-static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -1) -> int:
+## Puts a vehicle on the lane at a place of the road that goes to "along"; its number, or -1. With "way", it stays on this
+## street (CI, 2026-12-27: a truck turned off two times before I was past it, and the run took more than 180 s).
+static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -1, way := PackedVector3Array()) -> int:
 	var routes := w.traffic.routes
 	var best := INF
 	var place := [-1, 0.0]
@@ -128,7 +133,35 @@ static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -
 		if far < best and routes.tangent_at(edge, s).dot(along) > 0.8:
 			best = far
 			place = [edge, s]
-	return w.traffic.put(id, place[0], place[1], goods) if int(place[0]) >= 0 else -1
+	if int(place[0]) < 0:
+		return -1
+	if not way.is_empty():
+		w.traffic._forced_way = [[], _lanes_along(w, id, place[0], way)]
+	var number := w.traffic.put(id, place[0], place[1], goods)
+	w.traffic._forced_way = []
+	return number
+
+
+## The lanes for this vehicle that follow a way, after the lane "edge".
+static func _lanes_along(w: VungTau, id: String, edge: int, way: PackedVector3Array) -> PackedInt32Array:
+	var routes := w.traffic.routes
+	var its: String = w.traffic.table.vehicles[id]["class"]
+	var out := PackedInt32Array()
+	for i in LANES_MOST:
+		var best := LANE_FAR_M
+		var next := -1
+		for to in w.traffic.ways.next_of(its, edge):
+			var at := routes.point_at(to, minf(routes.length(to), LANE_LOOK_M))
+			var near := PlaytestDriver.route_point(way, PlaytestDriver.route_distance(way, Vector3(at.x, 0.0, at.y)))
+			var far := at.distance_to(Vector2(near.x, near.z))
+			if far < best:
+				best = far
+				next = to
+		if next < 0:
+			break
+		out.append(next)
+		edge = next
+	return out
 
 
 ## True when the way of a wide vehicle goes past a place.
@@ -151,7 +184,7 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var ahead := PlaytestDriver.route_point(lane, FROM_M + PUT_AHEAD)
 	if not await d.wait_until(func() -> bool:
 			# The xe ba gác carries long pipes.
-			number[0] = _put(w, id, ahead, Vector2(along.x, along.z), _goods_of(id, "pipes") if id == "xe_ba_gac" else -1)
+			number[0] = _put(w, id, ahead, Vector2(along.x, along.z), _goods_of(id, "pipes") if id == "xe_ba_gac" else -1, route)
 			return number[0] >= 0, 60.0, "%s: a free place for the vehicle" % id):
 		return false
 	var touch := {"least": INF, "where": [], "count": 0}
