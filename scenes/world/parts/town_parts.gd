@@ -36,7 +36,7 @@ const EXTRAS: Array[String] = ["goods_shop", "goods_cafe", "goods_eatery", "good
 
 ## The looks of the surfaces: the numbers of the shader (LOOK_* in town_look.gdshaderinc).
 enum Look { PAINT, TRIM, ACCENT, PLAIN, WINDOW, LOUVER, BARS, SHUTTER, ROOM, SIGN, SHEET, TILES, LATTICE, BALUSTER, BREEZE,
-		LEAVES, DOOR, ROOF_TILES, GOODS, SIGN_V, SHEET_WALL }
+		LEAVES, DOOR, ROOF_TILES, GOODS, SIGN_V, SHEET_WALL, BAGS }
 ## The rooms behind an open front (the red of the tint of Look.ROOM, in 1/16).
 enum Room { SHOP, GLASS, CAFE, EATERY, HOME, LOBBY, WORKSHOP, CORRIDOR }
 
@@ -636,11 +636,29 @@ func _t_board() -> void:
 
 # --- The extras -----------------------------------------------------------------------
 
-## Goods on boxes and on a rack in front of a shop.
+## A trial (plan 0039): the front of a grocery as in the photos: steps with boxes, crates
+## of bottles, bags on strings from the awning, a stand of cards, stools, and a second sign.
 func _x_goods_shop() -> void:
-	_box(-2.1, -0.9, 0.0, 0.55, 0.35, 0.95, Look.GOODS, Color(0.1, 0, 0))
-	_box(-2.05, -0.95, 0.55, 1.1, 0.35, 0.65, Look.GOODS, Color(0.4, 0, 0))
-	_box(1.2, 2.1, 0.0, 1.35, 0.35, 0.7, Look.GOODS, Color(0.7, 0, 0))
+	# Steps with goods at the left side.
+	for k in 4:
+		_box(-2.2, -0.95, 0.24 * k, 0.24 * k + 0.24, 0.35, 1.25 - 0.22 * k, Look.GOODS, Color(0.08 + 0.17 * k, 0, 0))
+	# Crates of bottles in a stack, one of them turned.
+	for k in 4:
+		_box(1.25 + 0.03 * (k % 2), 1.7 + 0.03 * (k % 2), 0.27 * k, 0.27 * k + 0.25, 0.4, 0.74, Look.PLAIN, [RED, RED, BLUE, Color(0.75, 0.6, 0.1)][k])
+	for k in 3:
+		_box(1.76, 2.2, 0.27 * k, 0.27 * k + 0.25, 0.44, 0.78, Look.PLAIN, [Color(0.15, 0.4, 0.2), RED, RED][k])
+	# Sacks and tubs on the ground.
+	_box(-0.8, -0.4, 0.0, 0.3, 0.45, 0.85, Look.PLAIN, Color(0.75, 0.72, 0.62))
+	_box(0.75, 1.1, 0.0, 0.34, 0.5, 0.85, Look.PLAIN, Color(0.2, 0.45, 0.62))
+	# Bags on strings: they hang from the edge of the awning.
+	for x: float in [-2.15, -1.55, 1.0, 1.6]:
+		_both(Vector3(x, 1.15, 1.0), Vector3(x + 0.55, 1.15, 1.0), Vector3(x + 0.55, 2.2, 1.0), Vector3(x, 2.2, 1.0), Look.BAGS, Color(0.1 + 0.2 * absf(x), 0, 0))
+	_both(Vector3(-2.2, 1.0, 0.95), Vector3(-2.2, 1.0, 0.3), Vector3(-2.2, 2.2, 0.3), Vector3(-2.2, 2.2, 0.95), Look.BAGS, Color(0.6, 0, 0))
+	_both(Vector3(2.2, 1.1, 0.95), Vector3(2.2, 1.1, 0.3), Vector3(2.2, 2.2, 0.3), Vector3(2.2, 2.2, 0.95), Look.BAGS, Color(0.3, 0, 0))
+	# Two plastic stools, and a small sign across the sidewalk.
+	for p: Vector2 in [Vector2(0.15, 1.1), Vector2(0.5, 1.35)]:
+		_box(p.x - 0.13, p.x + 0.13, 0.27, 0.31, p.y - 0.13, p.y + 0.13, Look.PLAIN, RED, "flrt")
+		_box(p.x - 0.11, p.x + 0.11, 0.0, 0.27, p.y - 0.11, p.y + 0.11, Look.PLAIN, RED * SHADE, "flr")
 
 
 ## Low tables and chairs, as in a café on a sidewalk.
@@ -656,16 +674,43 @@ func _x_goods_cafe() -> void:
 			_box(c + side * 0.15 - 0.02, c + side * 0.15 + 0.02, 0.27, 0.58, 0.8, 1.16, Look.PLAIN, tint, "flrtk")
 
 
-## A cart with a glass box, a steel table, and stools.
+## A trial (plan 0039): a cart of an eatery (xe hủ tiếu, xe bún) with a glass box, pots, wheels, and an umbrella, a table, and stools.
 func _x_goods_eatery() -> void:
-	_box(-2.0, -0.8, 0.12, 0.85, 0.35, 0.95, Look.PLAIN, STEEL)
-	_box(-2.0, -0.8, 0.85, 1.4, 0.4, 0.9, Look.PLAIN, Color(0.55, 0.63, 0.66))
-	_box(-2.05, -0.75, 1.4, 1.62, 0.35, 0.97, Look.PLAIN, RED)
+	# The body: a frame of steel with a panel, on two wheels.
+	_box(-2.0, -0.7, 0.34, 0.86, 0.4, 0.95, Look.PLAIN, STEEL * Color(0.9, 0.9, 0.9))
+	_face(-1.94, -0.76, 0.4, 0.8, 0.957, Look.PLAIN, Color(0.62, 0.14, 0.1))
+	_box(-2.06, -0.64, 0.86, 0.9, 0.34, 1.02, Look.PLAIN, STEEL, "flrtb")
+	for x: float in [-1.75, -0.95]:
+		_tank(Vector3(x, 0.24, 0.98), 0.24, 0.05, "x", Look.PLAIN, Color(0.05, 0.05, 0.05), 8)
+	# The glass box: posts, a shelf, and the food behind the glass.
+	for x: float in [-2.0, -1.36]:
+		for z: float in [0.42, 0.9]:
+			_box(x, x + 0.03, 0.9, 1.5, z, z + 0.03, Look.PLAIN, STEEL, "flr")
+	_box(-1.97, -1.36, 0.92, 1.12, 0.5, 0.82, Look.GOODS, Color(0.2, 0, 0))
+	_box(-1.97, -1.36, 1.2, 1.38, 0.5, 0.82, Look.GOODS, Color(0.55, 0, 0))
+	_box(-2.02, -1.31, 1.5, 1.54, 0.38, 0.97, Look.PLAIN, STEEL, "flrtb")
+	# Two pots with lids.
+	_tank(Vector3(-1.05, 1.06, 0.68), 0.21, 0.32, "y", Look.PLAIN, STEEL, 10)
+	_box(-1.2, -0.9, 1.22, 1.25, 0.53, 0.83, Look.PLAIN, STEEL * Color(0.8, 0.8, 0.8), "flrt")
+	# An umbrella of cloth.
+	_box(-1.38, -1.34, 0.9, 2.55, 0.66, 0.7, Look.PLAIN, IRON, "flr")
+	var top := Vector3(-1.36, 2.62, 0.68)
+	for i in 8:
+		var a := TAU * i / 8.0
+		var b := TAU * (i + 1) / 8.0
+		var tint := RED if i % 2 == 0 else Color(0.85, 0.75, 0.2)
+		_both(top + Vector3(cos(b) * 1.15, -0.42, sin(b) * 1.15), top + Vector3(cos(a) * 1.15, -0.42, sin(a) * 1.15), top, top, Look.PLAIN, tint)
+	# A steel table, low stools, and what stands on the table.
 	_box(0.5, 1.5, 0.62, 0.66, 0.7, 1.3, Look.PLAIN, STEEL, "flrt")
-	for x: float in [0.58, 1.42]:
-		_box(x - 0.03, x + 0.03, 0.0, 0.62, 0.75, 1.25, Look.PLAIN, IRON, "flr")
-	for p: Vector2 in [Vector2(0.2, 1.0), Vector2(1.8, 1.0), Vector2(1.0, 1.55)]:
-		_box(p.x - 0.14, p.x + 0.14, 0.0, 0.42, p.y - 0.14, p.y + 0.14, Look.PLAIN, BLUE if p.x < 1.0 else RED)
+	for x: float in [0.56, 1.4]:
+		for z: float in [0.74, 1.22]:
+			_box(x, x + 0.04, 0.0, 0.62, z, z + 0.04, Look.PLAIN, IRON, "flr")
+	_box(0.9, 1.0, 0.66, 0.8, 0.9, 1.0, Look.PLAIN, Color(0.8, 0.3, 0.1), "flrt")
+	_box(1.06, 1.12, 0.66, 0.88, 0.92, 0.98, Look.PLAIN, Color(0.25, 0.12, 0.05), "flrt")
+	for p: Vector2 in [Vector2(0.2, 1.0), Vector2(1.8, 1.0), Vector2(1.0, 1.55), Vector2(0.75, 0.5)]:
+		var tint := BLUE if p.x < 0.9 else RED
+		_box(p.x - 0.15, p.x + 0.15, 0.4, 0.43, p.y - 0.15, p.y + 0.15, Look.PLAIN, tint, "flrt")
+		_box(p.x - 0.12, p.x + 0.12, 0.0, 0.4, p.y - 0.12, p.y + 0.12, Look.PLAIN, tint * SHADE, "flr")
 
 
 ## Tires, a tool box, and a stand of oil in front of a workshop.

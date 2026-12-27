@@ -3,10 +3,9 @@ extends RefCounted
 # views at 14:00 and at 17:00 with the renderer of the web, and the time of a frame.
 # phase: --renderer=compatibility --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=off --shade=on
 const VIEWS := {
-	"tcd": [Vector2(1218.4, -1309.3), 1.45, Vector2(1234.7, -1334.5), 2.6],
-	"front": [Vector2(1229.5, -1317.5), 1.5, Vector2(1236.5, -1318.0), 1.7],
-	"le_loi": [Vector2(52, -1200), 1.6, Vector2(62, -1185), 2.0],
-	"ba_cu": [Vector2(246.4, -650.3), 1.6, Vector2(272.4, -665.3), 2.2],
+	"shop": [Vector2(1462.5, -1429.0), 1.6, Vector2(1447.0, -1445.0), 1.7],
+	"hem": [Vector2(1467.8, -1427), 1.6, Vector2(1441.6, -1441.5), 2.6],
+	"front": [Vector2(1227.0, -1312.5), 1.5, Vector2(1236.0, -1320.0), 1.7],
 }
 
 
@@ -25,7 +24,7 @@ func run(d: PlaytestDriver) -> void:
 		await d.fly_to(eye, target)
 		await d.wait_ground(120.0)
 		await d.wait_seconds(1.0)
-		for hour: int in [840, 1010]:
+		for hour: int in [840]:
 			w.update_time(hour, GameState.day)
 			SunShade.mode = "on"
 			w.sun_shade.prepare_at(eye)

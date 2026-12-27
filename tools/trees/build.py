@@ -257,7 +257,7 @@ def template_spray(seed, rosettes, leaves, shape, lift=0.2, simple=False) -> Tem
     return t
 
 
-def template_cluster(seed, twigs, leaves, leaf_length, leaf_width=0.45, leaf_triangles=2) -> Template:
+def template_cluster(seed, twigs, leaves, leaf_length, leaf_width=0.45, leaf_triangles=2, scatter=0.0) -> Template:
     """A spray of many small leaves (report 0020, D-0020-02): a stem along y with
     short twigs to both sides, each with "leaves" small leaves, in the box
     x -0.5..0.5, y 0..1. A leaf is a diamond of 2 triangles, or 1 triangle (a
@@ -269,13 +269,19 @@ def template_cluster(seed, twigs, leaves, leaf_length, leaf_width=0.45, leaf_tri
         y = 0.12 + 0.8 * (i + 0.5) / twigs + r.uniform(-0.03, 0.03)
         side = 1.0 if i % 2 else -1.0
         twig_len = r.uniform(0.25, 0.42) * (1.0 - 0.35 * y)
+        if scatter > 0.0:
+            twig_len = r.uniform(0.3, 0.5) * (1.0 - 0.3 * y)
         d = Vector((side * r.uniform(0.75, 1.0), r.uniform(0.2, 0.6), 0.0)).normalized()
         base = Vector((r.uniform(-0.04, 0.04), y, 0.004 * i))
         for k in range(leaves):
             u = (k + 0.6) / leaves
             at = base + d * (twig_len * u) + Vector((0.0, 0.0, r.uniform(-0.02, 0.03)))
             # The leaves stand to both sides of the twig, toward the tip.
-            turn = (1.0 if k % 2 else -1.0) * r.uniform(0.6, 1.1)
+            turn = (1.0 if k % 2 else -1.0) * r.uniform(0.6 - 0.5 * scatter, 1.1 + 0.6 * scatter)
+            if scatter > 0.0:
+                # Leaves on small side twigs: a cloud of single leaves with sky between them (plan 0039, a trial).
+                off = r.gauss(0.0, 0.05 * scatter) * (0.4 + u)
+                at = at + Vector((-d.y, d.x, 0.0)) * off + d * r.uniform(-0.02, 0.02) + Vector((0.0, -0.05 * scatter * u * u, 0.0))
             ld = (d * math.cos(turn) + Vector((-d.y, d.x, 0.0)) * math.sin(turn)).normalized()
             ln = leaf_length * r.uniform(0.8, 1.2)
             wd = ln * leaf_width * 0.5
@@ -416,7 +422,7 @@ def templates_for(gen, v):
     if gen in ("broadleaf", "scrub") and "leaf_cluster" in v:
         c = v["leaf_cluster"]
         return [template_cluster(170 + i, c["twigs"], c["leaves"], c["leaf_length"], c.get("leaf_width", 0.45),
-                                 c.get("leaf_triangles", 2)) for i in range(3)]
+                                 c.get("leaf_triangles", 2), c.get("scatter", 0.0)) for i in range(3)]
     if gen in ("bang", "broadleaf", "scrub"):
         shape = v.get("leaf_shape", "obovate" if gen == "bang" else "elliptic")
         return [template_spray(120 + i, v.get("rosettes_per_spray", 3), v.get("leaves_per_rosette", 8), shape,
@@ -1190,7 +1196,7 @@ def mean_leaf_cover(pixels):
 def build_type(name, v, settings, out_dir, script_hash):
     gen = v["generator"]
     templates = templates_for(gen, v)
-    cell_px = settings["cards"]["cell_px"]
+    cell_px = v.get("cell_px", settings["cards"]["cell_px"])
     views = settings["impostor"]["views"]
     imp_px = settings["impostor"]["cell_px"]
     max_cards = v.get("max_cards", 90)

@@ -49,6 +49,7 @@ const int LOOK_ROOF_TILES = 17;
 const int LOOK_GOODS = 18;
 const int LOOK_SIGN_V = 19;
 const int LOOK_SHEET_WALL = 20;
+const int LOOK_BAGS = 21;
 
 const int FLAG_WHITE = 16;
 
@@ -451,6 +452,24 @@ Surface part_look(int look, vec3 tint, vec2 uv, vec3 at, vec3 n, vec2 size, vec3
 		s.own = vec3(0.5, 0.21, 0.11) * wave * (0.65 + 0.35 * smoothstep(0.0, 0.3, 1.0 - row))
 				* (0.8 + 0.35 * hash2(vec2(floor(at.x / 0.22), floor(uv.y * 5.0) + seed)));
 		s.height = (0.04 * cos(at.x / 0.22 * 6.2831) - 0.04 * row) * step(fwidth(at.x / 0.22), 0.4);
+	} else if (look == LOOK_BAGS) {
+		// Bags of snacks on strings: each string has bags of one kind.
+		vec2 w = vec2(along, at.y);
+		vec2 cell = w / vec2(0.135, 0.2);
+		float row = floor(cell.x + tint.r * 7.0);
+		cell.y += hash1(row + seed) * 0.8;
+		vec2 id = vec2(row, floor(cell.y));
+		vec2 f = vec2(fract(cell.x + tint.r * 7.0), fract(cell.y)) - 0.5;
+		float bag = step(abs(f.x), 0.42 - 0.05 * cos(f.y * 6.28)) * step(abs(f.y), 0.45);
+		float thread = step(abs(f.x), 0.03);
+		vec3 c = goods_color(vec2(row, 3.0) + seed) * 1.35;
+		// The picture on the bag, and its shine.
+		vec3 mark = goods_color(vec2(row, 9.0) + seed) * 1.5;
+		c = mix(c, mark, step(length(f * vec2(1.0, 1.3) - vec2(0.0, 0.05)), 0.22));
+		c *= 0.8 + 0.5 * smoothstep(-0.4, 0.1, f.x) * (1.0 - smoothstep(0.1, 0.4, f.x));
+		s.own = mix(vec3(0.3), c, bag);
+		s.cut = max(bag, thread) < 0.5 || at.y < 1.05 + 0.4 * hash1(row * 1.7 + seed);
+		s.roughness = 0.35;
 	} else if (look == LOOK_GOODS) {
 		vec2 w = abs(n.y) > 0.5 ? at.xz : vec2(along, at.y);
 		vec2 cell = w / vec2(0.13, 0.27);

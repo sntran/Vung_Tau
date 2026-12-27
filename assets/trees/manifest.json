@@ -428,9 +428,9 @@
 					"near_triangles": 2688,
 					"mid_triangles": 244,
 					"cards": 78,
-					"height": 12.39,
-					"radius": 4.59,
-					"impostor_size": 12.762,
+					"height": 12.44,
+					"radius": 4.65,
+					"impostor_size": 12.817,
 					"sha256": "31cf12b1685c02ea9c361eebfcfde61375d99a4c7afd438b51817d8d480d82b0"
 				},
 				{
@@ -438,9 +438,9 @@
 					"near_triangles": 2688,
 					"mid_triangles": 244,
 					"cards": 78,
-					"height": 12.51,
-					"radius": 5.22,
-					"impostor_size": 12.883,
+					"height": 12.56,
+					"radius": 5.33,
+					"impostor_size": 12.938,
 					"sha256": "b03494b91c51a24b94df4a35aebcb12bfcb9d26f0c642552e0e63ef23bdff645"
 				},
 				{
@@ -448,9 +448,9 @@
 					"near_triangles": 3150,
 					"mid_triangles": 214,
 					"cards": 63,
-					"height": 11.9,
-					"radius": 4.74,
-					"impostor_size": 12.253,
+					"height": 11.95,
+					"radius": 4.79,
+					"impostor_size": 12.304,
 					"sha256": "c6a069e1f44121cdb62d94fe9907b29d0b6d0da48e37bf6472f52ed1e77d5e61"
 				}
 			],
@@ -460,10 +460,10 @@
 				"cells": 3,
 				"mean": [
 					0.9997,
-					0.4852,
+					0.4936,
 					0.5
 				],
-				"sha256": "5c08af0c7409b9785c8ca69dad878a12c5b7b3d435bc08716b296122ec243085"
+				"sha256": "7df57159512d1cb9350cc62f2e59529203668eb9b12dad660547ab7c69799adf"
 			},
 			"impostor": {
 				"file": "shade_impostor.png",
@@ -471,14 +471,14 @@
 				"views": 8,
 				"rows": 3,
 				"mean": [
-					0.9372,
-					0.2579,
-					0.2563
+					0.9351,
+					0.2733,
+					0.2731
 				],
-				"sha256": "3f9cb84ba5f952eec83585c3fc70f7715c08a45b4381dade4cf62616d148a6ef",
-				"normal_sha256": "0aa9bc90ffbfa2c9bf81fbe4d11450f1925018cac974b487b7b2b1293da69142"
+				"sha256": "3724f6ba7b21fd6f5d912c5a754da9a2971e5e095a841bcdc245277b151becf5",
+				"normal_sha256": "c2c6dd4233e46a1c78903afe81b935699e4126627c3a78b1a2fdfc41e55820fa"
 			},
-			"source_hash": "d8f0bf3bfe90e5171fd88d5a97f7036bd27b4c12c6f5dbc762294886e48ab4a8"
+			"source_hash": "f53c77080b742f27926a51cc77bcabefa8e4d3684007b6e28ccd18cc2ccb2c42"
 		},
 		"street": {
 			"generator": "broadleaf",
@@ -488,9 +488,9 @@
 					"near_triangles": 2508,
 					"mid_triangles": 226,
 					"cards": 75,
-					"height": 8.43,
-					"radius": 3.6,
-					"impostor_size": 8.68,
+					"height": 8.53,
+					"radius": 3.68,
+					"impostor_size": 8.781,
 					"sha256": "2fa95a74c19f875b120515527f4b83ddde648a834fa2aa3d95d1807d3955de9f"
 				},
 				{
@@ -498,9 +498,9 @@
 					"near_triangles": 2802,
 					"mid_triangles": 190,
 					"cards": 57,
-					"height": 9.69,
-					"radius": 3.95,
-					"impostor_size": 9.984,
+					"height": 9.76,
+					"radius": 4.07,
+					"impostor_size": 10.048,
 					"sha256": "ca4d3d44020aa0ff73ee341d1bf7339d94e978ccac75755197a81eadcaae9bd3"
 				},
 				{
@@ -508,9 +508,9 @@
 					"near_triangles": 2802,
 					"mid_triangles": 190,
 					"cards": 57,
-					"height": 8.9,
-					"radius": 3.94,
-					"impostor_size": 9.167,
+					"height": 9.04,
+					"radius": 4.01,
+					"impostor_size": 9.314,
 					"sha256": "bf4add082e69d5fc12a9ce7551d926ab09c99f8b2f81761c938f97a2084ef51d"
 				}
 			],
@@ -520,10 +520,10 @@
 				"cells": 3,
 				"mean": [
 					0.9997,
-					0.4901,
+					0.4936,
 					0.5
 				],
-				"sha256": "4f34eb6b1ba17a7b030702a2c644b1c92d0cd706c5320e9a89b253d0e463c508"
+				"sha256": "7df57159512d1cb9350cc62f2e59529203668eb9b12dad660547ab7c69799adf"
 			},
 			"impostor": {
 				"file": "street_impostor.png",
@@ -531,14 +531,14 @@
 				"views": 8,
 				"rows": 3,
 				"mean": [
-					0.9426,
-					0.4127,
-					0.4117
+					0.9419,
+					0.401,
+					0.4016
 				],
-				"sha256": "7857828775d4ee75703682413fef315d777b030c614550206882c937173a1289",
-				"normal_sha256": "c6d895872062eb4d17b1ac3d0a4bd2a71e896c51f0e5cad8d2fc6b39b1b3be18"
+				"sha256": "d8c79f151f7c19063b7b024518d219999f3695e15b1ec14b056486f5d18e1868",
+				"normal_sha256": "c0df2840b965d5caff9063f7cb92783714b949c8a51b7ea5effc0033e6ff9e1c"
 			},
-			"source_hash": "64bccfe1fcfc416e3a37c9df057029edd93e435ccfd49c7f34f097bf13b16275"
+			"source_hash": "a0ce75d9d519c78d623d9ab18f393d3fc026d9e405a45590c9a555d89ce2a9ef"
 		},
 		"tall_shade": {
 			"generator": "broadleaf",
