@@ -242,3 +242,57 @@ func test_the_persons_with_the_rider_of_a_motorbike() -> void:
 		assert_almost_eq(some / 4000.0, 0.25, 0.03, "with one more person at %d" % minute)
 		children[minute] = school / float(some)
 	assert_gt(children[420.0], children[600.0] + 0.2, "to school: %s" % children)
+
+
+## A car follows a slow bicycle on a street with two narrow lanes, and I come toward it at 36 km/h. It passes the bicycle only when it
+## is back on its half before I come (PT-99, CI run 52283617217, 2026-12-28: the car stood nose to nose with me; 15 of these 360 starts).
+func test_a_car_does_not_pass_a_bicycle_when_i_come() -> void:
+	var its := Vector2(1.83, 4.7)
+	var bike := Vector2(0.6, 1.8)
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var streets := 0
+	var starts := 0
+	var passes := 0
+	var in_my_way := PackedStringArray()
+	for lane in int(routes.count):
+		if streets == 40:
+			break
+		if routes.is_hem(lane) or routes.is_oneway(lane) or routes.half_of(lane) > 1.8 or routes.length(lane) < 150.0 or routes.back_of(lane) < 0:
+			continue
+		if range(15).any(func(k: int) -> bool: return absf(routes.tangent_at(lane, 0.0).angle_to(routes.tangent_at(lane, k * 10.0))) > 0.06):
+			continue
+		streets += 1
+		for far: float in [60.0, 80.0, 100.0, 120.0, 140.0, 160.0]:
+			for slow: float in [2.0, 3.2]:
+				var car := WideVehicle.new()
+				car.size = Vector3(its.x, 1.78, its.y)
+				car.kind_class = "car"
+				car.chance = func() -> float: return 0.5
+				if not car.start(routes, ways, lane, 12.0):
+					continue
+				starts += 1
+				car.speed = slow
+				var bike_s := 22.0
+				var me := far
+				var least := INF
+				var passed := false
+				while me > 0.0 and bike_s < 140.0:
+					bike_s += slow * 0.1
+					me -= 1.0
+					var way := routes.tangent_at(lane, bike_s)
+					var bodies := [[routes.point_at(lane, bike_s) + Vector2(-way.y, way.x) * 0.5, way, bike, way * slow, 5, false, 0.0]]
+					var along := routes.tangent_at(lane, clampf(me, 0.0, 149.0))
+					var at := routes.point_at(lane, clampf(me, 0.0, 149.0)) + along * maxf(me - 149.0, 0.0) - Vector2(-along.y, along.x) * routes.half_of(lane) * 2.0
+					if at.distance_to(car.pos) < Traffic.WIDE_SEES:
+						bodies.append([at, -along, mine, -along * 10.0, WideVehicle.ME, false])
+					car.drive(0.1, bodies)
+					passed = passed or car.shift < -0.5
+					if at.distance_to(car.pos) < 12.0:
+						least = minf(least, WideVehicle.box_gap(car.pos, car.heading, its, at, -along, mine))
+				passes += 1 if passed else 0
+				if least < 0.3:
+					in_my_way.append("%s, lane %d, from %.0f m, the bicycle at %.1f m/s: %.2f m" % [routes.name_of(lane), lane, far, slow, least])
+	gut.p("%d starts: the car passes the bicycle in %d, and it is in my way in %d" % [starts, passes, in_my_way.size()])
+	assert_gt(starts, 300)
+	assert_gt(passes, starts / 2, "it passes the bicycle when the road is free")
+	assert_eq(in_my_way.size(), 0, "\n".join(in_my_way))

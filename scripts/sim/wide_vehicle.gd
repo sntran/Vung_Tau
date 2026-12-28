@@ -960,6 +960,15 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 				continue
 			var clear := 1.5 + (maxf((body[3] as Vector2).dot(heading), 0.0) * CLEAR_ME_S if _passes == ME else 0.0)
 			var behind := ((body[0] as Vector2) - pos).dot(heading) < -(size.z + (body[2] as Vector2).y) / 2.0 - clear
+			# I come, and it is still behind the slow one: it stays there.
+			var before_it := ((body[0] as Vector2) - pos).dot(heading) - (size.z + (body[2] as Vector2).y) / 2.0
+			if _passes >= 0 and _passes < STILL_ID and before_it > 0.0 and shift_to < -size.x / 2.0 and _i_come(bodies, shift_to,
+					_pass_time(before_it + size.z + (body[2] as Vector2).y, (body[3] as Vector2).dot(heading), want) - shift_to / SHIFT_SPEED):
+				_passes = -2
+				_beside = false
+				shift_to = 0.0
+				_behind = 0.0
+				return
 			if not behind and pos.distance_to(body[0]) < LOOK_M + 10.0:
 				return
 		if not _free(bodies, 0.0, 3.0, 0.0):
@@ -1012,8 +1021,38 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 	if not _free(bodies, to, needs, needs / maxf(want, 1.0) if other_half else 0.0, body[4], _behind if parked else 0.0, parked):
 		pass_why = "not free"
 		return
+	if other_half and not parked and _i_come(bodies, to, _pass_time(float(before[1]) + size.z + (body[2] as Vector2).y, its, want) + absf(to) / SHIFT_SPEED):
+		pass_why = "I come"
+		return
 	shift_to = to
 	_passes = body[4]
+
+
+## The time (s) in which it comes "far" m farther than a body with the speed "its", when it speeds up from its speed now to "want".
+func _pass_time(far: float, its: float, want: float) -> float:
+	var faster := maxf(want - its, 0.5)
+	var slower := clampf(speed - its, 0.0, faster)
+	var speeds_up := (faster - slower) / SPEED_UP
+	var gains := (slower + faster) / 2.0 * speeds_up
+	if gains >= far:
+		return (sqrt(slower * slower + 2.0 * SPEED_UP * far) - slower) / SPEED_UP
+	return speeds_up + (far - gains) / faster
+
+
+## True when I come toward it on the half of the road with the offset "to", and I am here in "time" s. CI run 52283617217
+## (2026-12-28): a car passed a slow vehicle on a street 5 m wide, and stood nose to nose with me. It counted with its full speed from the start.
+func _i_come(bodies: Array, to: float, time: float) -> bool:
+	for body: Array in bodies:
+		if body[4] != ME:
+			continue
+		var k := _nearest(body[0])
+		var way := _t[k]
+		var rel := (body[0] as Vector2) - _p[k]
+		var its := (body[3] as Vector2).dot(way)
+		var ahead := _d[k] + rel.dot(way) - _u - base
+		return its < -GOES_ON and ahead > 0.0 and absf(rel.dot(Vector2(-way.y, way.x)) - to) < size.x / 2.0 + 1.0 \
+				and ahead < (maxf(speed, cruise) - its) * time + STOP_GAP + size.z
+	return false
 
 
 ## True when no body is in the way with the offset "to" on the next "far" m. With "time", also no body that
