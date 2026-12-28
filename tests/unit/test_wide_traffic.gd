@@ -144,6 +144,8 @@ func test_the_junction_of_the_center_does_not_stop() -> void:
 ## PT-106, 2026-12-27: a truck followed a scooter at 31 km/h, "touched" it in a long step, and stood at once. I rode into its back.
 ## A wide vehicle slows down as fast as its brakes do, also in the long steps of a slow computer.
 func test_a_wide_vehicle_does_not_stop_at_once() -> void:
+	var all_stops := []
+	var all_crossed := 0
 	for dt: float in [0.1, 0.25, 0.4]:
 		var t := Traffic.new()
 		add_child_autofree(t)
@@ -179,11 +181,12 @@ func test_a_wide_vehicle_does_not_stop_at_once() -> void:
 						least = minf(least, WideVehicle.box_gap(wide.pos, wide.heading, Vector2(wide.size.x, wide.size.z), other.at, other.h_now,
 								Vector2(other.size.x, other.size.z)))
 		gut.p("steps of %.2f s: %d stops at once, and %d for one that crosses; the least gap to the one before it %.2f m" % [dt, stops.size(), crossed, least])
-		# One that cuts across just before it: before, 12 of them in this time.
-		assert_lt(crossed, 4, "few stops at once for one that crosses in steps of %.2f s" % dt)
-		# Before, 8, 14, and 22 of them. A slow rider who comes into the lane still causes one now and then: 10 in 18 runs with
-		# other numbers (2026-12-27).
-		assert_lt(stops.size(), 3, "few stops at once in steps of %.2f s: %s" % [dt, "; ".join(stops.slice(0, 6))])
+		all_stops.append_array(stops)
+		all_crossed += crossed
+	# Before the correction of 2026-12-27, 44 of them in the three runs. With other numbers (18 runs, 2026-12-28): 7 stops at once, and
+	# 20 for one that crosses.
+	assert_lt(all_stops.size(), 6, "few stops at once in the three runs: %s" % "; ".join(all_stops.slice(0, 6)))
+	assert_lt(all_crossed, 8, "few stops at once for one that crosses in the three runs")
 
 
 func test_the_goods_have_their_size_and_few_triangles() -> void:
