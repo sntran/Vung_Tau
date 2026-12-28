@@ -928,6 +928,8 @@ Now no walker of the 600 turns back. In 28 walks with no picture, with frames of
 
 **The checks after these corrections.** 82 rides with the traffic of four days, as fast as CI: PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108. No run failed. In 7 of the 48 rides of PT-99 I touched a vehicle, which this test only counts (in frames of 0.5 s). With pictures, PT-90 and PT-92 pass two times each: 34 and 34 vehicles passed me, and the longest stands at the junction are 0.9 s and 3.2 s. The time of the traffic (PT-94, run 4) is the same as before: `main` 1.81, 1.78, and 1.81 ms, this step 1.77, 1.83, and 1.85 ms.
 
+**The checks after the car that passes.** 97 rides with no picture: PT-91, PT-98, PT-99, and PT-106. No run failed. In 4 of the 36 rides of PT-99 with frames of 0.5 s, as in CI, I touched a vehicle, which this test only counts. In the 16 rides with frames of 1 s, I touched one in 7. One of these bumps was at 34.5 km/h, and it did not come again in the same ride of step 6. The other ones are at junctions, at 4 to 14 km/h: the rider of the test does not look to the side there. All unit tests of the traffic and the people pass.
+
 **The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
 
 ![The light of the morning, before and now](0037/step5_morning.jpg)
@@ -1037,7 +1039,7 @@ In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, 
 
 **The junction (PT-92) failed in one of seven runs on this computer:** seven vehicles stood at one time, and the limit is six. The longest stand was 9.9 s (the limit is 10 s). The other runs had one to three vehicles and 1.8 s to 5.9 s. My probe with no picture (72 starts of 5 minutes at 17:00) had two stands over 10 s at this junction (12 s and 14 s), and never more than six vehicles. So a long stand is rare, but it is not gone. I did not change the limits.
 
-The walker who turned back in PT-93, and the truck that touched a scooter in the run Test 52283617217 on this step, are corrected in step 5 (see there).
+The walker who turned back in PT-93, and the two failures of the run Test 52283617217 on this step (the truck that touched a scooter, and the car that stood on my half), are corrected in step 5 (see there). After these corrections, I rode the 12 parts of PT-99 on five more days of the traffic, with no picture: no ride failed, and in 5 of the 60 rides I touched a vehicle, at 2 to 18 km/h.
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
