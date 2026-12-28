@@ -121,3 +121,38 @@ func test_the_scooter_stops_at_a_car_and_does_not_go_up_on_it() -> void:
 	_player.move_input = Vector2.ZERO
 	assert_lt(highest, 0.1, "the scooter stays on the road beside the car (%.2f m over it)" % highest)
 	assert_lt(_player.ride_middle().z, 0.0, "the scooter came to the car: z %.2f" % _player.ride_middle().z)
+
+
+## A low edge is a step too: the open end of a slanted curb, 7 cm above the road, stopped my scooter with a bump (PT-99, 2026-12-28, the
+## corner of Đội Cấn and Huyền Trân Công Chúa). The round front of the body touches an edge of 3 cm to 10 cm at 25° to 45°.
+func test_the_scooter_goes_up_a_low_edge() -> void:
+	var stops := []
+	for height: float in [0.04, 0.07, 0.09, 0.12]:
+		var edge := StaticBody3D.new()
+		edge.collision_layer = Layers.FLOOR
+		edge.collision_mask = 0
+		var faces := ConcavePolygonShape3D.new()
+		var a := Vector3(-3.0, height, -3.0)
+		var b := Vector3(-3.0, height, 3.0)
+		var c := Vector3(-1.5, height, 3.0)
+		var e := Vector3(-1.5, height, -3.0)
+		faces.backface_collision = true
+		faces.set_faces(PackedVector3Array([a, b, c, a, c, e]))
+		var shape := CollisionShape3D.new()
+		shape.shape = faces
+		edge.add_child(shape)
+		add_child(edge)
+		for speed: float in [1.1, 3.0]:
+			# The direction of the scooter is -x.
+			_player.start_ride(WorldModel.new(), Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(0.6, 0.02, 0.0)))
+			await wait_physics_frames(5)
+			_player.ride.speed = speed
+			_player.move_input = Vector2(0, 0.35)
+			_player.hit_note = ""
+			await wait_physics_frames(60)
+			_player.move_input = Vector2.ZERO
+			if _player.hit_note != "":
+				stops.append([height, speed, _player.hit_note.left(80)])
+			assert_lt(_player.ride_middle().x, -1.0, "the scooter goes over the edge of %.2f m" % height)
+		edge.free()
+	assert_eq(stops, [], "the edges that stop the scooter: [height, speed, what]")

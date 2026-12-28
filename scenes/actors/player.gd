@@ -729,7 +729,8 @@ func _contacts_text() -> String:
 func _wall_is_step() -> bool:
 	for i in get_slide_collision_count():
 		var collision := get_slide_collision(i)
-		if collision.get_normal().y > 0.7:
+		# The round front of the scooter touches a low edge (3 cm to 10 cm) at 25° to 45°: that is no floor for it, and it goes up on it.
+		if collision.get_angle(0, up_direction) <= floor_max_angle:
 			continue
 		var owner_id := collision.get_collider_shape_index()
 		var body := collision.get_collider() as CollisionObject3D
