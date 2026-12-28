@@ -891,6 +891,8 @@ Now 47 of 47 days pass, with no touch and no bump.
 
 **A stand of 110 s on Thùy Vân (PT-99 South, run 2, day 21 of the traffic).** A scooter wanted to go around a parked truck, but my front wheel was beside its back. It could not turn out, and I waited for it. Now the rider of the test pushes the scooter back by 1.5 m after 8 s, as a person does. Then the other one goes.
 
+**The checks after these corrections.** 82 rides with the traffic of four days, as fast as CI: PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108. No run failed. In 7 of the 48 rides of PT-99 I touched a vehicle, which this test only counts (in frames of 0.5 s). With pictures, PT-90 and PT-92 pass two times each: 34 and 34 vehicles passed me, and the longest stands at the junction are 0.9 s and 3.2 s. The time of the traffic (PT-94, run 4) is the same as before: `main` 1.81, 1.78, and 1.81 ms, this step 1.77, 1.83, and 1.85 ms.
+
 **The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
 
 ![The light of the morning, before and now](0037/step5_morning.jpg)
