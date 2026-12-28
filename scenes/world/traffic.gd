@@ -1193,7 +1193,11 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	# D-0035-14 (D11): the point of the lane, its direction, the side of the
 	# vehicle, and the height, one time for the step.
 	var frame := routes.frame_at(v.edge, pos, s)
-	if pos.distance_squared_to(frame[0]) > (half + LOST_M) * (half + LOST_M):
+	# Past a junction, a scooter on the other side of a median takes the lane there. PT-99 (my probe, 2026-12-28): one that turned round
+	# came out of a junction 6.5 m from its lane, and the median held it. It crept along at the speed of a turn for 100 m, and I waited
+	# behind it.
+	var off_m := half + (OFF_LANE if v.wide == null and s > NEAR_JUNCTION and s < routes.length(v.edge) - NEAR_JUNCTION else LOST_M)
+	if pos.distance_squared_to(frame[0]) > off_m * off_m:
 		var here := routes.lane_at(pos, v.h_now)
 		if here >= 0 and here != v.edge:
 			_enter(v, b, here, pos, near_player)
