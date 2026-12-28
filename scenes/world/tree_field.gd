@@ -172,6 +172,7 @@ static func _transform_floats(t: Transform3D) -> PackedFloat32Array:
 func _process(_delta: float) -> void:
 	if library == null:
 		return
+	library.free_files()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return

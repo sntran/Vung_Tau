@@ -44,6 +44,7 @@ var manifest: Dictionary = {}
 var _meshes: Dictionary = {}  # "type/variant/form" -> Mesh with the materials of the type
 var _materials: Dictionary = {}  # type -> {"leaf", "card", "wood_near", "wood_mid", "far"}
 var _quads: Dictionary = {}  # type -> the card mesh of the far form
+var _files: Array = []  # [the number of the frame, the scene of the file] of mesh(), for free_files()
 
 
 ## The library, loaded one time.
@@ -123,10 +124,13 @@ func mesh(type: String, variant: int, form: String) -> Mesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	var info := variant_info(type, variant)
-	var scene: PackedScene = load(ROOT.path_join(str(info.file)))
+	# A new mesh from the file for each form, because each form has its own materials. Mesh.duplicate() reads the mesh back from the
+	# graphics card.
+	var scene := ResourceLoader.load(ROOT.path_join(str(info.file)), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	_files.append([Engine.get_process_frames(), scene])
 	var root := scene.instantiate()
 	var source: MeshInstance3D = root.find_child("mid" if form == "shadow" else form, true, false)
-	var result: ArrayMesh = source.mesh.duplicate()
+	var result: ArrayMesh = source.mesh
 	root.free()
 	var mats := materials(type)
 	for i in result.get_surface_count():
@@ -142,6 +146,13 @@ func mesh(type: String, variant: int, form: String) -> Mesh:
 				result.surface_set_material(i, {"near": mats.wood_near, "mid": mats.wood_mid}.get(form, mats.wood_shadow))
 	_meshes[key] = result
 	return result
+
+
+## Frees the files of the meshes from two frames ago and earlier. When a mesh goes in the frame of its load, the renderer waits for
+## its upload: 0.3 s to 0.4 s for each of 20 files before the first picture, 7 s in all (PT-37 in CI, 2026-12-28).
+func free_files() -> void:
+	while not _files.is_empty() and Engine.get_process_frames() - int(_files[0][0]) >= 2:
+		_files.pop_front()
 
 
 ## The card of the far form of a type: the base at the origin. The shader turns
