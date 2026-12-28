@@ -65,6 +65,19 @@ var keeps := 0.0
 var _id := -1
 ## Why the rider waited behind the vehicle the last time, for the record of a failure.
 var why := ""
+## After CREEP_AFTER_S (s) at a slow speed, I push on at CREEP (m/s) when no vehicle comes nearer than CREEP_GAP (m) (_creeps()).
+const CREEP := 1.0
+const CREEP_AFTER_S := 2.0
+const CREEP_GAP := 0.25
+const CREEP_LOOK_M := 9.0
+var _slow_from := 0.0
+## I push on, and I do not come CREEP_LEAST_M far in CREEP_AFTER_S: a corner of a car is at my wheel. For CREEP_REST_S I stand, and
+## then I push my scooter back (_goes_back()). PT-108, 2026-12-28 (day 14 of the traffic).
+const CREEP_LEAST_M := 0.2
+const CREEP_REST_S := 8.0
+var _creep_from := 0.0
+var _creep_at := Vector2.INF
+var _creep_rest := 0.0
 ## What I did in the last TRACE frames, for the record of a failure.
 const TRACE := 40
 var trace := PackedStringArray()
@@ -92,7 +105,58 @@ func speed() -> float:
 		return INF
 	if _goes_back():
 		return -ScooterMotion.PUSH_BACK
-	return minf(minf(minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id)), _before_still), _before_one_that_comes())
+	var most := minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id))
+	if most < CREEP and _creeps() and _creep_comes_on():
+		most = CREEP
+	return minf(minf(most, _before_still), _before_one_that_comes())
+
+
+## False when I push on and do not come on.
+func _creep_comes_on() -> bool:
+	var now: float = w.traffic.clock
+	var me := Vector2(player.ride_middle().x, player.ride_middle().z)
+	if now < _creep_rest:
+		return false
+	if _creep_at == Vector2.INF or me.distance_to(_creep_at) > CREEP_LEAST_M or now - _creep_from > CREEP_AFTER_S * 2.0:
+		_creep_at = me
+		_creep_from = now
+	elif now - _creep_from > CREEP_AFTER_S:
+		_creep_rest = now + CREEP_REST_S
+		_creep_at = Vector2.INF
+		return false
+	return true
+
+
+## True when I go slowly for CREEP_AFTER_S, and the next metre before my front wheel is free: I push on at a walking speed, as a person
+## does. PT-108, CI run 52343040061 (2026-12-28): at a side street of Thùy Vân, scooters turned across my way one after the other. I
+## waited for each one, and I did not come 45 m far in 60 s. In 4 of 30 days of the traffic, I waited there for about 50 s.
+func _creeps() -> bool:
+	var now: float = w.traffic.clock
+	if player.ride_speed_kmh() > CREEP * 3.6 + 1.5:
+		_slow_from = now
+	if now - _slow_from < CREEP_AFTER_S:
+		return false
+	var forward := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
+	var me := Vector2(player.ride_middle().x, player.ride_middle().z)
+	var here := PlaytestDriver.route_distance(route, player.ride_middle())
+	for v: Dictionary in w.traffic.vehicles():
+		var it := Vector2(v.pos.x, v.pos.z)
+		if it.distance_to(me) > CREEP_LOOK_M:
+			continue
+		if (v.vel as Vector2).length() < 0.5 and BaiTruocRide._before_a_box(route, here, player, v) < CREEP:
+			# It stands in my way: I do not push into it.
+			return false
+		var size := Vector2(v.size.x, v.size.z)
+		var before := WideVehicle.box_gap(me, forward, BaiTruocRide.MY_BOX, it, v.heading, size)
+		for k in range(1, 7):
+			var mine := me + forward * CREEP * k * 0.25
+			# It goes on, or it stops where it is.
+			var gap := WideVehicle.box_gap(mine, forward, BaiTruocRide.MY_BOX, it + (v.vel as Vector2) * k * 0.25, v.heading, size)
+			if k <= 2:
+				gap = minf(gap, WideVehicle.box_gap(mine, forward, BaiTruocRide.MY_BOX, it, v.heading, size))
+			if gap < CREEP_GAP and gap < before - 0.02:
+				return false
+	return true
 
 
 ## The most speed before a car or a truck that is on my line with its front toward me: I stop, and it goes back to its own half.

@@ -1996,8 +1996,10 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 	# 2026-12-26: after four of them the test said that I do not move). After three of them I stand still for WAIT_S, as a person
 	# does: the scooters stopped because of me, and now they go on.
 	var most_stuck := 12 if around.is_valid() else 4
-	# A curb or a wall does not go away. With no slow vehicle near me, four small steps are enough (PT-105, CI run 52014847057).
+	# A curb or a wall does not go away. With no slow vehicle near me, four small steps are enough (PT-105, CI run 52014847057), and
+	# two when I may stop and walk around it (PT-105, CI run 52343040061: two such stops, and the walk was longer than 180 s).
 	var before_a_wall := 0
+	var most_at_a_wall := 2 if may_stop else 4
 	var reached := false
 	while true:
 		var pos: Vector3 = state().player
@@ -2067,7 +2069,7 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 		before_a_wall = before_a_wall + 1 if moved < 0.05 and not _a_vehicle_stops_me(after) else 0
 		if around.is_valid() and stuck > 0 and stuck % 3 == 0:
 			await wait_seconds(WAIT_S)
-		if stuck >= most_stuck or (stuck >= 4 and before_a_wall >= 4):
+		if stuck >= most_stuck or (stuck >= most_at_a_wall and before_a_wall >= most_at_a_wall):
 			if not may_stop:
 				var at: Vector3 = state().player
 				var player: Player = main().player

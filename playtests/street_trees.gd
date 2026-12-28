@@ -17,17 +17,18 @@ extends RefCounted
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=nguyen_an_ninh --walk=0
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=nguyen_an_ninh --walk=1
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham --walk=0
-# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham --walk=2
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van --walk=0
 # phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=thuy_van --walk=1
+# phase: --world=vung_tau --start=ba_cu --start-time=09:00 --quality=low --traffic=some --view=hoang_hoa_tham --walk=3
 
 const Rider := preload("res://scripts/playtest_rider.gd")
 const FILE := "res://data/geo/town_streets.json"
 const BUILD := "res://data/geo/build/"
 const WALK_M := 200.0
-## The part of the walk of one run (m), and where it takes its pictures in each run (m).
-const PART_M := 100.0
-const SHOTS := [[60.0, 100.0], [130.0, 200.0]]
+## Where the walk of a run starts (m), where it takes its pictures (m), and the number of the first picture. On Hoàng Hoa Thám the
+## second 100 m are two runs: I walk around a high curb there, and one run took 170 s to 187 s of 180 s (CI run 52343040061).
+const PARTS := [[0.0, [60.0, 100.0], 1], [100.0, [130.0, 200.0], 3], [100.0, [130.0, 155.0], 3], [150.0, [200.0], 5]]
 const STEP_M := 2.0
 ## I walk this far from the curb (m), and beside a road with no sidewalk this far from the asphalt.
 const FROM_CURB := 1.2
@@ -65,8 +66,8 @@ func run(d: PlaytestDriver) -> void:
 	var way: Dictionary = sides[0] if sides[0].walks >= sides[1].walks else sides[1]
 	var line: PackedVector3Array = way.line
 	var trunks := _of_data(line)
-	var part := int(GameState.arg_value("walk"))
-	var from := PlaytestDriver.route_point(line, PART_M * part)
+	var part: Array = PARTS[int(GameState.arg_value("walk"))]
+	var from := PlaytestDriver.route_point(line, float(part[0]))
 	w.prepare_at(from, VungTau.ground_detail.mid)
 	w.town.prepare_at(from, TownField.range_end)
 	await d.start_at(from, 0.0)
@@ -98,13 +99,13 @@ func run(d: PlaytestDriver) -> void:
 				nearest[1] = trunk
 	line = _past_trunks(line, way.toward, trunks)
 	d.set_time_scale(TIMES)
-	var shots: Array = SHOTS[part]
+	var shots: Array = part[1]
 	for i in shots.size():
 		var there := await _walk(d, line, way.toward, float(shots[i]), look, trunks)
 		if not d.expect(there, "%s: I walk %.0f m on the sidewalk" % [id, shots[i]]):
 			d.set_time_scale(1.0)
 			return
-		await d.screenshot("%s_%d" % [id, part * 2 + i + 1])
+		await d.screenshot("%s_%d" % [id, int(part[2]) + i])
 	d.set_time_scale(1.0)
 	d.expect(float(nearest[0]) >= Player.RADIUS, "%s: I touch no trunk: the nearest one was %.2f m from me, at (%.1f, %.1f)" % [
 			id, nearest[0], (nearest[1] as Vector2).x, (nearest[1] as Vector2).y])
