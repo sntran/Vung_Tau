@@ -1076,6 +1076,12 @@ In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, 
 
 The walker who turned back in PT-93, and the two failures of the run Test 52283617217 on this step (the truck that touched a scooter, and the car that stood on my half), are corrected in step 5 (see there). After these corrections, I rode the 12 parts of PT-99 on five more days of the traffic, with no picture: no ride failed, and in 5 of the 60 rides I touched a vehicle, at 2 to 18 km/h.
 
+**The checks with the last corrections of step 5 (2026-12-28).** All 541 unit tests pass. I rode 59 times with no picture on days 52 and 53, with the picture rate of CI: PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108. 58 runs pass. The one that failed was PT-106 run 2, "I go on to the sidewalk": the curb of 0.34 m on Ba Cu held me. The test looked for a free way 0.4 m above the ground. Now it looks at the height of my step, and six days pass.
+
+In 2 of the 24 rides of PT-99 I touched a vehicle: one time at 4.5 km/h, and **one time at 34.7 km/h** on Quang Trung. I rode the hard one again, and 20 more rides on four other days: it did not come again, and none of them has a touch. I did not find its cause.
+
+With pictures and nothing else on the computer, the traffic needs 1.62 ms on Low and 1.95 ms on High at the junction (PT-94, limit 2 ms). It adds 31 draw calls and 15 212 triangles on Low.
+
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
 ![Beside the photos](0037/step6_photos.jpg)
@@ -1084,7 +1090,7 @@ The colors of R5: dark part and median L are 7.4 % and 55.9 on Trương Công Đ
 
 ## To correct later
 
-- **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
+- **Curbs that are too high for my step (0.25 m).** I know three places: 0.29 m at a steep side road of Nguyễn An Ninh, 0.44 m to 0.46 m at the corner of Nguyễn Bỉnh Khiêm and Hoàng Hoa Thám, and 0.34 m at the mouth of a hẻm of Ba Cu, at (147, -576). The sidewalk stays level there, and the side road goes down. I must walk some metres around each one. It is an old fault of the ground. I did not count the other places.
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
 - **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.
