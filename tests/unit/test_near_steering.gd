@@ -121,6 +121,74 @@ func test_a_scooter_gets_out_between_a_minibus_and_the_curb() -> void:
 		assert_gt(least, 0.0, "it does not touch the minibus")
 
 
+## A scooter comes to the side of a car or a truck that turns and goes faster in its next step. A step of the scooter that comes_into()
+## lets pass does not touch the car, also when the car makes its step after it. Before, the look had the car with its last heading:
+## its rear corner came to the scooter in the turn (CI run 52283617217: a truck and a scooter 7 mm in each other).
+func test_a_scooter_does_not_touch_the_corner_of_a_car_that_turns() -> void:
+	const TICK := 0.1
+	var body := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var steps := 0
+	var touches := 0
+	var held := 0
+	var least := INF
+	var cars := 0
+	for lane in int(routes.count):
+		if cars >= 40:
+			break
+		if routes.is_hem(lane) or routes.length(lane) < 40.0 or not routes.ends_at_junction(lane):
+			continue
+		var car := WideVehicle.new()
+		car.size = Vector3(1.9, 2.2, 5.6) if cars % 2 == 0 else Vector3(1.83, 1.78, 4.7)
+		car.base = 3.0 if cars % 2 == 0 else 2.6
+		car.kind_class = "car"
+		car.cruise = 9.0
+		car.chance = rng.randf
+		if not car.start(routes, ways, lane, routes.length(lane) - 25.0):
+			continue
+		cars += 1
+		var its := Vector2(car.size.x, car.size.z)
+		var was := car.heading
+		for i in 120:
+			car.drive(TICK, [])
+			var box: Array = [car.pos, car.heading, its.x / 2.0, its.y / 2.0, car.heading * car.moves, was.angle_to(car.heading) / TICK]
+			was = car.heading
+			if car.moves < 0.5:
+				continue
+			# The next step of the car.
+			var tries: Array = []
+			for k in 60:
+				var heading := Vector2.from_angle(rng.randf() * TAU)
+				var speed := rng.randf_range(0.5, 4.0)
+				var from := car.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 1.2) * its.y
+				if WideVehicle.box_gap(from, heading, body, box[0], box[1], its) < CloseSteering.LEAST:
+					continue
+				var to: Array = [from + heading * speed * TICK, heading, speed]
+				if WideVehicle.box_gap(to[0], heading, body, box[0], box[1], its) > 0.6:
+					continue
+				steps += 1
+				if CloseSteering.comes_into(from, heading, body, to, box, TICK):
+					held += 1
+				else:
+					tries.append([to, from])
+			car.drive(TICK, [])
+			for one: Array in tries:
+				var to: Array = one[0]
+				# Not the ones that the car comes to where they are.
+				if WideVehicle.box_gap(one[1], to[1], body, car.pos, car.heading, its) < CloseSteering.LEAST:
+					continue
+				var gap := WideVehicle.box_gap(to[0], to[1], body, car.pos, car.heading, its)
+				least = minf(least, gap)
+				touches += 1 if gap < 0.0 else 0
+			was = car.heading
+	gut.p("%d steps beside %d cars: %d are too near, %d touch, the least gap %.3f m" % [steps, cars, held, touches, least])
+	assert_gt(steps, 3000)
+	assert_eq(touches, 0, "no step touches the car after its own step")
+
+
 ## A car that rolls slowly into a junction stops when I ride past in front of it.
 func test_a_slow_car_stops_before_my_way() -> void:
 	var routes := TrafficRoutes.load_file()

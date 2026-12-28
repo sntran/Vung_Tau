@@ -656,6 +656,49 @@ func test_a_walker_that_stands_before_a_trunk_goes_around_it() -> void:
 			people.close()
 
 
+func test_a_walker_close_behind_me_goes_across_its_way_and_past_me() -> void:
+	# PT-93 run 6 (step 6 of plan 0037, 2026-12-28): a walker turned at a corner of its way with me 0.7 m in front of it, on its side of
+	# the way. It went a little back, across its way, and past me with no stop. It was 0.01 m short of its next mark after HOLD_S, and it
+	# turned back.
+	var turned: PackedStringArray = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var cases := 0
+	while cases < 600:
+		var angle := deg_to_rad(rng.randf_range(-70.0, 70.0))
+		var corner := Vector2(20.0, 0.0)
+		var on := Vector2.from_angle(angle)
+		var line := PackedVector3Array([Vector3.ZERO, Vector3(corner.x, 0, 0), Vector3(corner.x + on.x * 20.0, 0, on.y * 20.0)])
+		# The walker is at most 1 m before or after the corner, and I stand in front of it.
+		var start := 20.0 + rng.randf_range(-1.0, 1.0)
+		var ahead := rng.randf_range(0.5, 1.2)
+		var its := _of_line(corner, on, start, rng.randf_range(-0.6, 0.8))
+		var me := _of_line(corner, on, start + ahead, rng.randf_range(-0.3, 0.9))
+		if its.distance_to(me) < 0.6:
+			continue
+		var frame: float = [1.5, 0.375, 0.1][cases % 3]
+		var people := _people()
+		var w := people.add_walker(WorldModel.make("walker_1"), line, 1.0, 0.72, 1.0, 1.0, start)
+		people._sim.update(int(w.id), {"pos": its, "vel": Vector2.ZERO})
+		var t := 0.0
+		while float(w.walk.at) < start + ahead + 1.0 and t < 12.0:
+			people.step_walkers(Vector3(me.x, 0.0, me.y), frame)
+			t += frame
+		cases += 1
+		if int(w.walk.holds) > 0:
+			turned.append("frames of %.3f s, a turn of %.0f°, the walker at %s, me at %s" % [frame, rad_to_deg(angle), its, me])
+		people.close()
+	gut.p("%d walkers close behind me: %d turn back" % [cases, turned.size()])
+	assert_eq(turned, PackedStringArray(), "no walker of %d turns back" % cases)
+
+
+## The place "along" m along a way from the origin along x to "corner" and then in the direction "on", "side" m to the right of it.
+func _of_line(corner: Vector2, on: Vector2, along: float, side: float) -> Vector2:
+	var past := along - corner.x
+	var way := Vector2.RIGHT if past < 0.0 else on
+	return corner + way * past + Vector2(-way.y, way.x) * side
+
+
 func test_walkers_on_a_narrow_way_with_a_bench_pass_each_other_in_long_frames() -> void:
 	# PT-93 (CI run 531: frames of about 1.1 s of game time, at six times the
 	# speed). The way of S2: a room of 1 m to each side, a bench of radius
