@@ -1019,6 +1019,13 @@ In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, 
 
 **The junction (PT-92) failed in one of seven runs on this computer:** seven vehicles stood at one time, and the limit is six. The longest stand was 9.9 s (the limit is 10 s). The other runs had one to three vehicles and 1.8 s to 5.9 s. My probe with no picture (72 starts of 5 minutes at 17:00) had two stands over 10 s at this junction (12 s and 14 s), and never more than six vehicles. So a long stand is rare, but it is not gone. I did not change the limits.
 
+**The walkers (PT-93) failed one time on this computer,** on 2026-12-28: "62 of 63 meetings: a walker turned back". It is a fault of the game, in main since the walkers. A walker turns back when it does not come 0.5 m along its way in 3 s. A walker close behind me went a little back, across its way, and past me with no stop. After 3 s it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back. In the new unit test (600 places of me and a walker at a corner of a way), 3 walkers turned back.
+
+- A walker that goes along its way at more than 0.3 m/s does not turn back now, for 3 s more.
+- The play test goes slower when a frame is longer than 1.6 s of the game. With frames of 3 s, I stood like a post beside a trunk for the walkers. CI has frames of 1.6 s, so nothing changes there.
+
+Now no walker of the 600 turns back. In 28 walks with no picture, with frames of 1.2 s to 1.6 s, all 3 009 meetings pass, and no walker turns back.
+
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
 ![Beside the photos](0037/step6_photos.jpg)

@@ -40,6 +40,9 @@ const BODY_HEIGHT := 1.7
 ## (D10). With waits of 6 s, a walker stood for 4.2 s in PT-93 (run 2), and a
 ## walker could wait again at once after a wait.
 const HOLD_S := 3.0
+## A walker with this speed along its way goes on (m/s). PT-93 run 6 (2026-12-28): a walker went a little back, across its way, and past me.
+## After HOLD_S it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back.
+const GOES_ON_SPEED := 0.3
 const YIELD_M := 3.0
 const COMING_M := 4.0
 const WAIT_MAX_S := 2.5
@@ -943,7 +946,9 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		end = true
 	if not end and _sim.time - walk.mark_time > HOLD_S:
 		walk.mark_time = maxf(walk.mark_time, _near_mark(b))
-	if end or _sim.time - walk.mark_time > HOLD_S:
+	# A walker that goes on again now does not turn back, for one more HOLD_S.
+	var limit := HOLD_S * (2.0 if b.vel.dot(t) * walk.sign > GOES_ON_SPEED else 1.0)
+	if end or _sim.time - walk.mark_time > limit:
 		if end:
 			walk.ends += 1
 		else:
