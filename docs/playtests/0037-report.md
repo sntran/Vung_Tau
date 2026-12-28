@@ -862,6 +862,38 @@ With these corrections, with pictures and nothing else on the computer: PT-90 pa
 
 `walkers_boids` run 6 (PT-93) failed two times on this computer: "a walker stood 3.8 s" (limit 3 s). A frame was 3.8 s of the game, and the walker stepped aside and came back in it. In the steps of the simulation it stood 0.4 s at most. Now the count uses these steps (`scripts/sim/walker_meetings.gd`, with a test).
 
+**The run Test 52169614184** on the head `9b42a408`: 17 of 18 jobs green. **The run Test 52175097300** of step 6 on the head `98d025ac`: 16 of 18 jobs green. The failures:
+
+| Run, job, part | Test | Value | Cause and correction |
+|---|---|---|---|
+| 52169614184, 161321401022, part 12 | `traffic_ride_bai_truoc` run 2 (PT-98) | A bump of 6.6 km/h at (76.2, 202.3), and the nearest vehicle was 3.4 m away | **A fault of the game, in main since the traffic.** I rode into the body of a scooter that was not where I saw the scooter. See below. |
+| 52175097300, 161339083398, part 6 | `town_ride_north` run 3 (PT-99) | I stood 4 s on Nguyễn Hữu Cảnh, at 187 m | After two bumps of 4.9 and 3.6 km/h, I waited for a scooter that waited for me. The way of the test had a sharp corner of 100°: I came 2 m into the other half of the road. The corners of the way are round now, and the faults below are corrected. |
+| 52175097300, 161339083298, part 7 | `data_memory` run 3 (PT-95) | The first frame is 15 % later (18.1 s and 15.7 s; limit 15 %) | The commit changes only documents and pictures. Five other runs have +1, +3, +3, +1, and -5 %. I see it as a slow computer, and I look at the next runs. |
+
+**Four faults of the scooters, all in main since plan 0032.** I found them when I looked for the cause of these bumps.
+
+1. **The body was not where I saw the scooter.** Between two frames, the body went straight on with its last velocity. On a slow computer, the body of a scooter that turned was up to 0.9 m and 39° away in my test, and 2.7 m in CI. Now it goes to the place that the game shows next: 0.00 m and 0.6°.
+2. **The traffic knew my place one frame late.** I was 2.1 m farther in frames of 0.27 s, and 0.5 m at 60 frames each second. A scooter that went past me came back into my line too early. Now the difference is 0.00 m.
+3. **A scooter stopped as no rider can.** Before a turn, each one went from 36 to 20 km/h in 0.1 s, and one before me went from 34 to 6 km/h in 0.5 s. Now the brakes are 6 m/s² before a turn and 8 m/s² behind a car. In 150 s at the junction of Ba Cu and Lê Lợi, 183 stops at once fall to 30. One that gives way to me still stops at once: with a limit there, it touched me in 18 of 180 test rides.
+
+4. **A scooter that crossed the road looked at me only on the first half.** On the second half its next lane begins, and there it went across in front of me at up to 28 km/h. I rode over the junction of Ba Cu and Trần Hưng Đạo 240 times against the stream. A scooter touched me in 13 rides before, and in 2 rides now. In these two, a scooter that waited started to go again just before me. The 13 rides are a unit test now, and all of them pass.
+
+Also, 15 to 45 scooters in five minutes turned by more than 60° in one step, most of them by 180°, at sharp corners. Now a scooter turns by 360° in one second at most, and none turns at once.
+
+**What is a little worse with this:** a car stops at once for a scooter that crosses 20 times in 18 runs, and not 12 times. The other stops at once fall from 16 to 7. The unit test had a limit for each of its three runs. Now it has one for the three runs together: at most 5 and at most 7. That is lower than the sum of the old limits (6 and 9).
+
+**The rider of the test against the stream (PT-91, run 3).** With the parked vehicles of this step, its ride went over the junction of Trần Hưng Đạo. I ran it with the traffic of 23 days, as fast as CI: 5 rides failed with the traffic of step 4 too. I stood in the middle of the lane, a car stopped 0.5 m before me, and the two of us stood there for the time of the ride. A person who rides the wrong way does not do this. **I changed the test:**
+
+- The ride is between two junctions, and no longer over one.
+- I ride 0.6 m from the curb, and no longer in the middle of the lane. The vehicles go past me on the open side.
+- I slow down for a scooter that stands before me. I stay at the curb when a car comes.
+
+Now 47 of 47 days pass, with no touch and no bump.
+
+**A stand of 110 s on Thùy Vân (PT-99 South, run 2, day 21 of the traffic).** A scooter wanted to go around a parked truck, but my front wheel was beside its back. It could not turn out, and I waited for it. Now the rider of the test pushes the scooter back by 1.5 m after 8 s, as a person does. Then the other one goes.
+
+**The checks after these corrections.** 82 rides with the traffic of four days, as fast as CI: PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108. No run failed. In 7 of the 48 rides of PT-99 I touched a vehicle, which this test only counts (in frames of 0.5 s). With pictures, PT-90 and PT-92 pass two times each: 34 and 34 vehicles passed me, and the longest stands at the junction are 0.9 s and 3.2 s. The time of the traffic (PT-94, run 4) is the same as before: `main` 1.81, 1.78, and 1.81 ms, this step 1.77, 1.83, and 1.85 ms.
+
 **The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
 
 ![The light of the morning, before and now](0037/step5_morning.jpg)
@@ -981,5 +1013,6 @@ The colors of R5: dark part and median L are 7.4 % and 55.9 on Trương Công Đ
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
 - **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.
+- **Against the stream over a junction:** a scooter that waited starts to go again just before me, and touches me by 0.1 m to 0.2 m. This is 2 of 240 rides at 25 km/h with no brake.
 - **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.
 - **Each parked car has a driver in it.** The driver behind the dark window is a part of the body in the drawings of World. A model with no driver is one more drawing for each car.

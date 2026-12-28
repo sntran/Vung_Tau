@@ -214,6 +214,8 @@ const BODY_PARK := Vector3(0.0, -10000.0, 0.0)
 ## 48921767587: frames of 333 ms, and about 20 physics steps in each frame. A
 ## vehicle crossed in front of me and went 2.9 m to my left in a frame, but
 ## its body stayed, and my scooter hit it (_physics_process()).
+## PT-98, CI run 52169614184 (2026-12-27): with only the velocity, the body of a scooter that turned at 10 m/s went straight on for
+## 2.7 m, and stopped before me. A body now goes to the place and the heading that the game shows next (_next_of()).
 const BODY_LEAD_MAX := 0.5
 ## A body does not move to within this distance of my body (m), and not
 ## nearer to me than it was at the frame: it does not push into me.
@@ -266,6 +268,8 @@ const WIDE_AHEAD_S := 0.8
 const CLOSE_AHEAD := 6.0
 const CLOSE_SPEED := 5.0
 const WIDE_BACK_S := 1.5
+## A rider who stands nose to nose with me looks for a way after this time (s).
+const AT_ME_S := 1.0
 ## A rider near a wide vehicle looks for others that wait within this distance (m).
 const WAITS_M := 3.5
 ## Two riders nearer than this (m) are in one place: the one behind goes at this part of the speed of the other, when that one goes
@@ -359,6 +363,8 @@ const GIVE_WAY_SIN := 0.2
 ## lane, and to that end (_give_way()). At MAX_SPEED, it stops
 ## in 19 m (BRAKING), and my way can go across its lane 8 m before its end.
 const GIVE_WAY_LOOK := 40.0
+## A lane goes over the half of the road of the other way in its first GIVE_WAY_OVER m (_gives_way_in()).
+const GIVE_WAY_OVER := 10.0
 ## PT-91: a vehicle gives way to me only while I move at this speed (m/s) or
 ## more (_give_way()). When I stand, the other rules keep it out of my body.
 const GIVE_WAY_SPEED := 1.0
@@ -369,6 +375,12 @@ const GO_ACCEL := 2.0
 const STOP_GAP := 0.8
 ## The braking of a vehicle that stops (m/s^2).
 const BRAKING := 4.0
+## The slowing of a two-wheeler before a turn, and its hard brake (m/s²): _max_speed().
+const TURN_BRAKE := 6.0
+const HARD_BRAKE := 8.0
+## The most that a two-wheeler turns (degrees each second), and how near me it can turn at once (m): _turns_as_a_rider().
+const TURN_MOST_DEG_S := 360.0
+const TURN_FREE_M := 4.0
 ## Plan 0036 (R11): on a narrow road (a half of BACK_HALF m or less: a hẻm), a vehicle
 ## that stands less than BACK_M m from me for BACK_S s (it goes less than BACK_STILL_M m),
 ## with me at rest, turns around (_turn_back()): it has no room to pass, or its box is
@@ -524,6 +536,8 @@ class _Vehicle:
 	var wide_speed := INF
 	## How long a wide vehicle blocks it (s; _steer_near_wide()).
 	var blocked := 0.0
+	## How long it stands before me, and its rules take it to me (s; _off_my_body()).
+	var at_me := 0.0
 	## Where it was when it last went on near a wide vehicle, and the time since then (s).
 	var fro_at := Vector2.INF
 	var fro := 0.0
@@ -666,6 +680,9 @@ var _bodies: Array[AnimatableBody3D] = []
 var _body_base: Array[Transform3D] = []
 var _body_vel: Array[Vector3] = []
 var _body_time := 0.0
+## For each body: its heading at the next step, and the time (s) to that step (0: only the velocity).
+var _body_turn: PackedVector2Array = []
+var _body_until: PackedFloat32Array = []
 ## My place now, in each physics step (the middle of my scooter, or my feet):
 ## a Callable that gives a Vector3. With none, my place of the frame, moved
 ## with my velocity.
@@ -820,10 +837,12 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 	c = _cost("show", c)
 	_step_player = Vector2(_player.x, _player.z) if _player != Vector3.INF else Vector2.INF
 	_step_vel = Vector2(_player_vel.x, _player_vel.z)
-	# The end of these steps shows in the next frame, up to one step late, and I ride on in that time. PT-91, 2026-12-25: at 3
-	# frames each second, 3 of 64 rides on Ba Cu touched a vehicle that stood, because the steps held me at the old place.
+	# The game shows the end of these steps two frames from now (or one frame and TICK), and I ride on in that time. PT-91,
+	# 2026-12-25: at 3 frames each second, 3 of 64 rides on Ba Cu touched a vehicle that stood, because the steps held me at the old
+	# place. PT-98, 2026-12-27: with one frame only, I was up to 2.1 m farther than the steps knew. A scooter went past me, came back
+	# into my line too early, and I rode into it (tests/unit/test_traffic_bodies.gd).
 	if _step_player != Vector2.INF:
-		_step_player += _step_vel * (delta + maxf(delta, TICK)) / 2.0
+		_step_player += _step_vel * (delta + maxf(delta, TICK))
 	_step_radius = RIDING_RADIUS if _riding else PLAYER_RADIUS
 	_step_reach = RIDING_REACH if _riding else PLAYER_RADIUS
 	_step_riding = _riding
@@ -1259,6 +1278,8 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		v.h_now = v.held
 	elif v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
+	_turns_as_a_rider(v, pos)
+	_slows_down(v, b)
 
 
 ## D-0035-05 (PT-90): the box of a vehicle (BODY_SIZE) stays on the road, not
@@ -1648,6 +1669,7 @@ func _along_past_ends(edge: int, pos: Vector2, s: float) -> float:
 func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2, way: Vector2) -> Vector2:
 	var near := VEHICLE_REACH + RIDING_REACH + 1.0
 	if pos.distance_squared_to(_step_player) > near * near:
+		v.at_me = 0.0
 		return pos
 	if v.turns_back and v.at != Vector2.INF and (v.at - _step_player).dot(way) > 0.0:
 		# It turns around beside me: its rider pushes it back along the road until its
@@ -1684,6 +1706,7 @@ func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2, way: Vector2) -> Vect
 		if b.vel.dot(away) < 0.0:
 			b.vel = Vector2.ZERO
 	b.pos = pos
+	v.at_me = v.at_me + sim.step_dt if _step_vel.length_squared() < 1.0 and pos.distance_to(v.at) < 0.15 * sim.step_dt else 0.0
 	return pos
 
 
@@ -1926,7 +1949,9 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			if w.wide.blocker == v.id and w.wide.stands > WIDE_ASIDE_S:
 				waits = w
 	v.near_wide = not some.is_empty()
-	if some.is_empty():
+	# Nose to nose with me: it goes back and finds a way past me, as past a car (PT-91 against the stream, 2026-12-28).
+	var at_me := v.at_me > AT_ME_S
+	if some.is_empty() and not at_me:
 		v.close = false
 		v.fro = 0.0
 		return pos
@@ -1940,7 +1965,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	var fast := want.length()
 	var turn := v.h_now.angle_to(want) if fast > 0.3 else 0.0
 	var most := maxf(fast * dt / WIDE_TURN_RADIUS, 0.02)
-	var easy := waits == null and not v.close and absf(turn) <= most
+	var easy := waits == null and not v.close and not at_me and absf(turn) <= most
 	if easy:
 		var heading := v.h_now.rotated(turn)
 		for w in some:
@@ -2054,7 +2079,7 @@ func _close_goal(v: _Vehicle, waits: _Vehicle) -> Vector2:
 		return v.at + (right * side + v.h_now * 0.5) * CLOSE_AHEAD
 	var edge := v.edge
 	var at := v.s + CLOSE_AHEAD
-	var line := v.wide_line
+	var line := v.wide_line if v.wide_line != INF else v.pass_line
 	if at > routes.length(edge) and v.next >= 0:
 		at -= routes.length(edge)
 		edge = v.next
@@ -2207,8 +2232,40 @@ func _cruise_speed(v: _Vehicle) -> float:
 	return minf(v.speed, TURN_SPEED) if v.slow else v.speed
 
 
+## The most speed of a two-wheeler in its next step. It goes slower as fast as its rider brakes: soft before a turn, hard behind a
+## wide vehicle. A boid takes a new most speed at once. PT-99, 2026-12-28: a scooter before me went from 34 to 6 km/h in 0.5 s,
+## and each scooter that turned at a junction from 36 to 20 km/h in 0.1 s. I rode into them. One that gives way to me stops at once:
+## with these brakes too, it touched me in 18 of 180 rides over the junctions of Ba Cu, and in none now. With 4 m/s² before a turn, 3 of them had a touch.
 func _max_speed(v: _Vehicle) -> float:
-	return minf(minf(minf(_cruise_speed(v) * 1.15, MAX_SPEED), minf(v.stop_speed, v.wide_speed)), v.pass_speed)
+	var speed := v.vel.length()
+	return minf(minf(maxf(minf(_cruise_speed(v) * 1.15, MAX_SPEED), speed - TURN_BRAKE * sim.step_dt),
+			maxf(v.wide_speed, speed - HARD_BRAKE * sim.step_dt)), minf(v.stop_speed, v.pass_speed))
+
+
+## A scooter that went too far in a sharp corner comes back along the curb with its old heading, and then takes the new one. My count of
+## 2026-12-28: 10 to 45 of them in 5 minutes at each of three junctions turned by more than 60 degrees in one step. Now it turns on.
+## Not beside me: the rules there know its box after this step.
+func _turns_as_a_rider(v: _Vehicle, pos: Vector2) -> void:
+	var turn := v.h_last.angle_to(v.h_now)
+	var most := deg_to_rad(TURN_MOST_DEG_S) * sim.step_dt
+	if absf(turn) <= most or v.h_last == Vector2.ZERO:
+		return
+	if _step_player != Vector2.INF and pos.distance_squared_to(_step_player) < TURN_FREE_M * TURN_FREE_M:
+		return
+	var heading := v.h_last.rotated(signf(turn) * most)
+	if _in_wall(pos, heading):
+		heading = v.h_last.rotated(-signf(turn) * most)
+		if _in_wall(pos, heading):
+			return
+	v.h_now = heading
+
+
+## The slowing goes on in this step (_max_speed()).
+func _slows_down(v: _Vehicle, b: BoidsBoid) -> void:
+	var limit := _max_speed(v)
+	if limit < v.limit - 0.01:
+		v.limit = limit
+		b.set_option("max_speed", limit)
 
 
 func _speed_of(v: _Vehicle) -> float:
@@ -2433,7 +2490,7 @@ func _give_way(v: _Vehicle, s: float, pos: Vector2, me: Vector2, radius: float, 
 	var speed: float = x[4]
 	if to_it + reach + band_me < 0.0 or to_me - VEHICLE_REACH - band < 0.0:
 		return INF
-	if to_me - VEHICLE_REACH - band > routes.length(v.edge) - s:
+	if to_me - VEHICLE_REACH - band > routes.length(v.edge) - s + (0.0 if v.turns_next else GIVE_WAY_OVER):
 		return INF
 	if _time_to(v, to_me + VEHICLE_REACH + band) + CUT_S < (to_it - reach - band_me) / speed:
 		return INF
@@ -2462,10 +2519,14 @@ func _time_to(v: _Vehicle, distance: float) -> float:
 ## PT-91, my probe of 500 rides): a vehicle that went straight on along Trần
 ## Hưng Đạo across Ba Cu did not give way to me. It went across my line 1 s
 ## before me, slower in the junction, and I rode into it.
+## The start of a lane counts too (GIVE_WAY_OVER): the second half of Ba Cu is there for a vehicle that goes across it. PT-91 against
+## the stream, 2026-12-28: at Trần Hưng Đạo a scooter went across in front of me at 28 km/h, and did not look at me (2 of 23 days
+## of the traffic with the older rules, and 4 of 23 with these).
 func _gives_way_in(v: _Vehicle, s: float) -> bool:
-	if routes.length(v.edge) - s >= GIVE_WAY_LOOK:
+	var at_end := routes.length(v.edge) - s < GIVE_WAY_LOOK
+	if not at_end and s > GIVE_WAY_OVER:
 		return false
-	if v.turns_next:
+	if v.turns_next and at_end:
 		return true
 	var mine := Vector2(_player_vel.x, _player_vel.z)
 	var speed := mine.length()
@@ -3499,7 +3560,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		v.shown["wheel"] = v.wheel
 		_list.append(v.shown)
 		if d < BODY_RANGE:
-			near.append([d - v.reach, at, Vector3(v.vel.x, 0.0, v.vel.y), v.size])
+			near.append(_next_of(v, i, alpha, delta, d - v.reach, at))
 	for v: _Vehicle in _still.values():
 		var d := eye.distance_to(v.render)
 		var to := Vector2(v.render.x - eye.x, v.render.z - eye.z)
@@ -3513,6 +3574,17 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		view.lights_on = DayLight.lamps_on(int(minute))
 		view.show_vehicles(_list, eye, preset, triangle_budget, meshes)
 	_set_bodies(near)
+
+
+## The row of a vehicle for _set_bodies(). The simulation is one step before the picture, so the place of the vehicle at the next
+## step is known: its body goes there in the time to that step, or in one frame when a frame is longer.
+func _next_of(v: _Vehicle, i: int, alpha: float, delta: float, far: float, at: Transform3D) -> Array:
+	var step := maxf(_values[i + 7], TICK) if web else TICK
+	var until := maxf((1.0 - alpha) * step, delta)
+	if until <= 0.0:
+		return [far, at, Vector3(v.vel.x, 0.0, v.vel.y), v.size]
+	var next := Vector3(_values[i], v.y_now, _values[i + 1])
+	return [far, at, (next - at.origin) / until, v.size, v.h_now, until]
 
 
 ## D11, PT-69: the budget of the triangles of the traffic (triangle_budget),
@@ -3558,6 +3630,8 @@ func _set_bodies(near: Array) -> void:
 		_bodies.append(body)
 	_body_base.resize(_body_count)
 	_body_vel.resize(_body_count)
+	_body_turn.resize(_body_count)
+	_body_until.resize(_body_count)
 	_body_time = 0.0
 	for k in _bodies.size():
 		var body := _bodies[k]
@@ -3571,6 +3645,8 @@ func _set_bodies(near: Array) -> void:
 				shape.position = Vector3(0.0, size.y / 2.0, 0.0)
 			_body_base[k] = near[k][1]
 			_body_vel[k] = near[k][2] if near[k].size() > 2 else Vector3.ZERO
+			_body_turn[k] = near[k][4] if near[k].size() > 5 else Vector2.ZERO
+			_body_until[k] = near[k][5] if near[k].size() > 5 else 0.0
 		elif body.collision_layer != 0:
 			body.collision_layer = 0
 			body.global_transform = Transform3D(Basis.IDENTITY, BODY_PARK)
@@ -3580,8 +3656,8 @@ func _body_size(k: int) -> Vector3:
 	return ((_bodies[k].get_child(0) as CollisionShape3D).shape as BoxShape3D).size
 
 
-## PT-91: between two frames, each body moves with the velocity of its
-## vehicle (BODY_LEAD_MAX). A body that would come to within BODY_HOLD of my
+## PT-91: between two frames, each body moves to the next place of its
+## vehicle (BODY_LEAD_MAX, _next_of()). A body that would come to within BODY_HOLD of my
 ## body (my_place), and nearer to me than at the frame, stays where it is.
 func _physics_process(delta: float) -> void:
 	if _body_count == 0:
@@ -3601,16 +3677,37 @@ func _physics_process(delta: float) -> void:
 			else:
 				reach = Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
 	for k in _body_count:
-		if _body_vel[k] == Vector3.ZERO:
-			continue
+		var until := _body_until[k]
 		var at := _body_base[k]
-		at.origin += _body_vel[k] * time
+		if until > 0.0:
+			# It does not go past the place that the game shows next.
+			at.origin += _body_vel[k] * minf(time, until)
+			at.basis = _turned(at.basis, _body_turn[k], minf(time / until, 1.0))
+		elif _body_vel[k] != Vector3.ZERO:
+			at.origin += _body_vel[k] * time
+		if at == _body_base[k]:
+			continue
 		if me != Vector2.INF:
 			var heading := Vector2(at.basis.z.x, at.basis.z.z).normalized()
 			var size := _body_size(k)
 			var gap := float(gap_to_box(Vector2(at.origin.x, at.origin.z), heading, me, _player_forward, reach, radius, size)[0])
 			if gap < BODY_HOLD:
-				var base := _body_base[k].origin
-				if gap < float(gap_to_box(Vector2(base.x, base.z), heading, me, _player_forward, reach, radius, size)[0]):
+				var base := _body_base[k]
+				var was := Vector2(base.basis.z.x, base.basis.z.z).normalized()
+				if gap < float(gap_to_box(Vector2(base.origin.x, base.origin.z), was, me, _player_forward, reach, radius, size)[0]):
 					continue
 		_bodies[k].global_transform = at
+
+
+## A turn of less than this angle (radians) between two steps does not turn the body.
+const BODY_TURN_LEAST := 0.01
+
+
+## The basis of a vehicle that turned a part of the way to its next heading.
+static func _turned(basis: Basis, to: Vector2, part: float) -> Basis:
+	var now := Vector2(basis.z.x, basis.z.z)
+	if to == Vector2.ZERO or now == Vector2.ZERO:
+		return basis
+	var angle := now.angle_to(to)
+	return basis if absf(angle) < BODY_TURN_LEAST else Basis(Vector3.UP, -angle * part) * basis
+

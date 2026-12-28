@@ -75,6 +75,11 @@ const WRONG_RIDES := [[0.25, 4], [0.25, 54], [0.25, 57], [0.27, 42], [0.27, 87],
 ## side. The outer one of two gave the inner one no room.
 const WRONG_RIDES_SEEN := [[0.28, 122], [0.28, 134]]
 
+## Plan 0037, step 5: the rides of my probe of 240 rides against the stream over the junction of Trần Hưng Đạo (seeds 1 to 80, frames
+## of 0.2 s, 0.25 s, and 0.3 s) that had a touch. A scooter that crossed Ba Cu was past the end of its first lane, on the second half
+## of the road, and did not give way to me there (Traffic._gives_way_in(); PT-91 run 3, 2026-12-28).
+const WRONG_RIDES_ACROSS := [[0.2, 13], [0.2, 28], [0.25, 7], [0.25, 8], [0.25, 9], [0.25, 10], [0.25, 56], [0.25, 71], [0.3, 3], [0.3, 12], [0.3, 56], [0.3, 66], [0.3, 77]]
+
 var routes: TrafficRoutes
 var _ba_cu_points := PackedVector2Array()
 
@@ -190,6 +195,15 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 ## The vehicles go around me, and no box touches my scooter. The physics
 ## steps move me in a frame against the bodies of the last update().
 func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() -> void:
+	_ride_against(WRONG_RIDES + WRONG_RIDES_SEEN, WRONG_RIDES_SEEN, 325.0)
+
+
+func test_i_ride_against_the_stream_over_a_junction_and_no_body_touches_my_scooter() -> void:
+	_ride_against(WRONG_RIDES_ACROSS, WRONG_RIDES_ACROSS, 108.0)
+
+
+## I ride 50 m against the stream from "from" m, in frames and with the seeds of "some". "seen": the rides with my line of sight.
+func _ride_against(some: Array, seen: Array, from: float) -> void:
 	var chain := _ba_cu_chain(420.0)
 	var h := 1.0 / 60.0
 	var top := 25.0 / 3.6
@@ -197,13 +211,13 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 	var rides := 0
 	var rides_with_touch := 0
 	var met := {}
-	for ride: Array in WRONG_RIDES + WRONG_RIDES_SEEN:
+	for ride: Array in some:
 		var frame: float = ride[0]
 		var seed_value: int = ride[1]
 		var t := Traffic.new()
 		add_child_autofree(t)
 		assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
-		if ride in WRONG_RIDES_SEEN:
+		if ride in seen:
 			t.sees = _sees_ba_cu
 		t.minute = 17.0 * 60.0
 		t.level = "town"
@@ -215,7 +229,7 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 		t.set_player(Vector3(stop.x, 0.0, stop.y), Vector3.ZERO, true, Vector3(stop_f.x, 0.0, stop_f.y))
 		for k in int(20.0 / frame):
 			t.update(Vector3(stop.x, 1.6, stop.y), Vector3(stop_f.x, 0.0, stop_f.y), frame)
-		var s := 325.0
+		var s := from
 		var f := _chain_tangent(chain, s)
 		var me := _other(_chain_point(chain, s), f)
 		t.set_player(Vector3(me.x, 0.0, me.y), Vector3.ZERO, true, Vector3(f.x, 0.0, f.y))
@@ -277,7 +291,7 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 		t.close()
 	gut.p("against the stream on Ba Cu: %d rides, %d vehicles went around me, %d rides with a touch; the least gap %.2f m (%s)" % [
 			rides, met.size(), rides_with_touch, least[0], least[1]])
-	assert_gt(rides, WRONG_RIDES.size() / 2, "a vehicle of the other way comes in most rides")
+	assert_gt(rides, some.size() / 2, "a vehicle of the other way comes in most rides")
 	assert_gt(met.size(), rides, "the vehicles go around me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
 
