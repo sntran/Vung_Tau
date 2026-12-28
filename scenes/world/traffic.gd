@@ -283,7 +283,18 @@ const APART_SIDE_MS := 0.4
 const APART_UNDER_MS := 2.0
 const APART_WIDE_M := 1.2
 ## How hard the one behind brakes (m/s2).
-const APART_BRAKE := 3.0
+const APART_BRAKE := 5.0
+## Before that: a rider goes at most at the speed of the one before them in the same line (IN_LINE_M to the side), and slower the nearer
+## they are (at IN_ONE_M / 2 from it at APART of the speed).
+const IN_LINE_M := 0.5
+const IN_LINE_AHEAD_M := 1.9
+## A rider goes no nearer to the side of a rider beside them than this (m, from middle to middle). PT-90, CI run 52236032617
+## (2026-12-28): two scooters were in one place for 1.07 s. In 24 runs of the unit test, 5 of 6 pairs came from this: both went to the
+## right curb, and the one on the left went into the other one at 2 m/s to the side.
+const PAIR_SIDE_M := 0.75
+const PAIR_ALONG_M := 1.7
+## This near to me, the rule does not move a rider toward me (m).
+const PAIR_FREE_M := 3.0
 ## A rider that a wide vehicle blocks for this time (s) can go round it on the edge of the sidewalk, at most
 ## CURB_M m from the asphalt, as on a real narrow street. PT-90 permits less than 0.5 m (CI run 51990668545, 2026-12-26: with
 ## 0.7 m here, a scooter stood 0.56 m over the edge on Ba Cu for 3 s).
@@ -1212,6 +1223,8 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		pos = _on_my_side(v, b, pos, routes.side_at(v.edge, pos, s), half, frame[1])
 	if near_player and v.place != INF:
 		pos = _out_of_my_band(v, b, pos, s)
+	if v.at != Vector2.INF and not v.turns_back:
+		pos = _keep_beside(v, b, pos)
 	v.behind_ms = _behind_in_a_pair(v) if v.at != Vector2.INF and not v.turns_back else INF
 	if v.behind_ms != INF and pos.distance_to(v.at) > v.behind_ms * sim.step_dt:
 		pos = v.at + (pos - v.at).limit_length(v.behind_ms * sim.step_dt)
@@ -1895,16 +1908,55 @@ func _other_half_free(v: _Vehicle, pos: Vector2, way: Vector2, far: float, aside
 ## The result: the most speed of the one behind, or INF.
 func _behind_in_a_pair(v: _Vehicle) -> float:
 	var most := INF
-	for id in sim.near_in_step(IN_ONE_M):
+	for id in sim.near_in_step(IN_LINE_AHEAD_M + MAX_SPEED * sim.step_dt):
 		var other: _Vehicle = _cars.get(id)
 		if other == null or other == v or other.wide != null:
 			continue
 		var its := other.vel.length()
-		var ahead := (other.at - v.at).dot(v.h_now)
-		if its > APART_FROM and (ahead > 0.05 or (ahead > -0.05 and id > v.id)):
+		var to := _place_at(other, sim.time - sim.step_dt) - v.at
+		var ahead := to.dot(v.h_now)
+		if its <= APART_FROM or not (ahead > 0.05 or (ahead > -0.05 and id > v.id)):
+			continue
+		var far := to.length()
+		if far < IN_ONE_M:
 			most = minf(most, its * APART)
+		elif absf(to.cross(v.h_now)) < IN_LINE_M and other.h_now.dot(v.h_now) > 0.7:
+			most = minf(most, its * remap(far, IN_ONE_M / 2.0, IN_LINE_AHEAD_M, APART, 1.0))
 	# It brakes softly: a minibus behind it did not have the room to stop (test_wide_traffic.gd).
 	return maxf(most, v.vel.length() - APART_BRAKE * sim.step_dt)
+
+
+## The place of another rider at a time near its last step. The riders step one after the other: one that made its step already is up to
+## 3 m farther than one that did not, in a long frame.
+func _place_at(other: _Vehicle, time: float) -> Vector2:
+	return other.at + other.vel * clampf(time - other.stepped, -sim.step_dt, sim.step_dt)
+
+
+## Beside another rider in the same direction: this step takes the rider no nearer to their side than PAIR_SIDE_M, or than they were.
+## The side is that of the direction between the two headings: a rider who goes obliquely toward the other one makes no step to the
+## side of their own heading.
+func _keep_beside(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
+	for id in sim.near_in_step(PAIR_ALONG_M + PAIR_SIDE_M + MAX_SPEED * sim.step_dt):
+		var other: _Vehicle = _cars.get(id)
+		if other == null or other == v or other.wide != null or other.h_now.dot(v.h_now) < 0.7:
+			continue
+		var way := (other.h_now + v.h_now).normalized()
+		var there := _place_at(other, sim.time)
+		if absf((there - pos).dot(way)) > PAIR_ALONG_M:
+			continue
+		var right := way.orthogonal() * -1.0
+		var was := (_place_at(other, sim.time - sim.step_dt) - v.at).dot(right)
+		var side := signf(was)
+		var short := minf(minf(PAIR_SIDE_M, absf(was)) - (there - pos).dot(right) * side, PAIR_SIDE_M)
+		if short > 0.0:
+			var to := pos - right * side * short
+			# Not nearer to me: a rider who makes room for me goes first (test_traffic_ride_ba_cu, seed 87).
+			if _step_player != Vector2.INF and to.distance_to(_step_player) < minf(pos.distance_to(_step_player), PAIR_FREE_M):
+				continue
+			pos = to
+			b.pos = pos
+			b.vel -= right * side * maxf(0.0, b.vel.dot(right) * side)
+	return pos
 
 
 ## Two riders in one place also go to their sides, as people who push a scooter with the feet: where both waited behind a parked car,
@@ -1979,7 +2031,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	if easy and fast > 0.2:
 		var heading := v.h_now.rotated(turn)
 		for other: _Vehicle in _cars.values():
-			if other == v or other.wide != null or other.speed > 1.0 or other.at.distance_squared_to(pos) > WAITS_M * WAITS_M:
+			if other == v or other.wide != null or other.vel.length_squared() > 1.0 or other.at.distance_squared_to(pos) > WAITS_M * WAITS_M:
 				continue
 			if WideVehicle.box_gap(pos + want * 0.3, heading, box, other.at, other.h_now, box) < CloseSteering.LEAST \
 					and WideVehicle.box_gap(v.at, v.h_now, box, other.at, other.h_now, box) > 0.0:

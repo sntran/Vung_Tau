@@ -4,6 +4,8 @@ extends GutTest
 ## data/geo/build/routes.json with TownSim (the port of boids).
 
 const DT := 1.0 / 30.0
+## The seeds of test_two_riders_do_not_stay_in_one_place().
+const SEEDS_OF_PAIRS := [1, 2, 3, 4]
 
 var routes: TrafficRoutes
 
@@ -934,6 +936,88 @@ func _passed_in_a_minute(seed: int, sight: bool) -> int:
 	return passed
 
 
+## PT-90, 2026-12-28: a rider goes obliquely to the right curb, at 8 m/s and 2.5 m/s of it to the side, and another one rides there. The
+## first one stays at the side of the second.
+func test_a_rider_does_not_go_to_the_side_into_the_rider_beside_them() -> void:
+	for frame: float in [0.1, 0.2667]:
+		for ahead: float in [-0.8, 0.0, 0.8]:
+			var t := _traffic(3.0 * 60.0)
+			var eye := _ba_cu()
+			t.update(eye, Vector3.FORWARD, frame)
+			t.sim.finish()
+			for id: int in t._cars.keys():
+				t._remove(t._cars[id])
+			# The lane of _ba_cu().
+			var lane := -1
+			for e in routes.edges.size():
+				if routes.name_of(e) == "Ba Cu" and (lane < 0 or routes.length(e) > routes.length(lane)):
+					lane = e
+			# The line of the two is at the curb.
+			var ids := []
+			t._forced = TrafficView.VEHICLES.find("dream_100")
+			for from: float in [20.0, 60.0]:
+				assert_true(t._add(lane, from, true, -1, 0.95), "the two riders are there")
+				ids.append(t._next_id - 1)
+			t._forced = -1
+			t.sim.finish()
+			var way := routes.tangent_at(lane, 40.0)
+			var right := Vector2(-way.y, way.x)
+			var middle := routes.point_at(lane, 40.0)
+			for i in 2:
+				var v: Traffic._Vehicle = t._cars[ids[i]]
+				var heading := way if i == 0 else (way * 8.0 + right * 2.5).normalized()
+				v.at = middle + right * (2.6 if i == 0 else 1.2) + way * (0.0 if i == 0 else ahead)
+				v.h_now = heading
+				v.vel = heading * 8.0
+				v.edge = lane
+				v.s = 40.0
+				t.sim.update(ids[i], {"pos": v.at, "vel": v.vel})
+			var least := INF
+			for f in int(1.6 / frame):
+				t.update(eye, Vector3.FORWARD, frame)
+				t.sim.finish()
+				if t._cars.has(ids[0]) and t._cars.has(ids[1]):
+					least = minf(least, t._cars[ids[0]].at.distance_to(t._cars[ids[1]].at))
+			gut.p("frames of %.2f s, %.1f m ahead: at least %.2f m between the two" % [frame, ahead, least])
+			assert_gt(least, 0.55, "frames of %.2f s, %.1f m ahead: the riders stay apart" % [frame, ahead])
+			t.close()
+
+
+## PT-90, 2026-12-28 (CI run 52236032617 of plan 0037): two scooters were in one place for 1.07 s. In the long frames of a slow computer a
+## rider went to the side into a rider beside them, or came from behind into the one before them. The same limit as in PT-90: no two
+## riders are nearer than 0.5 m for more than 1 s.
+func test_two_riders_do_not_stay_in_one_place() -> void:
+	const FRAME := 0.2667
+	var longest := 0.0
+	var who := ""
+	var count := 0
+	var long := 0
+	for seed_value: int in SEEDS_OF_PAIRS:
+		var t := _traffic(17.0 * 60.0, "town", null, {}, seed_value)
+		var near := {}
+		for f in int(300.0 / FRAME):
+			t.update(Vector3(318.0, 5.0, -696.0), Vector3.FORWARD, FRAME)
+			t.sim.finish()
+			var cars: Array = t._cars.values().filter(func(v: Traffic._Vehicle) -> bool: return v.wide == null and v.at != Vector2.INF)
+			var now := {}
+			for i in cars.size():
+				for j in range(i + 1, cars.size()):
+					if cars[i].at.distance_squared_to(cars[j].at) < 0.25:
+						var key := "%d and %d" % [cars[i].id, cars[j].id]
+						now[key] = float(near.get(key, 0.0)) + FRAME
+						if now[key] > longest:
+							longest = now[key]
+							who = "seed %d, %s at %s" % [seed_value, key, cars[i].at]
+			for key: String in near:
+				if not now.has(key):
+					count += 1
+					long += 1 if near[key] > 0.6 else 0
+			near = now
+		t.close()
+	gut.p("%d pairs, %d of more than 0.6 s, the longest %.2f s (%s)" % [count, long, longest, who])
+	assert_lte(longest, 1.0, "no two riders are in one place for more than 1 s: %s" % who)
+
+
 ## PT-90: when the demand is more than the most, the first fill gives the
 ## most, and not REACH_SHARE of it: else the rest came at one time at the edge
 ## of reach(), and all drove to me (57 vehicles passed me in the first minute).
@@ -1179,7 +1263,8 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 	var band := Traffic.BODY_SIZE.x / 2.0 + Player.RIDE_RADIUS
 	var least := [INF, ""]
 	var came := 0
-	for ride in 12:
+	# With 12 rides, 3 to 10 vehicles came back: too few to compare (2026-12-28).
+	for ride in 36:
 		var me := Vector2(-150.0, 6.5)
 		var beside := {}
 		var in_band := {}
@@ -1202,7 +1287,7 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 						least = [gap, "vehicle %d at %s, velocity %s, me at %s" % [v.id, at, v.vel, me]]
 				in_band[v.id] = now_in
 	gut.p("%d vehicles came back to my line after they went around me; the least gap ahead of my scooter %.2f m (%s)" % [came, least[0], least[1]])
-	assert_gt(came, 3, "the vehicles that went around me come back to my line")
+	assert_gt(came, 10, "the vehicles that went around me come back to my line")
 	assert_gte(float(least[0]), speed * cut_s, "a vehicle comes back to my line at least %.1f m ahead of my scooter: %.2f m (%s)" % [speed * cut_s, least[0], least[1]])
 	t.close()
 
