@@ -243,6 +243,50 @@ func test_a_vehicle_far_from_its_lane_takes_the_lane_where_it_is() -> void:
 	t.close()
 
 
+func test_a_vehicle_on_the_wrong_side_of_a_median_takes_the_lane_there() -> void:
+	# PT-99 (my probe, 2026-12-28): a scooter that turned round came from 2 Tháng 9 to the right carriageway of Đường 3 Tháng 2, but
+	# on the road of the left one, 6.5 m from its lane. The median held it, and it crept along there at 0.7 m/s for more than 100 m.
+	# I waited behind it.
+	var place := Vector2(2572.4, -1660.0)
+	var lane := -1
+	for e in routes.lanes_near(place):
+		if routes.name_of(e) == "Đường 3 Tháng 2" and routes.point_at(e, 0.0).distance_to(Vector2(2568.5, -1637.3)) < 1.0:
+			lane = e
+	assert_gt(lane, -1, "the lane of the right carriageway")
+	var empty := {"levels": {"none": {}}, "hours": [{"from": 0, "before": 1440, "level": "none"}],
+			"mix": {"scooter_tay_ga_1": 1.0}, "speed_kmh": {"street": [25.0, 40.0], "hem": [10.0, 15.0]}}
+	var t := _traffic(570.0, "town", routes, empty)
+	var way := Vector2(0.4484, -0.8938)
+	# In a dictionary: a function of its own keeps a copy of a vector.
+	var my := {"at": place - way * 4.75}
+	var riding := func() -> void:
+		var vel := Vector2.ZERO if t._cars.is_empty() else way * clampf(((t._cars.values()[0].at as Vector2) - (my.at as Vector2)).dot(way) - 4.75, 0.0, 10.0)
+		my.at += vel * DT
+		var me := Vector3(my.at.x, 20.0, my.at.y)
+		t.set_player(me, Vector3(vel.x, 0.0, vel.y), true, Vector3(way.x, 0.0, way.y))
+		t.update(me, Vector3(way.x, 0.0, way.y), DT)
+	riding.call()
+	assert_true(t._add(lane, 62.0, false), "a vehicle on the lane")
+	t.sim.finish()
+	var id: int = t._cars.keys()[0]
+	var v = t._cars[id]
+	v.s = 22.0
+	v.h_now = way.rotated(deg_to_rad(24.0))
+	v.turned = true
+	v.turns_back = true
+	v.speed = t._speed_of(v)
+	v.limit = t._max_speed(v)
+	t.sim.update(id, {"max_speed": v.limit})
+	t.sim.update(id, {"pos": place, "vel": v.h_now, "rules": t._rules(v)})
+	for f in int(10.0 / DT):
+		riding.call()
+	t.sim.finish()
+	var far: float = INF if not t._cars.has(id) else (t._cars[id].at as Vector2).distance_to(place)
+	gut.p("the scooter went %.1f m in 10 s" % far)
+	assert_gt(far, 30.0, "the scooter goes on: %.1f m in 10 s" % far)
+	t.close()
+
+
 func test_no_two_vehicles_stay_nearer_than_half_a_meter() -> void:
 	var t := _traffic(17.0 * 60.0)
 	var near_since := {}

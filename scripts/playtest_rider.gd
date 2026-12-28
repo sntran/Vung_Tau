@@ -113,6 +113,8 @@ func _before_one_that_comes() -> float:
 
 ## True while I push my scooter back: a scooter stands before my front wheel and cannot turn out around a parked vehicle, and I
 ## waited for it. PT-99, 2026-12-28 (Thùy Vân, day 21 of the traffic): the two stood for 110 s, to the end of the time.
+## Also for a car that stands across my way and waits for me: in its turn, its side would come to my front wheel. PT-99, CI run
+## 52301247461 (2026-12-28): in the ring at Trương Công Định, scooters stood behind the car, and the two of us stood for 89 s.
 func _goes_back() -> bool:
 	var now: float = w.traffic.clock
 	if now < _back_until:
@@ -127,7 +129,8 @@ func _goes_back() -> bool:
 			continue
 		var gap: float = absf(body.ahead) - body.reach - Player.RIDE_LENGTH / 2.0
 		if body.ahead > 0.0:
-			found = found or (not body.wide and not body.moves and gap < 0.8)
+			var one: WideVehicle = w.traffic.wide_of(body.id)
+			found = found or (not body.wide and not body.moves and gap < 0.8) or (one != null and one.stands > STANDS_LONG_S and one.blocker == WideVehicle.ME and gap < 1.5)
 		elif gap < 2.0:
 			return false
 	if found:
