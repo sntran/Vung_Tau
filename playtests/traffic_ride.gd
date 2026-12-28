@@ -416,6 +416,9 @@ func _touch(w: VungTau, player: Player, touch: Dictionary) -> void:
 	var gap := _least_gap(w, player)
 	if gap.is_empty():
 		return
+	if not player.is_riding() and (gap.vel as Vector2).dot(Vector2(gap.me.x, gap.me.z) - gap.at) < -0.1:
+		# On foot I walked behind a car that went away from me, and into it (PT-106, 2026-12-28: it went back). It did not touch me.
+		return
 	touch.least = minf(touch.least, float(gap.gap))
 	if float(gap.gap) < 0.0:
 		touch.count += 1

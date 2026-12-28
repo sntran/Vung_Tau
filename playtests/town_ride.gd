@@ -50,6 +50,8 @@ const HOUSES_US := 4000
 ## farther from the place where it shows: then the name of the body tells it (Traffic._set_bodies()).
 const VEHICLE_M := 2.6
 const VEHICLE_BODY := "Body\\d+/BoxShape3D"
+## The body of a person of the town.
+const PERSON_BODY := "Body/CapsuleShape3D"
 ## The rider follows a vehicle that is less than FOLLOW_SIDE m beside its line, from
 ## FOLLOW_M m. It keeps FOLLOW_GAP m free, and closes the rest in FOLLOW_S s.
 const FOLLOW_SIDE := 1.4
@@ -110,12 +112,15 @@ func run(d: PlaytestDriver) -> void:
 	await d.wait_ground(120.0)
 	await d.wait_seconds(1.0)
 	var player: Player = d.main().player
-	var record := {"places": [], "next": 0.0, "bumps": [], "vehicle_bumps": [], "ground": [], "plain": 0, "walls": 0, "where": [], "most_us": 0,
+	var record := {"places": [], "next": 0.0, "bumps": [], "vehicle_bumps": [], "person_bumps": [], "ground": [], "plain": 0, "walls": 0, "where": [], "most_us": 0,
 			"drop_at": Vector3.INF, "stands_from": INF, "over": []}
 	var body := RegEx.create_from_string(VEHICLE_BODY)
 	var on_bump := func() -> void:
 		var near := 0.0 if body.search(player.hit_note) != null else INF
 		var me := player.ride_middle()
+		if PERSON_BODY in player.hit_note:
+			record.person_bumps.append("(%.1f, %.1f): %s" % [me.x, me.z, player.hit_note])
+			return
 		if w.traffic != null:
 			for v: Dictionary in w.traffic.vehicles():
 				near = minf(near, Vector2(v.pos.x - me.x, v.pos.z - me.z).length())
@@ -321,9 +326,9 @@ static func _print(id: String, record: Dictionary, end: float) -> void:
 		print("town_ride: %s (%.0f, %.0f) at %.0f s draw calls %d triangles %d heap %.0f MB video %.0f MB parts %d chunks %d walls %d plain %d" % [
 				id, place.x, place.z, place.time, place.draw_calls, place.triangles, place.heap_mb, place.video_mb, place.parts, place.chunks,
 				place.walls.fronts + place.walls.sides, place.walls.plain])
-	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; steps of the ground %d %s, over %d %s; at most %.2f m from my line %s; %.0f s, stops %s" % [
+	print("town_ride: %s %.0f m: most draw calls %d, triangles %d, heap %.0f MB, video %.0f MB; plain walls %d of %d; the houses at most %.2f ms in a frame; bumps into vehicles %d %s; into people %d %s; steps of the ground %d %s, over %d %s; at most %.2f m from my line %s; %.0f s, stops %s" % [
 			id, end, most.draw_calls, most.triangles, most.heap_mb, most.video_mb, record.plain, record.walls, record.most_us / 1000.0,
-			record.vehicle_bumps.size(), record.vehicle_bumps, record.ground.size(), record.ground, record.over.size(), record.over,
+			record.vehicle_bumps.size(), record.vehicle_bumps, record.person_bumps.size(), record.person_bumps, record.ground.size(), record.ground, record.over.size(), record.over,
 			float(record.get("off", 0.0)), record.get("off_at", []) + record.get("off_last", []), float(record.get("time", 0.0)), record.get("stops", [])])
 
 

@@ -38,10 +38,9 @@ func _farthest(frame: float, seconds: float) -> Dictionary:
 		ends.clear()
 		for step in roundi(frame * 60.0):
 			t._physics_process(1.0 / 60.0)
-		for k in t._body_count:
-			for id: int in now:
-				if (now[id].pos as Vector3).distance_to(t._body_base[k].origin) < 0.001:
-					ends[id] = t._bodies[k].global_transform
+		for k in t._bodies.size():
+			if t._body_of[k] != Traffic.NOBODY:
+				ends[t._body_of[k]] = t._bodies[k].global_transform
 	t.close()
 	out.mean /= maxf(out.bodies, 1.0)
 	return out
@@ -95,3 +94,37 @@ func test_a_step_knows_my_place_when_the_game_shows_it() -> void:
 		gut.p("frames of %.3f s: %d steps, I am %.2f m past the place of the step (middle), %.2f to %.2f m" % [frame, errors.size(), middle, errors[0], errors[-1]])
 		assert_gt(errors.size(), 50, "steps in the test")
 		assert_almost_eq(middle, 0.0, 0.2, "frames of %.3f s: my place in the step (m)" % frame)
+
+
+## PT-98, 2026-12-28 (day 42 of the traffic): a scooter stood 0.5 m beside my line, a car came nearer than the scooter, and the body of
+## the scooter became the body of the car. A body takes a new size at once, and a new place one step of the physics later: for one step,
+## the box of the car was at the place of the scooter, and I rode into it.
+func test_no_body_has_the_size_of_another_vehicle_at_its_place() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	var bike := [Transform3D(Basis.IDENTITY, Vector3(9000.0, 0.0, 9000.0)), Vector3(0.7, 1.6, 1.9), 7]
+	var car := [Transform3D(Basis.IDENTITY, Vector3(9000.0, 0.0, 9020.0)), Vector3(1.8, 1.5, 4.4), 8]
+	var third := [Transform3D(Basis.IDENTITY, Vector3(9000.0, 0.0, 9040.0)), Vector3(1.8, 1.5, 4.4), 9]
+	var orders := [[bike, car], [car, bike], [bike], [car, bike], [third, car, bike], [bike, third], [car], [bike, car, third]]
+	var wrong := PackedStringArray()
+	var there := 0
+	for i in 40:
+		var rows := []
+		for one: Array in orders[i % orders.size()]:
+			rows.append([float(rows.size()), one[0], Vector3.ZERO, one[1], Vector2(0.0, 1.0), 0.0, one[2]])
+		# As in the game: the bodies change in a frame, before the steps of the physics.
+		await get_tree().process_frame
+		t._set_bodies(rows)
+		for tick in 1 + i % 3:
+			await get_tree().physics_frame
+			var space := get_tree().root.get_viewport().world_3d.direct_space_state
+			var at := PhysicsPointQueryParameters3D.new()
+			at.collision_mask = Layers.MOVING
+			# 0.7 m beside the middle of the scooter: only the box of a car reaches it.
+			at.position = Vector3(9000.7, 0.7, 9000.0)
+			if not space.intersect_point(at).is_empty():
+				wrong.append("frame %d, step %d" % [i, tick])
+			at.position = Vector3(9000.0, 0.7, 9000.0)
+			there += space.intersect_point(at).size()
+	assert_gt(there, 20, "the scooter has a body")
+	assert_eq(wrong.size(), 0, "the box of a car is at the place of the scooter: %s" % ", ".join(wrong))

@@ -211,6 +211,9 @@ func _free_person(i: int) -> void:
 	model.visible = false
 	model.set_animation_active(false)
 	(p.body as AnimatableBody3D).collision_layer = 0
+	# The physics gets a new place one step after the layer. A person who comes again must not have a body at the old place, where I can
+	# be now (as Traffic.BODY_PARK).
+	model.global_position = Traffic.BODY_PARK
 	if not _spare.has(p.id):
 		_spare[p.id] = []
 	(_spare[p.id] as Array).append(p)

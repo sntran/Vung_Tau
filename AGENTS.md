@@ -312,7 +312,7 @@ tools/playtest.sh parked_and_waiting   # PT-107: past the parked cars and the x�
 tools/playtest.sh street_look      # PT-104: eight places at 14:00 with the shade of the sun and without it, and three places at the other hours
 python tools/look/street_look.py DIR --out SHEET.jpg   # the pictures of PT-104 beside the real photos, and their colors (plan 0037, R5)
 tools/playtest.sh street_trees     # PT-105: I walk 200 m on the sidewalk of six streets of the tree map, and no trunk is in my way (plan 0037, step 3)
-tools/playtest.sh ride_home        # PT-108: the ride home through eight streets and a hẻm at 17:00, with a stop and a crossing on foot
+tools/playtest.sh ride_home        # PT-108: the ride home through seven streets and a hẻm at 17:00, with a stop and a crossing on foot
 PLAYTEST_ARGS="--start-time=07:00" tools/playtest.sh ride_home   # the same ride at another hour: these arguments come before the arguments of each run
 tools/playtest.sh town_pictures    # the pictures of the same twelve streets before and after a step (data/geo/town_streets.json, docs/playtests/0036/)
 tools/town/bake_fronts.sh          # assets/town/fronts.png: the far pictures of the parts (after each change of town_parts.gd or town_look.gdshaderinc)
