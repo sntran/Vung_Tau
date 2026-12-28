@@ -169,6 +169,9 @@ const OFF_LANE := 1.0
 ## place. Near me, one went along with the others for 23 m away from its lane. Then I was between it and its lane, and it stood
 ## in front of me for ever.
 const LOST_M := 6.0
+## A rider who is so far past the line of its next lane, and so far from the start of that lane (m), missed the turn.
+const MISSED_M := 1.0
+const MISSED_FAR_M := 2.5
 const CURB_TO_LANE := 0.5
 ## PT-92: slower than this along the curb (m/s), a vehicle stands, as PT-92
 ## counts it.
@@ -1197,6 +1200,13 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 			s = v.s
 			half = routes.half_of(here)
 			frame = routes.frame_at(here, pos, s)
+	elif s <= 0.0 and v.turned and v.prev >= 0 and v.wide == null and pos.distance_squared_to(frame[0]) > MISSED_FAR_M * MISSED_FAR_M:
+		var goes_on := _missed_turn(v, frame[2])
+		if goes_on >= 0:
+			_enter(v, b, goes_on, pos, near_player)
+			s = v.s
+			half = routes.half_of(goes_on)
+			frame = routes.frame_at(goes_on, pos, s)
 	if pos.distance_squared_to(frame[0]) > half * half:
 		on = routes.road_point(pos)
 	if keep_out.is_valid():
@@ -2051,7 +2061,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			# Two two-wheelers that are in each other (the rules of boids have no boxes) go apart.
 			if other.wide != null or WideVehicle.box_gap(v.at, v.h_now, box, other.at, other.h_now, box) > 0.0:
 				var less := push if other.wide == null else 0.0
-				boxes.append([other.at, other.h_now, other.size.x / 2.0 - less, other.size.z / 2.0 - less, other.vel])
+				boxes.append([other.at, other.h_now, other.size.x / 2.0 - less, other.size.z / 2.0 - less, other.vel,
+						other.h_last.angle_to(other.h_now) / dt if other.wide != null else 0.0])
 	for other in some:
 		if other.id >= STILL_ID:
 			boxes.append([other.at, other.h_now, other.size.x / 2.0, other.size.z / 2.0, Vector2.ZERO])
@@ -2242,6 +2253,20 @@ func _enter(v: _Vehicle, b: BoidsBoid, edge: int, pos: Vector2, near_player: boo
 	v.limit = _max_speed(v)
 	b.set_option("rules", _rules(v))
 	b.set_option("max_speed", v.limit)
+
+
+## A rider who went over the line of its next lane, "place" m to the right of it, before the start of that lane: it missed the
+## turn. The result: the lane that goes on from its last lane, or -1. PT-98 (CI run 52272449977, 2026-12-28; my probe: 1 touch
+## in 240 rides): a rider on the right side of Quang Trung turned to the left into Trương Công Định. It came 5 m past that lane,
+## stood in the stream of Hạ Long, and turned round there on one place. I rode into it.
+func _missed_turn(v: _Vehicle, place: float) -> int:
+	var from := routes.tangent_at(v.prev, routes.length(v.prev))
+	if place * -signf(from.angle_to(routes.tangent_at(v.edge, 0.0))) < MISSED_M:
+		return -1
+	for lane: int in routes.next_of(v.prev):
+		if lane != v.edge and not _turns(v.prev, lane):
+			return lane
+	return -1
 
 
 ## True when the lane "to" turns from the lane "from" by more than TURN_DEG.

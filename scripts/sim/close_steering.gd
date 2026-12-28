@@ -19,6 +19,9 @@ const LEAST := 0.04
 const EASE := 0.04
 ## The rear axle behind the middle (m): it follows, and the front turns out.
 const REAR := 0.6
+## A car or a truck that moves can go faster and turn more in its next step than in its last one: the least gap to it is so much
+## larger (m).
+const MOVES_ROOM := 0.06
 const SPEED_UP := 2.5
 const BRAKE := 6.0
 const CREEP := 0.9
@@ -40,7 +43,7 @@ const SHORT_COST := 1.2
 
 ## One step. "at", "heading", and "speed" are the scooter now, "goal" the place that it wants to come to, "most"
 ## its most speed (m/s), and "boxes" the bodies near it: [place, heading, half of the width, half of the
-## length, velocity] each. "road" says if a point is on the road. With "back" it can go back.
+## length, velocity, and for a car how fast it turns (rad/s)] each. "road" says if a point is on the road. With "back" it can go back.
 ## The result: [place, heading, speed (less than 0: back)].
 static func step(at: Vector2, heading: Vector2, speed: float, goal: Vector2, most: float, boxes: Array, road: Callable,
 		back: bool, dt: float, body := Vector2.ZERO) -> Array:
@@ -131,18 +134,25 @@ static func _turn_on_place(at: Vector2, heading: Vector2, goal: Vector2, boxes: 
 ## True when the step of a rider ("to": the place, the heading, the speed) comes too near to another box, at its end or between
 ## its two ends: the game shows the places between two steps (test_wide_traffic, 2026-12-26: a scooter behind a truck went past
 ## the rear corner, and in one picture it was 2 cm in the truck). The other one is at the start or at the end of its own step.
+## A box can have a sixth value: how fast it turns (rad/s). A truck that turns brings its rear corner 0.17 m to the side in one
+## step (CI run 52283617217, 2026-12-28: a truck and a scooter were 7 mm in each other).
 static func comes_into(at: Vector2, heading: Vector2, body: Vector2, to: Array, box: Array, dt: float) -> bool:
 	var its: Vector2 = box[0]
 	var its_size := Vector2(box[2], box[3]) * 2.0
 	if its.distance_to(at) > (its_size.length() + body.length()) / 2.0 + 1.5:
 		return false
 	var way: Vector2 = box[4] * dt
+	var moves := way != Vector2.ZERO
+	var turn := float(box[5]) * dt if box.size() > 5 else 0.0
+	var room := LEAST + (MOVES_ROOM if moves and float(box[3]) > LARGE else 0.0)
 	for part: float in [1.0, 0.67, 0.33]:
 		var here := at.lerp(to[0], part)
 		var turned := heading.slerp(to[1], part)
-		for there: Vector2 in ([its] if way == Vector2.ZERO else [its, its + way * part, its - way * (1.0 - part)]):
-			var gap := WideVehicle.box_gap(here, turned, body, there, box[1], its_size)
-			if gap < LEAST and gap < WideVehicle.box_gap(at, heading, body, there, box[1], its_size) - 0.0001:
+		for when: float in ([0.0, part, part - 1.0] if moves else [0.0]):
+			var there := its + way * when
+			var its_heading: Vector2 = box[1] if turn == 0.0 else (box[1] as Vector2).rotated(turn * when)
+			var gap := WideVehicle.box_gap(here, turned, body, there, its_heading, its_size)
+			if gap < room and gap < WideVehicle.box_gap(at, heading, body, there, its_heading, its_size) - 0.0001:
 				return true
 	return false
 

@@ -908,6 +908,24 @@ Now 47 of 47 days pass, with no touch and no bump.
 
 **The checks of these three corrections.** All unit tests of the traffic and the people pass. 67 rides without pictures, as fast as CI, and 6 rides of `town_ride_north` run 4 with frames of 0.5 s: each one comes to its end. In 5 of them I touched a vehicle, which PT-99 only counts. With pictures: PT-90 passes (31 vehicles pass me in 45 s of the game, the longest pair nearer than 0.5 m is 0.27 s), and PT-92 passes (the longest stand 9.5 s, limit 10 s; at most 5 stand at one time). PT-91 run 3, PT-93 runs 3 to 6, PT-98 run 2, PT-99 North runs 1 and 4, and PT-107 run 1 pass. The time of the traffic (PT-94, run 4), with a unit test beside it: `main` 1.87, 1.84, and 1.78 ms, this step 1.96, 1.95, and 1.85 ms (limit 2 ms). The new rules cost about 0.1 ms on this computer.
 
+**The run Test 52272449977** on the head `78ed97a6`: 17 of 18 jobs are green. **The run Test 52283617217** of step 6 on the head `2c5ac7b6` failed too. The failures:
+
+| Run, job, part | Test | Value | Cause and correction |
+|---|---|---|---|
+| 52272449977, 161652528770, part 12 | `traffic_ride_bai_truoc` run 3 (PT-98) | A bump at 9.7 km/h, at (73.1, 205.7) | **A fault of the game, in main since the traffic.** A rider on the right side of Quang Trung wanted to turn left into Trương Công Định. It came 5 m past that street, stood in the stream of Hạ Long, turned round there on one place, and started again into me. Now a rider who missed its turn goes on straight, as a person does. |
+| 52283617217, 161689602783 | Unit tests: `test_wide_traffic`, ten minutes at three junctions | A small truck and a scooter 7 mm in each other | **A fault of the game, in main since the cars and trucks.** A truck that turns brings its rear corner up to 0.17 m to the side in one step. The rider beside it looked at the truck with its last heading. Now the rider sees the turn of the truck, and keeps 0.06 m more to a car or a truck that moves. |
+
+- **The ride into Hạ Long.** In my probe with the old rules, 1 of 240 rides had a touch, at the same place as in CI. Now 480 rides have no touch. The new unit test `test_traffic_ride_ha_long` counts the riders who come back from a missed turn: 2 in 8 rides before, 0 now.
+- **The corner of a truck that turns.** The new unit test puts scooters beside 40 cars that turn. With the old rule, 23 of 33 977 steps touch the car, by up to 0.11 m. Now no step touches it. I also ran the test of CI (ten minutes at three junctions) with other days of the traffic. Before, 7 pairs in 26 days came nearer than 3 cm, and one touched by 9 mm. Now no pair in 12 days comes nearer than 4 cm.
+- **Small pieces of sidewalk in the junctions.** A ride of plan 0038 went over a step and a hole at the roundabout Paradise. A piece of sidewalk 2 m long stood alone on the asphalt there, 0.4 m high. The town had 43 such pieces shorter than 4 m between two roads, in `main` since plan 0009. Now they are asphalt.
+
+**The walkers (PT-93)** failed one time on this computer on 2026-12-28: "62 of 63 meetings: a walker turned back". It is a fault of the game, in main since the walkers. A walker turns back when it does not come 0.5 m along its way in 3 s. A walker close behind me went a little back, across its way, and past me with no stop. After 3 s it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back. In the new unit test (600 places of me and a walker at a corner of a way), 3 walkers turned back.
+
+- A walker that goes along its way at more than 0.3 m/s does not turn back now, for 3 s more.
+- The play test goes slower when a frame is longer than 1.6 s of the game. With frames of 3 s, I stood like a post beside a trunk for the walkers. CI has frames of 1.6 s, so nothing changes there.
+
+Now no walker of the 600 turns back. In 28 walks with no picture, with frames of 1.2 s to 1.6 s, all 3 009 meetings pass, and no walker turns back.
+
 **The checks after these corrections.** 82 rides with the traffic of four days, as fast as CI: PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108. No run failed. In 7 of the 48 rides of PT-99 I touched a vehicle, which this test only counts (in frames of 0.5 s). With pictures, PT-90 and PT-92 pass two times each: 34 and 34 vehicles passed me, and the longest stands at the junction are 0.9 s and 3.2 s. The time of the traffic (PT-94, run 4) is the same as before: `main` 1.81, 1.78, and 1.81 ms, this step 1.77, 1.83, and 1.85 ms.
 
 **The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
@@ -1019,12 +1037,7 @@ In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, 
 
 **The junction (PT-92) failed in one of seven runs on this computer:** seven vehicles stood at one time, and the limit is six. The longest stand was 9.9 s (the limit is 10 s). The other runs had one to three vehicles and 1.8 s to 5.9 s. My probe with no picture (72 starts of 5 minutes at 17:00) had two stands over 10 s at this junction (12 s and 14 s), and never more than six vehicles. So a long stand is rare, but it is not gone. I did not change the limits.
 
-**The walkers (PT-93) failed one time on this computer,** on 2026-12-28: "62 of 63 meetings: a walker turned back". It is a fault of the game, in main since the walkers. A walker turns back when it does not come 0.5 m along its way in 3 s. A walker close behind me went a little back, across its way, and past me with no stop. After 3 s it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back. In the new unit test (600 places of me and a walker at a corner of a way), 3 walkers turned back.
-
-- A walker that goes along its way at more than 0.3 m/s does not turn back now, for 3 s more.
-- The play test goes slower when a frame is longer than 1.6 s of the game. With frames of 3 s, I stood like a post beside a trunk for the walkers. CI has frames of 1.6 s, so nothing changes there.
-
-Now no walker of the 600 turns back. In 28 walks with no picture, with frames of 1.2 s to 1.6 s, all 3 009 meetings pass, and no walker turns back.
+The walker who turned back in PT-93, and the truck that touched a scooter in the run Test 52283617217 on this step, are corrected in step 5 (see there).
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
