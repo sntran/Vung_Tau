@@ -88,7 +88,27 @@ func speed() -> float:
 		return INF
 	if _goes_back():
 		return -ScooterMotion.PUSH_BACK
-	return minf(minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id)), _before_still)
+	return minf(minf(minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id)), _before_still), _before_one_that_comes())
+
+
+## The most speed before a car or a truck that is on my line with its front toward me: I stop, and it goes back to its own half.
+## PT-99, CI run 52283617217 (2026-12-28): a car passed a slow vehicle and stood on my half, and I rode into it at 14 km/h.
+func _before_one_that_comes() -> float:
+	var here := PlaytestDriver.route_distance(route, player.ride_middle())
+	var most := INF
+	for v: Dictionary in w.traffic.vehicles():
+		if not v.wide or v.pos.distance_to(player.ride_middle()) > LOOK_M:
+			continue
+		# Beside the route at its own place: in a bend it is before me, and not in my way.
+		var its := PlaytestDriver.route_distance(route, v.pos)
+		var p := PlaytestDriver.route_point(route, its)
+		var q := PlaytestDriver.route_point(route, its + 1.0)
+		var way := Vector2(q.x - p.x, q.z - p.z).normalized()
+		var side := Vector2(v.pos.x - p.x, v.pos.z - p.z).dot(Vector2(-way.y, way.x))
+		var gap: float = its - here - (v.size.z + Player.RIDE_LENGTH) / 2.0
+		if (v.heading as Vector2).dot(way) < -0.8 and gap > -0.5 and absf(side + out) < v.size.x / 2.0 + HALF + 0.1:
+			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - STAND_GAP_M, 0.0)))
+	return most
 
 
 ## True while I push my scooter back: a scooter stands before my front wheel and cannot turn out around a parked vehicle, and I
