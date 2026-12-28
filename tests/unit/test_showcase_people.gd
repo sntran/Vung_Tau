@@ -634,6 +634,28 @@ func test_a_walker_knows_the_trunks_beside_its_way() -> void:
 	assert_gt(least, ShowcasePeople.BODY_RADIUS - 0.02, "the body of the walker is not in a trunk: %.2f m" % least)
 
 
+## PT-93, 2026-12-28: a walker that a meeting put just before a trunk in the middle of its way, out of its lane, goes around the trunk at
+## once, on the side where it is. Before, it went to its lane at 0.3 to 0.5 m/s, and it turned back after 3 s.
+func test_a_walker_that_stands_before_a_trunk_goes_around_it() -> void:
+	for frame: float in [0.1, 0.4]:
+		for off: float in [-0.35, -0.2, -0.05, 0.1]:
+			var people := _people()
+			var w := _walker(people, 14.45, 1.0, 0.9, 1.0)
+			var trunk := Vector2(15.0, 0.0)
+			people.add_keep_out(trunk, 0.26)
+			people._sim.update(int(w.id), {"pos": Vector2(14.45, off), "vel": Vector2(0.0, 0.1)})
+			var least := INF
+			var t := 0.0
+			while _xz(w).x < 15.6 and t < 10.0:
+				people.step_walkers(Vector3.INF, frame)
+				t += frame
+				least = minf(least, _xz(w).distance_to(trunk))
+			assert_eq(int(w.walk.holds), 0, "steps of %.1f s, %.2f m to the side: the walker does not turn back" % [frame, off])
+			assert_lt(t, 3.5, "steps of %.1f s, %.2f m to the side: it is past the trunk after %.1f s" % [frame, off, t])
+			gut.p("steps of %.1f s, %.2f m to the side: past the trunk after %.1f s, %.2f m from its middle" % [frame, off, t, least])
+			people.close()
+
+
 func test_walkers_on_a_narrow_way_with_a_bench_pass_each_other_in_long_frames() -> void:
 	# PT-93 (CI run 531: frames of about 1.1 s of game time, at six times the
 	# speed). The way of S2: a room of 1 m to each side, a bench of radius

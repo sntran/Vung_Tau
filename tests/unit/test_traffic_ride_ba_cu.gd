@@ -96,8 +96,8 @@ func before_all() -> void:
 ## across my lane, or came into it from the side street. The frames are of
 ## 0.175 s (the median of PT-91 in my workspace) and of 0.27 s, with 6 seeds,
 ## and the rides of my probe of 44 rides that had a touch before a change of
-## the traffic (RIDES). The physics steps move me in a frame against the
-## bodies of the last update().
+## the traffic (RIDES). The physics steps move me in a frame, and each body
+## to its place of the next frame, as in the game.
 func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() -> void:
 	var chain := _ba_cu_chain(330.0)
 	assert_gt(chain.size(), 1, "the lanes of Ba Cu from Lê Lợi")
@@ -143,9 +143,11 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 				t.update(Vector3(me0.x, 1.6, me0.y), Vector3(f0.x, 0.0, f0.y), frame)
 			while s < 310.0 - 0.3 or speed > 0.0:
 				var bodies := t.vehicles()
+				var nexts := _next_places(t)
+				var steps := int(round(frame / h))
 				var me := _chain_point(chain, s)
 				var forward := _chain_tangent(chain, s)
-				for k in int(round(frame / h)):
+				for k in steps:
 					if stand > 0.0:
 						stand -= h
 					else:
@@ -160,6 +162,7 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 					if stand > 3.0:
 						continue
 					for v: Dictionary in bodies:
+						_move_body(v, nexts[v.id], float(k + 1) / steps, me, forward)
 						var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 						if at.distance_to(me) < 6.0:
 							var one := [INF, ""]
@@ -254,8 +257,12 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 		var touched := false
 		var ahead := {}
 		while s < start + 50.0 - 0.3 or speed > 0.0:
+			# Between two frames, each body goes to its place of the next frame, as in the game (Traffic._physics_process()). With the
+			# bodies at rest in a frame of 0.27 s, I rode 0.03 m into a scooter that was on its way out of my line (seed 87).
 			var bodies := t.vehicles()
-			for k in int(round(frame / h)):
+			var nexts := _next_places(t)
+			var steps := int(round(frame / h))
+			for k in steps:
 				var want := minf(top, sqrt(2.0 * 3.0 * maxf(start + 50.0 - s, 0.0)))
 				if speed < want:
 					speed = minf(speed + ScooterMotion.ACCELERATION * h, want)
@@ -265,6 +272,7 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 				f = _chain_tangent(chain, s)
 				me = _other(_chain_point(chain, s), f)
 				for v: Dictionary in bodies:
+					_move_body(v, nexts[v.id], float(k + 1) / steps, me, f)
 					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 					if at.distance_to(me) < 6.0:
 						var one := [INF, ""]
@@ -294,6 +302,36 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 	assert_gt(rides, some.size() / 2, "a vehicle of the other way comes in most rides")
 	assert_gt(met.size(), rides, "the vehicles go around me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## The place and the heading that the game shows now and at the next frame, for the vehicles of vehicles().
+func _next_places(t: Traffic) -> Dictionary:
+	t.sim.finish()
+	var out := {}
+	for k in t._ids.size():
+		var v: Traffic._Vehicle = t._cars.get(t._ids[k])
+		if v != null and v.render != Vector3.INF:
+			var i := k * TownSim.PACKED
+			out[v.id] = [v.render, Vector3(t._values[i], v.render.y, t._values[i + 1]), v.h_show, v.h_now]
+	for id: int in t._cars:
+		if not out.has(id):
+			var v: Traffic._Vehicle = t._cars[id]
+			out[id] = [v.render, v.render, v.h_show, v.h_show]
+	return out
+
+
+## A body in the part "part" of the frame. As in the game, it does not come nearer to me than Traffic.BODY_HOLD.
+func _move_body(v: Dictionary, next: Array, part: float, me: Vector2, forward: Vector2) -> void:
+	var to := (next[0] as Vector3).lerp(next[1], part)
+	var heading := (next[2] as Vector2).slerp(next[3], part)
+	var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
+	var gap := float(Traffic.gap_to_box(Vector2(to.x, to.z), heading, me, forward, reach, Player.RIDE_RADIUS, v.size)[0])
+	var base := Vector2(next[0].x, next[0].z)
+	if gap < Traffic.BODY_HOLD and gap < float(Traffic.gap_to_box(base, next[2], me, forward, reach, Player.RIDE_RADIUS, v.size)[0]):
+		to = next[0]
+		heading = next[2]
+	v.pos = to
+	v.heading = heading
 
 
 ## The line of sight of the test: I see all of Ba Cu, 10 m to each side of its lanes.
