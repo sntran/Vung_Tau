@@ -244,9 +244,10 @@ func _record(w: VungTau, player: Player, record: Dictionary, touches: bool) -> v
 	var row := "%.2f s me (%.2f, %.2f) to (%.2f, %.2f) %.1f m/s" % [Playtest.frame_s, me.x, me.z, f.x, f.z,
 			Vector2(player.velocity.x, player.velocity.z).length()]
 	for v: Dictionary in w.traffic.vehicles():
-		if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < 6.0:
-			row += "; %d on %s %d (%.2f, %.2f) to (%.2f, %.2f) v (%.1f, %.1f)" % [
-					v.id, v.name, v.edge, v.pos.x, v.pos.z, v.heading.x, v.heading.y, v.vel.x, v.vel.y]
+		# A long vehicle touches me while its middle is far away (PT-98, CI run 52169614184, 2026-12-27: no vehicle in the record).
+		if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < 5.0 + v.size.z / 2.0:
+			row += "; %d (%.1f m) on %s %d (%.2f, %.2f) to (%.2f, %.2f) v (%.1f, %.1f)" % [
+					v.id, v.size.z, v.name, v.edge, v.pos.x, v.pos.z, v.heading.x, v.heading.y, v.vel.x, v.vel.y]
 	var rows: Array = record.rows
 	rows.append(row)
 	if rows.size() > ROWS:

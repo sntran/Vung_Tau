@@ -7,7 +7,7 @@ extends RefCounted
 # behind me at the end, and a horn sounds at the vehicle (R9) with its
 # caption. Run 3 (a run of its own from plan 0037, step 4: CI needed more than 300 s for
 # the two together, with four pictures of 5 s to 8 s): I ride WRONG
-# m on the line of the other lane, against the stream (from the time when a
+# m in the other lane, at the side of the curb, against the stream (from the time when a
 # vehicle of that lane comes toward me): no bump, and the vehicles go around
 # me. I pass the wide vehicles as a person does (scripts/playtest_rider.gd).
 # Run 2: I cross Ba Cu on foot at a steady walk, from the time when a
@@ -34,6 +34,9 @@ const WAIT_MOST := 5
 ## A vehicle slower than this waits (m/s).
 const WAIT_SPEED := 1.0
 const WRONG := 50.0
+## Against the stream I ride so far to the curb from the middle of the lane (m), as a person does. On the middle, a car stopped
+## before me on 5 of 23 days of the traffic, and the two stood nose to nose for the time of the ride (2026-12-28).
+const CURB_SIDE := 2.4
 ## The most rides against the stream until a vehicle meets me.
 const RIDES := 3
 ## Against the stream, the ride starts when a vehicle of the other way is
@@ -216,18 +219,29 @@ static func place_is_free(w: VungTau, at: Vector3, along: Vector3) -> bool:
 	return true
 
 
+## True when a junction is on this part of the line of the other lane.
+static func _over_a_junction(w: VungTau, lane: PackedVector3Array, from: float, to: float) -> bool:
+	var a := PlaytestDriver.route_point(lane, from)
+	var b := PlaytestDriver.route_point(lane, to)
+	var way := Vector2(a.x - b.x, a.z - b.z).normalized()
+	return w.traffic.routes.lane_at(Vector2(a.x, a.z), way) != w.traffic.routes.lane_at(Vector2(b.x, b.z), way)
+
+
 ## I ride WRONG m on the line of the lane of the other way, against its stream.
 ## The result is false when no vehicle met me: that is a failure in the last ride only.
 func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, width: float, last: bool) -> bool:
 	var lane := _offset(route, -width / 4.0)
 	# No parked vehicle stands there: the vehicles that come would wait behind it, on my line (plan 0037, R17).
 	var from := 40.0
-	while Rider.is_still(w, lane, from - FREE_BEHIND - 5.0, from + WRONG + COMING_FROM):
+	# And no junction: with the parked vehicles, the ride began at 100 m and went over the junction of Trần Hưng Đạo on the wrong side
+	# (2026-12-28: a bump or a touch on 2 to 4 of 23 days of the traffic).
+	while Rider.is_still(w, lane, from - FREE_BEHIND - 5.0, from + WRONG + COMING_FROM) or _over_a_junction(w, lane, from - 5.0, from + WRONG + 5.0):
 		from += 5.0
 	if not d.expect(from + WRONG + COMING_FROM < PlaytestDriver.route_length(lane), "a place of %.0f m with no parked vehicle in the other lane" % (WRONG + COMING_FROM)):
 		return true
-	var at := PlaytestDriver.route_point(lane, from)
-	var next := PlaytestDriver.route_point(lane, from + 10.0)
+	var line := _offset(lane, -CURB_SIDE)
+	var at := PlaytestDriver.route_point(line, from)
+	var next := PlaytestDriver.route_point(line, from + 10.0)
 	var along := (next - at)
 	along = Vector3(along.x, 0.0, along.z).normalized()
 	var right := Vector3(-along.z, 0.0, along.x)
@@ -274,6 +288,8 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 			elif a < -1.0 and ahead.has(v.id):
 				met[v.id] = true
 	var rider: Object = Rider.new(w, player, lane, RIDE_KMH)
+	rider.keeps = CURB_SIDE
+	rider.out = CURB_SIDE
 	var ok := await d.ride_along(lane, from + WRONG, RIDE_KMH, watch, true, 60.0, Callable(), "", false, rider.speed_against, rider.aside_against)
 	d.expect(ok, "I ride %.0f m against the stream" % WRONG)
 	var s := d.state()

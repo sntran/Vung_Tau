@@ -27,6 +27,19 @@ const TURNS := 0.15
 const ACROSS := 0.5
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
+## I stop this far before a scooter that stands in my way (m; _before_standing()).
+const STAND_GAP_M := 2.0
+## I slow down for it so (m/s²).
+const STAND_BRAKE := 3.0
+const STANDS_LONG_S := 1.5
+## I push my scooter back after WAITS_S behind a scooter that cannot turn out, for BACK_S (s; _goes_back()).
+const WAITS_S := 8.0
+const BACK_S := 3.0
+## A two-wheeler that comes toward me: I look so far ahead for it, and I want so much room beside it (m).
+const MAKE_ROOM_M := 14.0
+const MAKE_ROOM := 0.5
+## The room beside a vehicle that stands, when I go past it at the speed of a walk (m).
+const SLOW_FREE_M := 0.15
 
 ## The rider also goes past a bicycle that is slower than this (m/s). 2026-12-27: on day 8 the rider stayed 300 m behind one at
 ## 10 km/h, and the part of the ride took more than 170 s.
@@ -43,6 +56,8 @@ var wants := 10.0
 ## How far the line of the rider is to the left of the route (m), and how many vehicles it went past.
 var out := 0.0
 var passed := 0
+## Against the stream: how far to the left of the route the rider goes when nothing is in the way (m).
+var keeps := 0.0
 var _id := -1
 ## Why the rider waited behind the vehicle the last time, for the record of a failure.
 var why := ""
@@ -51,6 +66,11 @@ const TRACE := 40
 var trace := PackedStringArray()
 ## The most speed before a parked vehicle that stands on my line (m/s).
 var _before_still := INF
+## The time since when a scooter stands before me (_stands_long()).
+var _stands := {}
+## The clock at which I began to stand, and to which I push my scooter back (_goes_back()).
+var _stood_from := 0.0
+var _back_until := 0.0
 ## The direction of the scooter that rides beside me (beside()).
 var beside_way := Vector2.ZERO
 
@@ -66,7 +86,34 @@ func _init(world: VungTau, me: Player, way: PackedVector3Array, kmh: float) -> v
 func speed() -> float:
 	if w.traffic == null:
 		return INF
+	if _goes_back():
+		return -ScooterMotion.PUSH_BACK
 	return minf(minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id)), _before_still)
+
+
+## True while I push my scooter back: a scooter stands before my front wheel and cannot turn out around a parked vehicle, and I
+## waited for it. PT-99, 2026-12-28 (Thùy Vân, day 21 of the traffic): the two stood for 110 s, to the end of the time.
+func _goes_back() -> bool:
+	var now: float = w.traffic.clock
+	if now < _back_until:
+		return true
+	if player.ride_speed_kmh() > 1.0:
+		_stood_from = now
+	if now - _stood_from < WAITS_S:
+		return false
+	var found := false
+	for body: Dictionary in _bodies(w, player.ride_middle(), Vector2(player.ride.forward().x, player.ride.forward().z).normalized(), true):
+		if absf(body.side) > body.half + HALF + 0.3:
+			continue
+		var gap: float = absf(body.ahead) - body.reach - Player.RIDE_LENGTH / 2.0
+		if body.ahead > 0.0:
+			found = found or (not body.wide and not body.moves and gap < 0.8)
+		elif gap < 2.0:
+			return false
+	if found:
+		_back_until = now + BACK_S
+		_stood_from = _back_until
+	return found
 
 
 ## How far to the left of the route the rider goes now (m), for ride_along().
@@ -182,7 +229,30 @@ func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary
 
 ## The most speed for ride_along() against the stream: the scooters go around me, and I go around the wide vehicles.
 func speed_against() -> float:
-	return minf(_before_still, _before_crossing())
+	return minf(minf(_before_still, _before_crossing()), _before_standing())
+
+
+## True for a scooter that stands less than 5 m before me for STANDS_LONG_S or more: I go past it, as past a car.
+func _stands_long(body: Dictionary) -> bool:
+	if body.moves or absf(body.ahead) > 5.0:
+		_stands.erase(body.id)
+		return false
+	if not _stands.has(body.id):
+		_stands[body.id] = w.traffic.clock
+	return w.traffic.clock - float(_stands[body.id]) > STANDS_LONG_S
+
+
+## The most speed before a scooter that stands in my way, nose to nose: I stop before I touch it (PT-91, 2026-12-28, day 72 of the
+## traffic: four vehicles at a corner, and the rider went on into the nearest one at 3.6 km/h).
+func _before_standing() -> float:
+	var me := player.ride_middle()
+	var forward := Vector2(player.ride.forward().x, player.ride.forward().z)
+	var most := INF
+	for body: Dictionary in _bodies(w, me, forward, true):
+		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
+		if not body.wide and not body.moves and gap > -0.5 and gap < LOOK_M and absf(body.side) < body.half + HALF + 0.1 and not _stands_long(body):
+			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - STAND_GAP_M, 0.0)))
+	return most
 
 
 ## The most speed before a car, a truck, or a van that goes across my way (PT-91, 2026-12-27, day 6 of the traffic: the rider went
@@ -223,27 +293,47 @@ func aside_against() -> float:
 	var mine := -Vector2(me.x - p.x, me.z - p.z).dot(Vector2(-way.y, way.x))
 	# The route is in the middle of the left half of the road.
 	var most := _width(here) / 4.0 - 0.6
-	var goal := 0.0
+	var goal := keeps
 	var nearest := INF
 	_before_still = INF
 	var some := _bodies(w, p, way, true)
 	for body: Dictionary in some:
 		var to_left := -_line_past(body)
 		var to_right: float = body.side + body.half + FREE_M + HALF
-		if not body.wide or body.ahead > LOOK_M or body.ahead < -(body.reach + 2.0) or to_left < 0.0 or to_right < 0.0:
+		if not (body.wide or _stands_long(body)) or body.ahead > LOOK_M or body.ahead < -(body.reach + 2.0) or to_left < 0.0 or to_right < 0.0:
 			continue
-		var past := to_left if to_left <= most else -to_right
+		# To the curb at once, and not only as far as the vehicle needs. Before a wide vehicle of the traffic I stay there: it goes past
+		# me on the side of the middle. When I went to the middle too, the two stood nose to nose for the time of the ride (2026-12-28,
+		# on 4 to 7 of 23 days of the traffic, and on 5 of 23 also with the traffic of step 4 of plan 0037).
+		var comes: bool = body.wide and int(body.id) < WideVehicle.STILL_ID
+		var past := most if comes else (maxf(to_left, most) if to_left <= most else -to_right)
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
 		# A scooter waits beside the vehicle on that side: I go to the other side when that one is free (CI run 51986953260,
 		# 2026-12-26: a truck, a scooter beside it, and I stood for 60 s).
-		if gap < 5.0 and past == to_left and _stands_beside(some, body, -to_left) and not _stands_beside(some, body, to_right):
+		if not comes and gap < 5.0 and past > 0.0 and _stands_beside(some, body, -to_left) and not _stands_beside(some, body, to_right):
 			past = -to_right
 		if absf(gap) < nearest:
 			nearest = absf(gap)
 			goal = past
-		if gap > 0.0 and absf(past - mine) > 0.15:
+		# It stands, and there is room beside it: I go past it at the speed of a walk (2026-12-28: I stood 0.5 m before a car with
+		# 0.2 m of room beside it for 10 s and more. A scooter that stands cannot go to the side).
+		if not body.moves and gap > 0.0 and gap < 2.0 and absf(body.side + mine) > body.half + HALF + SLOW_FREE_M:
+			_before_still = minf(_before_still, 1.0)
+		elif comes and gap > 0.0 and absf(body.side + mine) < body.half + HALF + SLOW_FREE_M:
+			# No room beside it yet: I wait before it.
+			_before_still = minf(_before_still, sqrt(2.0 * STAND_BRAKE * maxf(gap - STAND_GAP_M, 0.0)))
+		elif gap > 0.0 and absf(past - mine) > 0.15:
 			# It is beside the way of the vehicle before the two meet, and it stops before it touches the vehicle.
 			_before_still = minf(_before_still, maxf((gap - 1.0) / (absf(past - mine) / SIDE_SPEED + 0.5) - maxf(-body.speed, 0.0), 1.0 if gap > 0.8 else 0.0))
+	# A two-wheeler that comes and that is nearly on my line: I make room for it, on my side of it (2026-12-28: a bicycle went between me
+	# and the curb, with 0.8 m from its middle to mine, and touched me).
+	if nearest > MAKE_ROOM_M:
+		for body: Dictionary in some:
+			var off: float = body.side + mine
+			var need: float = body.half + HALF + MAKE_ROOM - absf(off)
+			if not body.wide and body.ahead > 0.0 and body.ahead < MAKE_ROOM_M and need > 0.0:
+				goal = clampf(mine + need * (signf(off) if absf(off) > 0.1 else -1.0), -0.5, most)
+				break
 	out = move_toward(out, goal, SIDE_SPEED * minf(w.get_process_delta_time(), 0.2))
 	return out
 

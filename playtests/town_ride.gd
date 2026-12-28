@@ -60,6 +60,11 @@ const FOLLOW_M := 25.0
 ## waited 90 s for each other).
 const WAITS_S := 1.5
 const FOLLOW_GAP := 2.5
+## With this much free (m) between the two boxes, the rider goes past the vehicle that it passes.
+const PASS_FREE := 0.35
+## rounded(): a turn of more than ROUND_RAD starts ROUND_M before the corner.
+const ROUND_M := 3.5
+const ROUND_RAD := 1.0
 const FOLLOW_S := 1.5
 ## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line, and the last OFF_LAST of them.
 const OFF_M := 0.9
@@ -252,6 +257,10 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 			continue
 		var gap := ahead - longer - Player.RIDE_LENGTH
 		if v.id == passes:
+			if absf(rel.cross(forward)) > v.size.x / 2.0 + Player.RIDE_RADIUS + PASS_FREE:
+				# Its line past a bicycle is 1.28 m to the side, less than FOLLOW_SIDE: it stayed beside the back of a bicycle for 40 s
+				# (PT-98, 2026-12-27, days 11 and 38 of the traffic).
+				continue
 			# The rider goes past it: as fast as it and a little faster, until the rider is beside it.
 			# In the last metres it comes nearer slowly (PT-106, 2026-12-27: a cyclo went out around a parked car, and I touched it by 0.03 m).
 			most = minf(most, maxf(speed, 0.0) + clampf((gap - 0.8) / 0.8, 0.0, 2.0))
@@ -371,6 +380,33 @@ static func route_of(w: VungTau, over: Array, hem: bool) -> PackedVector3Array:
 			side = minf(side, lane[k])
 		var along := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
 		out.append(graph.get_point_position(way[i]) + along.cross(Vector3.UP) * (HEM_SIDE if hem else side))
+	return out if hem else rounded(out)
+
+
+## The route with round corners: a scooter starts a sharp turn ROUND_M before the corner. PT-99, CI run 52175097300 (2026-12-27): in a
+## turn of 100 degrees the rider started at the corner, came 2 m into the other half of the road, and stood before a scooter there.
+static func rounded(route: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var length := PlaytestDriver.route_length(route)
+	var here := 0.0
+	var after := 0.0
+	for i in route.size():
+		if i > 0:
+			here += Vector2(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z).length()
+		if here < after:
+			continue
+		if here > ROUND_M and here < length - ROUND_M:
+			var a := PlaytestDriver.route_point(route, here - ROUND_M)
+			var b := PlaytestDriver.route_point(route, here + ROUND_M)
+			var turn := Vector2(route[i].x - a.x, route[i].z - a.z).angle_to(Vector2(b.x - route[i].x, b.z - route[i].z))
+			if absf(turn) > ROUND_RAD:
+				while not out.is_empty() and Vector2(out[-1].x - route[i].x, out[-1].z - route[i].z).length() < ROUND_M:
+					out.remove_at(out.size() - 1)
+				for k in 5:
+					out.append(a.lerp(route[i], k / 4.0).lerp(route[i].lerp(b, k / 4.0), k / 4.0))
+				after = here + ROUND_M
+				continue
+		out.append(route[i])
 	return out
 
 
