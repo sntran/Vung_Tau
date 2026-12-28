@@ -145,12 +145,15 @@ func aside() -> float:
 	if _id < 0:
 		var nearest := LOOK_M
 		for body: Dictionary in some:
-			if body.ahead < nearest and _is_in_my_way(body):
+			# Also one that is in my way only when I go back to my lane: past one parked vehicle I stay out for the next one. PT-99, CI
+			# run 52217947638 (2026-12-28): the rider went back to the lane between the two, a scooter then came on the left, and the
+			# rider stood with the front wheel at the second one to the end of the time.
+			if body.ahead < nearest and _is_in_my_way(body, 0.0):
 				nearest = body.ahead
 				one = body
 		# Around a thing that stands, the way is straight until I am past it. With STRAIGHT_M there too, the rider stood behind a parked
 		# car before a bend for 170 s (PT-99, 2026-12-27, day 24 of the traffic).
-		if nearest < LOOK_M and one.speed < wants * SLOW_PART and not _turns(one, here) and _is_free(some, one, p) \
+		if nearest < LOOK_M and one.speed < wants * SLOW_PART and not _turns(one, here) and (_line_past(one) > -out - 0.1 or _is_free(some, one, p)) \
 				and _is_straight(here, STRAIGHT_M if one.id < WideVehicle.STILL_ID else maxf(one.ahead + one.reach + 2.0, 10.0)):
 			_id = one.id
 	var goal := maxf(-_line_past(one), 0.0) if _id >= 0 else 0.0
@@ -169,7 +172,7 @@ func aside() -> float:
 			continue
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
 		if body.id != _id:
-			if _is_in_my_way(body):
+			if _is_in_my_way(body, out if _id >= 0 else 0.0):
 				_before_still = minf(_before_still, sqrt(4.0 * maxf(gap - STAND_M, 0.0)))
 			continue
 		# It goes so slowly that it is beside the line of the vehicle before it comes to it.
@@ -360,9 +363,10 @@ static func _stands_beside(some: Array[Dictionary], body: Dictionary, line: floa
 
 
 ## True for a wide vehicle or a slow bicycle ahead in my lane that I touch when I go on.
-func _is_in_my_way(body: Dictionary) -> bool:
-	return (body.wide or body.speed < SLOW_BIKE) and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -out - 0.05 \
-			and body.side + body.half > -HALF - 0.3 - out and not _is_left_of_the_route(body)
+## "line": the place of the rider to the left of the route (m).
+func _is_in_my_way(body: Dictionary, line := out) -> bool:
+	return (body.wide or body.speed < SLOW_BIKE) and body.ahead > 0.0 and body.speed > -0.5 and _line_past(body) < -line - 0.05 \
+			and body.side + body.half > -HALF - 0.3 - line and not _is_left_of_the_route(body)
 
 
 ## True for a two-wheeler ahead that leaves the route itself free for me: it is on the left side of it.
