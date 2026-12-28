@@ -271,8 +271,21 @@ const WIDE_AHEAD_S := 0.8
 const CLOSE_AHEAD := 6.0
 const CLOSE_SPEED := 5.0
 const WIDE_BACK_S := 1.5
+## Before a knot of vehicles, a rider waits outside (_waits_before_a_knot()): FULL_MANY vehicles or more stand in FULL_R of the point
+## FULL_AHEAD_M before it (m), and FULL_ACROSS of them or more do not go its way. It stops FULL_STOP_M before the first one (m). After
+## FULL_WAIT_S (s) it goes on.
+const FULL_MANY := 6
+const FULL_ACROSS := 2
+const FULL_AHEAD_M := 9.0
+const FULL_R := 7.0
+const FULL_STOP_M := 5.0
+const FULL_WAIT_S := 9.0
+const FULL_STANDS_MS := 0.5
 ## A rider who stands nose to nose with me looks for a way after this time (s).
 const AT_ME_S := 1.0
+## It stands when it is slower than this (m/s). Ride on Thùy Vân, 2026-12-28: the riders beside it pushed one to the side at 0.16 m/s, and it
+## stood nose to nose with me for 10 s.
+const AT_ME_MS := 0.35
 ## A rider near a wide vehicle looks for others that wait within this distance (m).
 const WAITS_M := 3.5
 ## Two riders nearer than this (m) are in one place: the one behind goes at this part of the speed of the other, when that one goes
@@ -548,6 +561,9 @@ class _Vehicle:
 	## It goes around a thing on its lane, on a line that is not beside me.
 	var goes_round := false
 	var wide_speed := INF
+	## The most speed before a knot of vehicles, and how long it waits there (m/s and s; _waits_before_a_knot()).
+	var knot_speed := INF
+	var knot_s := 0.0
 	## How long a wide vehicle blocks it (s; _steer_near_wide()).
 	var blocked := 0.0
 	## How long it stands before me, and its rules take it to me (s; _off_my_body()).
@@ -694,6 +710,11 @@ var _bodies: Array[AnimatableBody3D] = []
 var _body_base: Array[Transform3D] = []
 var _body_vel: Array[Vector3] = []
 var _body_time := 0.0
+## The vehicle of each body (its id), or NOBODY for a body that waits at BODY_PARK.
+const NOBODY := -1
+var _body_of: PackedInt32Array = []
+## The step of the physics at which the body went to BODY_PARK.
+var _body_left: PackedInt64Array = []
 ## For each body: its heading at the next step, and the time (s) to that step (0: only the velocity).
 var _body_turn: PackedVector2Array = []
 var _body_until: PackedFloat32Array = []
@@ -701,6 +722,9 @@ var _body_until: PackedFloat32Array = []
 ## a Callable that gives a Vector3. With none, my place of the frame, moved
 ## with my velocity.
 var my_place := Callable()
+## The vehicles that stand, [the place, the heading, the number] each, and the time of the step (_waits_before_a_knot()).
+var _standing: Array = []
+var _standing_at := -1.0
 var _body_count := 0
 ## True when the view has all its parts for the first time.
 var _view_shown := false
@@ -1306,6 +1330,7 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 	elif v.vel.length_squared() > 0.09:
 		v.h_now = v.vel.normalized()
 	_turns_as_a_rider(v, pos)
+	_waits_before_a_knot(v, pos)
 	_slows_down(v, b)
 
 
@@ -1733,7 +1758,7 @@ func _off_my_body(v: _Vehicle, b: BoidsBoid, pos: Vector2, way: Vector2) -> Vect
 		if b.vel.dot(away) < 0.0:
 			b.vel = Vector2.ZERO
 	b.pos = pos
-	v.at_me = v.at_me + sim.step_dt if _step_vel.length_squared() < 1.0 and pos.distance_to(v.at) < 0.15 * sim.step_dt else 0.0
+	v.at_me = v.at_me + sim.step_dt if _step_vel.length_squared() < 1.0 and pos.distance_to(v.at) < AT_ME_MS * sim.step_dt else 0.0
 	return pos
 
 
@@ -2320,7 +2345,7 @@ func _cruise_speed(v: _Vehicle) -> float:
 func _max_speed(v: _Vehicle) -> float:
 	var speed := v.vel.length()
 	return minf(minf(maxf(minf(_cruise_speed(v) * 1.15, MAX_SPEED), speed - TURN_BRAKE * sim.step_dt),
-			maxf(v.wide_speed, speed - HARD_BRAKE * sim.step_dt)), minf(v.stop_speed, v.pass_speed))
+			maxf(minf(v.wide_speed, v.knot_speed), speed - HARD_BRAKE * sim.step_dt)), minf(v.stop_speed, v.pass_speed))
 
 
 ## A scooter that went too far in a sharp corner comes back along the curb with its old heading, and then takes the new one. My count of
@@ -2339,6 +2364,38 @@ func _turns_as_a_rider(v: _Vehicle, pos: Vector2) -> void:
 		if _in_wall(pos, heading):
 			return
 	v.h_now = heading
+
+
+## Ride on Thùy Vân, 2026-12-28 (day 14 of the traffic, 17:00): where Lê Hồng Phong meets Thùy Vân, riders went on into the full
+## junction from three streets, until 40 vehicles stood in each other for 50 s, and I stood in the middle of them. Now a rider waits
+## outside until some of them are out.
+func _waits_before_a_knot(v: _Vehicle, pos: Vector2) -> void:
+	if sim.time != _standing_at:
+		_standing_at = sim.time
+		_standing.clear()
+		for other: _Vehicle in _cars.values():
+			if other.vel.length_squared() < FULL_STANDS_MS * FULL_STANDS_MS and (other.knot_s <= 0.0 or other.knot_s > FULL_WAIT_S) and other.at != Vector2.INF:
+				_standing.append([other.at, other.h_now, other.id])
+	var way := v.h_now
+	var many := 0
+	var across := 0
+	var first := INF
+	if _standing.size() >= FULL_MANY:
+		var middle := pos + way * FULL_AHEAD_M
+		for one: Array in _standing:
+			if one[2] != v.id and middle.distance_squared_to(one[0]) < FULL_R * FULL_R:
+				many += 1
+				across += int(way.dot(one[1]) < 0.5)
+				first = minf(first, pos.distance_to(one[0]))
+	if many < FULL_MANY or across < FULL_ACROSS:
+		v.knot_s = 0.0
+		v.knot_speed = INF
+		return
+	# In the knot already: it goes on.
+	if first < FULL_STOP_M * 0.6 and v.knot_s == 0.0:
+		return
+	v.knot_s += sim.step_dt
+	v.knot_speed = INF if v.knot_s > FULL_WAIT_S else sqrt(2.0 * BRAKING * maxf(first - FULL_STOP_M, 0.0))
 
 
 ## The slowing goes on in this step (_max_speed()).
@@ -3649,7 +3706,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 			continue
 		_list.append(v.shown)
 		if d < BODY_RANGE:
-			near.append([d - v.reach, v.shown["at"], Vector3.ZERO, v.size])
+			near.append([d - v.reach, v.shown["at"], Vector3.ZERO, v.size, Vector2.ZERO, 0.0, v.id])
 	if view != null and view.built:
 		var meshes := _meshes_now(eye, delta)
 		view.lights_on = DayLight.lamps_on(int(minute))
@@ -3663,9 +3720,9 @@ func _next_of(v: _Vehicle, i: int, alpha: float, delta: float, far: float, at: T
 	var step := maxf(_values[i + 7], TICK) if web else TICK
 	var until := maxf((1.0 - alpha) * step, delta)
 	if until <= 0.0:
-		return [far, at, Vector3(v.vel.x, 0.0, v.vel.y), v.size]
+		return [far, at, Vector3(v.vel.x, 0.0, v.vel.y), v.size, Vector2.ZERO, 0.0, v.id]
 	var next := Vector3(_values[i], v.y_now, _values[i + 1])
-	return [far, at, (next - at.origin) / until, v.size, v.h_now, until]
+	return [far, at, (next - at.origin) / until, v.size, v.h_now, until, v.id]
 
 
 ## D11, PT-69: the budget of the triangles of the traffic (triangle_budget),
@@ -3689,48 +3746,82 @@ func _meshes_now(eye: Vector3, delta: float) -> int:
 	return _mesh_most
 
 
+## Gives a body to each of the nearest vehicles. A vehicle keeps its body while it is near me. A body takes a new size and a new layer
+## at once, and a new place one step of the physics later. So a body goes to another vehicle only after a step at BODY_PARK. Before, the
+## bodies went by distance: for one step, the box of a car was at the place of a scooter beside me (PT-98, 2026-12-28, day 42).
 func _set_bodies(near: Array) -> void:
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_body_count = mini(near.size(), BODIES)
-	while _bodies.size() < _body_count:
-		var body := AnimatableBody3D.new()
-		body.name = "Body%d" % _bodies.size()
-		body.sync_to_physics = false
-		body.collision_layer = 0
-		body.collision_mask = 0
-		# A new body starts at BODY_PARK, not at the origin of the world.
-		body.top_level = true
-		body.transform = Transform3D(Basis.IDENTITY, BODY_PARK)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = BODY_SIZE
-		shape.shape = box
-		shape.position = Vector3(0.0, BODY_SIZE.y / 2.0, 0.0)
-		body.add_child(shape)
-		add_child(body)
-		_bodies.append(body)
-	_body_base.resize(_body_count)
-	_body_vel.resize(_body_count)
-	_body_turn.resize(_body_count)
-	_body_until.resize(_body_count)
 	_body_time = 0.0
+	var rows := {}
+	for k in _body_count:
+		rows[int(near[k][6]) if near[k].size() > 6 else k] = near[k]
+	var tick := Engine.get_physics_frames()
 	for k in _bodies.size():
-		var body := _bodies[k]
-		if k < _body_count:
-			body.collision_layer = Layers.MOVING
-			body.global_transform = near[k][1]
-			var size: Vector3 = near[k][3] if near[k].size() > 3 else BODY_SIZE
-			if _body_size(k) != size:
-				var shape := body.get_child(0) as CollisionShape3D
-				(shape.shape as BoxShape3D).size = size
-				shape.position = Vector3(0.0, size.y / 2.0, 0.0)
-			_body_base[k] = near[k][1]
-			_body_vel[k] = near[k][2] if near[k].size() > 2 else Vector3.ZERO
-			_body_turn[k] = near[k][4] if near[k].size() > 5 else Vector2.ZERO
-			_body_until[k] = near[k][5] if near[k].size() > 5 else 0.0
-		elif body.collision_layer != 0:
-			body.collision_layer = 0
-			body.global_transform = Transform3D(Basis.IDENTITY, BODY_PARK)
+		var id := _body_of[k]
+		if id == NOBODY:
+			continue
+		if rows.has(id) and _body_size(k) == _row_size(rows[id]):
+			_put_body(k, id, rows[id])
+			rows.erase(id)
+		else:
+			_body_of[k] = NOBODY
+			_body_left[k] = tick
+			_bodies[k].collision_layer = 0
+			_bodies[k].global_transform = Transform3D(Basis.IDENTITY, BODY_PARK)
+	for id: int in rows:
+		_put_body(_free_body(tick), id, rows[id])
+
+
+func _row_size(row: Array) -> Vector3:
+	return row[3] if row.size() > 3 else BODY_SIZE
+
+
+## A body that waits at BODY_PARK since the last step of the physics or longer, or a new one.
+func _free_body(tick: int) -> int:
+	for k in _bodies.size():
+		if _body_of[k] == NOBODY and _body_left[k] < tick:
+			return k
+	var body := AnimatableBody3D.new()
+	body.name = "Body%d" % _bodies.size()
+	body.sync_to_physics = false
+	body.collision_layer = 0
+	body.collision_mask = 0
+	# A new body starts at BODY_PARK, not at the origin of the world.
+	body.top_level = true
+	body.transform = Transform3D(Basis.IDENTITY, BODY_PARK)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = BODY_SIZE
+	shape.shape = box
+	shape.position = Vector3(0.0, BODY_SIZE.y / 2.0, 0.0)
+	body.add_child(shape)
+	add_child(body)
+	_bodies.append(body)
+	var most := _bodies.size()
+	_body_base.resize(most)
+	_body_vel.resize(most)
+	_body_turn.resize(most)
+	_body_until.resize(most)
+	_body_of.append(NOBODY)
+	_body_left.append(0)
+	return most - 1
+
+
+func _put_body(k: int, id: int, row: Array) -> void:
+	var body := _bodies[k]
+	_body_of[k] = id
+	body.collision_layer = Layers.MOVING
+	body.global_transform = row[1]
+	var size := _row_size(row)
+	if _body_size(k) != size:
+		var shape := body.get_child(0) as CollisionShape3D
+		(shape.shape as BoxShape3D).size = size
+		shape.position = Vector3(0.0, size.y / 2.0, 0.0)
+	_body_base[k] = row[1]
+	_body_vel[k] = row[2] if row.size() > 2 else Vector3.ZERO
+	_body_turn[k] = row[4] if row.size() > 5 else Vector2.ZERO
+	_body_until[k] = row[5] if row.size() > 5 else 0.0
 
 
 func _body_size(k: int) -> Vector3:
@@ -3757,7 +3848,9 @@ func _physics_process(delta: float) -> void:
 				radius = Player.RIDE_LENGTH / 2.0
 			else:
 				reach = Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
-	for k in _body_count:
+	for k in _bodies.size():
+		if _body_of[k] == NOBODY:
+			continue
 		var until := _body_until[k]
 		var at := _body_base[k]
 		if until > 0.0:

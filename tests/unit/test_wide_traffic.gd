@@ -279,3 +279,47 @@ func test_a_car_does_not_pass_a_bicycle_when_i_come() -> void:
 	assert_gt(starts, 300)
 	assert_gt(passes, starts / 2, "it passes the bicycle when the road is free")
 	assert_eq(in_my_way.size(), 0, "\n".join(in_my_way))
+
+
+## Ride on Thùy Vân, 2026-12-28 (day 14 of the traffic, 17:00): riders went on into a full junction, until 40 vehicles stood in each
+## other for 50 s. A rider waits before a knot, for a limited time. Behind a queue that goes its way, and in the knot, it goes on.
+func test_a_rider_waits_before_a_knot() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	t.setup(routes, _table(0.0), {"seed": 1, "view": false, "ways": ways})
+	t.sim.step_dt = 0.1
+	var put := func(id: int, at: Vector2, heading: Vector2, vel: Vector2) -> Traffic._Vehicle:
+		var v := Traffic._Vehicle.new()
+		v.id = id
+		v.at = at
+		v.h_now = heading
+		v.vel = vel
+		t._cars[id] = v
+		return v
+	var up := Vector2(0.0, 1.0)
+	var rider: Traffic._Vehicle = put.call(1, Vector2.ZERO, up, up * 7.0)
+	for i in 6:
+		put.call(10 + i, Vector2(i - 2.5, 10.0 + i % 2), Vector2.RIGHT if i < 3 else up, Vector2.ZERO)
+	t._waits_before_a_knot(rider, rider.at)
+	assert_between(rider.knot_speed, 1.0, 8.0, "it brakes before the knot")
+	rider.at = Vector2(0.0, 5.2)
+	t.sim.time += 0.1
+	t._waits_before_a_knot(rider, rider.at)
+	assert_almost_eq(rider.knot_speed, 0.0, 0.5, "it stands before the knot")
+	for i in 100:
+		t.sim.time += 0.1
+		t._waits_before_a_knot(rider, rider.at)
+	assert_eq(rider.knot_speed, INF, "it does not wait for ever")
+	rider.knot_s = 0.0
+	rider.at = Vector2(0.0, 8.5)
+	t.sim.time += 0.1
+	t._waits_before_a_knot(rider, rider.at)
+	assert_eq(rider.knot_speed, INF, "in the knot it goes on")
+	rider.at = Vector2.ZERO
+	for i in 6:
+		(t._cars[10 + i] as Traffic._Vehicle).h_now = up
+	t.sim.time += 0.1
+	t._waits_before_a_knot(rider, rider.at)
+	assert_eq(rider.knot_speed, INF, "a queue that goes its way is no knot")
+	t._cars.clear()
+	t.close()
