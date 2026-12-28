@@ -961,3 +961,27 @@ Now each vehicle keeps its body while it is near me, and a body goes to another 
 - **The junction of Lê Lợi and Ba Cu locks for some seconds (PT-92).** I ran this test with no picture for 30 days, 270 s of the game each. In 3 of the 30 runs a vehicle stood more than 10 s, or more than 6 vehicles stood at one time. The worst: 14.5 s and 10 vehicles. A small truck stood in the middle, and a van of 16 seats went across before it. Each one waited for the other one, and the scooters behind them stood too. The code before the corrections of today gives the same three failures with the same values, so they are not new. I counted the time of the game here. The test itself counts the clock of the computer, so a slow computer makes a stand longer. The worst stand in CI was 24.5 s (run 52016683621, step 6).
 
 With pictures, PT-90 passes two times: 47 and 43 vehicles passed me in 60 s of the game. PT-92 fails one time and passes one time (3.4 s, and 4 vehicles). PT-105 (runs 10 and 13), PT-106 (run 2), PT-108 (runs 4 and 5), PT-93 (run 1), and PT-94 (run 2) pass.
+
+**The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
+
+![The light of the morning, before and now](0037/step5_morning.jpg)
+
+**Beside the photos.** The web look at 14:00, with the phone settings:
+
+![Beside the photos](0037/step5_photos.jpg)
+
+The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công Định, 5.6 % and 36.2 on Lê Lợi, 6.6 % and 60.7 on Lê Hồng Phong, 2.8 % and 46.3 on Thùy Vân, 3.3 % and 57.1 on Ba Cu, 1.1 % and 58.6 on Hạ Long, 2.0 % and 62.7 in the hẻm, and 3.6 % and 56.3 at Bãi Trước. The dark part is still less than the 7 % of R5 at seven of the eight places. In the photos, most of the dark part is the shade below old, dense trees and the inside of the shops. The trees of these streets are younger in the game.
+
+- **The largest difference now** is on Trương Công Định and Lê Hồng Phong: the photo has large trees over the street and many scooters in front of the shops. The game has small trees there.
+- A parked van stands beside the eye in the first picture. Its rear window has a small step at its edge, 1.5 m from the eye.
+- The hotel on Thùy Vân has orange shutters. They are too loud. Step 6 corrects the color.
+
+## To correct later
+
+- **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
+- The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
+- The orange pools of light hide the pattern of a sidewalk below them.
+- **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.
+- **Against the stream over a junction:** a scooter that waited starts to go again just before me, and touches me by 0.1 m to 0.2 m. This is 2 of 240 rides at 25 km/h with no brake.
+- **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.
+- **Each parked car has a driver in it.** The driver behind the dark window is a part of the body in the drawings of World. A model with no driver is one more drawing for each car.
