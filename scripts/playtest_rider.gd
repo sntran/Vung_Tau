@@ -35,6 +35,10 @@ const STANDS_LONG_S := 1.5
 ## I push my scooter back after WAITS_S behind a scooter that cannot turn out, for BACK_S (s; _goes_back()).
 const WAITS_S := 8.0
 const BACK_S := 3.0
+## The same with the front wheel at the corner of a vehicle that is parked. PT-99, 2026-12-28 (Nguyễn An Ninh, day 52 of the traffic): a
+## scooter came from behind when I wanted to go past a parked car, I stopped too near it, and I stood there to the end.
+const WAITS_PARKED_S := 2.0
+const BACK_PARKED_S := 6.0
 ## A two-wheeler that comes toward me: I look so far ahead for it, and I want so much room beside it (m).
 const MAKE_ROOM_M := 14.0
 const MAKE_ROOM := 0.5
@@ -117,26 +121,32 @@ func _before_one_that_comes() -> float:
 ## 52301247461 (2026-12-28): in the ring at Trương Công Định, scooters stood behind the car, and the two of us stood for 89 s.
 func _goes_back() -> bool:
 	var now: float = w.traffic.clock
-	if now < _back_until:
-		return true
-	if player.ride_speed_kmh() > 1.0:
+	var goes := now < _back_until
+	if not goes and player.ride_speed_kmh() > 1.0:
 		_stood_from = now
-	if now - _stood_from < WAITS_S:
+	var stood := now - _stood_from
+	if not goes and stood < WAITS_PARKED_S:
 		return false
-	var found := false
+	# The time for which I go back now (s).
+	var back := 0.0
 	for body: Dictionary in _bodies(w, player.ride_middle(), Vector2(player.ride.forward().x, player.ride.forward().z).normalized(), true):
 		if absf(body.side) > body.half + HALF + 0.3:
 			continue
 		var gap: float = absf(body.ahead) - body.reach - Player.RIDE_LENGTH / 2.0
-		if body.ahead > 0.0:
-			var one: WideVehicle = w.traffic.wide_of(body.id)
-			found = found or (not body.wide and not body.moves and gap < 0.8) or (one != null and one.stands > STANDS_LONG_S and one.blocker == WideVehicle.ME and gap < 1.5)
-		elif gap < 2.0:
-			return false
-	if found:
-		_back_until = now + BACK_S
+		if body.ahead < 0.0:
+			if gap < (0.5 if goes else 2.0):
+				_back_until = now
+				return false
+			continue
+		var one: WideVehicle = w.traffic.wide_of(body.id)
+		if body.id >= WideVehicle.STILL_ID:
+			back = maxf(back, BACK_PARKED_S if gap < 0.5 else 0.0)
+		elif stood >= WAITS_S and ((not body.wide and not body.moves and gap < 0.8) or (one != null and one.stands > STANDS_LONG_S and one.blocker == WideVehicle.ME and gap < 1.5)):
+			back = maxf(back, BACK_S)
+	if not goes and back > 0.0:
+		_back_until = now + back
 		_stood_from = _back_until
-	return found
+	return now < _back_until
 
 
 ## How far to the left of the route the rider goes now (m), for ride_along().
