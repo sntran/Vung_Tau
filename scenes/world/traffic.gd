@@ -283,7 +283,7 @@ const APART_SIDE_MS := 0.4
 const APART_UNDER_MS := 2.0
 const APART_WIDE_M := 1.2
 ## How hard the one behind brakes (m/s2).
-const APART_BRAKE := 3.0
+const APART_BRAKE := 5.0
 ## A rider that a wide vehicle blocks for this time (s) can go round it on the edge of the sidewalk, at most
 ## CURB_M m from the asphalt, as on a real narrow street. PT-90 permits less than 0.5 m (CI run 51990668545, 2026-12-26: with
 ## 0.7 m here, a scooter stood 0.56 m over the edge on Ba Cu for 3 s).
@@ -1979,7 +1979,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	if easy and fast > 0.2:
 		var heading := v.h_now.rotated(turn)
 		for other: _Vehicle in _cars.values():
-			if other == v or other.wide != null or other.speed > 1.0 or other.at.distance_squared_to(pos) > WAITS_M * WAITS_M:
+			if other == v or other.wide != null or other.vel.length_squared() > 1.0 or other.at.distance_squared_to(pos) > WAITS_M * WAITS_M:
 				continue
 			if WideVehicle.box_gap(pos + want * 0.3, heading, box, other.at, other.h_now, box) < CloseSteering.LEAST \
 					and WideVehicle.box_gap(v.at, v.h_now, box, other.at, other.h_now, box) > 0.0:

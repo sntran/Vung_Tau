@@ -1179,7 +1179,8 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 	var band := Traffic.BODY_SIZE.x / 2.0 + Player.RIDE_RADIUS
 	var least := [INF, ""]
 	var came := 0
-	for ride in 12:
+	# With 12 rides, 3 to 10 vehicles came back: too few to compare (2026-12-28).
+	for ride in 36:
 		var me := Vector2(-150.0, 6.5)
 		var beside := {}
 		var in_band := {}
@@ -1202,7 +1203,7 @@ func test_a_vehicle_that_went_around_me_comes_back_to_my_line_far_ahead_of_me() 
 						least = [gap, "vehicle %d at %s, velocity %s, me at %s" % [v.id, at, v.vel, me]]
 				in_band[v.id] = now_in
 	gut.p("%d vehicles came back to my line after they went around me; the least gap ahead of my scooter %.2f m (%s)" % [came, least[0], least[1]])
-	assert_gt(came, 3, "the vehicles that went around me come back to my line")
+	assert_gt(came, 10, "the vehicles that went around me come back to my line")
 	assert_gte(float(least[0]), speed * cut_s, "a vehicle comes back to my line at least %.1f m ahead of my scooter: %.2f m (%s)" % [speed * cut_s, least[0], least[1]])
 	t.close()
 
