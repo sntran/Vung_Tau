@@ -14,6 +14,8 @@ const LIFT := 0.04
 const TEXTURE_M := 4.0
 const CURB := 0.15
 const SIDEWALK_WIDTH := 2.0
+## A piece of a sidewalk between two other roads that is shorter than this is no sidewalk (m).
+const LEAST_WALK_M := 4.0
 ## A road with a sidewalk must be at least this wide.
 const MIN_SIDEWALK_ROAD := 7.0
 const LINE_WIDTH := 0.12
@@ -306,6 +308,11 @@ static func _sidewalk_runs(line: PackedVector3Array, curb_at: float, side: float
 			last.append(line[i])
 			runs[runs.size() - 1][1] = last
 		before = width
+	# A small island in the asphalt of a junction goes out: the town had 43 of them. At the roundabout Paradise, one was 0.4 m above the
+	# asphalt beside it, and I rode over it (PT-99, 2026-12-28).
+	for r in range(1, runs.size() - 1):
+		if float(runs[r][0]) > 0.0 and float(runs[r - 1][0]) < 0.0 and float(runs[r + 1][0]) < 0.0 and _length(runs[r][1]) < LEAST_WALK_M:
+			runs[r][0] = -SIDEWALK_WIDTH
 	# The points of the dense line on a straight part go: each run keeps its
 	# ends and its turns (more points made S5 27 000 triangles more, PT-73).
 	for run: Array in runs:
@@ -369,6 +376,13 @@ static func walk_lift(p: Vector2, parts: Array) -> float:
 			var way: Vector2 = part[1] - part[0]
 			if bool(part[5] if (p - q).dot(Vector2(-way.y, way.x)) > 0.0 else part[4]):
 				out = LIFT + CURB
+	return out
+
+
+static func _length(line: PackedVector3Array) -> float:
+	var out := 0.0
+	for i in line.size() - 1:
+		out += line[i].distance_to(line[i + 1])
 	return out
 
 

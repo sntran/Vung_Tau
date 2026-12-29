@@ -19,7 +19,7 @@ extends RefCounted
 
 ## The way is ready this far ahead of the rear axle, and stays this far behind it (m).
 const AHEAD_M := 50.0
-const BEHIND_M := 6.0
+const BEHIND_M := 12.0
 const STEP_M := 1.0
 const TURN_M := 13.0
 const PAST_CHANCE := 0.2
@@ -55,6 +55,9 @@ const PUSH_COME_M := 5.0
 ## It goes around a parked vehicle that is at most this far before its front (m). A vehicle with this speed goes on (m/s).
 const PARKED_M := 14.0
 const GOES_ON := 1.0
+## Its speed in its junction when a body crosses just before it (m/s), and the times at which it looks (s).
+const ROLL_ON_MS := 2.5
+const ROLL_ON_S := [0.35, 0.7]
 const PASS_GAP := 0.6
 const PASS_ME_GAP := 0.9
 const PASS_MOST_M := 65.0
@@ -66,7 +69,10 @@ const BEND_SPEED := 5.0
 ## Before a turn sharper than that it comes back to its line, because the line of a turn just fits on the road (test_wide_traffic,
 ## 2026-12-26: a truck passed a car, turned beside it, and its wheel went 9 cm on the sidewalk). While a body is there, it waits
 ## before the turn, at most HOLD_MOST_S s. A shift of TURN_SHIFT m is small enough.
-const HOLD_MOST_S := 10.0
+const HOLD_MOST_S := 5.0
+## After this wait it goes through the turn beside its line, for this time (s). Before 2026-12-27 it waited again after each 0.5 m:
+## a van stood 85 s beside a xích lô, which waited for the van (test_wide_traffic).
+const HOLD_NOT_S := 12.0
 const TURN_SHIFT := 0.1
 ## It keeps this gap to the box of a body (m).
 const LEAST_GAP := 0.08
@@ -77,8 +83,10 @@ const ASIDE_M := 0.4
 const ASIDE_S := 1.5
 ## It stands until it is this far from the place where it stopped (m).
 const CREEP_M := 0.5
+const WENT_M := 1.0
 ## After this time at rest (s) it goes on between bodies that are beside its way.
 const PUSH_S := 1.5
+const NO_BACK_S := 8.0
 const ME := -1
 ## After this time behind a two-wheeler that does not go (s) it goes back this far (m), at this speed (m/s).
 const BACK_AFTER_S := 4.0
@@ -93,6 +101,9 @@ const BACK_TURN := 0.35
 ## After it went back for a two-wheeler, it stands GIVE_S (s), so that the rider can go past its front. The next time at the
 ## same place (nearer than SAME_M) it goes back BACK_M more, BACKS_MOST times at most.
 const GIVE_S := 2.0
+const PAST_S := 8.0
+const RING_MOST := 6
+const HOME_M := 0.3
 const SAME_M := 4.0
 const BACKS_MOST := 3
 ## It waits this long (s) after a vehicle that came toward it went back for it.
@@ -110,6 +121,8 @@ const MIRROR_SLOW := 3.0
 const MIRROR_BACK_M := 1.0
 const MIRROR_AHEAD_M := 7.0
 const MIRROR_TURN := 0.3
+## The time that it needs to go out to its left (s; _free()).
+const OUT_S := 2.0
 ## When it goes back beside a body, it goes to the other side at most this fast (m/s), and at most this far from its line (m).
 const BACK_ASIDE := 0.4
 const BACK_ASIDE_M := 0.35
@@ -128,6 +141,13 @@ const ROLL_S := 3.0
 const ROLL_SPEED := 0.3
 const ASK_S := 3.0
 const ASK_LONG_S := 6.0
+## One that stands for this time (s) with nothing in its way asks for the junction too, also when it is farther from its line: it
+## stopped before the way of another one (PT-92, 2026-12-27: a xích lô never asked, all the others went first, and it stood 14 s).
+const ASK_STANDS_S := 1.0
+## It starts when it comes to the way of a vehicle in the junction this long (s) after that one left it. The other one goes faster
+## than AFTER_LEAST_MS (m/s).
+const AFTER_S := 0.5
+const AFTER_LEAST_MS := 1.0
 ## Two vehicles of the same edge that are nearer than this along it (m) are side by side at the line of a junction.
 const BESIDE_M := 1.0
 const REST_M := 40.0
@@ -161,6 +181,9 @@ var shift := 0.0
 var shift_to := 0.0
 ## How long it stands (s). True while I am in its way.
 var stands := 0.0
+var no_way := 0.0
+var _went := 0.0
+var _went_most := 0.0
 var waits_for_me := false
 ## The next lanes of its way, when a test gave them.
 var plan := PackedInt32Array()
@@ -215,6 +238,15 @@ var _gives := 0
 var _stood := Vector2.ZERO
 ## How far it still goes back (m).
 var _backs := 0.0
+## More than 0 after it could not go back, because something is behind it (s). Then the other one goes back (_yields()).
+var _no_back := 0.0
+var _back_at := -3
+## True when it goes back to its own half of the road.
+var _comes_home := false
+## True when it goes back for a ring of vehicles (_opens_the_ring()).
+var _in_ring := false
+## More than 0 while it goes through a turn beside its line (s) (_speed_before_turn()).
+var _no_hold := 0.0
 ## The body that its box touched in the last step, or -3.
 var _touched := -3
 
@@ -253,6 +285,8 @@ func corners() -> PackedVector2Array:
 ## One step of dt s with the bodies near it.
 func drive(dt: float, bodies: Array) -> void:
 	_extend()
+	_no_back -= dt
+	_no_hold -= dt
 	var want := cruise_hem if routes.is_hem(edge) else cruise
 	var most := want
 	# Slower for a turn, and before it.
@@ -277,6 +311,11 @@ func drive(dt: float, bodies: Array) -> void:
 		var gap := gap_to(body[0], body[1], body[2], body[3], ROOM_ME if mine else (0.0 if pushes else ROOM))
 		var keep := STOP_ME if mine else (STOP_PARKED if int(body[4]) >= STILL_ID and _passes != int(body[4]) else STOP_GAP)
 		var its := maxf(gap.y, 0.0)
+		if its > 0.0 and body.size() > 6:
+			# It made its step already, and I did not: its place at the start of my step. With its new place, a truck was 0.2 m behind a
+			# scooter in steps of 0.1 s, and in steps of 0.25 s it "touched" the scooter and stopped from 31 km/h at once (PT-106,
+			# 2026-12-27: I rode into its back).
+			gap.x -= its * (dt - float(body[6]))
 		if gap.x == INF and not body[5] and (mine or not pushes):
 			# A body that comes into its way from the side. For me it also stops when it is slow and can stop just before my way
 			# (2026-12-25: a car at 1 m/s went on into me).
@@ -286,6 +325,14 @@ func drive(dt: float, bodies: Array) -> void:
 				if then.x != INF and then.x > minf(can_stop, 1.0) and absf(then.y) < 0.8 * (body[3] as Vector2).length():
 					gap = then
 					its = 0.0
+					break
+		if gap.x == INF and not body[5] and pushes and speed > ROLL_ON_MS:
+			# In its junction, a body will cross just before it: it rolls slower, and does not stop. Before, it saw the body only in its
+			# way, and it stood at once.
+			for time: float in ROLL_ON_S:
+				var then := gap_to((body[0] as Vector2) + (body[3] as Vector2) * time, body[1], body[2], body[3], 0.0)
+				if then.x != INF:
+					most = minf(most, sqrt(ROLL_ON_MS * ROLL_ON_MS + 2.0 * SLOW_DOWN * maxf(then.x - keep, 0.0)))
 					break
 		if gap.x == INF:
 			continue
@@ -305,13 +352,14 @@ func drive(dt: float, bodies: Array) -> void:
 	_go_around(dt, bodies, parked if not parked.is_empty() and not before[0][5] else before, want)
 	# It goes back for a two-wheeler that stands too, and not for one that goes past. Also for me on my scooter (PT-91, 2026-12-26: a
 	# truck and I stood nose to nose for 60 s, and nobody had room to turn out), and for me on foot only after WAITS_FOR_ME_S.
-	if _backs <= 0.0 and stands > BACK_AFTER_S and _in_the_way():
+	if _backs <= 0.0 and stands > BACK_AFTER_S and (_in_the_way() or _holds_it_from_behind()):
 		_backs = OUT_OF_WAY_M
 		_gives = 0
 		_near_zone.clear()
 	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies) or stands > WAITS_FOR_ME_S) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields())):
 		if _go_back(dt, bodies):
 			moves = -BACK_SPEED
+			_count_way(dt)
 			return
 	if _is_given_way():
 		_holds = maxf(_holds, FRONT_S)
@@ -323,15 +371,29 @@ func drive(dt: float, bodies: Array) -> void:
 	speed = minf(speed + SPEED_UP * dt, most) if most > speed else maxf(most, speed - BRAKE * dt)
 	if speed < 0.05 and most < 0.05:
 		speed = 0.0
+	_leave_zone()
+	_move(dt, bodies)
+	# After the step: a body beside it can stop it there. In a step of 0.25 s it got 0.3 m/s first, so its time began again in each
+	# step, and a cyclo and I stood nose to nose in a junction for 60 s (PT-98, 2026-12-27).
 	if speed < 0.2 or (stands > 0.0 and pos.distance_squared_to(_stood) < CREEP_M * CREEP_M):
 		if stands <= 0.0:
 			_stood = pos
 		stands += dt
 	else:
 		stands = 0.0
-	_leave_zone()
-	_move(dt, bodies)
 	moves = speed
+	_count_way(dt)
+
+
+## How long it did not come farther on its way than before (s). When it goes back and comes again, the clock goes on: with "stands",
+## a truck that went to and fro never went away (test_wide_traffic in CI, 2026-12-27: 172 s).
+func _count_way(dt: float) -> void:
+	_went += moves * dt
+	if _went > _went_most + WENT_M:
+		_went_most = _went
+		no_way = 0.0
+	else:
+		no_way += dt
 
 
 ## The most speed beside its line before a sharp turn (see HOLD_MOST_S). It comes back to its line when that is free.
@@ -355,7 +417,9 @@ func _speed_before_turn(bodies: Array) -> float:
 		_beside = false
 		shift_to = 0.0
 		return INF
-	return sqrt(2.0 * SLOW_DOWN * maxf(far - needs, 0.0)) if stands < HOLD_MOST_S else INF
+	if stands >= HOLD_MOST_S:
+		_no_hold = HOLD_NOT_S
+	return sqrt(2.0 * SLOW_DOWN * maxf(far - needs, 0.0)) if _no_hold <= 0.0 else INF
 
 
 static func _is_wide(bodies: Array, id: int) -> bool:
@@ -391,8 +455,37 @@ func _yields() -> bool:
 			_has = {}
 			return true
 		# The side of the other one can hold it when a scooter is in front of the other one too (PT-92, 2026-12-27).
-		return (other.blocker == id or other._touched == id) and _is_outer(other)
+		if other.blocker == id or other._touched == id:
+			return _is_outer(other) if (_no_back > 0.0) == (other._no_back > 0.0) else other._no_back > 0.0
+	return _opens_the_ring()
+
+
+## True when three or more vehicles in a junction each wait for the next one, and the last one waits for the first one, and this one
+## goes back for all: the one that came into the junction last (test_wide_traffic, 2026-12-27: two trucks, a van, and a car stood
+## 366 s so at Lê Lợi and Ba Cu).
+func _opens_the_ring() -> bool:
+	if _no_back > 0.0:
+		return false
+	var at := self
+	for i in RING_MOST:
+		var after: WideVehicle = null
+		for other in others:
+			if other.id == at.blocker:
+				after = other
+				break
+		if after == self:
+			_in_ring = true
+			return true
+		if after == null or after.stands <= PUSH_S or after._backs > 0.0 \
+				or (after._no_back <= 0.0 and (after._way_in() < _way_in() or (after._way_in() == _way_in() and after.id > id))):
+			return false
+		at = after
 	return false
+
+
+## How far its front is in the junction that it has (m).
+func _way_in() -> float:
+	return -INF if _has.is_empty() else _u + (base + size.z) / 2.0 - float(_has.first)
 
 
 ## True when it waits before a junction with its front in the way of a vehicle that has the junction and stands because of it.
@@ -405,6 +498,15 @@ func _in_the_way() -> bool:
 	return false
 
 
+## True when the wide vehicle in front of it must go back, and cannot, because this one stands behind it: it goes back first, as when
+## the driver in front calls (test_wide_traffic, 2026-12-27: on a street of 5 m, two cars and five scooters stood 513 s).
+func _holds_it_from_behind() -> bool:
+	for other in others:
+		if other.id == blocker and other._no_back > 0.0 and other._back_at == id:
+			return true
+	return false
+
+
 ## A two-wheeler blocks it for a time: it goes back a little on its way, and then it goes on in its lane. A wide vehicle
 ## (_yields()): it goes back by its own length. False when it cannot go back.
 func _go_back(dt: float, bodies: Array) -> bool:
@@ -412,6 +514,7 @@ func _go_back(dt: float, bodies: Array) -> bool:
 		if _is_wide(bodies, blocker):
 			_backs = size.z + STOP_GAP
 			_gives = 0
+			_comes_home = absf(shift) > HOME_M
 		else:
 			_gives = mini(_gives + 1, BACKS_MOST) if pos.distance_squared_to(_gave_at) < SAME_M * SAME_M else 1
 			_gave_at = pos
@@ -434,6 +537,8 @@ func _go_back(dt: float, bodies: Array) -> bool:
 		_place()
 		touched = _touches(bodies, keep[1], keep[2])
 	if _u <= 0.0 or touched != -3:
+		_no_back = NO_BACK_S
+		_back_at = touched
 		_u = keep[0]
 		pos = keep[1]
 		heading = keep[2]
@@ -442,12 +547,33 @@ func _go_back(dt: float, bodies: Array) -> bool:
 		shift = keep[5]
 		_backs = 0.0
 		stands = 0.0
-		_holds = GIVE_S if _gives > 0 and _has.is_empty() else 0.0
+		_holds = _hold_after_back()
 		return false
 	if _backs <= 0.0:
 		stands = 0.0
-		_holds = GIVE_S if _gives > 0 and _has.is_empty() else 0.0
+		_holds = _hold_after_back()
 	return true
+
+
+## How long it stands after it went back (s). One that was on the other half of the road comes past in its own half now. When both
+## were on their own half, there is no room for the two: this one lets the other one go first (test_wide_traffic, 2026-12-27: a truck
+## went back and came again for 270 s, and a car waited before it).
+func _hold_after_back() -> float:
+	if _in_ring:
+		_in_ring = false
+		return PAST_S
+	if not _has.is_empty():
+		return 0.0
+	if _gives > 0 or _holds_it_from_behind():
+		return GIVE_S
+	return 0.0 if _comes_home or not _is_opposite(blocker) else PAST_S
+
+
+func _is_opposite(id_of: int) -> bool:
+	for other in others:
+		if other.id == id_of:
+			return other.heading.dot(heading) < -0.3
+	return false
 
 
 ## True when a wide vehicle in front of it, that comes toward it, goes back for it (_yields()). It waits then, so that the other
@@ -457,7 +583,7 @@ func _is_given_way() -> bool:
 	if not _has.is_empty():
 		return false
 	for other in others:
-		if other._backs > 0.0 and other.blocker == id and other.heading.dot(heading) < -0.5:
+		if other._backs > 0.0 and other.blocker == id and other.heading.dot(heading) < -0.5 and other._comes_home:
 			return true
 	return false
 
@@ -519,10 +645,10 @@ func _speed_for_zones(dt: float) -> float:
 	var stop := INF
 	var most := INF
 	for other in others:
-		if other == self or other._has.is_empty():
+		if other == self or other._has.is_empty() or _holds_up(other):
 			continue
 		var u := _near(other._has)
-		if u != INF and front < u + 0.5 and _has.is_empty():
+		if u != INF and front < u + 0.5 and _has.is_empty() and not _comes_after(other):
 			stop = minf(stop, u - front - 0.3)
 	for zone: Array in _zones:
 		if zone[1] < _u or (not _has.is_empty() and _has.id == zone[4]):
@@ -532,7 +658,8 @@ func _speed_for_zones(dt: float) -> float:
 			# it (PT-92, 2026-12-27: a car came at 39 km/h, stood 4 m after the line, and held the others for 100 s).
 			most = sqrt(2.0 * SLOW_DOWN * (zone[0] - front - 0.3))
 			break
-		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M):
+		if zone[0] - front > minf(ASK_M, speed * speed / (2.0 * SLOW_DOWN) + speed * ASK_AHEAD_S + ASK_NEAR_M) \
+				and (blocker != -3 or stands < ASK_STANDS_S or zone[0] - front > ASK_M):
 			break
 		if front > zone[0] + 1.0 and _has.is_empty() and _asks.get("id", -1) != zone[4]:
 			# It started in the zone.
@@ -579,13 +706,26 @@ func _zone_of(zone: Array) -> Dictionary:
 		if u >= end:
 			break
 		u += ZONE_STEP
+	# The most speed at each place: slow in the turn, and slower before it.
+	var speeds := PackedFloat32Array()
+	speeds.resize(places.size())
+	for k in range(places.size() - 1, -1, -1):
+		var most := cruise
+		var rear: float = zone[0] - (base + size.z) / 2.0 + k * ZONE_STEP
+		var i := _index(maxf(rear, 0.0))
+		while i < _d.size() and _d[i] < rear + base:
+			most = minf(most, _v[i])
+			i += 1
+		if k + 1 < places.size():
+			most = minf(most, sqrt(speeds[k + 1] * speeds[k + 1] + 2.0 * SLOW_DOWN * ZONE_STEP))
+		speeds[k] = maxf(most, AFTER_LEAST_MS)
 	middle /= places.size()
 	var reach := 0.0
 	for p in places:
 		reach = maxf(reach, p.distance_to(middle))
 	# "passed": the places that it left. They are free for the others.
 	return {"id": zone[4], "places": places, "ways": ways_there, "from": zone[2], "to": zone[3], "size": Vector2(size.x, size.z),
-			"first": zone[0], "start": zone[0] - (base + size.z) / 2.0, "passed": 0,
+			"first": zone[0], "start": zone[0] - (base + size.z) / 2.0, "passed": 0, "speeds": speeds,
 			"middle": middle, "reach": reach + size.z / 2.0}
 
 
@@ -636,7 +776,9 @@ func _may_take(zone: Array) -> bool:
 	for other in others:
 		if other == self or other.pos.distance_squared_to(_asks.middle) > 3600.0:
 			continue
-		if not other._has.is_empty() and _zones_touch(_asks, other._has):
+		if _holds_up(other):
+			continue
+		if not other._has.is_empty() and _zones_touch(_asks, other._has) and not _comes_after(other):
 			zone_why = "%d goes through" % other.id
 			return false
 		if other.edge == edge and not _is_before(other):
@@ -645,6 +787,8 @@ func _may_take(zone: Array) -> bool:
 			zone_why = "%d is before it" % other.id
 			return false
 		var its := Vector2(other.size.x, other.size.z)
+		if _goes_first(other):
+			continue
 		if other._has.is_empty() and _in_zone(_asks, other.pos, other.heading, its, ZONE_ROOM):
 			zone_why = "%d is there" % other.id
 			return false
@@ -705,6 +849,41 @@ func _zones_touch(a: Dictionary, b: Dictionary) -> bool:
 	return int(_touching[key]) >= int(b.passed)
 
 
+## True when the two stand before the junction, each one in the way of the other one, and this one waits longer: it goes, and the
+## other one goes back (_in_the_way()). PT-92, 2026-12-27: a truck and a xích lô each said "you are there" for 19 s.
+func _goes_first(other: WideVehicle) -> bool:
+	return other._has.is_empty() and other.speed < 0.1 and not other._asks.is_empty() and _asks_s > ASK_S \
+			and (_asks_s > other._asks_s or _asks_s == other._asks_s and id < other.id) \
+			and _in_zone(other._asks, pos, heading, Vector2(size.x, size.z), ZONE_ROOM)
+
+
+## True when another vehicle stands behind it and waits for it. That one cannot use its junction before this one goes on. Two
+## junctions can be near each other (test_wide_traffic, 2026-12-27: a car waited for the junction of the car behind it, and the two
+## stood for 330 s).
+func _holds_up(other: WideVehicle) -> bool:
+	return other.blocker == id and other.stands > PUSH_S and other.heading.dot(heading) > 0.5 and (pos - other.pos).dot(heading) > 0.0
+
+
+## True when it comes to the way of a vehicle in the junction only after that one left it: it starts then, as a driver does who sees
+## the slow xích lô go away (PT-92).
+func _comes_after(other: WideVehicle) -> bool:
+	if _asks.is_empty() or other.speed < AFTER_LEAST_MS or not _zones_touch(_asks, other._has):
+		return false
+	var out := int(_touching[Vector2i(_asks.id, other._has.id)])
+	# How long the other one needs, with the speed of its turn (test_wide_traffic, 2026-12-27: with its speed before the turn, a car
+	# started too early, and the two stood in the junction with their corners together for 530 s).
+	var clear := AFTER_S
+	var its := other.speed
+	for k in range(int(other._has.passed), out + 1):
+		its = minf(sqrt(its * its + 2.0 * SPEED_UP * ZONE_STEP), other._has.speeds[k])
+		clear += ZONE_STEP / its
+	for i in (_asks.places as PackedVector2Array).size():
+		if _in_zone(other._has, _asks.places[i], _asks.ways[i], _asks.size, ZONE_ROOM):
+			var far := float(_asks.start) + i * ZONE_STEP - _u
+			return far > 0.0 and (sqrt(speed * speed + 2.0 * SPEED_UP * far) - speed) / SPEED_UP > clear
+	return true
+
+
 ## Where its box comes into the zone of another vehicle: the distance of its front along its way, or INF (nowhere, or
 ## it is there now).
 func _near(zone: Dictionary) -> float:
@@ -748,7 +927,10 @@ func gap_to(at: Vector2, its_heading: Vector2, its_size: Vector2, vel: Vector2, 
 	var across := its_size.x / 2.0 * cos_a + its_size.y / 2.0 * sin_a
 	var reach := its_size.x / 2.0 * sin_a + its_size.y / 2.0 * cos_a
 	var half := size.x / 2.0 + across + room
-	if side < minf(shift, shift_to) - half or side > maxf(shift, shift_to) + half:
+	# When it is slow, it is a part of the way to its new line before it comes to the body (test_wide_traffic, 2026-12-27: a car on
+	# the other half of Lý Tự Trọng wanted to come home, and stood 199 s before a scooter at its left).
+	var then := shift if speed > 1.0 else move_toward(shift, shift_to, maxf(along - reach - front, 0.0) * SHIFT_PART)
+	if side < minf(then, shift_to) - half or side > maxf(then, shift_to) + half:
 		return none
 	# A body beside it: _move() keeps the gap.
 	if along < front:
@@ -773,6 +955,15 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 				continue
 			var clear := 1.5 + (maxf((body[3] as Vector2).dot(heading), 0.0) * CLEAR_ME_S if _passes == ME else 0.0)
 			var behind := ((body[0] as Vector2) - pos).dot(heading) < -(size.z + (body[2] as Vector2).y) / 2.0 - clear
+			# I come, and it is still behind the slow one: it stays there.
+			var before_it := ((body[0] as Vector2) - pos).dot(heading) - (size.z + (body[2] as Vector2).y) / 2.0
+			if _passes >= 0 and _passes < STILL_ID and before_it > 0.0 and shift_to < -size.x / 2.0 and _i_come(bodies, shift_to,
+					_pass_time(before_it + size.z + (body[2] as Vector2).y, (body[3] as Vector2).dot(heading), want) - shift_to / SHIFT_SPEED):
+				_passes = -2
+				_beside = false
+				shift_to = 0.0
+				_behind = 0.0
+				return
 			if not behind and pos.distance_to(body[0]) < LOOK_M + 10.0:
 				return
 		if not _free(bodies, 0.0, 3.0, 0.0):
@@ -825,8 +1016,38 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 	if not _free(bodies, to, needs, needs / maxf(want, 1.0) if other_half else 0.0, body[4], _behind if parked else 0.0, parked):
 		pass_why = "not free"
 		return
+	if other_half and not parked and _i_come(bodies, to, _pass_time(float(before[1]) + size.z + (body[2] as Vector2).y, its, want) + absf(to) / SHIFT_SPEED):
+		pass_why = "I come"
+		return
 	shift_to = to
 	_passes = body[4]
+
+
+## The time (s) in which it comes "far" m farther than a body with the speed "its", when it speeds up from its speed now to "want".
+func _pass_time(far: float, its: float, want: float) -> float:
+	var faster := maxf(want - its, 0.5)
+	var slower := clampf(speed - its, 0.0, faster)
+	var speeds_up := (faster - slower) / SPEED_UP
+	var gains := (slower + faster) / 2.0 * speeds_up
+	if gains >= far:
+		return (sqrt(slower * slower + 2.0 * SPEED_UP * far) - slower) / SPEED_UP
+	return speeds_up + (far - gains) / faster
+
+
+## True when I come toward it on the half of the road with the offset "to", and I am here in "time" s. CI run 52283617217
+## (2026-12-28): a car passed a slow vehicle on a street 5 m wide, and stood nose to nose with me. It counted with its full speed from the start.
+func _i_come(bodies: Array, to: float, time: float) -> bool:
+	for body: Array in bodies:
+		if body[4] != ME:
+			continue
+		var k := _nearest(body[0])
+		var way := _t[k]
+		var rel := (body[0] as Vector2) - _p[k]
+		var its := (body[3] as Vector2).dot(way)
+		var ahead := _d[k] + rel.dot(way) - _u - base
+		return its < -GOES_ON and ahead > 0.0 and absf(rel.dot(Vector2(-way.y, way.x)) - to) < size.x / 2.0 + 1.0 \
+				and ahead < (maxf(speed, cruise) - its) * time + STOP_GAP + size.z
+	return false
 
 
 ## True when no body is in the way with the offset "to" on the next "far" m. With "time", also no body that
@@ -846,7 +1067,10 @@ func _free(bodies: Array, to: float, far: float, time: float, but := -3, waits :
 		var its := (body[3] as Vector2).dot(way)
 		var reach := (body[2] as Vector2).y / 2.0
 		var end := _u + base + far + (maxf(-its, 0.0) + 1.0) * time
-		if along + reach < rear or along - reach > end:
+		# In the mirror it sees me when I come past in the time that it needs to go out (PT-106, 2026-12-27: a truck went to the left
+		# for a scooter before it, into me).
+		var mirror := maxf(its - speed, 0.0) * OUT_S if body[4] == ME else 0.0
+		if along + reach < rear - mirror or along - reach > end:
 			continue
 		# One that stands behind it is not in its way (test_wide_traffic, 2026-12-25: a truck stood 253 s behind a parked car,
 		# because of the truck behind it).
@@ -858,7 +1082,7 @@ func _free(bodies: Array, to: float, far: float, time: float, but := -3, waits :
 		if parked and its > GOES_ON and along - reach > _u + base + START_M / 2.0:
 			continue
 		# A rider who waits behind it does not hold it.
-		if waits > PUSH_OUT_S and not body[5] and (its > 1.0 or (its > -0.5 and along + reach < _u + base / 2.0) or (waits > PUSH_COME_S and along - reach > _u + base + PUSH_COME_M)):
+		if waits > PUSH_OUT_S and not body[5] and (body[4] != ME or its < GOES_ON) and (its > 1.0 or (its > -0.5 and along + reach < _u + base / 2.0) or (waits > PUSH_COME_S and along - reach > _u + base + PUSH_COME_M)):
 			continue
 		if absf(side - to) < size.x / 2.0 + (body[2] as Vector2).x / 2.0 + 0.3:
 			return false
@@ -904,11 +1128,20 @@ func _move(dt: float, bodies: Array) -> void:
 	_u += speed * dt
 	shift = move_toward(shift, shift_to, minf(SHIFT_SPEED, speed * SHIFT_PART) * dt)
 	_place()
-	if _touches(bodies, keep[2], keep[3]) != -3:
+	if _touches(bodies, keep[2], keep[3], true) != -3:
 		# Straight on along its line, if the step to the side is the cause.
 		shift = keep[1]
 		_place()
-		var touched := _touches(bodies, keep[2], keep[3])
+		var touched := _touches(bodies, keep[2], keep[3], true)
+		if touched != -3 and speed > 1.0:
+			# The free part of a long step (0.4 s at 30 km/h is 3.3 m).
+			var wanted := speed
+			for part: float in [0.75, 0.5, 0.25]:
+				speed = wanted * part
+				_u = keep[0] + speed * dt
+				_place()
+				if _touches(bodies, keep[2], keep[3], true) == -3:
+					return
 		if touched != -3:
 			blocker = touched
 			_touched = touched
@@ -942,14 +1175,18 @@ func _is_outer(other: WideVehicle) -> bool:
 	return absf(shift) > absf(other.shift) + 0.01 or (absf(absf(shift) - absf(other.shift)) <= 0.01 and id > other.id)
 
 
-## The id of a body that the box comes nearer to than LEAST_GAP, or -3.
-func _touches(bodies: Array, from: Vector2, its: Vector2) -> int:
+## The id of a body that the box comes nearer to than LEAST_GAP, or -3. "forward": the box goes forward. Then a body before it
+## that goes the same way and has its step still to make is at its next place.
+func _touches(bodies: Array, from: Vector2, its: Vector2, forward := false) -> int:
 	var box := Vector2(size.x, size.z)
 	for body: Array in bodies:
 		var far := (size.z + (body[2] as Vector2).y) / 2.0 + 1.5
 		if pos.distance_squared_to(body[0]) > far * far:
 			continue
-		var gap := box_gap(pos, heading, box, body[0], body[1], body[2])
+		var at: Vector2 = body[0]
+		if forward and body.size() > 6 and (body[1] as Vector2).dot(its) > 0.7 and (at - from).dot(its) > size.z / 2.0:
+			at += (body[1] as Vector2) * maxf((body[3] as Vector2).dot(body[1]), 0.0) * float(body[6])
+		var gap := box_gap(pos, heading, box, at, body[1], body[2])
 		if gap < (LEAST_GAP * 2.0 if body[4] == ME else LEAST_GAP):
 			var nearer := box_gap(from, its, box, body[0], body[1], body[2]) - gap
 			if nearer > (ALONG_GAP if gap > LEAST_GAP / 2.0 and body[4] != ME else 0.0):

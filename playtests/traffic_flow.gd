@@ -30,6 +30,8 @@ const JUNCTION := Vector2(23, -503)
 ## R11: the time after each tap of the switch (s).
 const SWITCH_S := 5.0
 const WATCH_S := 60.0
+## A slow computer makes less than 1 s of the game in 1 s. The watch ends then after this time of the computer (s).
+const WATCH_MOST_S := 90.0
 const SAMPLE_S := 0.25
 const BUSY_LEAST := 20
 const NIGHT_MOST := 3
@@ -151,7 +153,7 @@ static func _along_point(at: Vector3, along: Vector3) -> Vector3:
 	return at + along * 50.0 + Vector3(0, 1.0, 0)
 
 
-## Counts each SAMPLE_S seconds for WATCH_S seconds of the clock. (A wait
+## Counts each SAMPLE_S seconds for WATCH_S seconds of the traffic. (A wait
 ## of SAMPLE_S ends at the frame after it: at 5 frames each second, 240
 ## waits of 0.25 s were 87 s.) At each frame, the run also looks at the
 ## vehicles that came and went since the frame before (D-0032-04): where I
@@ -198,7 +200,8 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	# The time of a pair is the time of the traffic: on a slow computer the game goes slower than the real time (2026-12-26: a pair
 	# in two pictures was 1.12 s of the real time and 0.5 s of the game).
 	var last_clock: float = w.traffic.clock
-	while Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_S * 1000.0 / Engine.time_scale):
+	# 60 s of the traffic, not of the computer (CI, 2026-12-27: a slow computer made 34 s of the game in 60 s, and 19 vehicles passed me).
+	while w.traffic.clock - float(c.clock_from) < WATCH_S and Time.get_ticks_msec() - int(c.ms_from) < int(WATCH_MOST_S * 1000.0 / Engine.time_scale):
 		await d.wait_seconds(SAMPLE_S)
 		var dt: float = w.traffic.clock - last_clock
 		last_clock = w.traffic.clock
@@ -275,6 +278,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	w.get_tree().process_frame.disconnect(track)
 	c["frames"] = Engine.get_process_frames() - int(c.frames_from)
 	c["game_s"] = w.traffic.clock - float(c.clock_from)
+	c["computer_s"] = (Time.get_ticks_msec() - int(c.ms_from)) / 1000.0
 	c["came"] = w.traffic._next_id - int(c.id_from)
 	c["reach"] = w.traffic.reach()
 	return c
@@ -284,9 +288,9 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	var speeds: Array = c.passed.values().map(func(one: Array) -> float: return one[0])
 	speeds.sort()
 	# D-0035-07: on a slow computer the game has less time than the clock of the
-	# computer (a frame has at most 16 steps of 1/60 s), and fewer vehicles pass.
-	d.step("in %.0f s (%d frames, %.0f s of the game): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
-			WATCH_S, c.frames, c.game_s, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
+	# computer (a frame has at most 16 steps of 1/60 s).
+	d.step("in %.0f s of the computer (%d frames, %.0f s of the game): %d vehicles passed me (%d along, %d back, the streets %s; speeds %s km/h), at most %d vehicles at one time, %d positions; %d vehicles came; on Ba Cu within 60 m %.1f vehicles on average; the reach %.0f m" % [
+			c.computer_s, c.frames, c.game_s, c.passed.size(), c.along, c.passed.size() - int(c.along), c.names,
 			", ".join(speeds.map(func(s: float) -> String: return "%.0f" % s)), c.most, c.positions, c.came,
 			float(c.near60) / maxf(c.samples, 1), c.reach])
 	if night:

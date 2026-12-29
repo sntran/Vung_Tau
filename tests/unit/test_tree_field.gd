@@ -43,6 +43,21 @@ func _in(form: String) -> Dictionary:
 	return out
 
 
+func test_the_file_of_a_mesh_goes_in_a_later_frame() -> void:
+	var trees := TreeLibrary.new()
+	trees._load()
+	var middle := trees.mesh(TYPE, 0, "mid")
+	var shade := trees.mesh(TYPE, 0, "shadow")
+	assert_ne(middle.surface_get_material(0), shade.surface_get_material(0), "each form has its own materials")
+	assert_eq(middle.surface_get_array_len(0), shade.surface_get_array_len(0))
+	trees.free_files()
+	assert_eq(trees._files.size(), 2, "not in the frame of the load: the renderer waits then")
+	await wait_process_frames(4)
+	trees.free_files()
+	assert_eq(trees._files.size(), 0)
+	assert_same(trees.mesh(TYPE, 0, "mid"), middle)
+
+
 ## On 2026-12-25 a trunk on Thùy Vân had holes: I came nearer than the end of the near form, and the tree
 ## was not in the near list yet, but the shader of the middle form left out the pixels of the near form.
 func test_each_form_that_the_shaders_show_is_in_the_lists() -> void:

@@ -190,3 +190,20 @@ func test_a_way_for_people_does_not_stop_the_sidewalk_of_a_street() -> void:
 		gaps[type] = RoadBuilder._sidewalk_runs(line, 5.0, 1.0, PackedFloat32Array(), Vector3.ZERO,
 				RoadBuilder._carriageways(data, Vector2i(0, 0)), 0).size() - 1
 	assert_eq(gaps, {"footway": 0, "path": 0, "steps": 0, "residential": 2}, "the changes along the sidewalk")
+
+
+## Two roads end in a street side by side. Between them, a short piece of its sidewalk stood alone on the asphalt, up to 0.4 m high, and
+## I rode over it (PT-99, the roundabout Paradise). A long piece is a real sidewalk.
+func test_no_short_piece_of_a_sidewalk_stands_alone_in_a_junction() -> void:
+	var line := RoadBuilder._dense(PackedVector3Array([Vector3(-30, 0, 0), Vector3(30, 0, 0)]), 0.5)
+	var pieces := {}
+	for free: float in [2.0, 3.5, 6.0]:
+		var x := 2.0 + free / 2.0
+		var data := GeoData.new()
+		data.roads = [{"id": 1, "type": "tertiary", "width": 14.0, "sidewalk": "both", "points": [[-30.0, 0.0, 0.0], [30.0, 0.0, 0.0]]},
+				{"id": 2, "type": "residential", "width": 4.0, "points": [[-x, 0.0, 0.0], [-x, 0.0, 20.0]]},
+				{"id": 3, "type": "residential", "width": 4.0, "points": [[x, 0.0, 0.0], [x, 0.0, 20.0]]}]
+		data.road_parts = {Vector2i(0, 0): [[0, 0, 1], [1, 0, 1], [2, 0, 1]]}
+		var runs := RoadBuilder._sidewalk_runs(line, 5.0, 1.0, PackedFloat32Array(), Vector3.ZERO, RoadBuilder._carriageways(data, Vector2i(0, 0)), 0)
+		pieces[free] = runs.filter(func(run: Array) -> bool: return float(run[0]) > 0.0).size()
+	assert_eq(pieces, {2.0: 2, 3.5: 2, 6.0: 3}, "the pieces of the sidewalk")

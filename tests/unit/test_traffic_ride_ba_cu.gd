@@ -75,6 +75,11 @@ const WRONG_RIDES := [[0.25, 4], [0.25, 54], [0.25, 57], [0.27, 42], [0.27, 87],
 ## side. The outer one of two gave the inner one no room.
 const WRONG_RIDES_SEEN := [[0.28, 122], [0.28, 134]]
 
+## Plan 0037, step 5: the rides of my probe of 240 rides against the stream over the junction of Trần Hưng Đạo (seeds 1 to 80, frames
+## of 0.2 s, 0.25 s, and 0.3 s) that had a touch. A scooter that crossed Ba Cu was past the end of its first lane, on the second half
+## of the road, and did not give way to me there (Traffic._gives_way_in(); PT-91 run 3, 2026-12-28).
+const WRONG_RIDES_ACROSS := [[0.2, 13], [0.2, 28], [0.25, 7], [0.25, 8], [0.25, 9], [0.25, 10], [0.25, 56], [0.25, 71], [0.3, 3], [0.3, 12], [0.3, 56], [0.3, 66], [0.3, 77]]
+
 var routes: TrafficRoutes
 var _ba_cu_points := PackedVector2Array()
 
@@ -91,8 +96,8 @@ func before_all() -> void:
 ## across my lane, or came into it from the side street. The frames are of
 ## 0.175 s (the median of PT-91 in my workspace) and of 0.27 s, with 6 seeds,
 ## and the rides of my probe of 44 rides that had a touch before a change of
-## the traffic (RIDES). The physics steps move me in a frame against the
-## bodies of the last update().
+## the traffic (RIDES). The physics steps move me in a frame, and each body
+## to its place of the next frame, as in the game.
 func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() -> void:
 	var chain := _ba_cu_chain(330.0)
 	assert_gt(chain.size(), 1, "the lanes of Ba Cu from Lê Lợi")
@@ -138,9 +143,11 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 				t.update(Vector3(me0.x, 1.6, me0.y), Vector3(f0.x, 0.0, f0.y), frame)
 			while s < 310.0 - 0.3 or speed > 0.0:
 				var bodies := t.vehicles()
+				var nexts := _next_places(t)
+				var steps := int(round(frame / h))
 				var me := _chain_point(chain, s)
 				var forward := _chain_tangent(chain, s)
-				for k in int(round(frame / h)):
+				for k in steps:
 					if stand > 0.0:
 						stand -= h
 					else:
@@ -155,6 +162,7 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 					if stand > 3.0:
 						continue
 					for v: Dictionary in bodies:
+						_move_body(v, nexts[v.id], float(k + 1) / steps, me, forward)
 						var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 						if at.distance_to(me) < 6.0:
 							var one := [INF, ""]
@@ -190,6 +198,15 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 ## The vehicles go around me, and no box touches my scooter. The physics
 ## steps move me in a frame against the bodies of the last update().
 func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() -> void:
+	_ride_against(WRONG_RIDES + WRONG_RIDES_SEEN, WRONG_RIDES_SEEN, 325.0)
+
+
+func test_i_ride_against_the_stream_over_a_junction_and_no_body_touches_my_scooter() -> void:
+	_ride_against(WRONG_RIDES_ACROSS, WRONG_RIDES_ACROSS, 108.0)
+
+
+## I ride 50 m against the stream from "from" m, in frames and with the seeds of "some". "seen": the rides with my line of sight.
+func _ride_against(some: Array, seen: Array, from: float) -> void:
 	var chain := _ba_cu_chain(420.0)
 	var h := 1.0 / 60.0
 	var top := 25.0 / 3.6
@@ -197,13 +214,13 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 	var rides := 0
 	var rides_with_touch := 0
 	var met := {}
-	for ride: Array in WRONG_RIDES + WRONG_RIDES_SEEN:
+	for ride: Array in some:
 		var frame: float = ride[0]
 		var seed_value: int = ride[1]
 		var t := Traffic.new()
 		add_child_autofree(t)
 		assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false}))
-		if ride in WRONG_RIDES_SEEN:
+		if ride in seen:
 			t.sees = _sees_ba_cu
 		t.minute = 17.0 * 60.0
 		t.level = "town"
@@ -215,7 +232,7 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 		t.set_player(Vector3(stop.x, 0.0, stop.y), Vector3.ZERO, true, Vector3(stop_f.x, 0.0, stop_f.y))
 		for k in int(20.0 / frame):
 			t.update(Vector3(stop.x, 1.6, stop.y), Vector3(stop_f.x, 0.0, stop_f.y), frame)
-		var s := 325.0
+		var s := from
 		var f := _chain_tangent(chain, s)
 		var me := _other(_chain_point(chain, s), f)
 		t.set_player(Vector3(me.x, 0.0, me.y), Vector3.ZERO, true, Vector3(f.x, 0.0, f.y))
@@ -240,8 +257,12 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 		var touched := false
 		var ahead := {}
 		while s < start + 50.0 - 0.3 or speed > 0.0:
+			# Between two frames, each body goes to its place of the next frame, as in the game (Traffic._physics_process()). With the
+			# bodies at rest in a frame of 0.27 s, I rode 0.03 m into a scooter that was on its way out of my line (seed 87).
 			var bodies := t.vehicles()
-			for k in int(round(frame / h)):
+			var nexts := _next_places(t)
+			var steps := int(round(frame / h))
+			for k in steps:
 				var want := minf(top, sqrt(2.0 * 3.0 * maxf(start + 50.0 - s, 0.0)))
 				if speed < want:
 					speed = minf(speed + ScooterMotion.ACCELERATION * h, want)
@@ -251,6 +272,7 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 				f = _chain_tangent(chain, s)
 				me = _other(_chain_point(chain, s), f)
 				for v: Dictionary in bodies:
+					_move_body(v, nexts[v.id], float(k + 1) / steps, me, f)
 					var at := Vector2((v.pos as Vector3).x, (v.pos as Vector3).z)
 					if at.distance_to(me) < 6.0:
 						var one := [INF, ""]
@@ -277,9 +299,39 @@ func test_i_ride_against_the_stream_on_ba_cu_and_no_body_touches_my_scooter() ->
 		t.close()
 	gut.p("against the stream on Ba Cu: %d rides, %d vehicles went around me, %d rides with a touch; the least gap %.2f m (%s)" % [
 			rides, met.size(), rides_with_touch, least[0], least[1]])
-	assert_gt(rides, WRONG_RIDES.size() / 2, "a vehicle of the other way comes in most rides")
+	assert_gt(rides, some.size() / 2, "a vehicle of the other way comes in most rides")
 	assert_gt(met.size(), rides, "the vehicles go around me")
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
+
+
+## The place and the heading that the game shows now and at the next frame, for the vehicles of vehicles().
+func _next_places(t: Traffic) -> Dictionary:
+	t.sim.finish()
+	var out := {}
+	for k in t._ids.size():
+		var v: Traffic._Vehicle = t._cars.get(t._ids[k])
+		if v != null and v.render != Vector3.INF:
+			var i := k * TownSim.PACKED
+			out[v.id] = [v.render, Vector3(t._values[i], v.render.y, t._values[i + 1]), v.h_show, v.h_now]
+	for id: int in t._cars:
+		if not out.has(id):
+			var v: Traffic._Vehicle = t._cars[id]
+			out[id] = [v.render, v.render, v.h_show, v.h_show]
+	return out
+
+
+## A body in the part "part" of the frame. As in the game, it does not come nearer to me than Traffic.BODY_HOLD.
+func _move_body(v: Dictionary, next: Array, part: float, me: Vector2, forward: Vector2) -> void:
+	var to := (next[0] as Vector3).lerp(next[1], part)
+	var heading := (next[2] as Vector2).slerp(next[3], part)
+	var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
+	var gap := float(Traffic.gap_to_box(Vector2(to.x, to.z), heading, me, forward, reach, Player.RIDE_RADIUS, v.size)[0])
+	var base := Vector2(next[0].x, next[0].z)
+	if gap < Traffic.BODY_HOLD and gap < float(Traffic.gap_to_box(base, next[2], me, forward, reach, Player.RIDE_RADIUS, v.size)[0]):
+		to = next[0]
+		heading = next[2]
+	v.pos = to
+	v.heading = heading
 
 
 ## The line of sight of the test: I see all of Ba Cu, 10 m to each side of its lanes.
@@ -293,6 +345,79 @@ func _sees_ba_cu(_from: Vector3, p: Vector3) -> bool:
 		if q.distance_squared_to(Vector2(p.x, p.z)) < 100.0:
 			return true
 	return false
+
+
+## Plan 0037, R17: the ride of PT-91 with the vehicles that stand at the curbs of Ba Cu, at 17:00 and at 08:00. I ride at 25 km/h
+## and brake for a vehicle in front of me, as a person does. The scooters go around the parked vehicles with no box that touches me.
+## Before (my probes of 60 to 200 rides, 2026-12-27): with no moving car near, they rode through the parked ones. Then they braked to
+## 0.9 m/s behind each one, came into my way, and stood there, because they feared me from behind (14 of 120 rides).
+func test_i_ride_past_the_parked_vehicles_of_ba_cu() -> void:
+	const H := 1.0 / 60.0
+	const TOP := 25.0 / 3.6
+	var chain := _ba_cu_chain(330.0)
+	var standing := Standing.load_file()
+	var body := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var least := [INF, ""]
+	var touches := 0
+	var rides := 0
+	var passed := {}
+	var beside := {}
+	for frame: float in [0.1, 0.25]:
+		for seed_value: int in [1, 17, 21, 30, 34, 45, 57, 59]:
+			rides += 1
+			var t := Traffic.new()
+			add_child_autofree(t)
+			assert_true(t.setup(routes, Content.traffic, {"seed": seed_value, "view": false, "standing": standing}))
+			t.minute = (17.0 if seed_value % 2 == 0 else 8.0) * 60.0
+			t.level = "town"
+			t.preset = "low"
+			var s := 10.0
+			var speed := 0.0
+			var time := 0.0
+			var me := _chain_point(chain, s)
+			var f := _chain_tangent(chain, s)
+			var bodies: Array = []
+			while s < 309.0 and time < 120.0:
+				for k in int(round(frame / H)):
+					time += H
+					var want := TOP if time > 5.0 else 0.0
+					for v: Dictionary in bodies:
+						var to := Vector2(v.pos.x, v.pos.z) - me
+						var before: float = to.dot(f) - (v.size.z + Player.RIDE_LENGTH) / 2.0
+						if before > -0.5 and before < 12.0 and absf(to.dot(Vector2(-f.y, f.x))) < (v.size.x + body.x) / 2.0 + 0.15:
+							var its := maxf((v.vel as Vector2).dot(f), 0.0) * clampf(before / 1.5, 0.0, 1.0)
+							want = minf(want, its + sqrt(2.0 * 3.0 * maxf(before - 1.5, 0.0)))
+					speed = minf(speed + ScooterMotion.ACCELERATION * H, want) if speed < want else maxf(speed - ScooterMotion.BRAKE * H, want)
+					s += speed * H
+					me = _chain_point(chain, s)
+					f = _chain_tangent(chain, s)
+					if time < 2.0:
+						continue
+					for v: Dictionary in bodies:
+						if Vector2(v.pos.x, v.pos.z).distance_to(me) > 6.0:
+							continue
+						var gap := WideVehicle.box_gap(me, f, body, Vector2(v.pos.x, v.pos.z), v.heading, Vector2(v.size.x, v.size.z))
+						touches += 1 if gap < 0.0 else 0
+						if gap < float(least[0]):
+							least = [gap, "vehicle %d at (%.1f, %.1f), my speed %.1f m/s, %.0f m along Ba Cu, frame %.2f s, seed %d" % [
+									v.id, v.pos.x, v.pos.z, speed, s, frame, seed_value]]
+				t.set_player(Vector3(me.x, 0.0, me.y), Vector3(f.x, 0.0, f.y) * speed, true)
+				t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), frame)
+				t.sim.finish()
+				bodies = t.vehicles()
+				for v: Dictionary in bodies:
+					if (Vector2(v.pos.x, v.pos.z) - me).dot(f) > 3.0 and Vector2(v.pos.x, v.pos.z).distance_to(me) < 8.0 and (v.vel as Vector2).dot(f) > 0.0:
+						passed["%s_%d_%d" % [frame, seed_value, v.id]] = true
+				for i: int in t._still:
+					if (t._still[i] as Traffic._Vehicle).at.distance_to(me) < 5.0:
+						beside[i] = true
+			assert_gt(s, 300.0, "I come to the end (seed %d, frame %.2f s): %.0f m" % [seed_value, frame, s])
+			t.close()
+	gut.p("%d rides, %d parked vehicles beside my way, %d vehicles passed me, %d steps with a touch, the least gap %.2f m (%s)" % [
+			rides, beside.size(), passed.size(), touches, least[0], least[1]])
+	assert_gt(beside.size(), 3)
+	assert_gt(passed.size(), 20)
+	assert_gte(float(least[0]), 0.0, "no box touches me: %s" % least[1])
 
 
 ## The nearest point to "p" on a lane of Ba Cu of the other way ("f" is my

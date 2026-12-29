@@ -40,6 +40,9 @@ const BODY_HEIGHT := 1.7
 ## (D10). With waits of 6 s, a walker stood for 4.2 s in PT-93 (run 2), and a
 ## walker could wait again at once after a wait.
 const HOLD_S := 3.0
+## A walker with this speed along its way goes on (m/s). PT-93 run 6 (2026-12-28): a walker went a little back, across its way, and past me.
+## After HOLD_S it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back.
+const GOES_ON_SPEED := 0.3
 const YIELD_M := 3.0
 const COMING_M := 4.0
 const WAIT_MAX_S := 2.5
@@ -79,6 +82,12 @@ const AFTER_CLIPS_PRIORITY := 100
 ## stood, and one turned back (8 of 2 177 meetings in the probe).
 const MEET_LOOK_M := 5.0
 const MEET_GAP_M := 0.2
+## A walker so near before a thing (m, from its body) goes around it on the nearer side, also when its lane goes past the thing on the
+## other side. PT-93, 2026-12-28 (CI run 52217947638 of plan 0037): a walker that came pushed a walker out of its lane, to a place
+## just before a trunk in the middle of the way. Its lane went past the trunk, so it did not see the trunk as a thing on its way. It
+## went to its lane at 0.3 to 0.5 m/s, was there after more than HOLD_S, and turned back.
+const BEFORE_THING_M := 0.6
+const SIDE_STEP_SPEED := 0.6
 ## While a walker comes toward it (MEET_LOOK_M), a walker does not go past a
 ## walker of its direction in its band nearer than FOLLOW_M (m) in front of it:
 ## its most speed is FOLLOW_SPEED times the speed of that walker (_leader()).
@@ -810,6 +819,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	var lane := walk.side
 	var wait := false
 	var cross := false
+	var side_speed := 0.3
 	var me_ahead := 0.0
 	var in_front := false
 	var follow := INF
@@ -886,6 +896,10 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		# the other side, its heading turns to the point of its lane at my
 		# side first (boids has no side for avoid: the list for boids).
 		cross = (now - mine) * away <= 0.05
+		# Just before a thing it steps to the side of it, with no wait for the slow rules follow and avoid (BEFORE_THING_M).
+		if kind == &"thing" and ahead_of < clear + BEFORE_THING_M and (lane - now) * away > 0.1:
+			cross = true
+			side_speed = SIDE_STEP_SPEED
 		# On its left: it waits behind me for a walker that comes (not
 		# when it is at my side already).
 		var used := walk.waited + (_sim.time - walk.wait_from if walk.waiting else 0.0)
@@ -920,7 +934,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		var beside := walk.flat[mk] + mt * (mine_at - walk.dist[mk]) + Vector2(-mt.y, mt.x) * (lane * walk.sign)
 		var to := beside - b.pos
 		if to.length_squared() > 0.0001:
-			b.vel = to.normalized() * maxf(b.vel.length(), 0.3)
+			b.vel = to.normalized() * maxf(b.vel.length(), side_speed)
 	var ahead := at * walk.sign
 	if ahead > walk.mark + PROGRESS_M:
 		walk.mark = ahead
@@ -932,7 +946,9 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		end = true
 	if not end and _sim.time - walk.mark_time > HOLD_S:
 		walk.mark_time = maxf(walk.mark_time, _near_mark(b))
-	if end or _sim.time - walk.mark_time > HOLD_S:
+	# A walker that goes on again now does not turn back, for one more HOLD_S.
+	var limit := HOLD_S * (2.0 if b.vel.dot(t) * walk.sign > GOES_ON_SPEED else 1.0)
+	if end or _sim.time - walk.mark_time > limit:
 		if end:
 			walk.ends += 1
 		else:
@@ -983,8 +999,10 @@ func _obstacle(b: BoidsBoid, walk: _Walk, dir: Vector2, k: int, normal: Vector2,
 		# In the frame of its walk (more than 0: to its right).
 		var mine := (n.pos - walk.flat[k]).dot(normal) * walk.sign
 		if n.group == &"thing":
-			# Its lane goes by the thing: no change.
-			if ahead_of >= YIELD_M or absf(walk.side - mine) >= n.body.radius + BODY_RADIUS:
+			# Its lane goes by the thing, and the thing is not just before it, between it and its lane: no change.
+			var clear: float = n.body.radius + BODY_RADIUS
+			var between := absf(now - mine) < clear or (mine - now) * (walk.side - mine) > 0.0
+			if ahead_of >= YIELD_M or (absf(walk.side - mine) >= clear and (ahead_of >= clear + BEFORE_THING_M or not between)):
 				continue
 			if thing.is_empty() or ahead_of < float(thing[2]):
 				thing = [n.pos, n.body.radius, ahead_of, &"thing"]

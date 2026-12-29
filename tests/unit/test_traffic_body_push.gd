@@ -223,3 +223,55 @@ func test_the_player_does_not_fall_through_the_ground() -> void:
 		assert_between(me.global_position.y, -1.6, -1.4, "in a cut with a floor the player stays there (on the scooter: %s)" % rides)
 		me.queue_free()
 		await wait_physics_frames(2)
+
+
+## A vehicle that touches me does not carry me. The bodies change from one vehicle to another, so a body goes some meters in one
+## step. PT-98, 2026-12-27: the engine took the car that touched my scooter as a floor that moves, and put me 5 to 7 m away, also
+## when I stood.
+func test_a_vehicle_that_touches_me_does_not_carry_me() -> void:
+	for rides: bool in [false, true]:
+		var me := Player.new()
+		add_child_autofree(me)
+		me.ground_at = func(_x: float, _z: float) -> float: return 0.0
+		me.place(Vector3(0.0, 0.05, 0.0), 0.0)
+		if rides:
+			me.start_ride(WorldModel.new(), Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, 0.0)))
+		await wait_physics_frames(10)
+		var car := AnimatableBody3D.new()
+		car.sync_to_physics = false
+		car.collision_layer = Layers.MOVING
+		car.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.8, 1.8, 4.7)
+		shape.shape = box
+		shape.position.y = 0.9
+		car.add_child(shape)
+		car.position = me.global_position + Vector3(0.0, 0.0, -5.0)
+		add_child_autofree(car)
+		await wait_physics_frames(2)
+		var most := 0.0
+		var touched := 0
+		var before := me.global_position
+		for step in 300:
+			# I go slowly to the car. When I touch it, its body goes to another vehicle, and comes back to its place.
+			me.move_input = Vector2(0.0, 0.2)
+			var place := car.position
+			var touches := false
+			for i in me.get_slide_collision_count():
+				touches = touches or me.get_slide_collision(i).get_collider() == car
+			if touches:
+				touched += 1
+				car.position += Vector3(5.0, 0.0, 6.0)
+			await wait_physics_frames(1)
+			car.position = place
+			most = maxf(most, Vector2(me.global_position.x - before.x, me.global_position.z - before.z).length())
+			before = me.global_position
+			if touched > 5:
+				break
+		gut.p("%s: %d steps with a touch, and at most %.2f m in one step" % ["I ride" if rides else "I walk", touched, most])
+		assert_gt(touched, 3, "I touch the car")
+		assert_lt(most, 0.3, "the vehicle does not carry me")
+		me.queue_free()
+		car.queue_free()
+		await wait_physics_frames(2)

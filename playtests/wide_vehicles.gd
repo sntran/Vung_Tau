@@ -28,6 +28,13 @@ const PUT_AHEAD := 24.0
 ## I ride behind it for this long (s), then I pass it.
 const BEHIND_S := 7.0
 const PASS_KMH := 42.0
+## When the vehicle turns into another street before I am past it, I try with a new one.
+const TRIES := 3
+const TURNED_OFF_M := 9.0
+## Its next lanes: at most LANES_MOST, each one with its place LANE_LOOK_M (m) after its start at most LANE_FAR_M (m) from the street.
+const LANES_MOST := 12
+const LANE_LOOK_M := 12.0
+const LANE_FAR_M := 8.0
 ## I am past it when it is this far behind me (m).
 const PAST_M := 7.0
 const PASS := ["xe_tai_nho", "xich_lo", "xe_ba_gac"]
@@ -37,6 +44,8 @@ const VAN_LENGTH := 90.0
 ## On foot: the car starts this far from me (m). It must stop in this time (s), and it keeps this gap (m).
 const CAR_FROM := 45.0
 const CAR_STOPS_S := 25.0
+## The scooters between the car and me go round me in this time (s).
+const CAR_WAITS_S := 30.0
 const CAR_GAP := 0.25
 ## The rows of the pictures: the kind, the driver, the place ahead and to the right (m), and the paint.
 const SHOWS := [
@@ -86,7 +95,9 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 	var on_bump := func() -> void: bumps.append("%s: %s" % [_what, Ride._nearest(w, player)])
 	player.bumped.connect(on_bump)
 	for id: String in PASS:
-		await _pass(d, w, player, route, lane, id)
+		for k in TRIES:
+			if not await _pass(d, w, player, route, lane, id, k == TRIES - 1):
+				break
 	await _meet_van(d, w, player)
 	player.bumped.disconnect(on_bump)
 	d.expect(bumps.is_empty(), "no bump beside the wide vehicles: %s" % [bumps])
@@ -109,8 +120,9 @@ static func _goods_of(id: String, name: String) -> int:
 	return -1
 
 
-## Puts a vehicle on the lane at a place of the road that goes to "along"; its number, or -1.
-static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -1) -> int:
+## Puts a vehicle on the lane at a place of the road that goes to "along"; its number, or -1. With "way", it stays on this
+## street (CI, 2026-12-27: a truck turned off two times before I was past it, and the run took more than 180 s).
+static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -1, way := PackedVector3Array()) -> int:
 	var routes := w.traffic.routes
 	var best := INF
 	var place := [-1, 0.0]
@@ -121,23 +133,60 @@ static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -
 		if far < best and routes.tangent_at(edge, s).dot(along) > 0.8:
 			best = far
 			place = [edge, s]
-	return w.traffic.put(id, place[0], place[1], goods) if int(place[0]) >= 0 else -1
+	if int(place[0]) < 0:
+		return -1
+	if not way.is_empty():
+		w.traffic._forced_way = [[], _lanes_along(w, id, place[0], way)]
+	var number := w.traffic.put(id, place[0], place[1], goods)
+	w.traffic._forced_way = []
+	return number
 
 
-func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, lane: PackedVector3Array, id: String) -> void:
+## The lanes for this vehicle that follow a way, after the lane "edge".
+static func _lanes_along(w: VungTau, id: String, edge: int, way: PackedVector3Array) -> PackedInt32Array:
+	var routes := w.traffic.routes
+	var its: String = w.traffic.table.vehicles[id]["class"]
+	var out := PackedInt32Array()
+	for i in LANES_MOST:
+		var best := LANE_FAR_M
+		var next := -1
+		for to in w.traffic.ways.next_of(its, edge):
+			var at := routes.point_at(to, minf(routes.length(to), LANE_LOOK_M))
+			var near := PlaytestDriver.route_point(way, PlaytestDriver.route_distance(way, Vector3(at.x, 0.0, at.y)))
+			var far := at.distance_to(Vector2(near.x, near.z))
+			if far < best:
+				best = far
+				next = to
+		if next < 0:
+			break
+		out.append(next)
+		edge = next
+	return out
+
+
+## True when the way of a wide vehicle goes past a place.
+static func _comes_to(w: VungTau, id: int, at: Vector3) -> bool:
+	for point in w.traffic.wide_of(id)._p:
+		if point.distance_to(Vector2(at.x, at.z)) < 4.0:
+			return true
+	return false
+
+
+## The result: true when the vehicle turned off and I try again ("last": it is my last try).
+func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, lane: PackedVector3Array, id: String, last: bool) -> bool:
 	var at := PlaytestDriver.route_point(lane, FROM_M)
 	var next := PlaytestDriver.route_point(lane, FROM_M + 8.0)
 	var along := Vector3(next.x - at.x, 0.0, next.z - at.z).normalized()
 	if not await d.wait_until(func() -> bool: return Ride.place_is_free(w, at, along), 60.0, "%s: a free place for me" % id):
-		return
+		return false
 	await d.start_at(at, rad_to_deg(atan2(-along.x, -along.z)))
 	var number := [-1]
 	var ahead := PlaytestDriver.route_point(lane, FROM_M + PUT_AHEAD)
 	if not await d.wait_until(func() -> bool:
 			# The xe ba gác carries long pipes.
-			number[0] = _put(w, id, ahead, Vector2(along.x, along.z), _goods_of(id, "pipes") if id == "xe_ba_gac" else -1)
+			number[0] = _put(w, id, ahead, Vector2(along.x, along.z), _goods_of(id, "pipes") if id == "xe_ba_gac" else -1, route)
 			return number[0] >= 0, 60.0, "%s: a free place for the vehicle" % id):
-		return
+		return false
 	var touch := {"least": INF, "where": [], "count": 0}
 	var ride: Object = Ride.new()
 	var watch := func() -> void: ride._touch(w, player, touch)
@@ -152,7 +201,7 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var ok := await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 60.0, behind, "", false, most)
 	var v := _of(w, number[0])
 	if not d.expect(ok and not v.is_empty(), "%s: I ride behind it for %.0f s" % [id, BEHIND_S]):
-		return
+		return false
 	await d.screenshot("behind_%s" % id)
 	# Past it on its left side, when no vehicle comes toward me there.
 	var past := func() -> bool:
@@ -162,18 +211,36 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 		var rel := (now.pos as Vector3) - player.ride_middle()
 		return Vector2(rel.x, rel.z).dot(Vector2(player.ride.forward().x, player.ride.forward().z)) < -PAST_M
 	var rider: Object = Rider.new(w, player, lane, PASS_KMH)
+	# What I did before the first touch, for the record of a failure.
+	var before := [PackedStringArray()]
+	var watch_past := func() -> void:
+		watch.call()
+		if touch.count > 0 and before[0].is_empty():
+			before[0] = rider.trace.duplicate()
 	_what = "past the %s" % id
-	ok = await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 90.0, past, "past_%s" % id, false, rider.speed, rider.aside)
+	ok = await d.ride_along(lane, LENGTH_M, PASS_KMH, watch_past, false, 90.0, past, "past_%s" % id, false, rider.speed, rider.aside)
 	var after := _of(w, number[0])
-	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it%s" % [id, "" if ok or rider.why.is_empty() else " (the last time that I waited: %s)" % rider.why])
+	var off := INF if after.is_empty() else PlaytestDriver.route_point(lane, PlaytestDriver.route_distance(lane, after.pos)).distance_to(after.pos)
+	if (off > TURNED_OFF_M or not past.call()) and touch.count == 0 and not last:
+		d.step("%s: %s before I was past it, I try again" % [id, "it turned into another street" if off > TURNED_OFF_M else "I came to the end of my way"])
+		await _brake(d, player, lane, id)
+		return true
+	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it (it is %.0f m beside my street)%s" % [id, off, "" if ok or rider.why.is_empty() else " (the last time that I waited: %s)" % rider.why])
 	d.step("%s: at %.0f km/h; the least gap %.2f m, %d frames with a touch %s" % [
 			id, (v.vel as Vector2).length() * 3.6, touch.least, touch.count, touch.where])
 	if not d.expect(touch.count == 0, "%s: no box touches me: %s" % [id, touch.where]):
-		for line in rider.trace:
+		for line: String in before[0]:
 			d.step("  " + line)
+	await _brake(d, player, lane, id)
+	return false
+
+
+func _brake(d: PlaytestDriver, player: Player, lane: PackedVector3Array, id: String) -> void:
 	# I brake. With no hand on the stick, the scooter rolled on for 20 m into the back of a slow scooter (2026-12-26).
 	_what = "after the %s" % id
-	await d.hold_stick(Vector2(0, 1), 6.0, func() -> bool: return Vector2(player.velocity.x, player.velocity.z).length() < 0.3)
+	# The brake of ride_along(): with the stick held down in frames of 0.25 s, I rolled back into the scooter behind me (2026-12-27).
+	await d.ride_along(lane, LENGTH_M + 60.0, PASS_KMH, Callable(), false, 8.0,
+			func() -> bool: return Vector2(player.velocity.x, player.velocity.z).length() < 0.3, "", false, func() -> float: return 0.0)
 
 
 ## A van comes toward me on a street of about 7 m.
@@ -254,6 +321,10 @@ func _walk(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 		var start := Time.get_ticks_msec()
 		while number[0] < 0 and Time.get_ticks_msec() - start < 12000:
 			number[0] = _put(w, "xe_con_sedan", from, Vector2(along.x, along.z))
+			# 2026-12-27, 6 of 28 runs: the car turned into another street before it came to me. I take one that comes to me.
+			if number[0] >= 0 and not _comes_to(w, number[0], at):
+				w.traffic._remove(w.traffic._cars[number[0]])
+				number[0] = -1
 			await d.wait_frames(1)
 		if number[0] < 0:
 			s += 15.0
@@ -268,10 +339,19 @@ func _walk(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 	var tree := d.main().get_tree()
 	tree.process_frame.connect(watch)
 	var stops := await d.wait_until(func() -> bool:
+			# A wide vehicle of the usual traffic can come before my car. Then that one stops before me.
+			for one: Traffic._Vehicle in w.traffic._wide:
+				if one.wide.waits_for_me and absf(one.wide.speed) < 0.2 and one.at.distance_to(Vector2(player.global_position.x, player.global_position.z)) < 9.0:
+					number[0] = one.id
 			var v := _of(w, number[0])
 			return not v.is_empty() and (v.vel as Vector2).length() < 0.2 and (v.pos as Vector3).distance_to(player.global_position) < 9.0,
 			CAR_STOPS_S, "the car stops before me")
 	await d.screenshot("car_stops")
+	# A scooter can stand between the car and me, and wait for me (CI run 52069735237, 2026-12-27: no horn in 6 s). It goes round me,
+	# and then the car waits for me.
+	await d.wait_until_game(func() -> bool:
+			var car: WideVehicle = w.traffic.wide_of(number[0])
+			return horns[0] > 0 or car != null and car.waits_for_me and car.speed < Traffic.HORN_SLOW, CAR_WAITS_S, "the car waits for me")
 	# A scooter that goes round me can sound its horn first. Then the car sounds its horn HORN_GAP later (plan 0032, Q7).
 	await d.wait_until_game(func() -> bool: return horns[0] > 0, 3.0 + Traffic.HORN_GAP, "the car sounds its horn")
 	d.step("the car: the least gap %.2f m, %d frames with a touch %s, %d horns" % [touch.least, touch.count, touch.where, horns[0]])

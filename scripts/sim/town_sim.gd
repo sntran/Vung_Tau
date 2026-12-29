@@ -350,6 +350,16 @@ func has_near(pos: Vector2, radius: float) -> bool:
 	return not _gather(pos, radius).is_empty()
 
 
+## In after_step only: the boids that were at the distance radius or less from the boid at the start of its step, the nearest first.
+func near_in_step(radius: float) -> Array[int]:
+	var out: Array[int] = []
+	for i in _near_buf.size():
+		if _near_d[i] > radius:
+			break
+		out.append((_near_buf[i] as BoidsNeighbor).id)
+	return out
+
+
 ## The neighbors of near(), in _near_buf: the objects are the views of the
 ## boids (Record.view), good until the next call. "but" is left out: the boid
 ## of a step does not see itself.

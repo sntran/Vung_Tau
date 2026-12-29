@@ -121,6 +121,74 @@ func test_a_scooter_gets_out_between_a_minibus_and_the_curb() -> void:
 		assert_gt(least, 0.0, "it does not touch the minibus")
 
 
+## A scooter comes to the side of a car or a truck that turns and goes faster in its next step. A step of the scooter that comes_into()
+## lets pass does not touch the car, also when the car makes its step after it. Before, the look had the car with its last heading:
+## its rear corner came to the scooter in the turn (CI run 52283617217: a truck and a scooter 7 mm in each other).
+func test_a_scooter_does_not_touch_the_corner_of_a_car_that_turns() -> void:
+	const TICK := 0.1
+	var body := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var steps := 0
+	var touches := 0
+	var held := 0
+	var least := INF
+	var cars := 0
+	for lane in int(routes.count):
+		if cars >= 40:
+			break
+		if routes.is_hem(lane) or routes.length(lane) < 40.0 or not routes.ends_at_junction(lane):
+			continue
+		var car := WideVehicle.new()
+		car.size = Vector3(1.9, 2.2, 5.6) if cars % 2 == 0 else Vector3(1.83, 1.78, 4.7)
+		car.base = 3.0 if cars % 2 == 0 else 2.6
+		car.kind_class = "car"
+		car.cruise = 9.0
+		car.chance = rng.randf
+		if not car.start(routes, ways, lane, routes.length(lane) - 25.0):
+			continue
+		cars += 1
+		var its := Vector2(car.size.x, car.size.z)
+		var was := car.heading
+		for i in 120:
+			car.drive(TICK, [])
+			var box: Array = [car.pos, car.heading, its.x / 2.0, its.y / 2.0, car.heading * car.moves, was.angle_to(car.heading) / TICK]
+			was = car.heading
+			if car.moves < 0.5:
+				continue
+			# The next step of the car.
+			var tries: Array = []
+			for k in 60:
+				var heading := Vector2.from_angle(rng.randf() * TAU)
+				var speed := rng.randf_range(0.5, 4.0)
+				var from := car.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 1.2) * its.y
+				if WideVehicle.box_gap(from, heading, body, box[0], box[1], its) < CloseSteering.LEAST:
+					continue
+				var to: Array = [from + heading * speed * TICK, heading, speed]
+				if WideVehicle.box_gap(to[0], heading, body, box[0], box[1], its) > 0.6:
+					continue
+				steps += 1
+				if CloseSteering.comes_into(from, heading, body, to, box, TICK):
+					held += 1
+				else:
+					tries.append([to, from])
+			car.drive(TICK, [])
+			for one: Array in tries:
+				var to: Array = one[0]
+				# Not the ones that the car comes to where they are.
+				if WideVehicle.box_gap(one[1], to[1], body, car.pos, car.heading, its) < CloseSteering.LEAST:
+					continue
+				var gap := WideVehicle.box_gap(to[0], to[1], body, car.pos, car.heading, its)
+				least = minf(least, gap)
+				touches += 1 if gap < 0.0 else 0
+			was = car.heading
+	gut.p("%d steps beside %d cars: %d are too near, %d touch, the least gap %.3f m" % [steps, cars, held, touches, least])
+	assert_gt(steps, 3000)
+	assert_eq(touches, 0, "no step touches the car after its own step")
+
+
 ## A car that rolls slowly into a junction stops when I ride past in front of it.
 func test_a_slow_car_stops_before_my_way() -> void:
 	var routes := TrafficRoutes.load_file()
@@ -323,3 +391,59 @@ func test_a_car_stops_before_me_on_foot() -> void:
 		round_me += 1 if past > 0.0 else 0
 	assert_gt(tries, 3, "some lanes of Ba Cu")
 	assert_gt(round_me, tries / 2, "after a long time, most cars go around me")
+
+
+## PT-98 (2026-12-27, 4 pictures in a second): in the junction at Bãi Trước, the front corner of a cyclo was 0.1 m from my scooter.
+## It went back one time and then stood there for 60 s, because in a long step its time of standing began again.
+func test_a_cyclo_goes_back_again_in_the_long_steps_of_a_slow_computer() -> void:
+	var routes := TrafficRoutes.load_file()
+	var ways := WideWays.load_file()
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var me := Vector2(116.42, 95.0)
+	var front := Vector2(0.84, 0.54).normalized()
+	# The lane of Quang Trung toward me, and the place on it 4 m before me.
+	var lane := -1
+	var at := 0.0
+	var best := 3.0
+	for sample: Array in routes.samples_in(me, 0.0, 12.0):
+		var p := routes.point_at(int(sample[0]), float(sample[1]))
+		if routes.tangent_at(int(sample[0]), float(sample[1])).dot(Vector2(0.15, -0.99)) > 0.9 and p.distance_to(Vector2(118.4, 101.0)) < best:
+			best = p.distance_to(Vector2(118.4, 101.0))
+			lane = int(sample[0])
+			at = float(sample[1])
+	assert_true(lane >= 0, "the lane of Quang Trung")
+	var from := at
+	for step: float in [1.0 / 30.0, 0.25]:
+		var worst := 0.0
+		var where := 0.0
+		# My front end comes beside its front corner while it goes: the gap between us is 0 to 0.15 m.
+		for k in 16:
+			var cyclo := WideVehicle.new()
+			cyclo.kind_class = "three"
+			cyclo.size = Vector3(1.05, 1.75, 2.45)
+			cyclo.base = 1.5
+			cyclo.cruise = 2.5
+			cyclo.chance = func() -> float: return 0.5
+			from = at
+			while from > 1.0 and not cyclo.start(routes, ways, lane, from):
+				from -= 1.0
+			assert_gt(from, 1.0, "it starts on the lane %d" % lane)
+			while (me - cyclo.pos).dot(cyclo.heading) > 1.2:
+				cyclo.drive(1.0 / 30.0, [])
+			cyclo.speed = 0.0
+			var left := Vector2(cyclo.heading.y, -cyclo.heading.x)
+			var it := cyclo.pos + cyclo.heading * 1.12
+			while WideVehicle.box_gap(it, front, mine, cyclo.pos, cyclo.heading, Vector2(cyclo.size.x, cyclo.size.z)) < k * 0.01:
+				it += left * 0.005
+			var bodies := [[it, front, mine, Vector2.ZERO, WideVehicle.ME, false]]
+			var still := 0.0
+			for i in int(40.0 / step):
+				cyclo.drive(step, bodies)
+				still = still + step if absf(cyclo.moves) < 0.01 else 0.0
+				if still > worst:
+					worst = still
+					where = k * 0.01
+				if cyclo.pos.distance_to(it) > 6.0 and cyclo.heading.dot(it - cyclo.pos) < 0.0:
+					break
+		gut.p("steps of %.2f s: it stands %.1f s at most, with %.2f m between us" % [step, worst, where])
+		assert_lt(worst, 10.0, "it goes back again after some seconds")

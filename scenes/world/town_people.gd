@@ -54,6 +54,10 @@ const AROUND_MOST := 1.0
 const AROUND_STOP_M := 0.85
 ## After this time in front of me it looks for free ground again (s).
 const AROUND_S := 1.5
+## Nobody walks into my scooter: a person stops this far from it (m), and turns back after RIDE_WAIT_S (s) (PT-100, 2026-12-27: I
+## stood before a wall, and a person who walked along the wall pushed my scooter with them, 1.2 m in each second).
+const RIDE_GAP := 0.1
+const RIDE_WAIT_S := 3.0
 ## The time to make a way in a frame (µs): it is made in steps. In a long frame it is this part of the frame.
 const BUDGET_US := Vector2i(1200, 8000)
 const BUDGET_PART := 0.04
@@ -85,6 +89,8 @@ var frame_triangles := func() -> int:
 	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 ## Gives the vehicles near a place, [the place, the velocity] each (Traffic.near()).
 var vehicles := Callable()
+## Gives me on my scooter: [the place, the velocity, the heading, the size], or [] when I am on foot (Traffic.my_ride()).
+var my_ride := Callable()
 
 var _world: VungTau
 var _config: Dictionary = {}
@@ -205,6 +211,9 @@ func _free_person(i: int) -> void:
 	model.visible = false
 	model.set_animation_active(false)
 	(p.body as AnimatableBody3D).collision_layer = 0
+	# The physics gets a new place one step after the layer. A person who comes again must not have a body at the old place, where I can
+	# be now (as Traffic.BODY_PARK).
+	model.global_position = Traffic.BODY_PARK
 	if not _spare.has(p.id):
 		_spare[p.id] = []
 	(_spare[p.id] as Array).append(p)
@@ -623,6 +632,7 @@ func step(delta: float, eye: Vector3) -> void:
 	_eye = eye
 	delta = minf(delta, 0.5)
 	var movers := []
+	var mine: Array = my_ride.call() if my_ride.is_valid() else []
 	for p in people:
 		if bool(p.stand):
 			continue
@@ -656,19 +666,39 @@ func step(delta: float, eye: Vector3) -> void:
 				p.wait = float(p.get("wait", 0.0)) + delta
 				if float(p.wait) > WAIT_S:
 					p.wait = 0.0
-					p.sign = -float(p.sign)
+					_turn_round(p)
 		var around := _around_me(p, here, me, eye.y - place.y, delta)
 		speed *= around.y
 		if p.has("pass"):
 			aside = around.x
-		p.aside = move_toward(float(p.aside), aside, 0.5 * delta)
+		var goes := move_toward(float(p.aside), aside, 0.5 * delta)
+		if not _walks_into(mine, here, ahead.orthogonal() * (float(p.aside) - goes)):
+			p.aside = goes
+		if _walks_into(mine, here, ahead * speed * delta):
+			speed = 0.0
+			p.stops = float(p.get("stops", 0.0)) + delta
+			if float(p.stops) > RIDE_WAIT_S:
+				p.stops = 0.0
+				_turn_round(p)
+		else:
+			p.stops = 0.0
 		p.now = speed
 		var at := float(p.at) + float(p.sign) * speed * delta / STEP
 		if at <= 0.0 or at >= line.size() - 1:
 			at = clampf(at, 0.0, line.size() - 1)
-			p.sign = -float(p.sign)
+			_turn_round(p)
 		p.at = at
 		_place(p, delta)
+
+
+## True when a step takes a person into my scooter ("mine", see my_ride), or nearer than RIDE_GAP to it.
+static func _walks_into(mine: Array, here: Vector2, step_m: Vector2) -> bool:
+	if mine.is_empty() or (mine[0] as Vector2).distance_to(here) > 3.0:
+		return false
+	var size := Vector2((mine[3] as Vector3).x, (mine[3] as Vector3).z)
+	var body := Vector2.ONE * 2.0 * ShowcasePeople.BODY_RADIUS
+	var then := WideVehicle.box_gap(mine[0], mine[2], size, here + step_m, mine[2], body)
+	return then < RIDE_GAP and then < WideVehicle.box_gap(mine[0], mine[2], size, here, mine[2], body)
 
 
 ## A walker does not stand face to face with me: it steps to a side where the ground is free, the right side first, and
@@ -755,6 +785,12 @@ static func _is_free(road: Array, movers: Array, time: float) -> bool:
 		if near[0].distance_to(near[1]) < LOOK_M:
 			return false
 	return true
+
+
+## It turns round where it stands: its line is then on its other side.
+static func _turn_round(p: Dictionary) -> void:
+	p.sign = -float(p.sign)
+	p.aside = -float(p.aside)
 
 
 ## Puts the model of a person at its place, with its clip.

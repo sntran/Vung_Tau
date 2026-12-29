@@ -33,6 +33,10 @@ const PARTS := [0.0, 170.0]
 const RUN_M := 160.0
 const TIME_SCALE := 6.0
 const PHYSICS_STEPS := 48
+## A frame of runs 5 and 6 has at most this time of the game (s): with longer frames, the time goes slower. In a frame I stand at one
+## place for the walkers. With 0.5 s for a frame, that was 3 s of the game: I stood like a post beside a trunk, and a walker turned
+## back, as it does after HOLD_S (2026-12-28, two frames in a second on my computer).
+const FRAME_MOST_S := 1.6
 ## The walk through an opening (PT-77): from the walk WALK_BACK m before the
 ## opening to SAND_OUT m past the wall (m).
 const WALK_BACK := 3.0
@@ -167,6 +171,8 @@ func _check_frame(d: PlaytestDriver, w: VungTau, people: ShowcasePeople, player:
 	var dt := d.main().get_process_delta_time()
 	stats.frames += 1
 	stats.time += dt
+	if d.phase > OPENING_RUNS and bool(stats.walking) and dt > 0.0:
+		d.set_time_scale(clampf(FRAME_MOST_S * Engine.time_scale / dt, 1.0, TIME_SCALE))
 	var me := player.global_position
 	var me2 := Vector2(me.x, me.z)
 	var space := w.get_world_3d().direct_space_state

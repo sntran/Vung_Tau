@@ -761,7 +761,8 @@ const STEP_FRAMES := 6.0
 
 
 func _stick_straight(point: Vector3) -> bool:
-	for attempt in 3:
+	# At four frames in a second, each walk goes past the point or stops before it by some tenths of a meter.
+	for attempt in 5:
 		var pos: Vector3 = state().player
 		var flat := Vector2(point.x - pos.x, point.z - pos.z)
 		if flat.length() < 0.4:
@@ -1691,6 +1692,8 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 	var best := route_distance(route, state().player)
 	var still_s := 0.0
 	var frame_before: float = Playtest.frame_s
+	# The time of the last frame (s of the game).
+	var frame := 0.02
 	var reached := false
 	var waits := false
 	while true:
@@ -1725,8 +1728,22 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 		var steer := rad_to_deg(atan(ScooterMotion.WHEELBASE * curvature))
 		var max_steer := ScooterMotion.max_steer_at(v)
 		var steer_input := clampf(steer / max_steer, -1.0, 1.0)
+		var beside: int = aside.get_object().beside() if aside.is_valid() and aside.get_object().has_method("beside") else 0
+		if absi(beside) == 1:
+			# As the scooter there, or away from it.
+			var with_it := Vector2(front.x, front.z).angle_to(aside.get_object().beside_way)
+			var turn := clampf(rad_to_deg(atan(ScooterMotion.WHEELBASE * 2.0 * sin(with_it) / 5.0)) / max_steer, -1.0, 1.0)
+			if steer_input * beside > 0.0 or turn * beside < 0.0:
+				steer_input = minf(minf(steer_input, turn), 0.0) if beside > 0 else maxf(maxf(steer_input, turn), 0.0)
+			else:
+				beside = 0
+		elif steer_input * beside > 0.0:
+			# A car is there: straight on, and slowly. A scooter: a little slower, and it goes past.
+			steer_input = 0.0
+		else:
+			beside = 0
 		# The speed: less in the turns of the next 25 m, and near the end with "stop".
-		var want := speed_kmh / 3.6
+		var want := speed_kmh / 3.6 if beside == 0 else minf(speed_kmh / 3.6, RIDE_BESIDE if absi(beside) == 2 else maxf(v * 0.75, RIDE_BESIDE))
 		var knob: Vector2
 		if stick_only:
 			# Plan 0018, D10, D11: up for the speed, then hard to the side for a
@@ -1750,12 +1767,17 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 			# scooter must slow more than the engine does.
 			var up := clampf(want / ScooterMotion.TOP_SPEED, 0.0, 1.0)
 			var y := -up
-			if v > want + 1.5:
-				y = clampf((v - want) * 0.5, 0.0, 1.0)
+			# The brake takes at most the speed that is too much in one frame: in a frame of 0.5 s it took the speed from 12 to
+			# -2 km/h, and the scooter rolled back into the vehicle behind it (PT-99, 2026-12-27).
+			if want < 0.0:
+				# The rider pushes the scooter back (scripts/playtest_rider.gd).
+				y = 1.0
+			elif v > want + 1.5:
+				y = clampf(minf((v - want) * 0.5, (v - want) / (ScooterMotion.BRAKE * frame)), 0.0, 1.0)
 			elif want < 0.1 and v > 0.1:
 				# A stop: with no brake the scooter rolled on for up to 0.75 m, into the side of a scooter that crossed (PT-98 run 4
 				# in CI, 2026-12-26: 4.5 km/h).
-				y = 1.0
+				y = minf(v / (ScooterMotion.BRAKE * frame), 1.0)
 			# Under 0.8 to the side: the tight turn of D11 is for a turn that the
 			# speed now cannot make.
 			if absf(steer_input) < 1.0:
@@ -1781,6 +1803,7 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 			still_s = 0.0
 		else:
 			still_s += frame_now - frame_before
+		frame = maxf(frame_now - frame_before, 0.001)
 		frame_before = frame_now
 		if still_s > 4.0:
 			fail("ride_along: the scooter does not go on along the route at %.0f m: it stands at %s" % [here, pos])
@@ -1796,6 +1819,8 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 	return reached
 
 
+## The speed of the rider beside a car, on the side where the way goes (m/s).
+const RIDE_BESIDE := 2.5
 ## The finger that holds the stick of the scooter: its place, and where it is now (on the screen); empty for no finger.
 var _ride_finger: Array = []
 ## True: ride_along() leaves the finger on the stick at the end of its part, and the next one goes on with it. To let go and
@@ -1971,8 +1996,10 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 	# 2026-12-26: after four of them the test said that I do not move). After three of them I stand still for WAIT_S, as a person
 	# does: the scooters stopped because of me, and now they go on.
 	var most_stuck := 12 if around.is_valid() else 4
-	# A curb or a wall does not go away. With no slow vehicle near me, four small steps are enough (PT-105, CI run 52014847057).
+	# A curb or a wall does not go away. With no slow vehicle near me, four small steps are enough (PT-105, CI run 52014847057), and
+	# two when I may stop and walk around it (PT-105, CI run 52343040061: two such stops, and the walk was longer than 180 s).
 	var before_a_wall := 0
+	var most_at_a_wall := 2 if may_stop else 4
 	var reached := false
 	while true:
 		var pos: Vector3 = state().player
@@ -2037,12 +2064,12 @@ func stick_along(route: PackedVector3Array, to: float, check := Callable(), ahea
 		var progress := route_distance(route, after) - here
 		stuck = stuck + 1 if moved < 0.5 or (need_progress and progress < 0.3) else 0
 		if around.is_valid() and stuck > 0:
-			step("small step %d: I go %.2f m to (%.1f, %.1f), at %.1f m of %.1f m, with the aim (%.1f, %.1f). Near me: %s" % [stuck, moved, after.x, after.z,
-					route_distance(route, after), to, target.x, target.z, _vehicles_near(after, 4.0)])
+			step("small step %d: I go %.2f m to (%.1f, %.1f), at %.1f m of %.1f m, with the aim (%.1f, %.1f). Near me: %s; beside me: %s" % [stuck, moved, after.x,
+					after.z, route_distance(route, after), to, target.x, target.z, _vehicles_near(after, 4.0), ", ".join(things_beside(main().player))])
 		before_a_wall = before_a_wall + 1 if moved < 0.05 and not _a_vehicle_stops_me(after) else 0
 		if around.is_valid() and stuck > 0 and stuck % 3 == 0:
 			await wait_seconds(WAIT_S)
-		if stuck >= most_stuck or (stuck >= 4 and before_a_wall >= 4):
+		if stuck >= most_stuck or (stuck >= most_at_a_wall and before_a_wall >= most_at_a_wall):
 			if not may_stop:
 				var at: Vector3 = state().player
 				var player: Player = main().player

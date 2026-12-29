@@ -141,6 +141,54 @@ func test_the_junction_of_the_center_does_not_stop() -> void:
 	t.close()
 
 
+## PT-106, 2026-12-27: a truck followed a scooter at 31 km/h, "touched" it in a long step, and stood at once. I rode into its back.
+## A wide vehicle slows down as fast as its brakes do, also in the long steps of a slow computer.
+func test_a_wide_vehicle_does_not_stop_at_once() -> void:
+	var all_stops := []
+	var all_crossed := 0
+	for dt: float in [0.1, 0.25, 0.4]:
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(routes, _table(1.5), {"seed": 11, "view": false, "ways": ways}))
+		t.minute = 1020.0
+		t.preset = "low"
+		var eye := _near_lane(PLACES[1])
+		var speeds := {}
+		var stops := []
+		var crossed := 0
+		var least := INF
+		for f in int(400.0 / dt):
+			t.update(eye, Vector3.FORWARD, dt)
+			t.sim.finish()
+			for id: int in t._cars:
+				var wide: WideVehicle = t._cars[id].wide
+				if wide == null:
+					continue
+				var before: float = speeds.get(id, 0.0)
+				speeds[id] = wide.speed
+				if before - wide.speed > WideVehicle.BRAKE * dt + 1.0:
+					var it: Traffic._Vehicle = t._cars.get(wide._touched if wide._touched != -3 else wide.blocker)
+					if it != null and it.h_now.dot(wide.heading) < 0.7:
+						crossed += 1
+						continue
+					stops.append("%s %d: %.1f to %.1f m/s, %s" % [TrafficView.VEHICLES[t._cars[id].kind], id, before, wide.speed, wide.last_why])
+				if wide.speed < 4.0:
+					continue
+				for other: Traffic._Vehicle in t._cars.values():
+					var to := other.at - wide.pos
+					if other.id != id and to.dot(wide.heading) > 0.0 and other.h_now.dot(wide.heading) > 0.9 and to.length() < 8.0 \
+							and absf(to.cross(wide.heading)) < (other.size.x + wide.size.x) / 2.0:
+						least = minf(least, WideVehicle.box_gap(wide.pos, wide.heading, Vector2(wide.size.x, wide.size.z), other.at, other.h_now,
+								Vector2(other.size.x, other.size.z)))
+		gut.p("steps of %.2f s: %d stops at once, and %d for one that crosses; the least gap to the one before it %.2f m" % [dt, stops.size(), crossed, least])
+		all_stops.append_array(stops)
+		all_crossed += crossed
+	# Before the correction of 2026-12-27, 44 of them in the three runs. With other numbers (18 runs, 2026-12-28): 7 stops at once, and
+	# 20 for one that crosses.
+	assert_lt(all_stops.size(), 6, "few stops at once in the three runs: %s" % "; ".join(all_stops.slice(0, 6)))
+	assert_lt(all_crossed, 8, "few stops at once for one that crosses in the three runs")
+
+
 func test_the_goods_have_their_size_and_few_triangles() -> void:
 	var higher := 0
 	var longer := 0
@@ -177,3 +225,101 @@ func test_the_persons_with_the_rider_of_a_motorbike() -> void:
 		assert_almost_eq(some / 4000.0, 0.25, 0.03, "with one more person at %d" % minute)
 		children[minute] = school / float(some)
 	assert_gt(children[420.0], children[600.0] + 0.2, "to school: %s" % children)
+
+
+## A car follows a slow bicycle on a street with two narrow lanes, and I come toward it at 36 km/h. It passes the bicycle only when it
+## is back on its half before I come (PT-99, CI run 52283617217, 2026-12-28: the car stood nose to nose with me; 15 of these 360 starts).
+func test_a_car_does_not_pass_a_bicycle_when_i_come() -> void:
+	var its := Vector2(1.83, 4.7)
+	var bike := Vector2(0.6, 1.8)
+	var mine := Vector2(Player.RIDE_RADIUS * 2.0, Player.RIDE_LENGTH)
+	var streets := 0
+	var starts := 0
+	var passes := 0
+	var in_my_way := PackedStringArray()
+	for lane in int(routes.count):
+		if streets == 40:
+			break
+		if routes.is_hem(lane) or routes.is_oneway(lane) or routes.half_of(lane) > 1.8 or routes.length(lane) < 150.0 or routes.back_of(lane) < 0:
+			continue
+		if range(15).any(func(k: int) -> bool: return absf(routes.tangent_at(lane, 0.0).angle_to(routes.tangent_at(lane, k * 10.0))) > 0.06):
+			continue
+		streets += 1
+		for far: float in [60.0, 80.0, 100.0, 120.0, 140.0, 160.0]:
+			for slow: float in [2.0, 3.2]:
+				var car := WideVehicle.new()
+				car.size = Vector3(its.x, 1.78, its.y)
+				car.kind_class = "car"
+				car.chance = func() -> float: return 0.5
+				if not car.start(routes, ways, lane, 12.0):
+					continue
+				starts += 1
+				car.speed = slow
+				var bike_s := 22.0
+				var me := far
+				var least := INF
+				var passed := false
+				while me > 0.0 and bike_s < 140.0:
+					bike_s += slow * 0.1
+					me -= 1.0
+					var way := routes.tangent_at(lane, bike_s)
+					var bodies := [[routes.point_at(lane, bike_s) + Vector2(-way.y, way.x) * 0.5, way, bike, way * slow, 5, false, 0.0]]
+					var along := routes.tangent_at(lane, clampf(me, 0.0, 149.0))
+					var at := routes.point_at(lane, clampf(me, 0.0, 149.0)) + along * maxf(me - 149.0, 0.0) - Vector2(-along.y, along.x) * routes.half_of(lane) * 2.0
+					if at.distance_to(car.pos) < Traffic.WIDE_SEES:
+						bodies.append([at, -along, mine, -along * 10.0, WideVehicle.ME, false])
+					car.drive(0.1, bodies)
+					passed = passed or car.shift < -0.5
+					if at.distance_to(car.pos) < 12.0:
+						least = minf(least, WideVehicle.box_gap(car.pos, car.heading, its, at, -along, mine))
+				passes += 1 if passed else 0
+				if least < 0.3:
+					in_my_way.append("%s, lane %d, from %.0f m, the bicycle at %.1f m/s: %.2f m" % [routes.name_of(lane), lane, far, slow, least])
+	gut.p("%d starts: the car passes the bicycle in %d, and it is in my way in %d" % [starts, passes, in_my_way.size()])
+	assert_gt(starts, 300)
+	assert_gt(passes, starts / 2, "it passes the bicycle when the road is free")
+	assert_eq(in_my_way.size(), 0, "\n".join(in_my_way))
+
+
+## Ride on Thùy Vân, 2026-12-28 (day 14 of the traffic, 17:00): riders went on into a full junction, until 40 vehicles stood in each
+## other for 50 s. A rider waits before a knot, for a limited time. Behind a queue that goes its way, and in the knot, it goes on.
+func test_a_rider_waits_before_a_knot() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	t.setup(routes, _table(0.0), {"seed": 1, "view": false, "ways": ways})
+	t.sim.step_dt = 0.1
+	var put := func(id: int, at: Vector2, heading: Vector2, vel: Vector2) -> Traffic._Vehicle:
+		var v := Traffic._Vehicle.new()
+		v.id = id
+		v.at = at
+		v.h_now = heading
+		v.vel = vel
+		t._cars[id] = v
+		return v
+	var up := Vector2(0.0, 1.0)
+	var rider: Traffic._Vehicle = put.call(1, Vector2.ZERO, up, up * 7.0)
+	for i in 6:
+		put.call(10 + i, Vector2(i - 2.5, 10.0 + i % 2), Vector2.RIGHT if i < 3 else up, Vector2.ZERO)
+	t._waits_before_a_knot(rider, rider.at)
+	assert_between(rider.knot_speed, 1.0, 8.0, "it brakes before the knot")
+	rider.at = Vector2(0.0, 5.2)
+	t.sim.time += 0.1
+	t._waits_before_a_knot(rider, rider.at)
+	assert_almost_eq(rider.knot_speed, 0.0, 0.5, "it stands before the knot")
+	for i in 100:
+		t.sim.time += 0.1
+		t._waits_before_a_knot(rider, rider.at)
+	assert_eq(rider.knot_speed, INF, "it does not wait for ever")
+	rider.knot_s = 0.0
+	rider.at = Vector2(0.0, 8.5)
+	t.sim.time += 0.1
+	t._waits_before_a_knot(rider, rider.at)
+	assert_eq(rider.knot_speed, INF, "in the knot it goes on")
+	rider.at = Vector2.ZERO
+	for i in 6:
+		(t._cars[10 + i] as Traffic._Vehicle).h_now = up
+	t.sim.time += 0.1
+	t._waits_before_a_knot(rider, rider.at)
+	assert_eq(rider.knot_speed, INF, "a queue that goes its way is no knot")
+	t._cars.clear()
+	t.close()

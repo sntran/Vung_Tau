@@ -59,11 +59,27 @@ const LOOK_STEP := 0.25
 ## way (m), and I stop this far before that point (m).
 const IN_WAY := 1.7
 const STOP_BEFORE := 3.5
+## See _before_a_box(): the gap that stays free near me, and farther than 1.5 m (m), and the speed of a vehicle that creeps (m/s).
+const BOX_GAP := 0.04
+const FAR_GAP := 0.15
+## The vehicle for which the rider stopped last, for the record.
+static var stops_for := ""
+const MY_BOX := Vector2(2.0 * Player.RIDE_RADIUS, Player.RIDE_LENGTH)
+const CREEPS := 1.5
+## Faster than this, I also look at the whole length of a wide vehicle that comes across my way (m/s).
+const FAST := 4.0
+## I keep this from a vehicle that comes toward me on my line (m).
+const HEAD_ON_M := 0.3
+## I stop this far before a vehicle that stands on my way (m).
+const STOP_M := 0.5
+## When I am beside my route, my way comes to it in this distance (m).
+const BACK_M := 6.0
+const SAME_WAY := 0.95
+const BESIDE_IT := 0.35
 const ASIDE := 0.8
 const IN_WAY_BACK := 1.3
-## A rider who goes slower than STANDS m/s and is PAST_ONE m or more from my line is not in the way.
+## A rider who goes slower than STANDS m/s stands: its box tells if it is in the way (_before_a_box()).
 const STANDS := 0.3
-const PAST_ONE := 1.15
 ## A vehicle with its rear at most this far before my front is just before me (m).
 const CLOSE := 2.0
 ## The brake of a calm rider (m/s²).
@@ -142,7 +158,7 @@ func run(d: PlaytestDriver) -> void:
 	await d.start_at(from, rad_to_deg(atan2(-(next - from).x, -(next - from).z)))
 	d.step("back on Quang Trung, %.0f m past the corner" % (PAST_CORNER + float(place.at)))
 	end = PlaytestDriver.route_length(route) - 6.0
-	ok = await _go(d, w, player, route, end, record)
+	ok = await _go(d, w, player, route, end, record, Callable(), true)
 	d.expect(ok, "I ride on Quang Trung and Hạ Long to Cầu Đá: %.0f m" % end)
 	await d.screenshot("ha_long")
 
@@ -187,9 +203,11 @@ static func _is_free_on_left(w: VungTau, player: Player, right: PackedVector3Arr
 	return true
 
 
-## Rides along the route to the distance "to", and stops there; or until "until".
+## Rides along the route to the distance "to", and stops there; or until "until". "passes": it goes past the slow vehicles.
 func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Array, to: float, record: Dictionary,
-		until := Callable()) -> bool:
+		until := Callable(), passes := false) -> bool:
+	# With "passes" the rider goes past the slow vehicles, as in PT-99. Hạ Long, 2026-12-27: I stayed behind a bicycle for 90 s.
+	var rider: Object = load("res://scripts/playtest_rider.gd").new(w, player, route, RIDE_KMH)
 	var watch := func() -> void:
 		var touches: int = record.touch.count
 		_ride._touch(w, player, record.touch)
@@ -202,11 +220,20 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 			if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < NEAR_M:
 				record.near[v.id] = true
 	var most := func() -> float:
-		var speed := minf(_most_speed(w, player, route), _speed_behind(w, player))
+		var speed := minf(rider.speed() if passes else _most_speed(w, player, route), _speed_behind(w, player))
 		if speed < 0.5:
 			record.waits += 1
 		return speed
-	return await d.ride_along(route, to, RIDE_KMH, watch, not until.is_valid(), 90.0, until, "", false, most)
+	var ok := await d.ride_along(route, to, RIDE_KMH, watch, not until.is_valid(), 90.0, until, "", false, most, rider.aside if passes else rider.on_route)
+	if not ok:
+		var me := player.ride_middle()
+		var near := ""
+		for v: Dictionary in w.traffic.vehicles():
+			if me.distance_to(v.pos) < 6.0:
+				near += "%d at (%.1f, %.1f) heading (%.2f, %.2f) %.1f m/s%s; " % [v.id, v.pos.x, v.pos.z, v.heading.x, v.heading.y, (v.vel as Vector2).length(), " wide" if v.wide else ""]
+		d.step("I stopped at (%.1f, %.1f), heading (%.2f, %.2f), for the vehicle %s; near me: %s" % [
+				me.x, me.z, player.ride.forward().x, player.ride.forward().z, stops_for, near])
+	return ok
 
 
 ## Keeps the last ROWS frames: my scooter, and the vehicles within 6 m of it. At
@@ -217,9 +244,10 @@ func _record(w: VungTau, player: Player, record: Dictionary, touches: bool) -> v
 	var row := "%.2f s me (%.2f, %.2f) to (%.2f, %.2f) %.1f m/s" % [Playtest.frame_s, me.x, me.z, f.x, f.z,
 			Vector2(player.velocity.x, player.velocity.z).length()]
 	for v: Dictionary in w.traffic.vehicles():
-		if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < 6.0:
-			row += "; %d on %s %d (%.2f, %.2f) to (%.2f, %.2f) v (%.1f, %.1f)" % [
-					v.id, v.name, v.edge, v.pos.x, v.pos.z, v.heading.x, v.heading.y, v.vel.x, v.vel.y]
+		# A long vehicle touches me while its middle is far away (PT-98, CI run 52169614184, 2026-12-27: no vehicle in the record).
+		if Vector2(v.pos.x - me.x, v.pos.z - me.z).length() < 5.0 + v.size.z / 2.0:
+			row += "; %d (%.1f m) on %s %d (%.2f, %.2f) to (%.2f, %.2f) v (%.1f, %.1f)" % [
+					v.id, v.size.z, v.name, v.edge, v.pos.x, v.pos.z, v.heading.x, v.heading.y, v.vel.x, v.vel.y]
 	var rows: Array = record.rows
 	rows.append(row)
 	if rows.size() > ROWS:
@@ -238,6 +266,7 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 	var forward: Vector3 = player.ride.forward()
 	var here := PlaytestDriver.route_distance(route, me)
 	var v := maxf(Vector2(player.velocity.x, player.velocity.z).length(), 3.0)
+	var fast := v > FAST
 	var steps := roundi(LOOK_S / LOOK_STEP)
 	var way := PackedVector2Array()
 	for k in steps + 1:
@@ -247,6 +276,11 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 			var next := PlaytestDriver.route_point(route, here + v * k * LOOK_STEP + 1.0)
 			p += Vector3(next.x - p.x, 0.0, next.z - p.z).normalized().cross(Vector3.DOWN) * out
 		way.append(Vector2(p.x, p.z))
+	# My way starts at my place, and comes to the route in BACK_M: PT-98, 2026-12-27, I was 2 m beside the route after a bump, and
+	# looked along the route: I rode into a scooter that came toward me.
+	var beside := Vector2(me.x, me.z) - way[0]
+	for k in steps + 1:
+		way[k] += beside * maxf(1.0 - v * k * LOOK_STEP / BACK_M, 0.0)
 	var most := INF
 	for other: Dictionary in w.traffic.vehicles():
 		var rel: Vector3 = other.pos - me
@@ -256,18 +290,72 @@ static func _most_speed(w: VungTau, player: Player, route: PackedVector3Array, o
 		if behind and absf(Vector2(rel.x, rel.z).cross((other.vel as Vector2).normalized())) < ASIDE:
 			continue
 		var at := Vector2(other.pos.x, other.pos.z)
-		if not behind and (other.vel as Vector2).length() < STANDS and not other.get("wide", false):
-			# A rider who stands beside my line, behind a parked car: I go on.
-			var beside := INF
-			for k in steps:
-				beside = minf(beside, at.distance_to(Geometry2D.get_closest_point_to_segment(at, way[k], way[k + 1])))
-			if beside > PAST_ONE:
-				continue
+		# Also a two-wheeler that stands: 0.9 m beside my line one waited for me, and I waited 100 s for it (PT-99 on Hạ Long, CI run
+		# 52058576865, 2026-12-27).
+		if (other.vel as Vector2).length() < (CREEPS if other.get("wide", false) else STANDS):
+			var free := _before_a_box(route, here, player, other)
+			most = minf(most, free)
+			if free < 0.5:
+				stops_for = "%d (%s) at (%.1f, %.1f) heading (%.2f, %.2f) %.1f m/s, its box" % [other.id, other.get("name", ""), at.x, at.y, other.heading.x, other.heading.y, (other.vel as Vector2).length()]
+			# Its box is not in my way: I go past it, also in a hẻm of 3.5 m (PT-99, 2026-12-27: I stood 140 s before a cart with 0.3 m
+			# of room beside it).
+			continue
+		var in_way := IN_WAY_BACK if behind else IN_WAY
+		var my_way := (other.heading as Vector2).dot(Vector2(forward.x, forward.z))
+		if my_way > SAME_WAY:
+			# It goes my way: with BESIDE_IT m between us, I go past it (PT-99, 2026-12-27: the rider stayed 60 m behind a cart
+			# that was 1.5 m to the left).
+			in_way = minf(in_way, other.size.x / 2.0 + Player.RIDE_RADIUS + BESIDE_IT)
 		for k in steps + 1:
-			if way[k].distance_to(at + (other.vel as Vector2) * k * LOOK_STEP) < (IN_WAY_BACK if behind else IN_WAY):
-				most = minf(most, sqrt(2.0 * SLOW * maxf(v * k * LOOK_STEP - STOP_BEFORE, 0.0)))
+			var then := at + (other.vel as Vector2) * k * LOOK_STEP
+			var meets := way[k].distance_to(then) < in_way
+			if not meets and k > 0 and (my_way > 0.7 or fast) and other.get("wide", false):
+				# The box of a van is longer than IN_WAY (PT-98, 2026-12-27: I changed my lane into a van that went beside me). For one
+				# that comes across my way, only when I go fast: PT-99, 2026-12-27, 38 km/h into the front of a truck that turned.
+				var heading := (way[k] - way[k - 1]).normalized()
+				meets = WideVehicle.box_gap(way[k], heading, MY_BOX, then, other.heading, Vector2(other.size.x, other.size.z)) < BESIDE_IT
+			if meets:
+				var free := sqrt(2.0 * SLOW * maxf(v * k * LOOK_STEP - STOP_BEFORE, 0.0))
+				if my_way < -0.5:
+					# It comes toward me: a part of the way between us is for it. PT-98, CI run 52069735237 (2026-12-27): I started to
+					# go when a scooter came at 2.7 m/s, it stopped, and I rolled into it at 7 km/h.
+					var late := 2.0 * clampf(player.get_process_delta_time(), 0.05, 0.5)
+					var gap: float = rel.length() - (other.size.z + Player.RIDE_LENGTH) / 2.0 - (other.vel as Vector2).length() * late - HEAD_ON_M
+					free = minf(free, maxf(gap, 0.0) / late)
+				most = minf(most, free)
+				if free < 0.5:
+					stops_for = "%d (%s) at (%.1f, %.1f) heading (%.2f, %.2f) %.1f m/s, %.1f s ahead" % [other.id, other.get("name", ""), at.x, at.y, other.heading.x, other.heading.y, (other.vel as Vector2).length(), k * LOOK_STEP]
 				break
 	return most
+
+
+## The most speed before the box of a wide vehicle that stands or creeps, on my way. PT-98, 2026-12-27: a cyclo in
+## front of me went back to make room, and I went on in the same picture, 3 cm into it. I go only as far as there is room.
+static func _before_a_box(route: PackedVector3Array, here: float, player: Player, other: Dictionary) -> float:
+	var middle := player.ride_middle()
+	var me := Vector2(middle.x, middle.z)
+	var it := Vector2(other.pos.x, other.pos.z)
+	var its := Vector2(other.size.x, other.size.z)
+	if me.distance_to(it) > its.length() / 2.0 + Player.RIDE_LENGTH + 16.0:
+		return INF
+	var front := Vector2(player.ride.forward().x, player.ride.forward().z).normalized()
+	var now := WideVehicle.box_gap(me, front, MY_BOX, it, other.heading, its)
+	var free := 0.0
+	var from := PlaytestDriver.route_point(route, here)
+	var beside := me - Vector2(from.x, from.z)
+	for far: float in [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.5, 2.0, 3.0, 4.5, 6.0, 8.0, 10.0, 12.5, 15.0]:
+		var p := PlaytestDriver.route_point(route, here + far)
+		var next := PlaytestDriver.route_point(route, here + far + 0.5)
+		# Near me my way goes beside the route, and then it comes to the route.
+		var there := Vector2(p.x, p.z) + beside * clampf(1.0 - (far - 2.0) / BACK_M, 0.0, 1.0)
+		var way := (Vector2(next.x, next.z) + beside * clampf(1.0 - (far - 1.5) / BACK_M, 0.0, 1.0) - there).normalized()
+		var gap := WideVehicle.box_gap(there, way, MY_BOX, it, other.heading, its)
+		if gap < (BOX_GAP if far < 1.5 else FAR_GAP) and gap < now - 0.01:
+			# The stick works one frame later: two frames of the way must be free.
+			free = maxf(free - STOP_M, 0.0)
+			return minf(free / (2.0 * clampf(player.get_process_delta_time(), 0.05, 0.5)), sqrt(2.0 * SLOW * free))
+		free = far
+	return INF
 
 
 ## Just behind a vehicle that goes on (CLOSE m), I go no faster than it. CI run 51992174877: one turned to the right in front of me
