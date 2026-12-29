@@ -149,6 +149,26 @@ func height_at(x: float, z: float, decode := false) -> float:
 	return overview_height(x, z)
 
 
+## True when a point is under the ground (height_at() with "decode"). PT-94: the points of a line are one after the other in the
+## same chunk, so its heights come one time, and not with a lock for each point.
+func is_under_ground(points: PackedVector3Array) -> bool:
+	var last := Vector2i.MAX
+	var heights := PackedFloat32Array()
+	var x0 := 0.0
+	var z0 := 0.0
+	for p in points:
+		var key := Vector2i(floori(p.x / chunk_size), floori(p.z / chunk_size))
+		if key != last:
+			last = key
+			heights = chunk_heights(key)
+			x0 = key.x * chunk_size
+			z0 = key.y * chunk_size
+		if p.y < (overview_height(p.x, p.z) if heights.is_empty()
+				else _bilinear(heights, samples, samples, (p.x - x0) / grid, (p.z - z0) / grid)):
+			return true
+	return false
+
+
 func overview_height(x: float, z: float) -> float:
 	if overview.is_empty():
 		return DEEP_SEA

@@ -53,13 +53,18 @@ func _player(node_name: String, stream: AudioStream, volume_db: float) -> AudioS
 ## One frame: the vehicles ([id, ground point (Vector3), speed (m/s)] each)
 ## and the ear.
 func update(vehicles: Array, ear: Vector3) -> void:
+	# PT-94: only the NEAREST ones in their order, with no sort of all.
 	var near: Array = []
 	for v: Array in vehicles:
 		var d := ear.distance_to(v[1])
-		if d <= RANGE:
-			near.append([d, v])
-	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	near.resize(mini(near.size(), NEAREST))
+		if d > RANGE or near.size() == NEAREST and d >= near[NEAREST - 1][0]:
+			continue
+		var k := near.size()
+		while k > 0 and near[k - 1][0] > d:
+			k -= 1
+		near.insert(k, [d, v])
+		if near.size() > NEAREST:
+			near.resize(NEAREST)
 	nearest_m = near[0][0] if not near.is_empty() else INF
 	var wanted := {}
 	for entry: Array in near:
