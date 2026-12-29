@@ -1043,13 +1043,13 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 | | Main before plan 0037 | Step 5 | Step 6 | Limit |
 |---|---|---|---|---|
 | The start pack | 106.6 MB | 105.8 MB | 105.8 MB | 109.6 MB |
-| "Can move" on Ba Cu (three starts) | 23.1 s | +6.4 % | 24.7 s (+6.9 %) | +10 % |
-| The middle frame time, the shade on against off | | +19.5 % | +17.9 % (567 ms, 481 ms) | +35 % |
-| The time of the scripts of the traffic | | 3.7 % to 4.2 % | 4.4 % to 4.7 % | 10 % |
-| The frames each second with the traffic, against those without | | 96 % (three pairs) | 91 % (six pairs: 100, 87, 75, 94, 97, 91 %) | 90 % or more |
-| The most draw calls, triangles in PT-85 | | 461, 217 193 | 464, 215 001 | 600, 300 000 |
+| "Can move" on Ba Cu (three starts) | 21.9 s | +6.4 % | 22.7 s (+4 %) | +10 % |
+| The middle frame time, the shade on against off | | +19.5 % | +28 % (595 ms, 464 ms) | +35 % |
+| The time of the scripts of the traffic | | 3.7 % to 4.2 % | 4.5 % to 5.1 % | 10 % |
+| The frames each second with the traffic, against those without | | 96 % (three pairs) | 94 % (six pairs: 83, 100, 99, 92, 96, 97 %) | 90 % or more |
+| The most draw calls, triangles in PT-85 | | 461, 217 193 | 464, 213 320 | 600, 300 000 |
 
-Two of the six pairs of the frames fail (87 % and 75 %). The value of one page changes by 25 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 1.0 s to 1.3 s while a pack loads.
+The values of step 6 are from the build with the vehicles that stand (2026-12-29). The values of step 5 are from the build without them. The shade takes more time with them: +28 % against +19.5 %. It stays below the limit of 35 %. One of the six pairs of the frames fails (83 %). The value of one page changes by about 20 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 1.0 s to 1.2 s while a pack loads.
 
 **The budget of the traffic (PT-94),** with nothing else on this computer, at 17:00:
 

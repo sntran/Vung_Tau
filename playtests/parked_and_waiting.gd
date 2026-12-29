@@ -66,10 +66,11 @@ func _ride(d: PlaytestDriver, w: VungTau, id: String) -> int:
 	var bumps: Array[String] = []
 	var passed := {}
 	var most := [0]
+	var rider: Object = Rider.new(w, player, route, KMH)
 	var on_bump := func() -> void:
 		bumps.append("(%.1f, %.1f): %s" % [player.ride_middle().x, player.ride_middle().z, player.hit_note])
+		d.step("%s: what the rider did before: %s; near me: %s" % [id, " | ".join(rider.trace.slice(-8)), rider.near_me()])
 	player.bumped.connect(on_bump)
-	var rider: Object = Rider.new(w, player, route, KMH)
 	# Where the rider waits, and for how long (s of the game): [the place, the time, is it written].
 	var waits: Array = [Vector3.INF, 0.0, false]
 	var watch := func() -> void:
