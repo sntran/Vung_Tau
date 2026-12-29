@@ -115,6 +115,27 @@ In one of 15 runs, a scooter touched a person who crossed by less than 1 cm, for
 
 Then I rode 110 times on days 71 to 73, with the picture rate of CI (PT-91, PT-98, PT-99, PT-106 to PT-109, PT-111, PT-112). In 2 of the 36 rides of PT-99 I touched a vehicle: at 26.7 km/h beside a parked car on Quang Trung, and at 12.5 km/h at (1052.7, 2159.2). This is the same share as before (13 of 156 rides in step 5 of plan 0037). One more run failed, PT-91 against the stream on day 73. A scooter stood nose to nose with me, and a cyclo was beside it. The rider of the test wanted to go around the scooter, had no room, and drove into it at 3.7 km/h. Now the rider stops before it, or pushes my scooter back. Then 18 days had no touch.
 
+## 2. Step 2: the family on one scooter (R5 to R7)
+
+**What changed.**
+
+- **R5.** One person on 70 % of the scooters, two on 22 %, three on 5 %, and four on 3 %. Three people are two adults with a child between them, or one adult with two children. Four are two adults and two children, with one child in front of the rider. From 06:30 to 07:30 and from 16:30 to 17:30, many of the children go to school or home behind a parent.
+- **R6.** Five or six people come only as a rare sight (step 5).
+- **R7.** One scooter or bicycle in fifteen carries a large load behind its rider.
+- A new test of the tools (`tools/world/tests/test_bodies.py`) measures that no body goes through another one.
+
+**PT-110 (`families`)** passes. On Ba Cu, Trương Công Định, Lê Hồng Phong, and Thùy Vân I counted the scooters near me:
+
+| Hour | Scooters | One person | Two | Three | Four | With a large load | With a school child |
+|---|---|---|---|---|---|---|---|
+| 07:00 | 213 | 154 | 44 | 9 | 6 | 12 | 44 |
+| 17:00 | 207 | 153 | 37 | 13 | 4 | 13 | 37 |
+| Both, and the plan | 420 | 73 % (70 %) | 19 % (22 %) | 5 % (5 %) | 2 % (3 %) | one in 17 (one in 15) | – |
+
+Run 3 has a picture of each kind of family and of each load, from the back and from the front. No body goes through another one. I looked at each picture.
+
+![The families and the loads](0038/step2_families.jpg)
+
 ## To correct later
 
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).

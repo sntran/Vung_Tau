@@ -198,7 +198,8 @@ func test_the_goods_have_their_size_and_few_triangles() -> void:
 		var some := WideModel.goods_of(id)
 		assert_gt(some.size(), 1, "%s has more than one load" % id)
 		for i in some.size():
-			assert_lte(int(some[i].triangles), 800, "%s with %s" % [id, some[i].name])
+			# The xe lam that is full of people is a rare sight, one at a time (plan 0038, R12).
+			assert_lte(int(some[i].triangles), 3000 if some[i].name == "people" else 800, "%s with %s" % [id, some[i].name])
 			var with_goods := WideModel.size_with(id, own, i)
 			assert_true(with_goods.x >= own.x and with_goods.y >= own.y and with_goods.z >= own.z, "%s with %s: %s" % [id, some[i].name, with_goods])
 			higher += 1 if with_goods.y > 2.0 and id != "xe_lam" else 0
@@ -224,7 +225,8 @@ func test_the_shares_of_the_goods() -> void:
 	assert_eq(TrafficTable.pick_goods(Content.traffic.vehicles.xe_con_sedan, [], false, 0.0, 0.0), -1, "a car has no goods")
 
 
-## R13: two people on about one motorbike in four, and more school children at the hours of the school.
+## R13, and plan 0038, R5 and R7: two people on 22 % of the motorbikes, three on 5 %, four on 3 %, a load on one in
+## fifteen, and more school children at the hours of the school.
 func test_the_persons_with_the_rider_of_a_motorbike() -> void:
 	var numbers := RandomNumberGenerator.new()
 	numbers.seed = 11
@@ -234,12 +236,19 @@ func test_the_persons_with_the_rider_of_a_motorbike() -> void:
 	for minute: float in [600.0, 420.0]:
 		var some := 0
 		var school := 0
+		var counts := {1: 0, 2: 0, 3: 0, "load": 0}
 		for i in 4000:
 			var with := TrafficTable.pick_with(Content.traffic, rows, minute, numbers.randf(), numbers.randf())
-			if with >= 0:
+			if with >= 0 and rows[with].get("load", false):
+				counts.load += 1
+			elif with >= 0:
 				some += 1
+				counts[int(rows[with].count)] += 1
 				school += 1 if rows[with].get("school", false) else 0
-		assert_almost_eq(some / 4000.0, 0.25, 0.03, "with one more person at %d" % minute)
+		assert_almost_eq(counts[1] / 4000.0, 0.22, 0.03, "with one more person at %d" % minute)
+		assert_almost_eq(counts[2] / 4000.0, 0.05, 0.015, "with two more persons at %d" % minute)
+		assert_almost_eq(counts[3] / 4000.0, 0.03, 0.01, "with three more persons at %d" % minute)
+		assert_almost_eq(counts.load / 4000.0, 0.067, 0.015, "with a load at %d" % minute)
 		children[minute] = school / float(some)
 	assert_gt(children[420.0], children[600.0] + 0.2, "to school: %s" % children)
 

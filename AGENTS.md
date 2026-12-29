@@ -313,6 +313,7 @@ tools/playtest.sh street_look      # PT-104: eight places at 14:00 with the shad
 python tools/look/street_look.py DIR --out SHEET.jpg   # the pictures of PT-104 beside the real photos, and their colors (plan 0037, R5)
 tools/playtest.sh street_trees     # PT-105: I walk 200 m on the sidewalk of six streets of the tree map, and no trunk is in my way (plan 0037, step 3)
 tools/playtest.sh cross_the_street # PT-109: I cross three streets on foot in the traffic (plan 0038, step 1)
+tools/playtest.sh families         # PT-110: how many people ride on one scooter, and a picture of each kind (step 2)
 tools/playtest.sh ride_home        # PT-108: the ride home through seven streets and a hẻm at 17:00, with a stop and a crossing on foot
 PLAYTEST_ARGS="--start-time=07:00" tools/playtest.sh ride_home   # the same ride at another hour: these arguments come before the arguments of each run
 tools/playtest.sh town_pictures    # the pictures of the same twelve streets before and after a step (data/geo/town_streets.json, docs/playtests/0036/)
@@ -493,6 +494,7 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 ## 5m. How people use the street (plan 0038)
 
 - **People cross the street** (step 1): `CrossingWay` finds a straight way over a street, also between two junctions, and says when a person starts and stops. `TownPeople` uses it. A person walks at one even speed and does not wait for an empty street, but waits before a near car, truck, or van. `Crossing.band()` is the part of the road that such a person closes for a rider: the rider goes slower and passes behind. `Traffic.people_on_road` gives these people to the traffic. `Crossing.is_even()` says when the riders trust me in the same way. When I stop, go back, or run, they brake and can sound the horn. The first time that I stand at a busy street, a person near me crosses first. After my first crossing at an even speed I get the card "Qua đường · Crossing the street", one time only.
+- **The family on one scooter** (step 2): `riders.more` in `data/traffic.json` has the shares of two, three, and four people, and `riders.load` the share of the scooters with a large load behind the rider. The groups are in `di_cung` of `data/world/wide_level.json`. `tools/world/tests/test_bodies.py` measures that no body goes through another one.
 
 ## 6. Repository map
 
