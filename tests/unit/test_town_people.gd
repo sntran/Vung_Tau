@@ -536,6 +536,18 @@ func test_a_person_does_not_go_to_the_street_through_a_scooter() -> void:
 			_people.step(0.25, far)
 			least = minf(least, SidewalkRide.circle_gap(pose[0], pose[1], _people._place_of(p), 0.2))
 		_people.riders = Callable()
+		# Beside the way of the scooter, at the side of the street, and 2 m from its line: it goes at once (day 82).
+		_people._place(p, 0.0)
+		p.merge({"at": first - 1.0, "sign": 1.0, "aside": 2.0, "wait": 0.0, "on_road": false}, true)
+		p.erase("off")
+		_people._place(p, 0.0)
+		var beside := [_people._place_of(p) + out * 0.7 - out.orthogonal() * 2.0, out.orthogonal()]
+		var way_of_it := range(9).map(func(k: int) -> Array: return [(beside[0] as Vector2) + out.orthogonal() * k * 0.5, beside[1]])
+		_people.riders = func() -> Array: return [way_of_it]
+		for i in 8:
+			_people.step(0.25, far)
+		assert_true(p.on_road, "it does not wait for a scooter that is not in its way")
+		_people.riders = Callable()
 		var before := _people.crossed
 		for i in 200:
 			_people.step(0.25, far)
