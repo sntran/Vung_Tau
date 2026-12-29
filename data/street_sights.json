@@ -1,0 +1,30 @@
+{
+	"note": "The rare sights of the streets (plan 0038, step 5, R12 and R13; scenes/world/street_sights.gd). One of them comes near me each \"every_min\" minutes of the clock, not the same one two times in \"again_min\", and one at a time. \"vehicle\" is a kind of TrafficView.VEHICLES. \"with\" is a row of the persons and loads behind the rider of a motorbike (di_cung), and \"goods\" is a load of the vehicle: the two are in data/world/wide_level.json with the part 0, or as a load that also comes at other times. \"group\": the family that talks with the driver of a taxi (R9, scenes/world/taxi_groups.gd). It starts \"far_m\" from me on a way that goes past me, where I do not see it. \"lens\" is its card in the Lens app: I approve the words (status Check).",
+	"status": "check",
+	"every_min": [3.0, 5.0],
+	"again_min": 30.0,
+	"near_m": 24.0,
+	"sights": [
+		{"id": "six", "vehicle": "cub_50", "with": "family of six", "lens": {
+			"name": "Sáu người một xe", "name_en": "Six people on one scooter", "phrase_vi": "chở cả nhà", "phrase_en": "carrying the whole family",
+			"text": "Two adults, and four children in the gaps. The smallest one stands in front and holds the mirrors. It is against the law, and it is rare now. When I was a child, one motorbike was the car of the family."}},
+		{"id": "taxi", "group": "family", "lens": {
+			"name": "Cả nhà đi taxi", "name_en": "A family of six and one small taxi", "phrase_vi": "Sáu người đi một xe được hông chú?", "phrase_en": "Can six of us go in one car?",
+			"text": "The car has four seats for guests. The family talks with the driver until he agrees. The children sit on the laps, and low, so that the police do not see them."}},
+		{"id": "wardrobe", "vehicle": "xich_lo", "goods": "wardrobe", "lens": {
+			"name": "Xích lô chở tủ", "name_en": "A xích lô with a wardrobe", "phrase_vi": "chở đồ nặng", "phrase_en": "carrying a heavy load",
+			"text": "The seat for the guest is in front, so the load is in front too. The wardrobe is higher than the driver. He looks around its side, and the other riders give him room."}},
+		{"id": "pipes", "vehicle": "xe_ba_gac", "goods": "long pipes", "lens": {
+			"name": "Xe ba gác chở ống nước", "name_en": "A three-wheeler with pipes of 6 m", "phrase_vi": "Coi chừng ống nước!", "phrase_en": "Watch out for the pipes!",
+			"text": "Three wheels, a small engine, and a load two times as long as the vehicle. A piece of red cloth at the end tells you where the pipes stop. Do not ride close behind it."}},
+		{"id": "refrigerator", "vehicle": "dream_100", "with": "refrigerator", "lens": {
+			"name": "Xe máy chở tủ lạnh", "name_en": "A refrigerator on a scooter", "phrase_vi": "giao hàng tận nhà", "phrase_en": "delivery to your door",
+			"text": "A strong rack, some rubber straps, and a rider who does this each day. The shop brings the refrigerator to your hẻm, because a truck cannot go in."}},
+		{"id": "dog", "vehicle": "cub_50", "with": "dog", "lens": {
+			"name": "Con chó đi xe máy", "name_en": "A dog that rides in front", "phrase_vi": "chở con chó đi chơi", "phrase_en": "taking the dog for a ride",
+			"text": "The dog stands on the floor of the scooter with its nose in the wind. It knows each turn of the way home, and it leans into it."}},
+		{"id": "xe_lam", "vehicle": "xe_lam", "goods": "people", "lens": {
+			"name": "Xe lam chật người", "name_en": "A xe lam that is full", "phrase_vi": "Lên đi, còn chỗ mà!", "phrase_en": "Get in, there is still room!",
+			"text": "Two benches inside, baskets on the roof, and one more person on the step at the back. The xe lam carried people to the market before the buses. Only a few of them are left."}}
+	]
+}

@@ -14,6 +14,7 @@ const MESSAGES_PATH := "res://data/messages.json"
 const VOICES_PATH := "res://data/voices.json"
 const SOUNDS_PATH := "res://data/sounds.json"
 const TRAFFIC_PATH := "res://data/traffic.json"
+const SIGHTS_PATH := "res://data/street_sights.json"
 const MANIFEST_PATH := "res://assets/voices/manifest.json"
 
 var cards: Dictionary = {}
@@ -26,6 +27,8 @@ var voices: Dictionary = {}
 var sounds: Dictionary = {}
 ## The traffic of the town (plan 0032, D7; TrafficTable reads it).
 var traffic: Dictionary = {}
+## The rare sights of the streets (plan 0038, R12; StreetSights reads it).
+var sights: Dictionary = {}
 ## The voice manifest of tools/voices/build.py.
 var manifest: Dictionary = {}
 var errors: PackedStringArray = []
@@ -57,7 +60,7 @@ func load_all() -> bool:
 	errors = []
 	var paths := {"cards": CARDS_PATH, "spots": SPOTS_PATH, "dialogue": DIALOGUE_PATH, "layout": LAYOUT_PATH,
 			"ui": UI_PATH, "messages": MESSAGES_PATH, "voices": VOICES_PATH, "sounds": SOUNDS_PATH,
-			"manifest": MANIFEST_PATH, "traffic": TRAFFIC_PATH}
+			"manifest": MANIFEST_PATH, "traffic": TRAFFIC_PATH, "sights": SIGHTS_PATH}
 	var parsed := {}
 	for key: String in paths:
 		parsed[key] = read_json(paths[key])
@@ -71,6 +74,7 @@ func load_all() -> bool:
 	sounds = _as_dict(parsed.sounds)
 	manifest = _as_dict(parsed.manifest)
 	traffic = _as_dict(parsed.traffic)
+	sights = _as_dict(parsed.sights)
 	errors.append_array(ContentChecker.check_all(parsed))
 	_cards_by_id = _index(cards.get("cards", []))
 	_spots_by_id = _index(spots.get("spots", []))

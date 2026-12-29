@@ -170,6 +170,8 @@ var parked: ParkedRows
 var exercise: MorningExercise
 ## The showcase of Bãi Trước (plan 0026): the median, the sidewalks, the walls, and the stand-ins.
 var showcase: Showcase
+## The rare sights of the streets (plan 0038, R12).
+var sights: StreetSights
 ## Plan 0009, phase 2: the boxes of the buildings of the town.
 var town: TownField
 ## Report 0009, D-0009-16: the water of the land.
@@ -403,6 +405,12 @@ func setup(folder := GeoData.ROOT) -> bool:
 		traffic.sidewalk = town.people.ride_way
 		traffic.walkers = town.people.near
 		traffic.ground = func(p: Vector2) -> float: return ground_height(p.x, p.y)
+		sights = StreetSights.new()
+		sights.name = "StreetSights"
+		add_child(sights)
+		if not sights.setup(traffic, town.taxi_groups, func() -> bool: return starting):
+			sights.queue_free()
+			sights = null
 	StartProfile.mark("setup(): the town")
 	sun_shade = SunShade.new()
 	sun_shade.name = "SunShade"

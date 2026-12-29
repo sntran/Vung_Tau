@@ -1408,6 +1408,11 @@ func phrasebook() -> Dictionary:
 func lens_card() -> Dictionary:
 	var parts := focus_id.split(".")
 	if parts.size() < 2:
+		# Plan 0038, R13: a rare sight goes past.
+		if vung_tau != null and vung_tau.sights != null:
+			var sight := vung_tau.sights.lens_card()
+			if not sight.is_empty():
+				return sight
 		# A known place of the Vũng Tàu world in the middle of the view (plan 0008, D6).
 		if vung_tau != null and vung_tau.places != null:
 			return vung_tau.places.lens_card(player.eye_position(), player.view_forward())

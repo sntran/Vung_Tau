@@ -316,6 +316,7 @@ tools/playtest.sh cross_the_street # PT-109: I cross three streets on foot in th
 tools/playtest.sh families         # PT-110: how many people ride on one scooter, and a picture of each kind (step 2)
 tools/playtest.sh taxi             # PT-111: a group gets a taxi, and I listen to the family of six (step 3)
 tools/playtest.sh sidewalk_riders  # PT-112: a scooter goes over the sidewalk past a taxi, and stops for me (step 4)
+tools/playtest.sh sights           # PT-113: the rare sights go past me, and the Lens app has their cards (step 5)
 tools/playtest.sh ride_home        # PT-108: the ride home through seven streets and a hẻm at 17:00, with a stop and a crossing on foot
 PLAYTEST_ARGS="--start-time=07:00" tools/playtest.sh ride_home   # the same ride at another hour: these arguments come before the arguments of each run
 tools/playtest.sh town_pictures    # the pictures of the same twelve streets before and after a step (data/geo/town_streets.json, docs/playtests/0036/)
@@ -499,6 +500,7 @@ The audio driver prints ALSA errors in the workspace. These errors are not defec
 - **The family on one scooter** (step 2): `riders.more` in `data/traffic.json` has the shares of two, three, and four people, and `riders.load` the share of the scooters with a large load behind the rider. The groups are in `di_cung` of `data/world/wide_level.json`. `tools/world/tests/test_bodies.py` measures that no body goes through another one.
 - **The groups that wait for a taxi** (step 3): `tools/city/taxi_places.py` finds the places (`data/geo/build/taxi_places.json`; run it after `tools/city/standing.py`), `data/taxi_groups.json` has the hours and the numbers, and `TaxiGroups` shows the groups. `Traffic.call_taxi()` sends the taxi. It stops at the curb, or in the road beside a car that stands there (`WideVehicle.halt`). The family of six talks with the driver (`taxi.talk.1` to `taxi.talk.6`).
 - **A scooter goes over the sidewalk** (step 4): a scooter that waits behind a wide vehicle for more than 4 s (`sidewalk` in `data/traffic.json`) looks for a free way of 1.2 m beside it (`SidewalkRide`). It goes on this line at most 10 km/h and stops for each person. The curb of a street with a sidewalk is slanted, as in the photos: a scooter can go up on it at each place. `Traffic.vehicles()` gives `sidewalk` for a scooter that is there.
+- **The rare sights** (step 5): `data/street_sights.json` has the list. `StreetSights` sends one each 3 to 5 minutes of the clock: a vehicle of the traffic (`Traffic.call_past()`) or the family of six (`TaxiGroups.come_near()`). It starts where I do not see it. A load or a family with the part 0 in `data/world/wide_level.json` comes only as a rare sight. The Lens app shows the card of the sight (`StreetSights.lens_card()`).
 
 ## 6. Repository map
 

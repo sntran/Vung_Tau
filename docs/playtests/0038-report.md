@@ -185,6 +185,21 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 
 ![A scooter on the sidewalk](0038/step4_sidewalk.jpg)
 
+## 5. Step 5: the rare sights (R12, R13)
+
+**What changed.**
+
+- **R12.** `data/street_sights.json` has the list: six people on one scooter, the family at the taxi, a xích lô with a wardrobe that is higher than the driver, a xe ba gác with pipes of 6 m, a scooter with a refrigerator, a scooter with a dog that stands in front, and a xe lam that is full. One of them comes past me each 3 to 5 minutes of the clock, and not the same one two times in 30 minutes. It starts where I cannot see it.
+- **R13.** The Lens app of the phone has a card for each sight, with the Vietnamese words.
+
+**PT-113 (`sights`)** passes.
+
+- In 10 minutes of the clock, two sights went past me on Ba Cu, three on Trương Công Định, and two on Thùy Vân: that is seven in 30 minutes (R12: 6 to 10). None appeared where I saw it. Each one started 56 m to 115 m from me and went past me, most of them at 4 m to 6 m.
+- Run 4 has a picture of each sight. I looked at each one.
+- A family of six on a scooter near me has at most 6 500 triangles on Low, and the xe lam that is full also (its limit in the test is my choice: the plan has no value for it).
+
+![The rare sights](0038/step5_sights.jpg)
+
 ## To correct later
 
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
