@@ -21,6 +21,12 @@ const FOLLOW_GAP := 0.03
 ## A walker steps LET_PAST_SIDE (TownPeople) from the line of the scooter: that is 0.35 m of free room. With 0.4 m here, the two
 ## waited for each other for ever.
 const PERSON_GAP := 0.3
+## A person can be in a corner with no free ground. After this time (s) the scooter goes slowly past them (m/s) with this small gap (m), on
+## the next SQUEEZE_M of its way (PT-112, 2026-12-29: a scooter and a person at the end of their way waited for each other for 35 s).
+const SQUEEZE_AFTER_S := 4.0
+const SQUEEZE_SPEED := 0.7
+const SQUEEZE_GAP := 0.0
+const SQUEEZE_M := 3.0
 ## A body slower than this stands (m/s).
 const STANDS := 0.3
 ## A person is a circle with this radius (m).
@@ -52,6 +58,8 @@ var speed := 0.0
 var waits := 0.0
 ## The body that it stops for ([place, heading, size, velocity, gap]), or [], for the record of a play test.
 var stops_for: Array = []
+## It goes slowly past a person to this place on its line (m), see SQUEEZE_AFTER_S.
+var squeezes_to := -1.0
 ## The part of the line that is on the sidewalk (m).
 var up := 0.0
 var down := 0.0
@@ -324,6 +332,11 @@ static func _gap(at_box: Vector2, heading: Vector2, one: Array, place: Vector2) 
 ## One step. "others" are the bodies near it: [place, heading, size, velocity, gap] each. The result: pose().
 func step(dt: float, others: Array) -> Array:
 	var most := CURB_SPEED if absf(height_and_slope().y) > 0.02 or absf(_height(at + 1.4) - _height(at)) > 0.03 else SPEED
+	if waits > SQUEEZE_AFTER_S and not stops_for.is_empty() and stops_for[1] == Vector2.ZERO:
+		squeezes_to = at + SQUEEZE_M
+	var squeezes := at < squeezes_to
+	if squeezes:
+		most = minf(most, SQUEEZE_SPEED)
 	var look := speed * speed / (2.0 * BRAKE) + 1.4
 	var before: Array = []
 	var now := pose(at)
@@ -340,7 +353,8 @@ func step(dt: float, others: Array) -> Array:
 			if (one[3] as Vector2) != Vector2.ZERO:
 				gap = minf(gap, _gap(next[0], next[1], one, (one[0] as Vector2) + (one[3] as Vector2) * time))
 			# It goes away from a body that is too near already.
-			if gap < float(one[4]) and gap < float(before[i]) - 0.01:
+			var need := SQUEEZE_GAP if squeezes and one[1] == Vector2.ZERO else float(one[4])
+			if gap < need and gap < float(before[i]) - 0.01:
 				most = minf(most, sqrt(2.0 * BRAKE * maxf(m - 2.0 * STEP, 0.0)))
 				if m <= 2.0 * STEP:
 					most = 0.0

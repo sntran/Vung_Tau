@@ -216,6 +216,7 @@ The photos show no family on a scooter. The largest difference: in the photos sc
 - **R9.** A family of six stands at the window of a small taxi and talks with the driver. I can stand near them and listen. Then all six go in, with the children on the laps, and the car drives away a little lower than before. This is a rare sight.
 - **R10.** Behind a taxi that stops, the traffic waits or goes around it.
 
+- A taxi that came more than 100 s after the call found no group that waited for it. Nobody told it to go on, so it stood at the curb without an end, and the next taxi could not come to the place. Now it goes past (2026-12-29, with a unit test). I found it because, in one run of PT-112 (day 72 of the traffic), eight taxis in a row did not stop at their place in 60 s. I did not see that run again, but this fault explains it.
 - A called taxi did not come in one of eight tries: it lost its way at the first junction. The cause was a list of streets that two tries used together. It is corrected.
 
 **PT-111 (`taxi`)** passes, on Thùy Vân at 17:00.
@@ -256,6 +257,13 @@ The photos show no family on a scooter. The largest difference: in the photos sc
 - On 2026-12-29 the test failed one time (day 54). It took a scooter that was still on the road and wanted to go up. Another one stood in front of it, so its rider gave up this way and rode on along the road, and the test waited for a ride that had ended. Now I stand before a scooter that is on the sidewalk already.
 - **My choice.** Ba Cu is 12 m wide, so each scooter went around the taxi with no wait, and nobody took the sidewalk. In the real street some riders do not go out into the other stream. Now 35 % of the riders wait behind a taxi that stands, at most 8 s (status Check). They stand one behind the other.
 - On 2026-12-29 run 1 took more than 180 s: two taxis stood for 38 s and 25 s, and no scooter came behind them. The traffic comes in groups. Now the test puts a scooter on the lane behind the taxi when nobody came for 8 s.
+- **The scooter and the person that waited for each other for about 30 s: the cause is found, and corrected** (2026-12-29, days 61 and 66 of the traffic). There were four faults:
+  - A person who came to the end of its way turned round in each frame while the scooter was near. This fault is in the game since plan 0036.
+  - In a turn of the scooter, the person changed the side to step to from step to step, and stood. Now it keeps the place that it chose.
+  - A person between parked motorbikes had no free place. Now it steps close to them, and after 4 s the scooter goes slowly past it, at 2.5 km/h.
+  - A person who had stepped aside, and then crossed the street, walked through the scooter that waited for it (0.2 m). Now it crosses after the scooter.
+  - In a new unit test, 150 scooters go past two or three people. Before, 20 of them waited for more than 8 s, the longest 37 s. Now the longest wait is 4.2 s. In 12 runs of PT-112 with no picture on six days, nobody waited for more than 5 s, and the least gap to a person was 0.39 m.
+- While I wait for the taxi and for the first scooter, the game of PT-112 now goes two times as fast. Run 1 needed up to 169 s of the game (the limit is 180 s), and now at most 120 s. Everything that the test measures has the normal speed.
 - In PT-112 each rider waits from the second taxi on, so that the test always has one: the test is about the way over the sidewalk, not about the share.
 - Only 3 of the 36 places that I looked at on Ba Cu have a free way of 1.2 m on the sidewalk. On the web, with its smaller traffic, this habit is rare.
 
@@ -270,5 +278,4 @@ The photos of Ba Cu show the car that goes slowly in the middle, and the scooter
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
 - A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
 - When I go back in the middle of the street, a scooter that creeps beside me can move 0.4 m to the side and touch me. A test with no picture found it one time in 264 crossings, with the long frames of a slow computer.
-- On the sidewalk, a scooter and a person can wait for each other for about 30 s. I saw it one time in 13 runs of PT-112.
 - At 0.5 m to 1 m from a taxi that stands, a scooter can stand between the taxi and the curb, where the guests get in.
