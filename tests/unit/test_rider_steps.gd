@@ -46,6 +46,7 @@ func test_a_scooter_brakes_and_turns_as_a_rider_can() -> void:
 ## Ride on Nguyễn An Ninh, 2026-12-28 (PT-99, day 62): a scooter that waited 3 m before me turned a full circle on the spot in 1.3 s.
 ## My rules pushed it back, and its heading followed its velocity. A rider rolls back with the feet, and looks forward.
 ## 31 scooters did this less than 20 m from me in 24 rides.
+## 2026-12-29: three did it again in the rides of the start 15, in a knot of riders at walking speed.
 func test_a_scooter_beside_me_does_not_spin() -> void:
 	var spins: Array[String] = []
 	for place: Vector2 in [Vector2(1934.5, -2288.0), Vector2(2611.0, -1800.0), Vector2(1691.7, -1750.5), Vector2(24.2, -500.2)]:
@@ -60,7 +61,7 @@ func test_a_scooter_beside_me_does_not_spin() -> void:
 func _spins_at(place: Vector2, way: Vector2, spins: Array[String]) -> void:
 	var t := Traffic.new()
 	add_child_autofree(t)
-	t.setup(TrafficRoutes.load_file(), Content.traffic, {"seed": 11, "view": false, "ways": WideWays.load_file(), "standing": Standing.load_file()})
+	t.setup(TrafficRoutes.load_file(), Content.traffic, {"seed": 15, "view": false, "ways": WideWays.load_file(), "standing": Standing.load_file()})
 	t.minute = 1020.0
 	t.level = "town"
 	t.preset = "low"

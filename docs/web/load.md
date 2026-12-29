@@ -1205,3 +1205,16 @@ The frames each second are 3.5 with the traffic and 3.9 without it (89.7 %, limi
 - **D11, the frames each second**: at least 90 % of those without the traffic. Three pairs of the page `ba_cu` have 93 %, **84 %**, and 110 %. The mean is **96 %**. One of the three pairs fails. One pair has a noise of about 20 % on this computer.
 - **The console** has no script error. **R16** passes. **R18** fails as before: the pack `models` has one frame of 0.9 s to 1.1 s on this computer.
 - **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 25.4 s, 23.7 s, and 23.9 s, and at 22.4 s, 23.2 s, and 23.0 s on `main` before plan 0037 (+6.4 %, limit +10 %). The middle frame time of the first seconds is 552 ms with the shade and 462 ms without it (+19.5 %, limit +35 %).
+
+**These values are from a build in which nothing stood on the streets.** The web build did not find the file of the vehicles that stand. See "The web had no vehicles that stand" in `docs/playtests/0037-report.md`. The live build of step 5 has the same fault.
+
+**The live build** `9bba7f0e1203`, a new browser, Ba Cu at 17:00 (2026-12-29): the first frame at 22.3 s, "can move" at 24.9 s, at most 376 draw calls and 170 593 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 41.3 s | 46.0 s | 301 m | 211 ms / 842 ms | 288, 58.7 s, 1 430 ms, 26 | – | **844 ms** / **598 ms** (461 ms) | 756 MB (2 180 MB) | 463, 214 707 | FAIL (R18) |
+| `hem` | 37.5 s | 42.7 s | – | 230 ms / 990 ms | 37, 8.8 s, 587 ms, 21 | – | **969 ms** / **500 ms** (480 ms) | 930 MB (2 226 MB) | 443, 162 161 | FAIL (R18) |
+| `ba_cu_traffic` | 37.4 s | 42.9 s | 301 m | 214 ms / 882 ms | 272, 62.0 s, 2 257 ms, 60 | 3.6 % | **889 ms** / 415 ms (464 ms) | 855 MB (2 228 MB) | 431, 207 582 | FAIL (R18) |
+| `ba_cu_no_traffic` | 38.2 s | 43.0 s | 300 m | 202 ms / 877 ms | 270, 59.0 s, 15 ms, 0 | – | **876 ms** / 389 ms (452 ms) | 853 MB (2 097 MB) | 414, 201 522 | FAIL (R18) |
+
+The frames each second are 4.7 with the traffic and 5.0 without it (94 %, limit 90 %). **R16** passes, and **R18** fails as before. The console has no script error.

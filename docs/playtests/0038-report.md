@@ -130,7 +130,9 @@ Then I rode 110 times on days 71 to 73, with the picture rate of CI (PT-91, PT-9
 
 The job 162229495132 (part 9) failed in PT-34 (`geo_walk_road`), run 2: "the eye is 1.6 m ± 0.1 m above the road: 1.56 to 1.74 m". This is a fault of the test. When I walk around a car, my body can stand on the curb of the middle strip with only one of its edges. The test looked for the ground at four points around my body, and the curb was between two of them. Now it looks at 16 points. I found the same place with no picture on day 9 of the traffic (1.72 m, failed before, passes now).
 
-**Two scooters in one place** (2026-12-29). The unit tests of step 2 alone found two scooters in each other for 1.3 s (the limit is 1.0 s). A truck went back and closed the way of the first one, and the second one rode on into it. A rider who steers between other vehicles did not see a scooter that they already touched. Now its middle stays a body for them, so the two can only go apart. In 30 starts of the traffic, two had such a pair of 1.3 s before. In 78 starts after the change, the longest is 0.5 s.
+**Two scooters in one place** (2026-12-29). The unit tests of step 2 alone found two scooters in each other for 1.3 s (the limit is 1.0 s). A truck went back and closed the way of the first one, and the second one rode on into it. A rider who steers between other vehicles did not see a scooter that they already touched. Now the middle of the one in front stays a body for the one behind, so the one behind does not go farther into it. In 30 starts of the traffic, two had such a pair of 1.3 s before. In 33 starts after the change, the longest is 0.5 s.
+
+**Scooters that turn round on the spot, again** (2026-12-29). With another course of the traffic, a scooter turned by more than 130 degrees in one second at walking speed, in a knot of riders beside me. The limit of a turn was 210 degrees in a second at 2 m/s. Now it is 120 degrees in a second up to 2 m/s, and more at a higher speed. In 64 rides through four junctions, 10 scooters turned round on the spot before, and 1 after.
 
 ## 2. Step 2: the family on one scooter (R5 to R7)
 
