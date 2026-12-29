@@ -58,6 +58,10 @@ const NEAR_M := 8.0
 const CURB_M := 0.8
 
 
+## The rider of the ride, for the record of a bump.
+var _rider: Object = null
+
+
 func run(d: PlaytestDriver) -> void:
 	var w := d.world()
 	if not d.expect(w != null, "the Vũng Tàu world starts"):
@@ -94,7 +98,7 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 		return
 	await d.wait_seconds(5.0)
 	var bumps_at: Array = []
-	var on_bump := func() -> void: bumps_at.append(_nearest(w, player))
+	var on_bump := func() -> void: bumps_at.append(_nearest(w, player) + ("" if _rider == null else "; before: " + " / ".join(_rider.trace.slice(-8))))
 	player.bumped.connect(on_bump)
 	var touch := {"least": INF, "where": [], "count": 0}
 	# D-0035-05: the vehicles, the riders, and me in the boxes of the town.
@@ -135,6 +139,7 @@ func _with_the_stream(d: PlaytestDriver, w: VungTau, player: Player, lane: Packe
 	var bumps_before: int = d.state().bumps
 	# Plan 0037, R15: with xích lô, trucks, and parked vehicles in the lane, I keep a distance and pass, as a person does.
 	var rider: Object = Rider.new(w, player, lane, RIDE_KMH)
+	_rider = rider
 	var ok := await d.ride_along(lane, from + RIDE, RIDE_KMH, record, true, 120.0, Callable(), "", false, rider.speed, rider.aside)
 	d.expect(ok, "I ride %.0f m along Ba Cu on the right lane" % RIDE)
 	var s := d.state()
@@ -288,6 +293,7 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 			elif a < -1.0 and ahead.has(v.id):
 				met[v.id] = true
 	var rider: Object = Rider.new(w, player, lane, RIDE_KMH)
+	_rider = rider
 	rider.keeps = CURB_SIDE
 	rider.out = CURB_SIDE
 	var ok := await d.ride_along(lane, from + WRONG, RIDE_KMH, watch, true, 60.0, Callable(), "", false, rider.speed_against, rider.aside_against)

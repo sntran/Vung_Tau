@@ -143,7 +143,7 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 				t.update(Vector3(me0.x, 1.6, me0.y), Vector3(f0.x, 0.0, f0.y), frame)
 			while s < 310.0 - 0.3 or speed > 0.0:
 				var bodies := t.vehicles()
-				var nexts := _next_places(t)
+				var nexts := _next_places(t, frame)
 				var steps := int(round(frame / h))
 				var me := _chain_point(chain, s)
 				var forward := _chain_tangent(chain, s)
@@ -260,7 +260,7 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 			# Between two frames, each body goes to its place of the next frame, as in the game (Traffic._physics_process()). With the
 			# bodies at rest in a frame of 0.27 s, I rode 0.03 m into a scooter that was on its way out of my line (seed 87).
 			var bodies := t.vehicles()
-			var nexts := _next_places(t)
+			var nexts := _next_places(t, frame)
 			var steps := int(round(frame / h))
 			for k in steps:
 				var want := minf(top, sqrt(2.0 * 3.0 * maxf(start + 50.0 - s, 0.0)))
@@ -304,19 +304,21 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
 
 
-## The place and the heading that the game shows now and at the next frame, for the vehicles of vehicles().
-func _next_places(t: Traffic) -> Dictionary:
+## The place and the heading that the game shows now and at the next frame, for the vehicles of vehicles(), as Traffic._aim_bodies().
+func _next_places(t: Traffic, frame: float) -> Dictionary:
 	t.sim.finish()
+	var now := t.sim.settled_time() + frame
+	var one := PackedFloat64Array()
+	one.resize(TownSim.PACKED)
 	var out := {}
-	for k in t._ids.size():
-		var v: Traffic._Vehicle = t._cars.get(t._ids[k])
-		if v != null and v.render != Vector3.INF:
-			var i := k * TownSim.PACKED
-			out[v.id] = [v.render, Vector3(t._values[i], v.render.y, t._values[i + 1]), v.h_show, v.h_now]
 	for id: int in t._cars:
-		if not out.has(id):
-			var v: Traffic._Vehicle = t._cars[id]
-			out[id] = [v.render, v.render, v.h_show, v.h_show]
+		var v: Traffic._Vehicle = t._cars[id]
+		out[id] = [v.render, v.render, v.h_show, v.h_show]
+		if v.render != Vector3.INF and t.sim.packed_of(id, one):
+			var alpha := clampf((now - one[6]) / Traffic.TICK, 0.0, 1.0)
+			var next := Vector2(one[4], one[5]).lerp(Vector2(one[0], one[1]), alpha)
+			out[id][1] = Vector3(next.x, v.render.y, next.y)
+			out[id][3] = v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
 	return out
 
 

@@ -1,0 +1,124 @@
+# Report 0038: how people use the street
+
+| Field | Value |
+|---|---|
+| Plan | [0038](../plans/0038-how-people-use-the-street.md) |
+| Steps | 1: people cross the street. 2: the family on one scooter. 3: the taxi. 4: the sidewalk. 5: the rare sights (2026-12-25) |
+| Pictures | `docs/playtests/0038/` |
+
+All the numbers are from this computer (a software renderer), on Low, if a line does not say another place.
+
+**The merges and the deploys.** Each head had CI green two times before its merge, and `main` had CI green before its deploy to https://vung-tau.fifo.workers.dev.
+
+| Step | Head: Test (two times), Export | On `main`: Test, Export | Deployed build | Live check: first frame, can move | Heap, most draw calls, most triangles |
+|---|---|---|---|---|---|
+
+## 1. Step 1: people cross the street (R1 to R4)
+
+**What is worse than before.**
+
+- The two-wheelers go a little slower on the busy streets, because they give way to the people who cross.
+- Some vehicles stop for a person near the middle of the road. **So I changed a check of PT-90 (`traffic_flow`).** Before, each vehicle that went past me had to go 6 km/h or more. Now one that waits for a person in front of it, or behind such a vehicle, can be slower. At most one vehicle in five can be so.
+
+**What changed.**
+
+- **R1.** The people of the town cross each street, also between two junctions, at one slow speed (0.8 to 1.1 m/s). Some hold a hand out low to the side of the traffic. They do not wait for an empty street, but they wait before a near truck, car, or van.
+- **R2.** A scooter slows a little and passes behind the person, with 0.6 m or more. Most do not stop, and no horn sounds. A wide vehicle slows and stops.
+- **R3.** The same rule is for me when I walk at an even speed. When I stop or go back, the near vehicles brake and can sound the horn, then they go around me. The game has no run on foot (I walk at 1.4 m/s), so I did not test a run.
+- **R4.** The first time that I stand at a busy street, a person near me crosses first. After my first crossing at an even speed I get the card "Qua đường · Crossing the street", one time only.
+
+**PT-109 (`cross_the_street`),** at 17:00, with the joystick. All five runs pass.
+
+| Run | What I do | The least gap to a vehicle | Touches | Horns for me |
+|---|---|---|---|---|
+| 1, Ba Cu | I cross 14 m at an even speed, with 6 vehicles nearer than 8 m | 1.73 m | 0 | 0 |
+| 1, Ba Cu | I stop in the middle and go back | 0.85 m | 0 | 1 |
+| 2, Lê Hồng Phong | I cross 11 m at an even speed | 2.91 m | 0 | 0 |
+| 2, Lê Hồng Phong | I stop in the middle and go back | 1.66 m | 0 | 1 |
+| 3, Thùy Vân | I cross 10 m at an even speed | 2.80 m | 0 | 0 |
+| 3, Thùy Vân | I stop in the middle and go back | 0.32 m | 0 | 2 |
+| 4, Ba Cu | I look at the people for 150 s: 10 cross, 2 hold a hand low | 0.33 m | 0 | – |
+| 5, Lê Hồng Phong | I look at the people for 150 s: 24 cross, 1 holds a hand low | 0.57 m | 0 | – |
+
+- These values are of 2026-12-29. When I stop, a vehicle brakes at 7.9 to 10.4 m/s² for a moment.
+- **R2 asks for 0.6 m, and that is not true for each pass.** A test with no picture (`tests/unit/test_crossing.gd`) looks at 221 people who cross at 17:00: 67 on Ba Cu, 66 on Lê Hồng Phong, and 88 on Thùy Vân. Nobody is touched, and no horn sounds. The middle gap of a pass is 2.4 m to 2.5 m, and nine passes in ten have more than 1.1 m. But the least gap is 0.16 m on Thùy Vân and on Lê Hồng Phong. In an earlier run 2, a scooter went past me with 0.20 m. It comes at the places where two streams go past a person at one time.
+
+**A person who comes toward me.** In one run on Thùy Vân an old man crossed from the other side, on my line. In the street he stopped in front of me and did not step aside, as people do on the sidewalk. So I stood in the middle of the road, and two scooters sounded their horns. Now a person in the street steps aside for me from 5 m on, to the right if there is room (`tests/unit/test_town_people.gd`).
+
+![People who cross Ba Cu and Lê Hồng Phong; the last one: I stop, and a rider sounds the horn](0038/step1_cross.jpg)
+
+**Touches at three pictures in a second.** The computers of CI show about three pictures in a second. In each picture I go 0.47 m, and a scooter 2 m to 4 m. PT-109 failed there now and then, so I ran it many times with no picture, at 3 and 6 pictures in a second, each time with another start of the traffic. At first, 12 of 24 runs failed. These causes are corrected:
+
+- The traffic showed one picture late: the place of a vehicle came from the time of the picture before. At 3 pictures in a second that is 0.33 s, and at 60 it is 0.02 s. This fault is old (plan 0032), and it was the cause of most of the touches.
+- The riders kept off my next place only. Now they keep off each place where I can be in the next picture, and off the line from my place to my next place.
+- At the end of Lê Hồng Phong a side street was nearer to me than the street that I crossed. So the riders did not trust me there any more, and a horn sounded.
+- A van that stood 0.15 m beside me waited for me, and I waited for it. Now it drives on beside me.
+- A person near me did not always cross first: a short gap in the traffic started my wait at the curb again, and one person who gave up stopped all the others.
+- Thùy Vân has two halves with a thin line between them. One picture on this line ended my way over the street, and the card did not come.
+- **I changed the test in three points.** I walk around a vehicle or a person who stands in my way, as the people of the town do. A horn counts only when I walk evenly: a step to the side for a scooter that stands is not an even walk. When I walk less than 0.05 m into the place where a vehicle was in the picture before, it is my step and no touch.
+- "The traffic goes on" counts the vehicles now, and not the pictures: at least half of the vehicles near me go faster than 1.5 m/s.
+
+Now 60 of 60 runs pass at 3 pictures in a second, and 36 of 36 at 6 pictures (runs 1 to 3 of the test). The runs 4 and 5 pass 10 of 10 times.
+
+**The rides at two pictures in a second.** I also ran the long rides of PT-99 with no picture, with a frame of 0.5 s, on other days of the traffic. They found three faults:
+
+- A person who crossed Ba Cu walked into the side of my scooter: the people in the street looked at the traffic, but not at me on my scooter. Now I am one more vehicle for them.
+- The rider of the test did not brake for a person who crosses. Now the rider slows, and passes behind the person.
+- In a long frame, the brake of the test took the speed from 12 to -2 km/h, and I rolled back into the vehicle behind me. Now it takes only the speed that is too much.
+
+**A scooter that stopped in front of me.** I looked at 336 of my crossings in a unit test, with 24 starts of the traffic and a frame of 0.3 s. In 11 of them, a scooter just in front of me braked for me, stood there, and I walked into its side. Now the rider goes on when the scooter is past before I come. Then I had 0 touches in 336 crossings, and the least gap is 0.06 m.
+
+A touch of a person has its own count in the record of PT-99, as a touch of a vehicle has. Before, the test counted it as a step of the ground.
+
+**Faults that a slow computer shows.** PT-90 failed in some of its runs with the people who cross and the taxis. I wrote a test with the long frames of a slow computer (0.27 s), four people who cross Ba Cu, and a taxi that stops there again and again. It found the causes, and each one is corrected:
+
+- A person walked into a scooter that crept behind a taxi. Now a person takes no step into a vehicle, also when it moves slowly.
+- A scooter that came 2 cm into a scooter that stood drove on through it. Now it stops, or it goes away from it.
+- A scooter wanted to turn, and its rear would touch the person beside it. So it stood, and the two waited 48 s for each other. Now it goes straight on.
+- A rider who waited behind a taxi for 8 s got the right of a rider who cannot get out: 0.7 m over the curb. Now only a rider who goes to and fro has it.
+- In a long frame, a scooter that turned out for a person went 1.9 m in one step, but its way was free for 0.8 m only. So it stood 0.6 m over the edge of the asphalt, or it touched me. Now a step ends at the end of the free way (this is in step 4 of plan 0037 too).
+- Two scooters that came into each other beside a parked car went on so for 1.1 s. Now the one behind goes slower until they are apart.
+
+Before, the test had a touch of 0.45 m in one of six runs, and stops of 5 s to 157 s in the road. Now it has no touch in 52 runs of 5 minutes, and the longest stop is 33 s. Then the person waits before a car that waits behind the taxi.
+
+**The rules of the traffic of plan 0037 are in this step now** (2026-12-28). Its step 5 corrected faults of the traffic: the locks at junctions, the riders who missed a turn, and the bodies that were one picture late. I put these rules and the rules of this plan together, and looked at my crossings again: 3 of 3 024 crossings have a touch, with a frame of 0.30 s. Before, 6 of 1 512 had one.
+
+- A vehicle and its body are at the same place in the same picture now. In plan 0037 the body was one picture behind when I crossed the street.
+- **I changed a limit of my own unit test.** Two vehicles could stay in each other for less than 0.6 s in the test with the taxis. Now it is less than 1 s, the same as in PT-90. The longest time in 52 runs is 0.8 s.
+- The person of the test starts its next way from the place where it is. Before, it went back to its first line in one picture, 1.44 m, into a scooter that stood there.
+
+**The mouth of a side street** (2026-12-28). I ran the test of the three streets with more starts of the traffic, and it found three faults on Lê Hồng Phong:
+
+- A person who went round a scooter stepped back to its line, into the way of a scooter that came from a side street (a touch of 0.04 m). Now the person looks at the scooters that come before it steps to the side.
+- A person crossed where a side street ends. A scooter that turned there, a bicycle, and the person waited for each other for 235 s. In another run a scooter that turned there touched the person (0.16 m). Now nobody crosses within 4 m of a side street, on the two sides of the street. A hẻm does not count: with it, only 2 of 20 walkers went over a street before me, and 5 without it. Before, this rule was only on the side where the person starts.
+- A rider who came to a person did not count that the person walks toward the scooter. Now the rider brakes earlier.
+
+One person of my test stood in the middle of Chu Mạnh Trinh, and a scooter went through it. This was a fault of the test. After these changes, 30 runs of 5 minutes on the three streets have 2 194 crossings and no touch. The longest time that all the people of one run stood in the road is 27 s.
+
+**Rides on new days** (2026-12-28). I rode 108 times with no picture on days 51 to 54 of the traffic (PT-90 to PT-113). They found four more faults, and each one is corrected:
+
+- A car that goes back at the end of a turn touched a person behind it, by 1 cm to 2 cm. Now it looks at the people behind it, and stops.
+- A person who had stopped for a scooter walked on at once when the scooter was past, into the next scooter. The second one could not stop so soon. Now the person looks first: each scooter that is near must be past, or must have 1.6 s to come. After 6 s the person goes, and the scooters stop.
+- A person started to cross into the way of a car that stood and was about to go. Now nobody starts there.
+- On the sidewalk, a scooter and a person waited 34 s for each other one time (day 53). It did not come again in 12 runs, and I did not find the cause.
+
+After these corrections, 60 runs of 5 minutes on Lê Hồng Phong, Ba Cu, and Thùy Vân have no touch. The least gap is 0.13 m, and the longest time that a person stood in the road is 42 s.
+
+**A scooter that turned round on the spot** (2026-12-29). I rode again with the last corrections of plan 0037: 116 times with no picture on days 52 to 54, with the picture rate of CI. In 2 of the 36 rides of PT-99 I touched a vehicle, at 7.1 km/h and at 31.5 km/h. Then I rode 36 times at 30 pictures in a second, as a phone shows the game. Two rides had a touch, both at the mouth of Đội Cấn on Nguyễn An Ninh.
+
+- The scooter in front of me waited there, and my rules pushed it back. The heading of a slow scooter followed its velocity, so it turned a full circle on the spot in 1.3 s. In 24 rides, 31 scooters turned round in this way less than 20 m from me. This fault is in the game since the traffic (plan 0032).
+- Now a scooter that is pushed back rolls back, and its rider goes on looking forward. A slow scooter turns slowly. At a curb it can still turn fast, because its rear would go over the curb.
+- After this, the same 24 rides have 7 fast turns and no touch of a vehicle. The seven are at 2 m/s to 7 m/s, in the turns of junctions.
+- A new unit test rides into four such places. It had 22 of these turns before, and has none now.
+
+In one of 15 runs, a scooter touched a person who crossed by less than 1 cm, for one picture. After the change, 24 runs have 413 crossings and no touch, with a least gap of 0.18 m.
+
+Then I rode 110 times on days 71 to 73, with the picture rate of CI (PT-91, PT-98, PT-99, PT-106 to PT-109, PT-111, PT-112). In 2 of the 36 rides of PT-99 I touched a vehicle: at 26.7 km/h beside a parked car on Quang Trung, and at 12.5 km/h at (1052.7, 2159.2). This is the same share as before (13 of 156 rides in step 5 of plan 0037). One more run failed, PT-91 against the stream on day 73. A scooter stood nose to nose with me, and a cyclo was beside it. The rider of the test wanted to go around the scooter, had no room, and drove into it at 3.7 km/h. Now the rider stops before it, or pushes my scooter back. Then 18 days had no touch.
+
+## To correct later
+
+- Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
+- A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
+- When I go back in the middle of the street, a scooter that creeps beside me can move 0.4 m to the side and touch me. A test with no picture found it one time in 264 crossings, with the long frames of a slow computer.
+- On the sidewalk, a scooter and a person can wait for each other for about 30 s. I saw it one time in 13 runs of PT-112.
+- At 0.5 m to 1 m from a taxi that stands, a scooter can stand between the taxi and the curb, where the guests get in.

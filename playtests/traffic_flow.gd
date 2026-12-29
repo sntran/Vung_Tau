@@ -43,6 +43,12 @@ const SPEED_KMH := Vector2(10.0, 45.0)
 ## go past me.
 const SLOW_KMH := 6.0
 const WAITS_PART := 0.2
+## Plan 0038, R1 to R3: people cross the street, and the vehicles stop for them when they cannot go behind. One that goes past me
+## slower than SLOW_KMH has a person on the road this near in front of it (m), or a vehicle that waits too.
+const PERSON_AHEAD_M := 7.0
+const WAITS_BEHIND_M := 5.0
+## Such a vehicle gets its speed again in this time (s).
+const GOES_AGAIN_S := 4.0
 ## I stand on the sidewalk this far from the edge of the road (m).
 const CURB_M := 0.8
 ## No trunk of a tree is nearer than this to my place (m).
@@ -162,8 +168,8 @@ static func _along_point(at: Vector3, along: Vector3) -> Vector3:
 func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: Vector3, width: float) -> Dictionary:
 	var parked := _parked_points(w, at, 400.0)
 	var town := town_boxes(w, at)
-	var c := {"positions": 0, "right": 0, "sidewalk": 0, "house": 0, "parked": 0, "longest_near": 0.0,
-			"no_rider": 0, "samples": 0, "passed": {}, "most": 0, "where": [],
+	var c := {"positions": 0, "right": 0, "over": 0, "sidewalk": 0, "house": 0, "parked": 0, "longest_near": 0.0,
+			"no_rider": 0, "samples": 0, "passed": {}, "most": 0, "where": [], "slow_where": [],
 			"in_view": 0, "view_near": 0, "out_of_view": 0, "past_end": 0, "behind_house": 0, "behind_tree": 0,
 			"came_in_view": 0, "went_in_view": 0, "view_where": [],
 			"town_boxes": town.count, "in_box": 0, "box_ids": {}, "box_where": []}
@@ -188,6 +194,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	w.get_tree().process_frame.connect(track)
 	var last_along := {}
 	var near_since := {}
+	var waited := {}
 	c["frames_from"] = Engine.get_process_frames()
 	c["ms_from"] = Time.get_ticks_msec()
 	c["clock_from"] = w.traffic.clock
@@ -239,7 +246,10 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 			c.positions += 1
 			if absf(float(v.side)) <= float(v.half):
 				c.right += 1
-			var off_road := not _on_road(w.data, pos.x, pos.z)
+			# A scooter that passes a taxi on the sidewalk is there for that (plan 0038, R11): PT-112 looks at it.
+			var over: bool = v.get("sidewalk", false)
+			c.over += 1 if over else 0
+			var off_road := not over and not _on_road(w.data, pos.x, pos.z)
 			var in_lot := w.data_lots.lot_at(pos.x, pos.z) >= 0
 			var in_row := _near_any(parked, Vector2(pos.x, pos.z), PARKED_M)
 			if off_road or in_lot or in_row:
@@ -247,9 +257,10 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 				c.house += 1 if in_lot else 0
 				c.parked += 1 if in_row else 0
 				if c.where.size() < 8:
-					c.where.append("%s (%.1f, %.1f) on %s: %d %s, %.1f m/s, %.2f of %.2f m from the line" % [
+					var its: Traffic._Vehicle = w.traffic._cars[v.id]
+					c.where.append("%s (%.1f, %.1f) on %s: %d %s, %.1f m/s, %.2f of %.2f m from the line, it stands %.1f s, to and fro %.1f s%s" % [
 							"off the road" if off_road else ("in a lot" if in_lot else "in a parked row"),
-							pos.x, pos.z, v.name, v.id, v.kind, (v.vel as Vector2).length(), v.side, v.half])
+							pos.x, pos.z, v.name, v.id, v.kind, (v.vel as Vector2).length(), v.side, v.half, its.blocked, its.fro, _beside(w, pos)])
 			var box := in_town_box(town, pos, v.heading, v.size)
 			if box != "":
 				c.in_box += 1
@@ -265,12 +276,17 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 						c.longest_near = now_near[key]
 						c.pair = "%d (%s) at (%.1f, %.1f), %.1f m/s, and %d (%s) at (%.1f, %.1f), %.1f m/s" % [
 								v.id, v.kind, pos.x, pos.z, (v.vel as Vector2).length(), cars[j].id, cars[j].kind, b.x, b.z, (cars[j].vel as Vector2).length()]
+						c.pair += _beside(w, pos)
 			# A vehicle passes me when it crosses the line across the street at my place.
 			var rel := pos - at
 			var a := rel.dot(along)
 			if absf(rel.dot(right)) < width / 2.0 + 1.0 and absf(a) < 15.0:
+				if (v.vel as Vector2).length() * 3.6 < SLOW_KMH and _waits(w, w.traffic._cars[v.id]):
+					waited[v.id] = w.traffic.clock
 				if last_along.has(v.id) and signf(last_along[v.id]) != signf(a) and not c.passed.has(v.id):
-					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide]
+					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide, w.traffic.clock - float(waited.get(v.id, -INF)) < GOES_AGAIN_S]
+					if c.passed[v.id][0] < SPEED_KMH.x and c.slow_where.size() < 6:
+						c.slow_where.append("%d (%s) %.0f km/h%s" % [v.id, v.kind, c.passed[v.id][0], _beside(w, pos)])
 					c.along += 1 if a > 0.0 else 0
 					c.names[str(v.name)] = int(c.names.get(str(v.name), 0)) + 1
 				last_along[v.id] = a
@@ -282,6 +298,39 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	c["came"] = w.traffic._next_id - int(c.id_from)
 	c["reach"] = w.traffic.reach()
 	return c
+
+
+## True when a vehicle waits for a person on the road in front of it, or behind a vehicle that stands.
+static func _waits(w: VungTau, v: Traffic._Vehicle) -> bool:
+	for person: Array in w.traffic._step_people:
+		var to: Vector2 = (person[0] as Vector2) - v.at
+		if to.length() < PERSON_AHEAD_M + v.size.z / 2.0 and to.dot(v.h_now) > 0.0:
+			return true
+	for other: Traffic._Vehicle in w.traffic._cars.values():
+		var to := other.at - v.at
+		if other != v and other.at != Vector2.INF and other.vel.length() * 3.6 < SLOW_KMH and to.dot(v.h_now) > 0.0 \
+				and to.length() - (other.size.z + v.size.z) / 2.0 < WAITS_BEHIND_M:
+			return true
+	return false
+
+
+## The wide vehicles within 15 m and the people on the road within 10 m of a point: why a vehicle is slow there.
+static func _beside(w: VungTau, pos: Vector3) -> String:
+	var there: Array = []
+	for v: Dictionary in w.traffic.vehicles():
+		var far := pos.distance_to(v.pos)
+		if v.wide and far < 15.0:
+			there.append("%d (%s%s) at %.1f m, %.1f m/s" % [v.id, v.kind, ", it stands" if w.traffic._cars[v.id].wide.halted else "", far, (v.vel as Vector2).length()])
+		elif not v.wide and far > 0.1 and far < 4.0:
+			there.append("%d (a two-wheeler) at (%.1f, %.1f), %.1f m/s" % [v.id, v.pos.x, v.pos.z, (v.vel as Vector2).length()])
+	for still: Traffic._Vehicle in w.traffic._still.values():
+		if still.at.distance_to(Vector2(pos.x, pos.z)) < 6.0:
+			there.append("a %s that stands at (%.1f, %.1f)" % [TrafficView.VEHICLES[still.kind], still.at.x, still.at.y])
+	for person: Array in w.traffic._step_people:
+		var far := Vector2(pos.x, pos.z).distance_to(person[0])
+		if far < 10.0:
+			there.append("a person at %.1f m, %.1f m/s" % [far, (person[1] as Vector2).length()])
+	return " [near: %s]" % ("nothing" if there.is_empty() else "; ".join(there))
 
 
 func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
@@ -297,8 +346,8 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 		d.expect(c.passed.size() <= NIGHT_MOST, "at 03:00 at most %d vehicles pass me: %d" % [NIGHT_MOST, c.passed.size()])
 	else:
 		d.expect(c.passed.size() >= BUSY_LEAST, "at 17:00 at least %d vehicles pass me: %d" % [BUSY_LEAST, c.passed.size()])
-	d.step("the right half %d of %d positions; the longest pair nearer than %.1f m %.2f s; off the road %d, in a lot %d, in a parked row %d; samples with a vehicle with no rider %d of %d" % [
-			c.right, c.positions, NEAR_M, c.longest_near, c.sidewalk, c.house, c.parked, c.no_rider, c.samples])
+	d.step("the right half %d of %d positions; the longest pair nearer than %.1f m %.2f s; off the road %d, in a lot %d, in a parked row %d; past a taxi on the sidewalk %d; samples with a vehicle with no rider %d of %d" % [
+			c.right, c.positions, NEAR_M, c.longest_near, c.sidewalk, c.house, c.parked, c.over, c.no_rider, c.samples])
 	if c.positions > 0:
 		var part: float = float(c.right) / c.positions
 		d.expect(part >= RIGHT_PART, "%.1f %% of the vehicle positions are on the right half of the road (at least %.0f %%)" % [
@@ -310,10 +359,15 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	d.expect(c.in_box == 0, "D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m): %d positions of %d vehicles%s" % [
 			c.town_boxes, TOWN_RADIUS, c.in_box, c.box_ids.size(), (": " + "; ".join(c.box_where)) if not c.box_where.is_empty() else ""])
 	d.expect(c.no_rider == 0, "each vehicle in the view has a rider (%d of %d samples with one without)" % [c.no_rider, c.samples])
-	var out := speeds.filter(func(s: float) -> bool: return s < SLOW_KMH or s > SPEED_KMH.y)
+	var out: Array = c.passed.values().filter(func(one: Array) -> bool: return one[0] < SLOW_KMH and not one[2] or one[0] > SPEED_KMH.y)
 	d.expect(out.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SLOW_KMH, SPEED_KMH.y, out.size(), speeds.size()])
+	var stop: Array = c.passed.values().filter(func(one: Array) -> bool: return one[0] < SLOW_KMH and one[2])
+	d.expect(stop.size() <= maxi(2, floori(speeds.size() * WAITS_PART)), "most vehicles do not stop for the people who cross: %d of %d go slower than %.0f km/h for them" % [
+			stop.size(), speeds.size(), SLOW_KMH])
 	var two: Array = c.passed.values().filter(func(one: Array) -> bool: return not one[1])
 	var slow := two.filter(func(one: Array) -> bool: return one[0] < SPEED_KMH.x)
+	for one: String in c.slow_where:
+		d.step("slow: " + one)
 	d.expect(slow.size() <= maxi(1, floori(two.size() * WAITS_PART)), "the scooters go %.0f km/h or more: %d of %d are slower" % [
 			SPEED_KMH.x, slow.size(), two.size()])
 	var n := maxf(c.looks, 1)

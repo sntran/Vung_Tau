@@ -251,21 +251,42 @@ func packed_snapshot(ids: Array, values: PackedFloat64Array) -> void:
 	_fill_snapshot(ids, values)
 
 
+## The numbers of one boid, as packed_snapshot() gives them, after the steps of begin_advance(). False: there is no such boid.
+func packed_of(id: Variant, values: PackedFloat64Array) -> bool:
+	_settle()
+	var r: Record = _records.get(id)
+	if r == null:
+		return false
+	values.resize(PACKED)
+	_pack(r, values, 0)
+	return true
+
+
+## The time of the simulation after the steps of begin_advance().
+func settled_time() -> float:
+	_settle()
+	return time
+
+
+func _pack(r: Record, values: PackedFloat64Array, k: int) -> void:
+	var b := r.boid
+	values[k] = b.pos.x
+	values[k + 1] = b.pos.y
+	values[k + 2] = b.vel.x
+	values[k + 3] = b.vel.y
+	values[k + 4] = r.last_pos.x
+	values[k + 5] = r.last_pos.y
+	values[k + 6] = r.step_time
+	values[k + 7] = r.step_dt
+
+
 func _fill_snapshot(ids: Array, values: PackedFloat64Array) -> void:
 	ids.clear()
 	values.resize(_list.size() * PACKED)
 	var k := 0
 	for r: Record in _list:
-		var b := r.boid
-		ids.append(b.id)
-		values[k] = b.pos.x
-		values[k + 1] = b.pos.y
-		values[k + 2] = b.vel.x
-		values[k + 3] = b.vel.y
-		values[k + 4] = r.last_pos.x
-		values[k + 5] = r.last_pos.y
-		values[k + 6] = r.step_time
-		values[k + 7] = r.step_dt
+		ids.append(r.boid.id)
+		_pack(r, values, k)
 		k += PACKED
 
 

@@ -136,7 +136,7 @@ static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -
 	if int(place[0]) < 0:
 		return -1
 	if not way.is_empty():
-		w.traffic._forced_way = [[], _lanes_along(w, id, place[0], way)]
+		w.traffic._forced_way = [[], _lanes_along(w, id, place[0], way), false]
 	var number := w.traffic.put(id, place[0], place[1], goods)
 	w.traffic._forced_way = []
 	return number

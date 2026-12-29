@@ -89,6 +89,9 @@ const WENT_M := 1.0
 const PUSH_S := 1.5
 ## After it could not go back, the other one goes back for this time (s).
 const NO_BACK_S := 8.0
+## The times at which it looks for a body that comes into its way from the side, and for a person who walks (s).
+const LOOKS: Array[float] = [0.7, 1.4]
+const WALK_LOOKS: Array[float] = [0.7, 1.4, 2.1, 2.8]
 const ME := -1
 ## After this time behind a two-wheeler that does not go (s) it goes back this far (m), at this speed (m/s).
 const BACK_AFTER_S := 4.0
@@ -96,6 +99,11 @@ const BACK_AFTER_S := 4.0
 const WAITS_FOR_ME_S := 15.0
 const BACK_M := 1.3
 const BACK_SPEED := 0.8
+## It does not go back while a person is nearer than PERSON_BEHIND_M behind it, or comes there in PERSON_BEHIND_S: its driver looks back (PT-109,
+## 2026-12-28).
+const PERSON_BEHIND_M := 1.3
+const PERSON_BEHIND_S := 1.5
+const PERSON_BEHIND_SIDE_M := 0.35
 ## It goes back this far out of the way of a vehicle that has the junction (m).
 const OUT_OF_WAY_M := 2.0
 ## The part of the way back that takes it to its line (a car turns so with its wheel).
@@ -156,7 +164,12 @@ const AFTER_LEAST_MS := 1.0
 ## Two vehicles of the same edge that are nearer than this along it (m) are side by side at the line of a junction.
 const BESIDE_M := 1.0
 const REST_M := 40.0
-
+## Plan 0038, R8: a taxi goes to the curb on the last HALT_M before its stop place, slows gently (m/s²), and stands
+## CURB_GAP from the curb.
+const HALT_M := 26.0
+const HALT_SLOW := 1.6
+const HALT_NEAR_M := 0.6
+const CURB_GAP := 0.3
 ## The number of a vehicle that stands still at the curb (Traffic.STILL_ID) is this one or more.
 const STILL_ID := 1000000
 
@@ -190,8 +203,14 @@ var no_way := 0.0
 var _went := 0.0
 var _went_most := 0.0
 var waits_for_me := false
-## The next lanes of its way, when a test gave them.
+## Plan 0038, R8: the place at the curb where it stops for a group: [the lane, the distance along it (m)], or []. And
+## true while it stands there.
+var halt := []
+var halted := false
+## The next lanes of its way, when somebody gave them (Traffic.call_taxi()).
 var plan := PackedInt32Array()
+## How much lower than empty its body stands on the wheels (m): with many people in it (plan 0038, R9).
+var low := 0.0
 ## Why it goes slowly now, for a play test: the id of the body in its way, and what it does.
 var last_why := ""
 ## Why it does not go around that body (for the tests).
@@ -303,6 +322,9 @@ func drive(dt: float, bodies: Array) -> void:
 		i += 1
 	most = minf(most, _speed_for_zones(dt))
 	most = minf(most, _speed_before_turn(bodies))
+	var to_halt := _to_halt()
+	if to_halt < HALT_M:
+		most = minf(most, sqrt(2.0 * HALT_SLOW * maxf(to_halt - 0.2, 0.0)))
 	# In a junction that is its own it goes on: the two-wheelers go around it (PT-92: it stood there for each of them).
 	var pushes := stands > PUSH_S or not _has.is_empty()
 	var before := []
@@ -312,9 +334,11 @@ func drive(dt: float, bodies: Array) -> void:
 	var parked_gap := PARKED_M
 	waits_for_me = false
 	for body: Array in bodies:
-		var mine: bool = body[4] == ME
+		# Plan 0038, R2: it stops for a person who crosses as it stops for me, and it sees the way of the person sooner.
+		var walks: bool = body.size() > 7
+		var mine: bool = walks or body[4] == ME
 		var gap := gap_to(body[0], body[1], body[2], body[3], ROOM_ME if mine else (0.0 if pushes else ROOM))
-		var keep := STOP_ME if mine else (STOP_PARKED if int(body[4]) >= STILL_ID and _passes != int(body[4]) else STOP_GAP)
+		var keep := STOP_ME if mine else (STOP_PARKED if int(body[4]) >= STILL_ID and _passes != int(body[4]) and to_halt >= HALT_M else STOP_GAP)
 		var its := maxf(gap.y, 0.0)
 		if its > 0.0 and body.size() > 6:
 			# It made its step already, and I did not: its place at the start of my step. With its new place, a truck was 0.2 m behind a
@@ -325,7 +349,7 @@ func drive(dt: float, bodies: Array) -> void:
 			# A body that comes into its way from the side. For me it also stops when it is slow and can stop just before my way
 			# (2026-12-25: a car at 1 m/s went on into me).
 			var can_stop := speed * speed / (2.0 * BRAKE) + 0.15 if mine else 1.0
-			for time: float in [0.7, 1.4]:
+			for time: float in (WALK_LOOKS if walks else LOOKS):
 				var then := gap_to((body[0] as Vector2) + (body[3] as Vector2) * time, body[1], body[2], body[3], 0.0)
 				if then.x != INF and then.x > minf(can_stop, 1.0) and absf(then.y) < 0.8 * (body[3] as Vector2).length():
 					gap = then
@@ -353,15 +377,26 @@ func drive(dt: float, bodies: Array) -> void:
 	blocker = before[0][4] if not before.is_empty() else _touched
 	waits_for_me = blocker == ME
 	last_why = "" if before.is_empty() else "%d in %.1f m at %.1f m/s" % [blocker, before[1], before[2]]
-	# A two-wheeler that goes past between it and a parked vehicle does not start its wait again.
-	_go_around(dt, bodies, parked if not parked.is_empty() and not before[0][5] else before, want)
+	if to_halt < HALT_M:
+		shift_to = _halt_side(bodies, to_halt) - _o[_index(_u + base / 2.0)]
+		_passes = -2
+	else:
+		# A two-wheeler that goes past between it and a parked vehicle does not start its wait again.
+		_go_around(dt, bodies, parked if not parked.is_empty() and not before[0][5] else before, want)
+	halted = to_halt < HALT_NEAR_M and speed < 0.3
+	if halted:
+		speed = 0.0
+		moves = 0.0
+		stands = 0.0
+		_leave_zone()
+		return
 	# It goes back for a two-wheeler that stands too, and not for one that goes past. Also for me on my scooter (PT-91, 2026-12-26: a
 	# truck and I stood nose to nose for 60 s, and nobody had room to turn out), and for me on foot only after WAITS_FOR_ME_S.
 	if _backs <= 0.0 and stands > BACK_AFTER_S and (_in_the_way() or _holds_it_from_behind()):
 		_backs = OUT_OF_WAY_M
 		_gives = 0
 		_near_zone.clear()
-	if _backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies) or stands > WAITS_FOR_ME_S) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields())):
+	if (_backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies) or stands > WAITS_FOR_ME_S) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields()))) and not _is_person_behind(bodies):
 		if _go_back(dt, bodies):
 			moves = -BACK_SPEED
 			_count_way(dt)
@@ -425,6 +460,50 @@ func _speed_before_turn(bodies: Array) -> float:
 	if stands >= HOLD_MOST_S:
 		_no_hold = HOLD_NOT_S
 	return sqrt(2.0 * SLOW_DOWN * maxf(far - needs, 0.0)) if _no_hold <= 0.0 else INF
+
+
+## The side of its lane where it goes to its stop place: at the curb, or beside the vehicles that stand at the curb there.
+func _halt_side(bodies: Array, to_halt: float) -> float:
+	var side := routes.half_of(edge) - size.x / 2.0 - CURB_GAP
+	for body: Array in bodies:
+		if int(body[4]) < STILL_ID:
+			continue
+		var its: Vector2 = body[2]
+		var ahead := ((body[0] as Vector2) - pos).dot(heading)
+		var both := (size.z + its.y) / 2.0
+		if ahead < -both - 0.3 or ahead > to_halt + both + 1.0:
+			continue
+		var at := routes.side_near(edge, body[0], s, 40.0)
+		if at > 0.0:
+			side = minf(side, at - (its.x + size.x) / 2.0 - CURB_GAP)
+	return side
+
+
+## How far its stop place is (m), or INF when it has none on its way.
+func _to_halt() -> float:
+	if halt.is_empty():
+		return INF
+	var middle := _u + base / 2.0
+	for i in range(_index(_u), _d.size()):
+		if _e[i] == int(halt[0]) and _s[i] >= float(halt[1]):
+			return _d[i] - (_s[i] - float(halt[1])) - middle
+	return INF
+
+
+## The distance on its way to a place on a lane (m), or INF when its way does not go there (yet).
+func way_to(lane: int, at: float) -> float:
+	var keep := halt
+	halt = [lane, at]
+	var far := _to_halt()
+	halt = keep
+	return far
+
+
+## It goes on from the curb.
+func go_on() -> void:
+	halt = []
+	halted = false
+	shift_to = 0.0
 
 
 static func _is_wide(bodies: Array, id: int) -> bool:
@@ -508,6 +587,25 @@ func _in_the_way() -> bool:
 func _holds_it_from_behind() -> bool:
 	for other in others:
 		if other.id == blocker and other._no_back > 0.0 and other._back_at == id:
+			return true
+	return false
+
+
+## True when a person is behind it, or walks there.
+func _is_person_behind(bodies: Array) -> bool:
+	var right := Vector2(-heading.y, heading.x)
+	for body: Array in bodies:
+		# Only the people who cross have this last value (Traffic).
+		if body.size() < 8 or not body[7]:
+			continue
+		var to: Vector2 = (body[0] as Vector2) - pos
+		var gap := -to.dot(heading) - size.z / 2.0 - (body[2] as Vector2).y / 2.0
+		if gap < -PERSON_BEHIND_M or gap > PERSON_BEHIND_M:
+			continue
+		var side := to.dot(right)
+		var then := side + (body[3] as Vector2).dot(right) * PERSON_BEHIND_S
+		var reach := (size.x + (body[2] as Vector2).x) / 2.0 + PERSON_BEHIND_SIDE_M
+		if absf(side) < reach or absf(then) < reach or side * then < 0.0:
 			return true
 	return false
 
@@ -1194,7 +1292,8 @@ func _touches(bodies: Array, from: Vector2, its: Vector2, forward := false) -> i
 		var gap := box_gap(pos, heading, box, at, body[1], body[2])
 		if gap < (LEAST_GAP * 2.0 if body[4] == ME else LEAST_GAP):
 			var nearer := box_gap(from, its, box, body[0], body[1], body[2]) - gap
-			if nearer > (ALONG_GAP if gap > LEAST_GAP / 2.0 and body[4] != ME else 0.0):
+			# Beside me too, down to LEAST_GAP: a van stood 5 s beside me at 0.15 m, and I waited for it (PT-109, 2026-12-27).
+			if nearer > (ALONG_GAP if gap > (LEAST_GAP if body[4] == ME else LEAST_GAP / 2.0) else 0.0):
 				return body[4]
 	return -3
 

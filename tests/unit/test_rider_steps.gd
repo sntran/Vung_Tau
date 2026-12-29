@@ -41,3 +41,61 @@ func test_a_scooter_brakes_and_turns_as_a_rider_can() -> void:
 	# Before, 2.6 of 1000. The curb, and one in the way of another one, still stop a scooter at once.
 	assert_lt(1000.0 * stops / steps, 1.0, "stops at once in 1000 steps")
 	assert_eq(turns, 0, "turns at once")
+
+
+## Ride on Nguyễn An Ninh, 2026-12-28 (PT-99, day 62): a scooter that waited 3 m before me turned a full circle on the spot in 1.3 s.
+## My rules pushed it back, and its heading followed its velocity. A rider rolls back with the feet, and looks forward.
+## 31 scooters did this less than 20 m from me in 24 rides.
+func test_a_scooter_beside_me_does_not_spin() -> void:
+	var spins: Array[String] = []
+	for place: Vector2 in [Vector2(1934.5, -2288.0), Vector2(2611.0, -1800.0), Vector2(1691.7, -1750.5), Vector2(24.2, -500.2)]:
+		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			_spins_at(place, way, spins)
+	gut.p("%d spins: %s" % [spins.size(), spins.slice(0, 8)])
+	assert_eq(spins.size(), 0, "a slow scooter does not turn round in one second")
+
+
+## I ride to the place in the mouth of a junction at 10 km/h, wait there for 6 s, and ride on. I do this again and again for 100 s.
+## I do not ride into a scooter that is in front of me.
+func _spins_at(place: Vector2, way: Vector2, spins: Array[String]) -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	t.setup(TrafficRoutes.load_file(), Content.traffic, {"seed": 11, "view": false, "ways": WideWays.load_file(), "standing": Standing.load_file()})
+	t.minute = 1020.0
+	t.level = "town"
+	t.preset = "low"
+	var before := {}
+	var part := 0.0
+	for i in int(100.0 / STEP_S):
+		var clock := i * STEP_S
+		var me := place + way * 2.8 * (minf(part, 4.0) - 4.0 + maxf(part - 10.0, 0.0))
+		var goes := part < 4.0 or part > 10.0
+		for v: Traffic._Vehicle in t._cars.values():
+			var rel := v.at - me
+			if goes and rel.dot(way) > 0.0 and rel.dot(way) < 3.5 and absf(rel.cross(way)) < 1.4:
+				goes = false
+		if goes or part >= 4.0 and part <= 10.0:
+			part = fmod(part + STEP_S, 14.0)
+		var vel := way * 2.8 if goes else Vector2.ZERO
+		var at := Vector3(me.x, 3.0, me.y)
+		t.set_player(at, Vector3(vel.x, 0.0, vel.y), true, Vector3(way.x, 0.0, way.y))
+		t.update(at, Vector3(way.x, 0.0, way.y), STEP_S)
+		t.sim.finish()
+		var now := {}
+		for id: int in t._cars:
+			var v: Traffic._Vehicle = t._cars[id]
+			if v.wide != null or v.at.distance_to(me) > 20.0:
+				continue
+			# For the last second: the heading, the speed, and the sum of the turns.
+			var rows: Array = before.get(id, [])
+			rows.append([v.h_now, v.vel.length(), 0.0 if rows.is_empty() else float(rows[-1][2]) + (rows[-1][0] as Vector2).angle_to(v.h_now)])
+			if rows.size() > int(1.0 / STEP_S):
+				rows.pop_front()
+			var fast := 0.0
+			for row: Array in rows:
+				fast = maxf(fast, row[1])
+			if fast < 2.0 and absf(float(rows[-1][2]) - float(rows[0][2])) > deg_to_rad(130.0):
+				spins.append("%d at %.1v, %.1f m from me at %.1f s" % [id, v.at, v.at.distance_to(me), clock])
+				rows = []
+			now[id] = rows
+		before = now

@@ -101,6 +101,15 @@
 			"status": "confirmed"
 		},
 		{
+			"id": "crossing",
+			"group": "Vũng Tàu",
+			"title": "Crossing the street",
+			"vi": "Qua đường",
+			"body": "Walk slowly, and keep the same speed. Do not run, do not stop, and do not go back. The riders look at you and choose their way around you. Wait for cars and trucks: they cannot go around you so easily.",
+			"hint": "Cross a busy street on foot, at an even speed.",
+			"status": "check"
+		},
+		{
 			"id": "breakfast",
 			"group": "Phở",
 			"title": "Phở is breakfast",

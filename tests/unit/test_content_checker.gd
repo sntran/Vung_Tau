@@ -253,6 +253,19 @@ func test_traffic_level_needs_each_kind_of_road() -> void:
 	_assert_error(_check(), "must be a number of vehicles each minute, 0 or more")
 
 
+## Plan 0038, R5, R7, and R11.
+func test_the_people_on_the_scooters_and_the_sidewalk_have_right_values() -> void:
+	assert_eq(_check(), PackedStringArray(), "the data of the game")
+	for change: Array in [["riders", "more", {"1": 0.7, "2": 0.4}], ["riders", "more", {"4": 0.1}], ["riders", "load", 0.9]]:
+		traffic = Content.traffic.duplicate(true)
+		traffic[change[0]][change[1]] = change[2]
+		assert_gt(_check().size(), 0, "%s.%s: %s" % change)
+	for change: Array in [["long", "no_such_class"], ["very_long", "no_such_class"], ["goods_speed", 1.4]]:
+		traffic = Content.traffic.duplicate(true)
+		traffic[change[0]] = change[1]
+		assert_gt(_check().size(), 0, "%s: %s" % change)
+
+
 func test_traffic_mix_makes_one_and_each_vehicle_has_a_model() -> void:
 	traffic.mix.two_wheelers.cub_50 = traffic.mix.two_wheelers.cub_50 + 0.2
 	_assert_error(_check(), "the shares must make 1")
