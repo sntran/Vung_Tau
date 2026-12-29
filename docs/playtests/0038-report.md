@@ -27,7 +27,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 - **R3.** The same rule is for me when I walk at an even speed. When I stop or go back, the near vehicles brake and can sound the horn, then they go around me. The game has no run on foot (I walk at 1.4 m/s), so I did not test a run.
 - **R4.** The first time that I stand at a busy street, a person near me crosses first. After my first crossing at an even speed I get the card "Qua đường · Crossing the street", one time only.
 
-**PT-109 (`cross_the_street`),** at 17:00, with the joystick. All five runs pass.
+**PT-109 (`cross_the_street`),** at 17:00, with the joystick. All seven runs pass.
 
 | Run | What I do | The least gap to a vehicle | Touches | Horns for me |
 |---|---|---|---|---|
@@ -37,8 +37,10 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 2, Lê Hồng Phong | I stop in the middle and go back | 1.66 m | 0 | 1 |
 | 3, Thùy Vân | I cross 10 m at an even speed | 2.80 m | 0 | 0 |
 | 3, Thùy Vân | I stop in the middle and go back | 0.32 m | 0 | 2 |
-| 4, Ba Cu | I look at the people for 150 s: 10 cross, 2 hold a hand low | 0.33 m | 0 | – |
-| 5, Lê Hồng Phong | I look at the people for 150 s: 24 cross, 1 holds a hand low | 0.57 m | 0 | – |
+| 4, Ba Cu | I look at the people for 75 s: 5 cross, 2 hold a hand low | 0.98 m | 0 | – |
+| 5, Lê Hồng Phong | The same: 9 cross, 2 hold a hand low | 1.41 m | 0 | – |
+| 6, Ba Cu, another day | The same: 6 cross, 3 hold a hand low | 0.37 m | 0 | – |
+| 7, Lê Hồng Phong, another day | The same: 11 cross, 1 holds a hand low. Together 31 people in 5 minutes | 0.69 m | 0 | – |
 
 - These values are of 2026-12-29. When I stop, a vehicle brakes at 7.9 to 10.4 m/s² for a moment.
 - **R2 asks for 0.6 m, and that is not true for each pass.** A test with no picture (`tests/unit/test_crossing.gd`) looks at 221 people who cross at 17:00: 67 on Ba Cu, 66 on Lê Hồng Phong, and 88 on Thùy Vân. Nobody is touched, and no horn sounds. The middle gap of a pass is 2.4 m to 2.5 m, and nine passes in ten have more than 1.1 m. But the least gap is 0.16 m on Thùy Vân and on Lê Hồng Phong. In an earlier run 2, a scooter went past me with 0.20 m. It comes at the places where two streams go past a person at one time.
@@ -156,6 +158,8 @@ The job 162229495132 (part 9) failed in PT-34 (`geo_walk_road`), run 2: "the eye
 - It passes the xích lô and the xe ba gác at 30 km/h, and not at 42 km/h. At 42 km/h my scooter needs 17 m to stop.
 
 Now PT-106 run 1 passes on 21 of 21 days. I also rode 24 times beside the parked vehicles (PT-107), 36 times over the long ways (PT-99), and 21 times on the known ways (PT-98, PT-108). One ride of PT-99 has a touch, at 12.8 km/h, which that test only counts. One earlier ride of PT-107 had a touch at 13.4 km/h. It did not come again on that day, and the test now writes the last seconds before a touch.
+
+**The third run of CI** (Test 52526654789, `0d249b66`, 2026-12-29): the job 162509338325 (part 9) failed. PT-109 run 4 took more than 300 seconds. **The test** looked at the people for 150 s of the game, and that computer needed more than 270 s for them. Now four runs look for 75 s each, two of them on another day, and the last run adds the counts: at least 10 people cross in 5 minutes, as the plan says. In 24 looks with no picture on 12 days, 3 to 14 people crossed in 75 s, and nothing touched them.
 
 **A small change of PT-33 (`geo_views`).** It takes the mean of eight pictures for the brightness of the land. The wind moves the leaves, and one picture has 0.399 to 0.407, with a limit of 0.40. One run on `main` failed so (see the report of plan 0037). The limit did not change.
 
