@@ -622,12 +622,17 @@ func _go_back(dt: float, bodies: Array) -> bool:
 			_gives = mini(_gives + 1, BACKS_MOST) if pos.distance_squared_to(_gave_at) < SAME_M * SAME_M else 1
 			_gave_at = pos
 			_backs = BACK_M * _gives
-		_passes = -2
-		shift_to = 0.0
+		if _passes < STILL_ID or _passes != blocker:
+			_passes = -2
+			shift_to = 0.0
 	var keep := [_u, pos, heading, edge, s, shift]
 	_u = maxf(_u - BACK_SPEED * dt, 0.0)
 	_backs -= BACK_SPEED * dt
-	if _gives == 0:
+	if _passes >= STILL_ID:
+		# From a thing that stands, it goes back to the side on which it wants to pass. Before, it went back to the middle of its lane,
+		# came again, and stood behind my scooter for more than 200 s (test_wide_traffic, 2026-12-29).
+		shift = move_toward(shift, shift_to, BACK_SPEED * BACK_TURN * dt)
+	elif _gives == 0:
 		# For a wide vehicle that comes, it goes back to its own half of the road (test_wide_traffic, 2026-12-25: after it passed
 		# another one, a car went back in a straight line in front of a truck for 58 s).
 		shift = move_toward(shift, 0.0, BACK_SPEED * BACK_TURN * dt)

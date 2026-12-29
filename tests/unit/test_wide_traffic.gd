@@ -307,6 +307,51 @@ func test_a_car_does_not_pass_a_bicycle_when_i_come() -> void:
 	assert_eq(in_my_way.size(), 0, "\n".join(in_my_way))
 
 
+## I left my scooter in the lane, and a wide vehicle came so near behind it that it could not begin to pass. It went back to the middle of
+## its lane, came again, and stood there for more than 200 s (test_standing, 2026-12-29: a xích lô on Ba Cu).
+func test_a_wide_vehicle_near_my_scooter_goes_around_it() -> void:
+	var mine := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+	var slowest := 0.0
+	var starts := 0
+	var stands := PackedStringArray()
+	var streets := 0
+	for lane in int(routes.count):
+		if streets == 12:
+			break
+		if routes.is_hem(lane) or routes.is_oneway(lane) or routes.half_of(lane) < 2.5 or routes.length(lane) < 150.0:
+			continue
+		if range(15).any(func(k: int) -> bool: return absf(routes.tangent_at(lane, 0.0).angle_to(routes.tangent_at(lane, k * 10.0))) > 0.06):
+			continue
+		streets += 1
+		for kind: Array in [["three", Vector3(1.05, 1.5, 2.5)], ["car", Vector3(1.83, 1.78, 4.7)], ["truck", Vector3(1.4, 1.75, 3.24)]]:
+			for near: float in [1.2, 2.0, 3.0, 4.0, 6.0]:
+				for side: float in [-0.5, 0.0, 0.5]:
+					var its := WideVehicle.new()
+					its.size = kind[1]
+					its.kind_class = kind[0]
+					its.chance = func() -> float: return 0.5
+					if not its.start(routes, ways, lane, 30.0):
+						continue
+					starts += 1
+					var from := its.pos
+					while its.pos.distance_to(from) < 15.0:
+						its.drive(0.1, [])
+					its.speed = 0.0
+					var way := its.heading
+					var at := its.pos + way * (its.size.z / 2.0 + near + mine.y / 2.0) + Vector2(-way.y, way.x) * side
+					var bodies := [[at, way, mine, Vector2.ZERO, Traffic.LEFT_ID + 1, true]]
+					var clock := 0.0
+					while clock < 90.0 and (its.pos - at).dot(way) < 4.0:
+						its.drive(0.1, bodies)
+						clock += 0.1
+					slowest = maxf(slowest, clock)
+					if clock > 30.0:
+						stands.append("%s, lane %d, %s, %.1f m, side %.1f: %.0f s" % [routes.name_of(lane), lane, kind[0], near, side, clock])
+	gut.p("%d starts: the slowest goes past in %.1f s, %d need more than 30 s" % [starts, slowest, stands.size()])
+	assert_gt(starts, 300)
+	assert_eq(stands.size(), 0, "\n".join(stands.slice(0, 12)))
+
+
 ## Ride on Thùy Vân, 2026-12-28 (day 14 of the traffic, 17:00): riders went on into a full junction, until 40 vehicles stood in each
 ## other for 50 s. A rider waits before a knot, for a limited time. Behind a queue that goes its way, and in the knot, it goes on.
 func test_a_rider_waits_before_a_knot() -> void:
