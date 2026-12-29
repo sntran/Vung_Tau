@@ -21,6 +21,16 @@ class _WithHouses:
 			return Array(ring).any(func(q: Vector2) -> bool: return q.distance_to(p) < radius + 6.0))
 
 
+## People between things that stand on the sidewalk, with no town.
+class _Between:
+	extends TownPeople
+	## [the middle, the radius] each.
+	var stuff: Array = []
+
+	func _things(p: Vector2, radius: float) -> Array:
+		return stuff.filter(func(one: Array) -> bool: return (one[0] as Vector2).distance_to(p) < radius + float(one[1]))
+
+
 var _data: GeoData
 var _fronts: TownFronts
 var _scooters: TownScooters
@@ -497,6 +507,47 @@ func test_a_person_in_the_street_steps_aside_for_me() -> void:
 	_people.wide = Callable()
 
 
+
+## Plan 0038, R11: a scooter on the sidewalk stands between a person and the street. The person waits, and crosses after it. PT-112,
+## 2026-12-29 (day 66): a person stepped aside for the scooter, and then went to the street through it.
+func test_a_person_does_not_go_to_the_street_through_a_scooter() -> void:
+	var looked := 0
+	for way: Dictionary in _ways:
+		var over: Dictionary = await _people.make_crossing(way)
+		if over.is_empty() or looked >= 6:
+			continue
+		var first := (over.roads as PackedByteArray).find(2)
+		if first < 5:
+			continue
+		looked += 1
+		var line: PackedVector2Array = over.line
+		var out := (line[first] - line[first + 1]).normalized()
+		var p: Dictionary = await _walker(over)
+		p.merge({"at": first - 2.0, "sign": 1.0}, true)
+		p.off = out * 0.9
+		_people._place(p, 0.0)
+		_people.vehicles = func(_at: Vector2, _radius: float) -> Array: return []
+		_people.wide = func(_at: Vector2, _radius: float) -> Array: return []
+		var pose := [line[first - 1] + out * 0.1, out.orthogonal()]
+		_people.riders = func() -> Array: return [[pose]]
+		var far := Vector3(line[0].x, 1.6, line[0].y + 500.0)
+		var least := INF
+		for i in 40:
+			_people.step(0.25, far)
+			least = minf(least, SidewalkRide.circle_gap(pose[0], pose[1], _people._place_of(p), 0.2))
+		_people.riders = Callable()
+		var before := _people.crossed
+		for i in 200:
+			_people.step(0.25, far)
+		gut.p("the least gap to the scooter %.2f m, then it crosses: %s" % [least, _people.crossed > before])
+		assert_gt(least, 0.0, "it does not go through the scooter")
+		assert_gt(_people.crossed, before, "it crosses when the scooter is away")
+		_people.vehicles = Callable()
+		_people.wide = Callable()
+		_people.people.clear()
+	assert_gt(looked, 3)
+
+
 ## Plan 0038, R4: a walker near me turns, and goes over the street before me.
 func test_a_walker_goes_before_me() -> void:
 	var led := 0
@@ -665,6 +716,99 @@ func test_a_walker_and_a_scooter_at_the_turn_of_the_curb_do_not_wait_for_each_ot
 	gut.p("160 walkers at the turn: %d waits of more than 8 s, the longest %.1f s; the least gap %.2f m" % [waited.size(), longest, least])
 	assert_eq(waited, PackedStringArray(), "the two do not wait for each other")
 	assert_gt(least, 0.05, "no walker goes into the scooter")
+
+
+
+## Plan 0038, R11: two or three people are near the way of the scooter, on ways with a turn and with an end. PT-112, 2026-12-29 (day 66 of the
+## traffic): a person at the end of its way turned round in each frame while the scooter was near, and the two waited for each other for 35 s.
+func test_some_people_and_a_scooter_do_not_wait_for_each_other() -> void:
+	var people := _Between.new()
+	add_child_autofree(people)
+	people.set_process(false)
+	people.setup(null, _fronts, _scooters)
+	people.data = _data
+	people.update_time(8 * 60)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var waited: PackedStringArray = []
+	var longest := 0.0
+	var least := INF
+	var worst := ""
+	for case in 150:
+		var turn := rng.randf_range(-0.6, 0.6)
+		var bend := rng.randf_range(-3.0, 7.0)
+		var some: Array = []
+		# In each second case the way of the people ends near the scooter. In each third case parked motorbikes and trees stand at both sides
+		# of the way of the scooter, as near as TownPeople.ride_way() allows.
+		var points := 60 if case % 4 < 2 else rng.randi_range(24, 32)
+		for k in 2 + case % 2:
+			var line := PackedVector2Array()
+			var lifts := PackedFloat32Array()
+			for i in points:
+				var x := i - 20.0
+				line.append(Vector2(x, 0.0) if x < bend else Vector2(bend, 0.0) + Vector2.RIGHT.rotated(turn) * (x - bend))
+				lifts.append(0.0)
+			var p := people._person()
+			while p.is_empty():
+				await wait_physics_frames(2)
+				p = people._person()
+			var sign := -1.0 if rng.randf() < 0.5 else 1.0
+			var start := rng.randf_range(17.0, minf(31.0, points - 1.1))
+			for other: Dictionary in some:
+				while absf(float(other.at) - start) < 1.0:
+					start = rng.randf_range(17.0, minf(31.0, points - 1.1))
+			if k == 0 and points < 60:
+				start = points - 1.0
+				sign = 1.0
+			p.merge({"line": line, "lifts": lifts, "at": start, "sign": sign, "speed": rng.randf_range(0.7, 1.2), "now": 0.0,
+					"aside": 0.0, "stand": false, "face": Vector2(sign, 0.0), "y": 0.0}, true)
+			for key: String in ["off", "pass", "goal"]:
+				p.erase(key)
+			people.people.append(p)
+			people._place(p, 0.0)
+			some.append(p)
+		# From 2.2 m beside the line of the people, up to a line near it, and along it, also in its turn.
+		var beside := rng.randf_range(-0.5, 0.7)
+		var up := rng.randf_range(2.6, 4.4)
+		var way := PackedVector2Array()
+		for i in int(18.0 / SidewalkRide.STEP) + 1:
+			var x := i * SidewalkRide.STEP
+			var on := Vector2(x, 0.0) if x < bend else Vector2(bend, 0.0) + Vector2.RIGHT.rotated(turn) * (x - bend)
+			way.append(on + Vector2(0.0, lerpf(-2.2, beside, smoothstep(0.0, up, x))))
+		people.stuff.clear()
+		if case % 3 == 0:
+			for i in range(int((up + 0.5) / SidewalkRide.STEP), way.size() - 1, 3):
+				var out := (way[i + 1] - way[i - 1]).normalized().orthogonal()
+				for side: float in [-1.0, 1.0]:
+					people.stuff.append([way[i] + out * side * (TownPeople.RIDE_WIDE / 2.0 + 0.3), 0.3])
+		var ride := SidewalkRide.new()
+		ride._join(way, PackedVector2Array(), PackedVector2Array())
+		for i in ride._p.size():
+			ride._y.append(0.0)
+		ride.down = ride.length()
+		people.riders = func() -> Array: return [] if ride.is_done() else [ride.poses_ahead()]
+		var most_wait := 0.0
+		var time := 0.0
+		while not ride.is_done() and time < 40.0:
+			time += 0.25
+			people.step(0.25, Vector3(0.0, 1.6, 50.0))
+			var here: Array = ride.pose(ride.at)
+			var others := people.near(here[0], 7.0).map(func(one: Array) -> Array: return SidewalkRide.person(one[0], one[1]))
+			for one: Array in others:
+				var gap := SidewalkRide.circle_gap(here[0], here[1], one[0], 0.2)
+				if gap < least and time > 1.0:
+					least = gap
+					worst = "case %d at %.1f s" % [case, time]
+			ride.step(0.25, others)
+			most_wait = maxf(most_wait, ride.waits)
+		longest = maxf(longest, most_wait)
+		if most_wait > 8.0 or not ride.is_done():
+			waited.append("case %d: %.1f s" % [case, most_wait])
+		people.riders = Callable()
+		people.people.clear()
+	gut.p("150 rides past some people: %d waits of more than 8 s, the longest %.1f s; the least gap %.2f m (%s)" % [waited.size(), longest, least, worst])
+	assert_eq(waited, PackedStringArray(), "nobody waits for the other for a long time")
+	assert_gt(least, 0.05, "no person goes into the scooter")
 
 
 ## A person who turns round, at the end of its way or on it, stays at its place: "aside" is measured to its left or its right.

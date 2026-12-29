@@ -81,6 +81,10 @@ const LET_BESIDE_M := 1.3
 const LET_BEHIND_M := 3.0
 ## With no free side, it turns back after this time (s), and it goes in front of the scooter with this part of its speed.
 const LET_BACK_S := 2.0
+## It looks for a free place around it each LET_LOOK_S (s).
+const LET_LOOK_S := 0.5
+## In a corner, it leaves this gap to the scooter, which goes slowly past it then (m).
+const CORNER_GAP := SidewalkRide.SQUEEZE_GAP + 0.02
 const LET_AHEAD := 1.25
 ## A walker that meets me looks for free ground beside me from AROUND_FROM_M, and goes past me at AROUND_M from its middle to
 ## mine, at most AROUND_MOST from its own line (m). Nearer than AROUND_STOP_M it stops first and then steps aside.
@@ -132,6 +136,7 @@ var vehicles := Callable()
 var my_ride := Callable()
 ## Gives the scooters on the sidewalk, SidewalkRide.poses_ahead() of each (Traffic.sidewalk_riders()).
 var riders := Callable()
+var _rides: Array = []
 ## Gives the wide vehicles near a place, [the place, the velocity, the size] each (Traffic.wide_near()).
 var wide := Callable()
 ## The people who came to the other side of a street since the start.
@@ -1014,12 +1019,13 @@ func step(delta: float, eye: Vector3) -> void:
 	_eye = eye
 	delta = minf(delta, 0.5)
 	var movers := []
-	var rides: Array = riders.call() if riders.is_valid() else []
+	_rides = riders.call() if riders.is_valid() else []
 	var mine: Array = my_ride.call() if my_ride.is_valid() else []
 	for p in people:
 		if bool(p.stand):
 			continue
 		var line: PackedVector2Array = p.line
+		var was := [p.at, p.aside, p.get("off", Vector2.ZERO)]
 		var place: Vector3 = (p.model as Node3D).position
 		var here := Vector2(place.x, place.z)
 		var ahead: Vector2 = p.face
@@ -1063,8 +1069,8 @@ func step(delta: float, eye: Vector3) -> void:
 			speed *= around.y
 			if p.has("pass"):
 				aside = around.x
-			elif not rides.is_empty():
-				var past := _let_past(p, here, rides, delta)
+			elif not _rides.is_empty():
+				var past := _let_past(p, here, _rides, delta)
 				speed *= past
 				aside = float(p.aside) if past != 1.0 else aside
 			elif p.has("off"):
@@ -1095,9 +1101,35 @@ func step(delta: float, eye: Vector3) -> void:
 						"stand": true, "aside": 0.0, "face": p.end_face}, true)
 				_place(p, 0.0)
 				continue
-			_turn_round(p)
+			# A person who stands at the end of its way and looks back already does not turn round again in each frame (PT-112, 2026-12-29:
+			# it did so for 35 s while a scooter waited for it).
+			if at <= 0.0 and float(p.sign) < 0.0 or at > 0.0 and float(p.sign) > 0.0:
+				_turn_round(p)
 		p.at = at
 		_place(p, delta)
+		if _rides.any(func(ride: Array) -> bool: return _goes_into(ride[0], here, _place_of(p))):
+			p.at = was[0]
+			p.aside = was[1]
+			p.off = was[2]
+			p.now = 0.0
+			_place(p, 0.0001)
+
+
+## True when a scooter on the sidewalk comes between a person and the street ("to": the first point of its way on the street). PT-112,
+## 2026-12-29 (day 66): a person had stepped aside for a scooter, and then went to the street through it.
+func _is_ridden(here: Vector2, to: Vector2) -> bool:
+	return _rides.any(func(ride: Array) -> bool:
+		return ride.any(func(pose: Array) -> bool:
+			var on := Geometry2D.get_closest_point_to_segment(pose[0], here, to)
+			return on.distance_squared_to(pose[0]) < 4.0 and SidewalkRide.circle_gap(pose[0], pose[1], on, SidewalkRide.PERSON_RADIUS) < SidewalkRide.PERSON_GAP))
+
+
+## True when a step takes a person into a scooter on the sidewalk, or too near to it. "pose" is the scooter now: [its place, its heading].
+static func _goes_into(pose: Array, from: Vector2, to: Vector2) -> bool:
+	if (pose[0] as Vector2).distance_squared_to(to) > 4.0:
+		return false
+	var gap := SidewalkRide.circle_gap(pose[0], pose[1], to, SidewalkRide.PERSON_RADIUS)
+	return gap < 0.0 and gap < SidewalkRide.circle_gap(pose[0], pose[1], from, SidewalkRide.PERSON_RADIUS) - 0.001
 
 
 ## Plan 0038, R1: the speed of a person whose way goes over a street: at the curb it waits only for a wide vehicle that comes, or
@@ -1140,7 +1172,7 @@ func _cross(p: Dictionary, here: Vector2, speed: float, delta: float) -> float:
 		return speed
 	var movers := _vehicles_near(here, VEHICLES_M)
 	var some: Array = wide.call(here, VEHICLES_M) if wide.is_valid() else []
-	if was or CrossingWay.may_start(road, float(p.speed), some, movers):
+	if was or CrossingWay.may_start(road, float(p.speed), some, movers) and not _is_ridden(here, road[0]):
 		p.on_road = true
 		# At once: lead() looks only while the street is busy (PT-109, 2026-12-27: in 3 of 50 runs a person crossed before me, and the
 		# game went on to wait for one).
@@ -1271,32 +1303,83 @@ func _let_past(p: Dictionary, here: Vector2, rides: Array, delta: float) -> floa
 			p.no_side = 0.0
 			return 0.0 if not behind and way.dot(right) * side < -0.1 * absf(side) else 0.6
 		var mine := 1.0 if side >= 0.0 else -1.0
+		var off: Vector2 = p.get("off", Vector2.ZERO)
+		if not behind:
+			# It keeps the place that it goes to: in a turn of the scooter, the side changed from step to step, and the person stood.
+			var goal: Array = p.get("goal", [])
+			if goal.is_empty() or _gap_beside(ride, goal[0]) < float(goal[1]) - 0.01 or not _is_free_ground(goal[0], p, goal[2]):
+				goal = _goal_beside(p, here, ride, [right * mine * need, -right * mine * (absf(side) + LET_PAST_SIDE)], delta)
+			if not goal.is_empty():
+				p.goal = goal
+				p.off = off + ((goal[0] as Vector2) - here).limit_length(step)
+				return 0.15 if ahead > LET_STOP_M else 0.0
+			p.erase("goal")
+			if way.dot(heading) > 0.3 and ahead > 0.0 or way.dot(right) * side > 0.3 * absf(side):
+				p.no_side = 0.0
+				return LET_AHEAD
+			p.no_side = float(p.get("no_side", 0.0)) + delta
+			if float(p.no_side) > LET_BACK_S:
+				p.no_side = 0.0
+				_turn_round(p)
+			return 0.0
 		for move: float in [mine * need, -mine * (absf(side) + LET_PAST_SIDE)]:
-			var off: Vector2 = p.get("off", Vector2.ZERO)
-			if (off + right * move).length() > AROUND_MOST + 0.3 or not _is_free_ground(here + right * move, p):
-				continue
-			p.off = off + right * clampf(move, -step, step)
-			p.no_side = 0.0
-			if behind:
+			if (off + right * move).length() <= AROUND_MOST + 0.3 and _is_free_ground(here + right * move, p):
+				p.off = off + right * clampf(move, -step, step)
 				return 1.0 if ahead < -LET_BESIDE_M - 0.6 else 0.0
-			return 0.15 if ahead > LET_STOP_M else 0.0
-		if behind:
-			return 0.0 if ahead > -LET_BESIDE_M - 0.6 else 1.0
-		if way.dot(heading) > 0.3 and ahead > 0.0 or way.dot(right) * side > 0.3 * absf(side):
-			p.no_side = 0.0
-			return LET_AHEAD
-		p.no_side = float(p.get("no_side", 0.0)) + delta
-		if float(p.no_side) > LET_BACK_S:
-			p.no_side = 0.0
-			_turn_round(p)
-		return 0.0
+		return 0.0 if ahead > -LET_BESIDE_M - 0.6 else 1.0
+	p.erase("goal")
 	p.no_side = 0.0
 	p.off = (p.get("off", Vector2.ZERO) as Vector2).move_toward(Vector2.ZERO, step)
 	return 1.0
 
 
-## True when a person can stand at a point: on the same sidewalk, with no house, tree, pole, motorbike, or other person.
-func _is_free_ground(at: Vector2, p: Dictionary) -> bool:
+## True when a straight step to a place goes through the scooter as it is now (and not only over its way).
+static func _goes_through(pose: Array, here: Vector2, to: Vector2) -> bool:
+	for k in range(1, 6):
+		if SidewalkRide.circle_gap(pose[0], pose[1], here.lerp(to, k / 5.0), SidewalkRide.PERSON_RADIUS) < 0.0:
+			return true
+	return false
+
+
+## The least gap of a person at a place to the way of a scooter: its poses (SidewalkRide.poses_ahead()), INF when it is far.
+static func _gap_beside(ride: Array, at: Vector2) -> float:
+	var least := INF
+	for pose: Array in ride:
+		if (pose[0] as Vector2).distance_squared_to(at) < 9.0:
+			least = minf(least, SidewalkRide.circle_gap(pose[0], pose[1], at, SidewalkRide.PERSON_RADIUS))
+	return least
+
+
+## The place where a person lets a scooter past: [the place, its gap to the way of the scooter, the least distance to a thing], or [].
+## First at one of its sides ("moves"), then any place near it. A person who found none for LET_BACK_S, between two walls or at the end
+## of its way, takes a place close to a thing, and the scooter goes slowly past it (SidewalkRide.SQUEEZE_AFTER_S).
+func _goal_beside(p: Dictionary, here: Vector2, ride: Array, moves: Array, delta: float) -> Array:
+	var full := SidewalkRide.PERSON_GAP + LET_SLACK
+	var off: Vector2 = p.get("off", Vector2.ZERO)
+	for move: Vector2 in moves:
+		if (off + move).length() <= AROUND_MOST + 0.3 and _gap_beside(ride, here + move) >= full - 0.01 and _is_free_ground(here + move, p) \
+				and not _goes_through(ride[0], here, here + move):
+			return [here + move, full, 0.2]
+	p.looks = float(p.get("looks", 0.0)) - delta
+	if float(p.looks) > 0.0:
+		return []
+	p.looks = LET_LOOK_S
+	var some := [[full, 0.2]]
+	if float(p.get("no_side", 0.0)) > LET_BACK_S - LET_LOOK_S:
+		some.append([CORNER_GAP, 0.0])
+	for rule: Array in some:
+		for far in range(1, 10):
+			for turn in 16:
+				var move := Vector2.from_angle(turn * TAU / 16.0) * far * 0.15
+				if (off + move).length() <= AROUND_MOST + 0.3 and _gap_beside(ride, here + move) >= float(rule[0]) \
+						and _is_free_ground(here + move, p, rule[1]) and not _goes_through(ride[0], here, here + move):
+					return [here + move, rule[0], rule[1]]
+	return []
+
+
+## True when a person can stand at a point: on the same sidewalk, with no house, tree, pole, motorbike, or other person. "room" is the
+## least distance to a thing (m).
+func _is_free_ground(at: Vector2, p: Dictionary, room := 0.2) -> bool:
 	if data != null and absf(_lift(at) - float(p.lifts[clampi(int(p.at), 0, p.lifts.size() - 1)])) > 0.03:
 		return false
 	for outline: PackedVector2Array in _outlines(at, 0.4):
@@ -1304,7 +1387,7 @@ func _is_free_ground(at: Vector2, p: Dictionary) -> bool:
 			return false
 	if fronts != null:
 		for circle: Array in _things(at, 1.5):
-			if (circle[0] as Vector2).distance_to(at) < float(circle[1]) + 0.2:
+			if (circle[0] as Vector2).distance_to(at) < float(circle[1]) + room:
 				return false
 	for other in people:
 		var place: Vector3 = (other.model as Node3D).position

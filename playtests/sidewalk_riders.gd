@@ -90,6 +90,8 @@ func run(d: PlaytestDriver) -> void:
 				d.step("%.0f s: the taxi is %.0f m away: %s" % [w.traffic.clock - called, taxi.pos.distance_to(at), _why(w, id)])
 		if not taxi.halted:
 			d.step("taxi %d did not stop at its place in %.0f s" % [taxis, w.traffic.clock - called])
+			# Or it comes later, stands there, and each next one waits behind it (day 72 of the traffic).
+			TaxiGroups.let_go(w.traffic, id)
 			continue
 		if part == "look" and taxis == 1:
 			await d.screenshot("the_taxi_stops")
