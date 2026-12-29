@@ -36,6 +36,30 @@ func test_a_scooter_does_not_stop_in_one_step_behind_a_parked_car() -> void:
 		assert_gt(gap, 0.0, "it does not touch a car")
 
 
+## A scooter turns out beside a parked car, slowly, and I come from behind and am very near. It goes on. Before, it stood in one step,
+## because each step forward came into me, and I rode into it (Test 52442716869, 2026-12-29, at (254.9, -648.3) on Ba Cu).
+func test_a_scooter_goes_on_when_i_am_just_behind_it() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	var v := Traffic._Vehicle.new()
+	v.at = Vector2(254.9234, -648.2939)
+	v.h_now = Vector2(0.620258, -0.784398)
+	v.vel = v.h_now * 2.5
+	t._step_riding = true
+	t._step_player = Vector2(253.1569, -647.4229)
+	t._step_forward = Vector2(0.846, -0.533)
+	t._step_vel = Vector2(4.62, -2.909)
+	var box := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+	var mine := t._my_riding_box(v, 2.5)
+	var boxes: Array = [mine, [Vector2(258.2, -648.43), Vector2(0.846, -0.533), 0.92, 2.35, Vector2.ZERO]]
+	var to := CloseSteering.step(v.at, v.h_now, 2.5, Vector2(259.98, -651.511), 5.0, boxes, func(_p: Vector2) -> bool: return true, false, 0.25, box)
+	var into := boxes.any(func(other: Array) -> bool: return CloseSteering.comes_into(v.at, v.h_now, box, to, other, 0.25))
+	assert_gt(float(to[2]), 2.0, "it goes on")
+	assert_false(into, "its step is free")
+	# Beside it or before it, I am a body that moves on my own way.
+	t._step_player = v.at + v.h_now * 1.5
+	assert_eq(t._my_riding_box(v, 2.5)[4], t._step_vel)
+
 class SecondJunctionIsTaken extends WideVehicle:
 	## It gets the first junction that it asks for, and not the next ones.
 	var first := -1
