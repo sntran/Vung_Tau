@@ -283,7 +283,7 @@ func test_people_cross_three_busy_streets() -> void:
 ## 2026-12-26: a person walked into a scooter that crept, a scooter drove on through one that stood, and a scooter and a person
 ## waited for each other.
 func test_long_frames_and_taxis() -> void:
-	for first: int in [11, 32, 74]:
+	for first: int in [11, 32, 74, 111]:
 		_five_minutes("Ba Cu", first, LONG_DT, true, Vector2(318.0, -696.0))
 
 
@@ -418,7 +418,7 @@ func _five_minutes(street: String, first: int, dt: float, with_taxis: bool, at :
 	assert_eq(horns[0], 0, "no horn for a person who crosses")
 	if with_taxis:
 		gut.p("%d taxis, %d rides on the sidewalk; two vehicles in each other for %.1f s at most (%s)" % [taxi.count, t.sidewalk_rides, pair[0], pair[1]])
-		# The rule of PT-90: at most 1 s. 24 runs with other seeds: 85 pairs, the longest 0.8 s (3 frames).
+		# The rule of PT-90: at most 1 s. 2026-12-29, 78 other starts: the longest 0.5 s (2 frames); two of 30 had 1.3 s before.
 		assert_lt(float(pair[0]), 1.0, "no two vehicles stay in each other: %s" % pair[1])
 		assert_lt(float(people.map(func(q: Dictionary) -> float: return q.stops).max()), 60.0, "nobody waits long in the road")
 	t.close()
