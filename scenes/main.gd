@@ -318,6 +318,8 @@ func _start_vung_tau() -> void:
 		world.traffic.honked.connect(_on_honked)
 		world.traffic.i_crossed.connect(_on_i_crossed)
 		world.traffic.car_honked.connect(_on_honked.bind("car_horn"))
+		if world.town and world.town.taxi_groups:
+			world.town.taxi_groups.said.connect(_on_said_near)
 		_apply_traffic()
 	for node: Node in [$World/Hem, $World/Sun, $World/Environment]:
 		node.queue_free()
@@ -890,6 +892,12 @@ func _on_heard(npc_id: String, line_id: String, line: Dictionary, seconds: float
 	for card_id: String in line.get("learn", []):
 		GameState.learn(card_id)
 	check_messages("heard:" + line_id)
+
+
+## Plan 0038, R9: somebody in the street says a line at a place, and I hear it when I stand near.
+func _on_said_near(line_id: String, at: Vector3) -> void:
+	if not _stopped and player.eye_position().distance_to(at) <= HEAR_DISTANCE:
+		_on_heard("", line_id, Content.line(line_id), Content.clip_duration(line_id))
 
 
 ## The person stops the line at once. The line does not finish, so the talk does not go on.

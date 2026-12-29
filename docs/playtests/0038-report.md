@@ -136,6 +136,26 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 
 ![The families and the loads](0038/step2_families.jpg)
 
+## 3. Step 3: the taxi (R8 to R10)
+
+**What changed.**
+
+- **R8.** A group waits at the curb with its bags and holds out a hand: at bến xe, at the hotels, at Bãi Sau, and at the large restaurants. A taxi stops, they go in, and it drives away. Sometimes the taxi has guests and does not stop. Sometimes two groups go to the same taxi, and one of them gets it.
+- **R9.** A family of six stands at the window of a small taxi and talks with the driver. I can stand near them and listen. Then all six go in, with the children on the laps, and the car drives away a little lower than before. This is a rare sight.
+- **R10.** Behind a taxi that stops, the traffic waits or goes around it.
+
+- A called taxi did not come in one of eight tries: it lost its way at the first junction. The cause was a list of streets that two tries used together. It is corrected.
+
+**PT-111 (`taxi`)** passes, on Thùy Vân at 17:00.
+
+- Two guests wait at the curb with a bag, and one holds out a hand. A taxi with guests goes past. The next one stops, they go in, and it drives away.
+- The family of six talks with the driver of a small taxi. I listen to the talk to its end: "Sáu người lận hả? Xe bốn chỗ mà anh." Then they all go in.
+- With the subtitles in the two languages, the names "The taxi driver" and "The mother" were too long for four lines of this talk, by 2 to 13 characters. Now each part of a line is short enough for the name of the speaker.
+- Two groups go to the same taxi, and one of them gets it. I stand in the way of the taxi, and it waits for me: the least gap is 0.48 m, with 0 touches.
+- I ride past a taxi that stands: the least gap is 1.52 m, with 0 touches.
+
+![The guests, the family of six, and the two groups at one taxi](0038/step3_taxi.jpg)
+
 ## To correct later
 
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
