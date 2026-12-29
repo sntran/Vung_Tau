@@ -399,6 +399,39 @@ func _move_and_stop(me: Vector2, motion: Vector2, list: Array[Dictionary], touch
 	return me + motion * most
 
 
+## PT-93 (CI run 52488017480, 2026-12-29): two walkers side by side were 0.46 m apart, less than their two bodies. Each was shown with a
+## shift toward the other one, because one foot stays on the ground.
+func test_the_shift_of_the_feet_does_not_move_two_walkers_into_each_other() -> void:
+	var people := _people()
+	var a := _walker(people, 5.0, 1.0, 0.0)
+	var b := _walker(people, 5.0, 1.0, 0.0)
+	var touch := 2.0 * ShowcasePeople.BODY_RADIUS
+	for frame: float in [DT, 0.4]:
+		var least := INF
+		var least_line := INF
+		for k in 60:
+			# The two go side by side, and a shift toward the other one comes in each frame.
+			var x := 5.0 + 1.2 * frame * k
+			people.step_walkers(Vector3.INF, frame)
+			for w: Dictionary in [a, b]:
+				var z := -0.285 if w == a else 0.285
+				people._sim.boid(int(w.id)).pos = Vector2(x, z)
+				people._sim.boid(int(w.id)).vel = Vector2(1.2, 0.0)
+				w.foot_shift = Vector2(0.0, 0.13 if w == a else -0.13)
+			people._show_walkers(frame)
+			if k < 10:
+				continue
+			least = minf(least, _xz(a).distance_to(_xz(b)))
+			least_line = minf(least_line, (_xz(a) - (a.foot_shift as Vector2)).distance_to(_xz(b) - (b.foot_shift as Vector2)))
+		assert_gt(least, minf(touch, least_line) - 0.001, "frames of %.2f s: %.3f m apart, their lines %.3f m" % [frame, least, least_line])
+	# Two whose lines are nearer than that keep the distance of their lines, with no push off the line.
+	people._beside = {int(a.id): [int(b.id)], int(b.id): [int(a.id)]}
+	people._show_at(b, Basis.IDENTITY, Vector2(10.0, 0.5), Vector2.ZERO, Vector2(10.0, 0.5), 0.5)
+	people._show_at(a, Basis.IDENTITY, Vector2(10.0, 0.0), Vector2(0.0, 0.1), Vector2(10.0, 0.0), 0.5)
+	assert_almost_eq(_xz(a).distance_to(_xz(b)), 0.5, 0.001, "no push off its line")
+	people.close()
+
+
 func test_two_walkers_that_meet_pass_each_other() -> void:
 	# Two walkers in the middle of one way, the one to +x and the other to -x.
 	var people := _people()
