@@ -49,16 +49,20 @@ func test_a_scooter_brakes_and_turns_as_a_rider_can() -> void:
 ## 2026-12-29: three did it again in the rides of the start 15, in a knot of riders at walking speed.
 func test_a_scooter_beside_me_does_not_spin() -> void:
 	var spins: Array[String] = []
+	var creeps := [0, 0]
 	for place: Vector2 in [Vector2(1934.5, -2288.0), Vector2(2611.0, -1800.0), Vector2(1691.7, -1750.5), Vector2(24.2, -500.2)]:
 		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
-			_spins_at(place, way, spins)
-	gut.p("%d spins: %s" % [spins.size(), spins.slice(0, 8)])
+			_spins_at(place, way, spins, creeps)
+	gut.p("%d spins: %s; a scooter goes on and gives the velocity 0: %d of %d times" % [spins.size(), spins.slice(0, 8), creeps[1], creeps[0]])
 	assert_eq(spins.size(), 0, "a slow scooter does not turn round in one second")
+	# PT-98, 2026-12-29: one went across before my wheel at 0.6 m/s, and I started to go, because it gave the velocity 0.
+	# It was 143 times. One that stops in this frame still shows a part of its last step.
+	assert_lt(creeps[1], 5, "a scooter that goes on does not say that it stands")
 
 
 ## I ride to the place in the mouth of a junction at 10 km/h, wait there for 6 s, and ride on. I do this again and again for 100 s.
 ## I do not ride into a scooter that is in front of me.
-func _spins_at(place: Vector2, way: Vector2, spins: Array[String]) -> void:
+func _spins_at(place: Vector2, way: Vector2, spins: Array[String], creeps: Array) -> void:
 	var t := Traffic.new()
 	add_child_autofree(t)
 	t.setup(TrafficRoutes.load_file(), Content.traffic, {"seed": 15, "view": false, "ways": WideWays.load_file(), "standing": Standing.load_file()})
@@ -66,6 +70,7 @@ func _spins_at(place: Vector2, way: Vector2, spins: Array[String]) -> void:
 	t.level = "town"
 	t.preset = "low"
 	var before := {}
+	var places := {}
 	var part := 0.0
 	for i in int(100.0 / STEP_S):
 		var clock := i * STEP_S
@@ -87,6 +92,10 @@ func _spins_at(place: Vector2, way: Vector2, spins: Array[String]) -> void:
 			var v: Traffic._Vehicle = t._cars[id]
 			if v.wide != null or v.at.distance_to(me) > 20.0:
 				continue
+			creeps[0] += 1
+			if v.render != Vector3.INF and v.vel_show.length() < 0.1 and places.has(id) and v.render.distance_to(places[id]) > 0.3 * STEP_S:
+				creeps[1] += 1
+			places[id] = v.render
 			# For the last second: the heading, the speed, and the sum of the turns.
 			var rows: Array = before.get(id, [])
 			rows.append([v.h_now, v.vel.length(), 0.0 if rows.is_empty() else float(rows[-1][2]) + (rows[-1][0] as Vector2).angle_to(v.h_now)])
