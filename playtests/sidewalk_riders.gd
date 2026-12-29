@@ -19,6 +19,9 @@ const NOBODY_S := 25.0
 ## and two taxis stood with no scooter behind them until the time of the run was over (2026-12-29).
 const BRING_S := 8.0
 const BRING_M: Array[float] = [40.0, 32.0, 26.0]
+## The game goes this much faster while I wait for the taxi and for the first scooter behind it: a run needed up to 169 s of the game,
+## and a slow computer needs two seconds for each of them (a run stops after 300 s).
+const WAIT_SCALE := 2.0
 ## A rider who goes to the sidewalk is on it after this time, or gave up (s).
 const UP_S := 20.0
 
@@ -72,6 +75,7 @@ func run(d: PlaytestDriver) -> void:
 		# run comes to its end in 180 s (test_sidewalk_ride counts the riders with the share of the data).
 		if part == "stand" or taxis > 1:
 			w.traffic.table.sidewalk.waits = 1.0
+		d.set_time_scale(WAIT_SCALE)
 		var id: int = w.traffic.call_taxi(_place.edge, _place.s, true, -player.head.global_basis.z)
 		if id < 0:
 			await d.wait_seconds(3.0)
@@ -97,6 +101,7 @@ func run(d: PlaytestDriver) -> void:
 				brought[0] = w.traffic.clock
 				_brought += 1
 			return w.traffic.clock - stopped > STOP_S or w.traffic.clock - _waited > NOBODY_S or not w.traffic._on_sidewalk.is_empty(), STOP_S + 5.0, "a scooter goes up")
+		d.set_time_scale(1.0)
 		if not w.traffic._on_sidewalk.is_empty():
 			if part == "stand":
 				await _stand(d, w)
@@ -113,6 +118,7 @@ func run(d: PlaytestDriver) -> void:
 			d.step("who waited and did not go up: %s" % "; ".join(_whys.values()))
 		d.step("taxi %d stood %.0f s: %d scooters went past on the sidewalk, the longest wait behind it %.1f s, I brought %d" % [taxis, w.traffic.clock - stopped, w.traffic.sidewalk_rides, _longest, _brought])
 		await d.wait_seconds(4.0)
+	d.set_time_scale(1.0)
 	d.step("the least gap of a rider on the sidewalk: to a vehicle %.2f m, to a person %.2f m, to a thing %.2f m, to me %.2f m %s; the most speed %.1f km/h, %.2f m over the road" % [
 			_least.vehicle, _least.person, _least.thing, _least.me, _where, _fast * 3.6, _high])
 	d.expect(w.traffic.sidewalk_rides > 0, "a scooter goes over the sidewalk and comes back")

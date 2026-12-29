@@ -175,6 +175,8 @@ Now PT-106 run 1 passes on 21 of 21 days. I also rode 24 times beside the parked
 
 At the junction on High, this computer needed 2.04 ms to 2.10 ms before. Now it needs 1.71 ms, 1.95 ms, and 1.83 ms. The table near the end of this report has all four places.
 
+**The fourth run of CI** (Test 52585719675, `8cbffbfb`, 2026-12-29). The job 162713963113 (part 11) failed: PT-101 (`street_life`) run 1, "at most 1 in 100 looks finds a person in a building: 6 of 511", on Trương Công Định. **The game was wrong, since plan 0036.** The way of a person has one point in each metre, and the game looked for houses at these points only. The corner of a house can be between two points. Then the game makes the line smooth, and this also cut the corner. The person walked up to 0.2 m through it. On nine days with no picture, two days had this fault at the same house. Now the game also looks beside each corner, and the smooth line does not go into a place that is not free. In 18 runs of PT-101 on six days, no person is in a house (more than 600 000 looks). A new unit test makes 147 ways beside seven places and finds no point of them in a house. Before the change it found points 0.19 m deep.
+
 **A small change of PT-33 (`geo_views`).** It takes the mean of eight pictures for the brightness of the land. The wind moves the leaves, and one picture has 0.399 to 0.407, with a limit of 0.40. One run on `main` failed so (see the report of plan 0037). The limit did not change.
 
 **A curb that is too high for my step.** In one ride of PT-99, with long frames, I rode into the corner of a sidewalk that is 0.33 m high, on Trương Công Định at (1174, -1221). My step is 0.25 m. It is an old fault of the ground, and the fourth place that I know (see the report of plan 0037).
