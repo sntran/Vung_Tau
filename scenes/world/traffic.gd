@@ -1235,6 +1235,10 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 		var pos := Vector2(_values[i], _values[i + 1])
 		v.vel = Vector2(_values[i + 2], _values[i + 3])
 		v.vel_show = v.vel
+		if v.vel.length_squared() < 0.04:
+			# My body, or a thing beside it, takes its velocity, and it still goes on slowly to the side. PT-98, 2026-12-29: a scooter went across
+			# before my wheel at 0.6 m/s and gave the velocity 0, and I started to go and touched it.
+			v.vel_show = (pos - Vector2(_values[i + 4], _values[i + 5])) / maxf(_values[i + 7], TICK)
 		var is_past := pos.distance_squared_to(center) > leave_sq
 		if (v.gone and not _ends_in_sight(v, eye, look_to)) or (is_past and not _stays(v, eye, look_to)):
 			_remove(v)
