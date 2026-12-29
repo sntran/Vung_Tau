@@ -216,6 +216,7 @@ The photos show no family on a scooter. The largest difference: in the photos sc
 - **R9.** A family of six stands at the window of a small taxi and talks with the driver. I can stand near them and listen. Then all six go in, with the children on the laps, and the car drives away a little lower than before. This is a rare sight.
 - **R10.** Behind a taxi that stops, the traffic waits or goes around it.
 
+- A taxi that came more than 100 s after the call found no group that waited for it. Nobody told it to go on, so it stood at the curb without an end, and the next taxi could not come to the place. Now it goes past (2026-12-29, with a unit test). I found it because, in one run of PT-112 (day 72 of the traffic), eight taxis in a row did not stop at their place in 60 s. I did not see that run again, but this fault explains it.
 - A called taxi did not come in one of eight tries: it lost its way at the first junction. The cause was a list of streets that two tries used together. It is corrected.
 
 **PT-111 (`taxi`)** passes, on Thùy Vân at 17:00.

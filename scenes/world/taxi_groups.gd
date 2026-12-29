@@ -315,6 +315,7 @@ func _step(g: Dictionary, delta: float, camera: Camera3D) -> bool:
 
 
 func _again(g: Dictionary) -> void:
+	let_go(_world.traffic, g.taxi)
 	g.state = WAIT
 	g.time = 0.0
 	g.taxi = -1
@@ -445,6 +446,12 @@ func _end(g: Dictionary) -> void:
 	for p: Dictionary in g.people:
 		_free(p)
 	g.people = []
-	var taxi := _world.traffic.wide_of(g.taxi) if _world != null and _world.traffic != null and g.taxi >= 0 else null
+	let_go(_world.traffic if _world != null else null, g.taxi)
+
+
+## The taxi that a group called does not stop for it any more, or drives away. A taxi that came after its time stood at the curb
+## without an end, and the next one could not come to the place (PT-112, 2026-12-29).
+static func let_go(traffic: Traffic, id: int) -> void:
+	var taxi := traffic.wide_of(id) if traffic != null and id >= 0 else null
 	if taxi != null and not taxi.halt.is_empty():
 		taxi.go_on()

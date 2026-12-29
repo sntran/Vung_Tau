@@ -111,6 +111,40 @@ func test_a_taxi_stops_and_goes() -> void:
 		assert_gte(float(least[0]), 0.0, "%s: nothing touches it: %s" % [want, least[1]])
 
 
+## A taxi that comes too late for its group does not stand at the place for ever: it goes past.
+func test_a_taxi_that_comes_too_late_goes_past() -> void:
+	var place: Dictionary = places.filter(func(one: Dictionary) -> bool: return one.kind == "beach")[1]
+	var car := Vector2(place.car[0], place.car[2])
+	for let_go: bool in [false, true]:
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(routes, Content.traffic, {"seed": 5, "view": false, "ways": ways}))
+		t.minute = 1020.0
+		t.preset = "low"
+		var eye := Vector3(place.group[0], float(place.group[1]) + 1.6, place.group[2])
+		var ahead := Vector3(place.car[3], 0.0, place.car[4])
+		var id := -1
+		var halted := 0.0
+		var nearest := INF
+		for f in int(120.0 / DT):
+			if f * DT > 15.0 and id < 0:
+				id = t.call_taxi(int(place.car[5]), float(place.car[6]), true, ahead)
+				if let_go:
+					TaxiGroups.let_go(t, id)
+			t.update(eye, ahead, DT)
+			t.sim.finish()
+			var taxi := t.wide_of(id) if id >= 0 else null
+			if taxi != null:
+				halted += DT if taxi.halted else 0.0
+				nearest = minf(nearest, taxi.pos.distance_to(car))
+		gut.p("the group has forgotten it: %s; the taxi came to %.1f m and stood for %.0f s" % [let_go, nearest, halted])
+		assert_lt(nearest, 8.0, "it comes along the street")
+		if let_go:
+			assert_eq(halted, 0.0, "it goes past")
+		else:
+			assert_gt(halted, 20.0, "it waits for its guests")
+
+
 ## A car stands at the curb at the stop place: the taxi stops in the road beside it, and does not wait behind it.
 func test_a_taxi_stops_beside_a_parked_car() -> void:
 	var standing := Standing.load_file()
