@@ -1235,6 +1235,17 @@ The frames each second are 4.7 with the traffic and 5.0 without it (94 %, limit 
 - **The console** has no script error. **R16** passes. **R18** fails as before: the pack `models` has one frame of 1.0 s to 1.2 s on this computer.
 - **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 22.6 s, 22.4 s, and 23.2 s, and at 21.6 s, 22.2 s, and 21.8 s on `main` before plan 0037 (+4 %, limit +10 %). The middle frame time of the first seconds is 595 ms with the shade and 464 ms without it (+28 %, limit +35 %). At most 365 draw calls and 165 275 triangles.
 
+**The live build** `1fea8c0daf3d`, a new browser each time, Ba Cu at 17:00 (2026-12-29). This computer was slow at that time: the build of `main` before plan 0037 had its middle frame at 551 ms to 656 ms. Six starts of the live build: the first frame at 27.3 s, 24.5 s, 24.8 s, 25.5 s, 23.7 s, and 24.9 s, and "can move" at 32.3 s, 28.1 s, 29.3 s, 30.0 s, 26.6 s, and 28.3 s. The last three starts were in turns with the local build of `main` before plan 0037, which has "can move" at 26.5 s, 26.6 s, and 24.9 s (+9 %, and the live build also comes over the network). At most 383 draw calls and 170 579 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 46.7 s | 53.0 s | 302 m | 299 ms / 1 170 ms | 247, 59.7 s, 1 927 ms, 26 | – | **930 ms** / **1 151 ms** (549 ms) | 855 MB (2 229 MB) | 464, 211 690 | FAIL (R18) |
+| `hem` | 43.7 s | 50.3 s | – | 316 ms / 1 285 ms | 38, 9.9 s, 814 ms, 19 | – | **1 254 ms** / **647 ms** (566 ms) | 930 MB (2 223 MB) | 442, 162 165 | FAIL (R18) |
+| `ba_cu_traffic` | 43.8 s | 53.0 s | 305 m | 319 ms / 1 248 ms | 233, 60.2 s, 3 133 ms, 60 | 5.2 % | **1 247 ms** / **685 ms** (569 ms) | 856 MB (2 227 MB) | 434, 207 554 | FAIL (R18) |
+| `ba_cu_no_traffic` | 42.8 s | 50.3 s | 303 m | 298 ms / 1 320 ms | 234, 60.5 s, 15 ms, 0 | – | **1 322 ms** / **587 ms** (548 ms) | 854 MB (2 110 MB) | 412, 199 085 | FAIL (R18) |
+
+The frames each second are 3.1 with the traffic and 3.4 without it (91 %, limit 90 %). **R16** passes, and **R18** fails as before. The console has no script error.
+
 ## Plan 0038, all five steps: how people use the street (2026-12-29)
 
 **PT-85** on the local build of the whole plan (`feat/0038-sights`), one time all pages. The start pack has 107 821 040 bytes (the limit of plan 0037 is 109 626 844).
