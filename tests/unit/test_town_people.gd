@@ -5,6 +5,22 @@ extends GutTest
 const PLACES := [Vector2(1520.0, -1560.0), Vector2(610.0, -960.0), Vector2(2539.0, -1647.0), Vector2(1383.0, -1656.0)]
 const RADIUS := 160.0
 
+## PT-101 in CI, 2026-12-29: beside a house of Trương Công Định a way went 0.2 m through its corner. On Hoàng Hoa Thám (857, 387)
+## the corner of a house is sharp and between two steps.
+const CORNERS := [Vector2(1064.7, -998.0), Vector2(1100.0, -930.0), Vector2(857.0, 387.0), Vector2(838.0, -486.0), Vector2(60.0, -560.0), Vector2(1520.0, -1560.0),
+		Vector2(610.0, -960.0)]
+
+
+## People who know the outlines of the houses with no town.
+class _WithHouses:
+	extends TownPeople
+	var rings: Array[PackedVector2Array] = []
+
+	func _outlines(p: Vector2, radius: float) -> Array:
+		return rings.filter(func(ring: PackedVector2Array) -> bool:
+			return Array(ring).any(func(q: Vector2) -> bool: return q.distance_to(p) < radius + 6.0))
+
+
 var _data: GeoData
 var _fronts: TownFronts
 var _scooters: TownScooters
@@ -73,6 +89,66 @@ func after_all() -> void:
 func test_most_of_the_shops_have_a_way() -> void:
 	gut.p("%d ways of %d shops, the slowest %d us, the mean %d us" % [_ways.size(), _tried, _slowest, _time / maxi(_tried, 1)])
 	assert_gt(_ways.size(), _tried / 4)
+
+
+## A way goes around the corner of a house, and does not cut it.
+func test_no_way_goes_through_a_house() -> void:
+	var people := _WithHouses.new()
+	add_child_autofree(people)
+	people.set_process(false)
+	people.setup(null, _fronts, _scooters)
+	people.data = _data
+	people.update_time(8 * 60)
+	var ways := 0
+	var points := 0
+	var inside := 0
+	var deepest := 0.0
+	var where := Vector2.ZERO
+	for place: Vector2 in CORNERS:
+		_load_town(place, people.rings)
+		for i in 40:
+			var shop := people._shop(place)
+			var way: Dictionary = {} if shop.is_empty() else await people.make_way(shop, 0.8 + 0.2 * (i % 5))
+			if way.is_empty():
+				continue
+			ways += 1
+			var line: PackedVector2Array = way.line
+			for k in range(0, (line.size() - 1) * 4):
+				var p := line[k / 4].lerp(line[k / 4 + 1], (k % 4) / 4.0)
+				points += 1
+				for ring in people.rings:
+					if p.distance_to(ring[0]) < 40.0 and Geometry2D.is_point_in_polygon(p, ring):
+						inside += 1
+						var deep := INF
+						for j in ring.size():
+							deep = minf(deep, Geometry2D.get_closest_point_to_segment(p, ring[j], ring[(j + 1) % ring.size()]).distance_to(p))
+						if deep > deepest:
+							deepest = deep
+							where = p
+	gut.p("%d ways, %d points: %d in a house, the deepest %.2f m at %s" % [ways, points, inside, deepest, where])
+	assert_gt(ways, 40)
+	assert_lte(deepest, 0.05, "at %s" % where)
+
+
+## The houses of the 9 chunks around a place: their fronts (when they are not there), and the outlines.
+func _load_town(place: Vector2, rings: Array[PackedVector2Array]) -> void:
+	var middle := _data.chunk_of(place.x, place.y)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var key := "%d_%d" % [middle.x + dx, middle.y + dz]
+			var path := _data.root.path_join("town").path_join(key + ".json")
+			if not GeoData.has_file(path):
+				continue
+			var walls := TownWalls.new(Vector3.ZERO)
+			for b: Array in TownField.records_of(JSON.parse_string(GeoData.read_text(path)), true):
+				var flat := PackedFloat32Array(b[6])
+				var ring := PackedVector2Array()
+				for i in flat.size() / 2:
+					ring.append(Vector2(flat[i * 2], flat[i * 2 + 1]))
+				walls.add(b, ring, ring[0])
+				rings.append(ring)
+			if _fronts.fronts_of(key).is_empty():
+				_fronts.add_chunk(key, walls.fronts, walls.cells)
 
 
 ## A way is not on the asphalt of its road, and it goes over a small street only.

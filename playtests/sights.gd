@@ -1,20 +1,24 @@
 extends RefCounted
 # PT-113 sights. Plan 0038, R12 and R13: the rare sights of the streets go past me.
 # The clock goes SPEED times as fast as the streets until a sight comes, and then as fast as the streets: a xích lô goes 60 m
-# past me in 25 s, and that was 2.5 minutes of a fast clock. In each run, 10 minutes of the clock pass on another street, and two or
-# more sights go past me: that is 6 to 10 in 30 minutes. None appears where I see it. I look at each one when it is near, and the
-# Lens app shows its card.
-# Run 4: each sight of the list one time on Ba Cu, with a picture from near.
+# past me in 25 s, and that was 2.5 minutes of a fast clock. In each of the runs 1 to 4, 7 minutes of the clock pass on another
+# street, and two sights go past me (one at the minute 1, and one 3 to 5 minutes later; a third one can come in the last moment):
+# that is 6 to 10 in 30 minutes. None appears where I see it. I look at each one when it is near, and the Lens app shows its card.
+# Runs 5 and 6: each sight of the list one time on Ba Cu, with a picture from near.
+# The runs are short: a slow computer needs more than two seconds for a second of the game, and a run stops after 300 s.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=some --shade=on --part=ba_cu
 # phase: --world=vung_tau --start=ba_cu --start-time=07:00 --quality=low --traffic=some --shade=on --part=truong_cong_dinh
 # phase: --world=vung_tau --start=ba_cu --start-time=16:30 --quality=low --traffic=some --shade=on --part=thuy_van
-# phase: --world=vung_tau --start=ba_cu --start-time=16:00 --quality=low --traffic=some --shade=on --part=each
+# phase: --world=vung_tau --start=ba_cu --start-time=14:00 --quality=low --traffic=some --shade=on --part=le_loi
+# phase: --world=vung_tau --start=ba_cu --start-time=16:00 --quality=low --traffic=some --shade=on --part=each --half=0
+# phase: --world=vung_tau --start=ba_cu --start-time=16:00 --quality=low --traffic=some --shade=on --part=each --half=1
 
 const PLACES := {"ba_cu": ["Ba Cu", Vector2(60, -560)], "each": ["Ba Cu", Vector2(60, -560)],
-		"truong_cong_dinh": ["Trương Công Định", Vector2(838, -486)], "thuy_van": ["Thùy Vân", Vector2(2300, 40)]}
+		"truong_cong_dinh": ["Trương Công Định", Vector2(838, -486)], "thuy_van": ["Thùy Vân", Vector2(2300, 40)],
+		"le_loi": ["Lê Lợi", Vector2(56, -1204)]}
 const SPEED := 16.0
-const MINUTES := 10.0
+const MINUTES := 7.0
 ## I turn to a sight when it is nearer than this (m), and take its picture when it is nearer than PICTURE_M, or goes away.
 const LOOK_M := 40.0
 const PICTURE_M := 14.0
@@ -59,15 +63,18 @@ func run(d: PlaytestDriver) -> void:
 	d.main().get_tree().process_frame.disconnect(_run_clock)
 	var ids := _sights.came.map(func(one: Array) -> String: return one[0])
 	d.step("%d sights in %.0f minutes of the clock on %s: %s" % [ids.size(), MINUTES, PLACES[part][0], _sights.came])
-	d.expect(ids.size() >= 2 and ids.size() <= 4, "two to four sights in 10 minutes")
+	d.expect(ids.size() >= 2 and ids.size() <= 3, "two or three sights in %.0f minutes" % MINUTES)
 	d.expect(_in_view == 0, "no sight appears where I see it")
 	d.expect(_count >= 2, "at least two go past me nearer than 25 m")
 
 
 func _each(d: PlaytestDriver, w: VungTau) -> void:
-	for one: Dictionary in _sights.sights:
-		if one.has("group"):
+	var half := int(GameState.arg_value("half"))
+	var each := _sights.sights.filter(func(one: Dictionary) -> bool: return not one.has("group"))
+	for i in each.size():
+		if i % 2 != half:
 			continue
+		var one: Dictionary = each[i]
 		if not await d.wait_until_game(func() -> bool: return _sights.start(one.id), 60.0, "%s comes" % one.id):
 			continue
 		await _follow(d, w)
