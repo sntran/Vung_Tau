@@ -156,6 +156,35 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 
 ![The guests, the family of six, and the two groups at one taxi](0038/step3_taxi.jpg)
 
+## 4. Step 4: the sidewalk (R11)
+
+**What is worse than before.**
+
+- The curb of a street with a sidewalk is slanted now, as in the photos. It is the "low part of the curb" of the rule. A straight curb looked sharper.
+
+**What changed.**
+
+- A scooter that waits for more than 4 s behind a wide vehicle can go past it on the sidewalk, at most 10 km/h, when the way is free for 1.2 m. Others follow it. It comes back to the road in front of the vehicle. It stops for each person there, and for me. It does this at the busy hours, on the streets with shops.
+- Most scooters do not wait so long: they go around the vehicle when the other half of the road is free.
+
+**PT-112 (`sidewalk_riders`)** passes, on Ba Cu at 17:00.
+
+- A taxi stops, and one scooter goes past it on the sidewalk. The longest wait behind the taxi was 5.1 s in two runs. On the sidewalk, the least gap of the rider was 0.42 m to a vehicle, 0.18 m to a person, 1.2 m to a thing, and 0.71 m to me. Its most speed was 6.1 km/h.
+- I stand on the sidewalk in its way: it stops before me. When I go to the wall, it goes on.
+- An earlier run failed: a rider and a person who walked the same way waited for each other for 69 s, because the wall was too near for the person to step aside. Now the person walks on in front of the scooter until there is room, and steps aside there.
+- Two more faults came out in 24 runs with no picture on 12 days of the traffic. A person looked only at the place of the scooter, not at its way, which has curves up to the sidewalk and down. So the person stepped into its way, and the two waited for each other. Now the person looks 7 m ahead along that way.
+- A person who turned round jumped up to 1.25 m to the other side in one step. This fault came with the people of the town (plan 0036). Step 5 of plan 0037 corrects it: now the person stays at the same place and turns (0.11 m in one step at most, with a test).
+- After these corrections, 23 of the 24 runs pass. One run failed one time (day 18) and passed when I ran it again.
+- On 2026-12-28 I saw it again in run 2 (day 22 of the traffic), and found the cause. At the turn up to the curb, a scooter and a person waited 44 s for each other. The rule of the rider and the rule of the person measured the gap between the two in different forms, 0.1 m apart. So each one thought that the other one was too near. Now both rules see a person as a circle.
+- A scooter that came fast stopped at once to go up on the sidewalk, and the scooter behind it came into it. Now only a scooter that is slower than 9 km/h can start this way.
+- On 2026-12-29 the test failed one time (day 54). It took a scooter that was still on the road and wanted to go up. Another one stood in front of it, so its rider gave up this way and rode on along the road, and the test waited for a ride that had ended. Now I stand before a scooter that is on the sidewalk already.
+- **My choice.** Ba Cu is 12 m wide, so each scooter went around the taxi with no wait, and nobody took the sidewalk. In the real street some riders do not go out into the other stream. Now 35 % of the riders wait behind a taxi that stands, at most 8 s (status Check). They stand one behind the other.
+- On 2026-12-29 run 1 took more than 180 s: two taxis stood for 38 s and 25 s, and no scooter came behind them. The traffic comes in groups. Now the test puts a scooter on the lane behind the taxi when nobody came for 8 s.
+- In PT-112 each rider waits from the second taxi on, so that the test always has one: the test is about the way over the sidewalk, not about the share.
+- Only 3 of the 36 places that I looked at on Ba Cu have a free way of 1.2 m on the sidewalk. On the web, with its smaller traffic, this habit is rare.
+
+![A scooter on the sidewalk](0038/step4_sidewalk.jpg)
+
 ## To correct later
 
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).

@@ -56,6 +56,7 @@
 		"school": [{"from": 390, "before": 450, "times": 6.0}, {"from": 990, "before": 1050, "times": 6.0}]
 	},
 	"goods_speed": 0.75,
+	"sidewalk": {"level": "busy", "after_s": 4.0, "waits": 0.35},
 	"long": "car",
 	"very_long": "van",
 	"wide": {

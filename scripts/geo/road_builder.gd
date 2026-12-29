@@ -20,7 +20,8 @@ const LEAST_WALK_M := 4.0
 const MIN_SIDEWALK_ROAD := 7.0
 const LINE_WIDTH := 0.12
 const DASH := 3.0
-## The strip of pale concrete between the asphalt and the curb (m).
+## The slanted curb of pale concrete, from the asphalt up to the sidewalk (m), as in the photos of Ba Cu and Trương Công
+## Định: a scooter goes up on it (plan 0038, R11).
 const GUTTER := 0.4
 const LOOKS := "res://data/look/streets.json"
 ## A road with one direction that is at least this wide has lines along its edges, and one
@@ -109,11 +110,15 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 					var run_line: PackedVector3Array = run[1]
 					var b := a + absf(walk) * side
 					if walk > 0.0:
-						# The sidewalk top and the curb face toward the road.
-						parts.sidewalk.ribbon(run_line, minf(a, a - GUTTER * side), maxf(a, a - GUTTER * side), LIFT + 0.004, LIFT + 0.004, 0.0, a, side)
+						# The slanted curb and the sidewalk top.
+						var low := a - GUTTER * side
+						var first := parts.sidewalk.vertices.size() as int
+						if side > 0.0:
+							parts.sidewalk.ribbon(run_line, low, a, LIFT, LIFT + CURB, 0.0, a, side)
+						else:
+							parts.sidewalk.ribbon(run_line, a, low, LIFT + CURB, LIFT, 0.0, a, side)
 						parts.sidewalk.ribbon(run_line, minf(a, b), maxf(a, b), LIFT + CURB, LIFT + CURB, 0.0, a, side)
-						parts.sidewalk.wall(run_line, a, LIFT, LIFT + CURB, side > 0.0)
-						collision.append_array(parts.sidewalk.last_triangles())
+						collision.append_array(parts.sidewalk.vertices.slice(first))
 						# Report 0009, D-0009-29: a curb at each end, not a gap over the ground.
 						# A sidewalk that goes on in the next chunk has none there. Next to a
 						# narrower sidewalk, only the part past it has a curb.
@@ -121,10 +126,14 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 							var from := a + clampf(float(runs[r - 1][0]) if r > 0 else 0.0, 0.0, walk) * side
 							if from != b:
 								parts.sidewalk.end_wall(run_line, minf(from, b), maxf(from, b), LIFT, LIFT + CURB, true)
+								if from == a:
+									parts.sidewalk.end_slope(run_line, low, a, LIFT, LIFT + CURB, true)
 						if r < runs.size() - 1 or part[2] == points.size() - 1:
 							var from := a + clampf(float(runs[r + 1][0]) if r < runs.size() - 1 else 0.0, 0.0, walk) * side
 							if from != b:
 								parts.sidewalk.end_wall(run_line, minf(from, b), maxf(from, b), LIFT, LIFT + CURB, false)
+								if from == a:
+									parts.sidewalk.end_slope(run_line, low, a, LIFT, LIFT + CURB, false)
 					elif walk < 0.0:
 						parts[surface].ribbon(run_line, minf(a, b), maxf(a, b), LIFT, LIFT)
 			if kind in LINE_TYPES:
@@ -432,7 +441,6 @@ class _Strip:
 	## With a color, each new vertex gets it.
 	var color: Variant = null
 	var colors := PackedColorArray()
-	var _last_start := 0
 
 	## A flat strip along the line from the offset "left" to "right" (meters to
 	## the right side of the line). With "dash", only every other part of
@@ -440,7 +448,6 @@ class _Strip:
 	## x from the curb at the offset "curb_at" to this side, y along the line.
 	func ribbon(line: PackedVector3Array, left: float, right: float, lift_left: float, lift_right: float,
 			dash := 0.0, curb_at := 0.0, side := 0.0) -> void:
-		_last_start = vertices.size()
 		var sides := _sides(line)
 		var distance := 0.0
 		for i in line.size() - 1:
@@ -470,7 +477,6 @@ class _Strip:
 	## A flat strip as ribbon(), without its parts that are on the asphalt of
 	## another road ("asphalt": RoadBuilder._asphalt_cells()).
 	func ribbon_outside(line: PackedVector3Array, left: float, right: float, lift: float, asphalt: Dictionary) -> void:
-		_last_start = vertices.size()
 		var sides := _sides(line)
 		var up := Vector3(0, lift, 0)
 		var distance := 0.0
@@ -571,28 +577,6 @@ class _Strip:
 			sum += (polygon[i - 1] - polygon[0]).cross(polygon[i] - polygon[0])
 		return absf(sum) / 2.0
 
-	## A vertical face along the line at the offset, from "low" to "high". The texture
-	## has x = 0 (the curb), and y in meters along the line.
-	func wall(line: PackedVector3Array, offset: float, low: float, high: float, face_left: bool) -> void:
-		var sides := _sides(line)
-		var distance := 0.0
-		for i in line.size() - 1:
-			var from := Vector2(0.0, distance)
-			distance += line[i].distance_to(line[i + 1])
-			var to := Vector2(0.0, distance)
-			var a := line[i] + sides[i] * offset
-			var b := line[i + 1] + sides[i + 1] * offset
-			var a_low := a + Vector3(0, low, 0)
-			var a_high := a + Vector3(0, high, 0)
-			var b_low := b + Vector3(0, low, 0)
-			var b_high := b + Vector3(0, high, 0)
-			# The face looks toward the middle of the road.
-			var normal := -sides[i] if face_left else sides[i]
-			if face_left:
-				_quad(a_high, a_low, b_high, b_low, from, from, to, to, normal)
-			else:
-				_quad(a_low, a_high, b_low, b_high, from, from, to, to, normal)
-
 	## A vertical face across the line at its first or its last point, from the
 	## offset "left" to "right". The face looks away from the line.
 	func end_wall(line: PackedVector3Array, left: float, right: float, low: float, high: float, first: bool) -> void:
@@ -608,8 +592,20 @@ class _Strip:
 		else:
 			_quad(a + up, b + up, a + down, b + down, Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 0), normal)
 
-	func last_triangles() -> PackedVector3Array:
-		return vertices.slice(_last_start)
+	## The side of a slanted curb at the first or the last point of the line: from the offset "foot" (low) to "top" (high).
+	func end_slope(line: PackedVector3Array, foot: float, top: float, low: float, high: float, first: bool) -> void:
+		var sides := _sides(line)
+		var i := 0 if first else line.size() - 1
+		var a := line[i] + sides[i] * foot + Vector3(0, low, 0)
+		var b := line[i] + sides[i] * top + Vector3(0, low, 0)
+		var normal := Vector3(-sides[i].z, 0.0, sides[i].x) if first else Vector3(sides[i].z, 0.0, -sides[i].x)
+		var c := b + Vector3(0, high - low, 0)
+		for p: Vector3 in ([a, b, c] if (b - a).cross(c - a).dot(normal) < 0.0 else [a, c, b]):
+			vertices.append(p)
+			uvs.append(Vector2.ZERO)
+			normals.append(normal)
+			if color != null:
+				colors.append(color)
 
 	func _quad(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3, ua0: Vector2, ua1: Vector2, ub0: Vector2,
 			ub1: Vector2, given_normal := Vector3.ZERO) -> void:

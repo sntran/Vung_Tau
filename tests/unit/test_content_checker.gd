@@ -256,7 +256,8 @@ func test_traffic_level_needs_each_kind_of_road() -> void:
 ## Plan 0038, R5, R7, and R11.
 func test_the_people_on_the_scooters_and_the_sidewalk_have_right_values() -> void:
 	assert_eq(_check(), PackedStringArray(), "the data of the game")
-	for change: Array in [["riders", "more", {"1": 0.7, "2": 0.4}], ["riders", "more", {"4": 0.1}], ["riders", "load", 0.9]]:
+	for change: Array in [["riders", "more", {"1": 0.7, "2": 0.4}], ["riders", "more", {"4": 0.1}], ["riders", "load", 0.9], ["sidewalk", "level", "no_such_level"],
+			["sidewalk", "after_s", 0.0], ["sidewalk", "waits", 1.5]]:
 		traffic = Content.traffic.duplicate(true)
 		traffic[change[0]][change[1]] = change[2]
 		assert_gt(_check().size(), 0, "%s.%s: %s" % change)

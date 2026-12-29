@@ -37,7 +37,7 @@ const WALK_TILE := 256.0
 const SIDEWALK_RANGE := 450.0
 ## The top of the sidewalk over the ground (m).
 const SIDEWALK_HEIGHT := 0.16
-## The gutter of a street whose road has no sidewalk of its own (RoadBuilder), over the ground (m).
+## The foot of the slanted curb of a street whose road has no sidewalk of its own (RoadBuilder), over the ground (m).
 const GUTTER_HEIGHT := 0.05
 ## The step along the street of the sidewalk (m).
 const SIDEWALK_STEP := 2.0
@@ -218,8 +218,8 @@ static func _box_distance(box: Rect2, point: Vector2) -> float:
 ## to the front line of the houses, SIDEWALK_HEIGHT over the ground, with a curb
 ## face. The strip stops at the asphalt of the other roads, with a curb there
 ## too (report 0035, D-0035-08). Only a look: the player walks over it on the
-## ground (the curb is low). With "gutter", a strip of pale concrete lies on the
-## asphalt along the curb: on a street whose road has no sidewalk of RoadBuilder.
+## ground (the curb is low). With "gutter", the curb is slanted, as that of
+## RoadBuilder: on a street whose road has no sidewalk of RoadBuilder.
 func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, line: PackedVector2Array, own: Dictionary,
 		street: String, gutter: bool) -> void:
 	var steps := sidewalk_steps(line, sidewalk, _roads, own)
@@ -269,7 +269,8 @@ func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, lin
 			var to := Vector2(0.0, (place.call(b) as Vector2).y)
 			for corner: Array in [[a, from], [a + out, from + far], [b + out, to + far], [a, from], [b + out, to + far], [b, to]]:
 				tool.set_uv(corner[1])
-				tool.add_vertex(_on_ground(corner[0], GUTTER_HEIGHT) - center)
+				var foot: bool = (corner[1] as Vector2).x < 0.0
+				tool.add_vertex((_on_ground(corner[0], GUTTER_HEIGHT) if foot else _on_quads(corner[0], quads)) - center)
 
 
 func _on_ground(p: Vector2, over: float) -> Vector3:
