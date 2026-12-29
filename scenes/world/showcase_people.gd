@@ -62,6 +62,10 @@ const FOOT_SHIFT_BACK := 0.01
 ## frame (a walker that turns back) is not round a foot: round a foot, a turn
 ## of 180° moved the walker 0.6 m.
 const FOOT_SHIFT_MOST := 0.15
+## Two walkers whose places in the simulation are nearer than this along x and along z can be shown in one place: the two bodies, the two
+## shifts, and the way of a step of MAX_DT (_off_others()).
+const BESIDE_M := 1.6
+const NOBODY_BESIDE: Array = []
 const PIVOT_MOST := PI / 6.0
 ## _front_step() is only for frames of at most this (s): in a longer frame no
 ## foot is on the ground for all of the frame (a contact of the clip walk
@@ -220,6 +224,8 @@ var _player_last := Vector2.INF
 ## its place on the line of its steps, its place in the simulation]
 ## (turn_round_feet()).
 var _turned: Array = []
+## Each walker with other walkers beside it: their ids (_find_beside()).
+var _beside := {}
 var _ids: Array = []
 var _values := PackedFloat64Array()
 
@@ -1210,6 +1216,8 @@ static func _tangent(walk: _Walk, at: float) -> Vector2:
 func _show_walkers(delta: float) -> void:
 	_turned.clear()
 	_sim.packed_snapshot(_ids, _values)
+	_find_beside()
+	var beside: Array = []
 	var tick := TownSim.TICK_MS / 1000.0
 	var touch := player_radius + BODY_RADIUS
 	for k in _ids.size():
@@ -1281,6 +1289,8 @@ func _show_walkers(delta: float) -> void:
 				and not _feet(w).is_empty():
 			shift += _front_step(before_basis, basis, p - before)
 		_show_at(w, basis, p, shift.limit_length(FOOT_SHIFT_MOST), pos, touch)
+		if _beside.has(id):
+			beside.append([w, basis, p, pos])
 		if not before_basis.z.is_equal_approx(basis.z):
 			# (The clip of this frame did not play yet: these are the heights of the feet before.)
 			_turned.append([w, before_basis, p, pos, _ball_heights(_feet(w))])
@@ -1301,6 +1311,9 @@ func _show_walkers(delta: float) -> void:
 		if stopped != bool(w.stopped):
 			w.stopped = stopped
 			model.set_animation_active(not stopped)
+	# The first of two walkers side by side was shown before the second one had its place of this frame.
+	for b: Array in beside:
+		_show_at(b[0], b[1], b[2], b[0].foot_shift, b[3], touch)
 
 
 ## A walker at the place "p" on the line of its steps, with the shift "shift"
@@ -1308,11 +1321,48 @@ func _show_walkers(delta: float) -> void:
 ## the simulation, "touch": the two radii).
 func _show_at(w: Dictionary, basis: Basis, p: Vector2, shift: Vector2, pos: Vector2, touch: float) -> void:
 	var at := p + shift
+	if shift != Vector2.ZERO:
+		at = _off_others(w, at, p)
 	if _player_pos != Vector2.INF:
 		at = _out_of_me(at, pos, touch)
 	w.foot_shift = at - p
 	var y := (_world.ground_height(at.x, at.y) if _world != null else 0.0) + 0.03
 	(w.model as Node3D).transform = Transform3D(basis, Vector3(at.x, y, at.y))
+
+
+## The place "at" of a walker with its shift: the shift does not move its body into another walker. On their lines ("p") two walkers keep
+## the two bodies apart. PT-93 (CI run 52488017480, 2026-12-29): two walkers side by side were shown 0.46 m apart, and 0.41 m in my
+## probe, with a shift of 0.13 m and 0.10 m toward each other. The bodies touch at 0.56 m.
+func _off_others(w: Dictionary, at: Vector2, p: Vector2) -> Vector2:
+	const TOUCH := 2.0 * BODY_RADIUS
+	for id: int in _beside.get(int(w.id), NOBODY_BESIDE):
+		var there: Vector3 = (walkers[id].model as Node3D).position
+		var other := Vector2(there.x, there.z)
+		var gap := at.distance_to(other)
+		if gap >= TOUCH or gap < 0.001:
+			continue
+		var least := minf(TOUCH, p.distance_to(other))
+		if gap < least:
+			at = other + (at - other) * (least / gap)
+	return at
+
+
+## The walkers that have another walker nearer than BESIDE_M, and those walkers (_beside), one time for each frame.
+func _find_beside() -> void:
+	_beside.clear()
+	var n := _ids.size()
+	for k in n:
+		if not _ids[k] is int:
+			continue
+		var x := _values[k * TownSim.PACKED]
+		var z := _values[k * TownSim.PACKED + 1]
+		for j in range(k + 1, n):
+			if absf(_values[j * TownSim.PACKED] - x) > BESIDE_M or absf(_values[j * TownSim.PACKED + 1] - z) > BESIDE_M or not _ids[j] is int:
+				continue
+			for pair: Array in [[int(_ids[k]), int(_ids[j])], [int(_ids[j]), int(_ids[k])]]:
+				if not _beside.has(pair[0]):
+					_beside[pair[0]] = []
+				_beside[pair[0]].append(pair[1])
 
 
 ## Report 0033, D-0033-01 (PT-96): each walker whose front turned in this
