@@ -479,8 +479,8 @@ const BRAKING := 4.0
 const TURN_BRAKE := 6.0
 const HARD_BRAKE := 8.0
 ## The most that a two-wheeler turns (degrees each second) up to TURN_SLOW_MS, and from TURN_FAST_MS (m/s): _turns_as_a_rider(). Before
-## 2026-12-29 it was 210 at 2 m/s, and more at a curb: 10 of them turned round on the spot in 64 rides, none after.
-const TURN_SLOW_DEG_S := 120.0
+## 2026-12-29 it was 210 at 2 m/s, and more at a curb: 10 of them turned round on the spot in 64 rides, and none now.
+const TURN_SLOW_DEG_S := 100.0
 const TURN_MOST_DEG_S := 360.0
 const TURN_SLOW_MS := 2.0
 const TURN_FAST_MS := 4.5
