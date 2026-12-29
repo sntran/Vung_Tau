@@ -47,6 +47,12 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 
 ![People who cross Ba Cu and Lê Hồng Phong; the last one: I stop, and a rider sounds the horn](0038/step1_cross.jpg)
 
+**Beside the photos**, at 14:00, because the photos are from the middle of the day:
+
+![Beside the photos](0038/step1_photos.jpg)
+
+No photo shows a person who crosses: that part comes from my memory in the plan. The sun, the shade on the road, and the grey of the road are near the photos. The largest difference: Ba Cu has more cars at its two sides in the photo, and older trees that close the sky.
+
 **Touches at three pictures in a second.** The computers of CI show about three pictures in a second. In each picture I go 0.47 m, and a scooter 2 m to 4 m. PT-109 failed there now and then, so I ran it many times with no picture, at 3 and 6 pictures in a second, each time with another start of the traffic. At first, 12 of 24 runs failed. These causes are corrected:
 
 - The traffic showed one picture late: the place of a vehicle came from the time of the picture before. At 3 pictures in a second that is 0.33 s, and at 60 it is 0.02 s. This fault is old (plan 0032), and it was the cause of most of the touches.
@@ -104,6 +110,8 @@ One person of my test stood in the middle of Chu Mạnh Trinh, and a scooter wen
 
 After these corrections, 60 runs of 5 minutes on Lê Hồng Phong, Ba Cu, and Thùy Vân have no touch. The least gap is 0.13 m, and the longest time that a person stood in the road is 42 s.
 
+In an earlier set, two rides of PT-98 (the ride near Bãi Trước) had a bump: runs 3 and 5 on day 22, at 25.6 km/h and 29.7 km/h, at (-124, 332). They did not come again when I rode the same day, and the 30 later rides of PT-98 on days 52 to 54 and 71 to 73 have no bump. I did not find the cause. The body of a vehicle that was one picture late can explain it, and that fault is corrected.
+
 **A scooter that turned round on the spot** (2026-12-29). I rode again with the last corrections of plan 0037: 116 times with no picture on days 52 to 54, with the picture rate of CI. In 2 of the 36 rides of PT-99 I touched a vehicle, at 7.1 km/h and at 31.5 km/h. Then I rode 36 times at 30 pictures in a second, as a phone shows the game. Two rides had a touch, both at the mouth of Đội Cấn on Nguyễn An Ninh.
 
 - The scooter in front of me waited there, and my rules pushed it back. The heading of a slow scooter followed its velocity, so it turned a full circle on the spot in 1.3 s. In 24 rides, 31 scooters turned round in this way less than 20 m from me. This fault is in the game since the traffic (plan 0032).
@@ -136,6 +144,10 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 
 ![The families and the loads](0038/step2_families.jpg)
 
+![Beside the photos](0038/step2_photos.jpg)
+
+The photos show no family on a scooter. The largest difference: in the photos scooters stand in rows before the shops, and the game has only a few of them in these pictures.
+
 ## 3. Step 3: the taxi (R8 to R10)
 
 **What changed.**
@@ -155,6 +167,10 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 - I ride past a taxi that stands: the least gap is 1.52 m, with 0 touches.
 
 ![The guests, the family of six, and the two groups at one taxi](0038/step3_taxi.jpg)
+
+![Beside the photos](0038/step3_photos.jpg)
+
+**The largest difference is the street, not the taxi.** The photo of Thùy Vân shows a wide open road with low palms and towers far away. In the game this part of the street is narrow, and high trees stand beside it. Also, the faces and the clothes of the people are simple from near.
 
 ## 4. Step 4: the sidewalk (R11)
 
@@ -184,6 +200,10 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 - Only 3 of the 36 places that I looked at on Ba Cu have a free way of 1.2 m on the sidewalk. On the web, with its smaller traffic, this habit is rare.
 
 ![A scooter on the sidewalk](0038/step4_sidewalk.jpg)
+
+![Beside the photos](0038/step4_photos.jpg)
+
+The photos of Ba Cu show the car that goes slowly in the middle, and the scooter close to the curb at its right side. The game has the same scene now. The largest difference: the crowns of the trees meet over the real street, and the game shows more sky.
 
 ## To correct later
 
