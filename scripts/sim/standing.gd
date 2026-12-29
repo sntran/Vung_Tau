@@ -29,9 +29,9 @@ var _cells: Dictionary = {}  # Vector2i -> PackedInt32Array
 
 
 static func load_file(path := FILE) -> Standing:
-	if not FileAccess.file_exists(path):
+	if not GeoData.has_file(path):
 		return null
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(path))
 	return of(parsed) if parsed is Dictionary else null
 
 
