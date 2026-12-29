@@ -3,7 +3,8 @@ extends RefCounted
 # the town at 17:00 on Low, with the traffic. At places of data/geo/town_streets.json,
 # from the eyes of a person at the side of the road: vehicles pass, people walk between
 # the shops and the road, motorbikes stand at the shops, and the street has its
-# poles and its lamps. No person is in a building, no person walks on the road, and
+# poles and its lamps. No person is in a building, no person walks on the road (a person
+# who crosses the street, plan 0038, R1, is a count of its own), and
 # no vehicle touches a person (at most 1 in 100 looks).
 # The draw calls and the triangles stay in the budget of Low, and the people and
 # the motorbikes take less than 1 ms of a frame (the median).
@@ -51,6 +52,7 @@ func _look(d: PlaytestDriver, w: VungTau, id: String, place: Array) -> void:
 	var walked := 0.0
 	var in_box := 0
 	var on_road := 0
+	var crosses := 0
 	var touched := 0
 	d.expect(people.vehicles.is_valid(), "%s: the people see the traffic" % id)
 	var seen := 0
@@ -75,7 +77,9 @@ func _look(d: PlaytestDriver, w: VungTau, id: String, place: Array) -> void:
 			if before.has(key) and (before[key] as Vector3).distance_to(at) < 3.0:
 				walked += (before[key] as Vector3).distance_to(at)
 			before[key] = at
-			if _on_road(w, at):
+			if _crosses(p):
+				crosses += 1
+			elif _on_road(w, at):
 				on_road += 1
 			if w.traffic != null and not w.traffic.near(Vector2(at.x, at.z), TOUCH_M).is_empty():
 				touched += 1
@@ -83,8 +87,8 @@ func _look(d: PlaytestDriver, w: VungTau, id: String, place: Array) -> void:
 		most.vehicles = maxi(most.vehicles, w.traffic.count() if w.traffic != null and w.traffic.has_method("count") else 0)
 	took.sort()
 	var ms := took[took.size() / 2] / 1000.0
-	print("street_life: %s walkers %d, walked %.0f m, looks %d: on a road %d, a vehicle at a person %d; %.2f ms of a frame (the median), at most %.2f; draw calls %d, triangles %d" % [
-			id, most.walkers, walked, seen, on_road, touched, ms, took[-1] / 1000.0, most.draw_calls, most.triangles])
+	print("street_life: %s walkers %d, walked %.0f m, looks %d: on a road %d, over a street %d, a vehicle at a person %d; %.2f ms of a frame (the median), at most %.2f; draw calls %d, triangles %d" % [
+			id, most.walkers, walked, seen, on_road, crosses, touched, ms, took[-1] / 1000.0, most.draw_calls, most.triangles])
 	d.expect(most.walkers >= 3, "%s: people walk there: %d at most, %.0f m in all, and %d stand; %d motorbikes at the shops" % [
 			id, most.walkers, walked, people.people.filter(func(p: Dictionary) -> bool: return bool(p.stand)).size(),
 			w.town.scooters.cards + w.town.scooters.meshes])
@@ -109,6 +113,13 @@ func _look(d: PlaytestDriver, w: VungTau, id: String, place: Array) -> void:
 	await d.fly_to(at + side * 4.0 + side.cross(Vector3.UP) * -2.5 + Vector3.UP * 1.6, at + Vector3.UP * 0.9)
 	await d.wait_frames(4)
 	await d.screenshot(id + "_person")
+
+
+## True when the person is on the part of its way that goes over a street (2 in "roads" of TownPeople).
+static func _crosses(p: Dictionary) -> bool:
+	var roads: PackedByteArray = p.get("roads", PackedByteArray())
+	var i := int(p.get("at", 0.0))
+	return i >= 0 and i + 1 < roads.size() and (roads[i] == 2 or roads[i + 1] == 2)
 
 
 static func _on_road(w: VungTau, at: Vector3) -> bool:

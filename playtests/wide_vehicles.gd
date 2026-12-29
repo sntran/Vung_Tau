@@ -195,8 +195,11 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var behind := func() -> bool:
 		time[0] += w.get_process_delta_time()
 		return time[0] > BEHIND_S
+	# Also for the people who cross (plan 0038, R1). Without them, I began to pass at 34 km/h with a person 6 m before me (CI run
+	# 52476922298, 2026-12-29: 29 km/h into a person).
+	var looks: Object = Rider.new(w, player, lane, PASS_KMH)
 	var most := func() -> float:
-		return minf(TownRide._follow_speed(w, player), BaiTruocRide._most_speed(w, player, lane))
+		return minf(minf(TownRide._follow_speed(w, player), BaiTruocRide._most_speed(w, player, lane)), looks._before_people())
 	_what = "behind the %s" % id
 	var ok := await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 60.0, behind, "", false, most)
 	var v := _of(w, number[0])
