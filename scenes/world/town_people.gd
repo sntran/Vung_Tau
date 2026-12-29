@@ -1115,13 +1115,16 @@ func step(delta: float, eye: Vector3) -> void:
 			_place(p, 0.0001)
 
 
-## True when a scooter on the sidewalk comes between a person and the street ("to": the first point of its way on the street). PT-112,
-## 2026-12-29 (day 66): a person had stepped aside for a scooter, and then went to the street through it.
+## True when a scooter on the sidewalk comes between a person and the street ("to": the end of its way on the sidewalk). PT-112,
+## 2026-12-29 (day 66): a person had stepped aside for a scooter, and then went to the street through it. One who is beside the way of the
+## scooter, and goes away from it, does not wait for it (day 82: the two waited for each other).
 func _is_ridden(here: Vector2, to: Vector2) -> bool:
 	return _rides.any(func(ride: Array) -> bool:
-		return ride.any(func(pose: Array) -> bool:
-			var on := Geometry2D.get_closest_point_to_segment(pose[0], here, to)
-			return on.distance_squared_to(pose[0]) < 4.0 and SidewalkRide.circle_gap(pose[0], pose[1], on, SidewalkRide.PERSON_RADIUS) < SidewalkRide.PERSON_GAP))
+		var now := minf(_gap_beside(ride, here), SidewalkRide.PERSON_GAP)
+		for k in range(1, 6):
+			if _gap_beside(ride, here.lerp(to, k / 5.0)) < now - 0.05:
+				return true
+		return false)
 
 
 ## True when a step takes a person into a scooter on the sidewalk, or too near to it. "pose" is the scooter now: [its place, its heading].
@@ -1172,7 +1175,7 @@ func _cross(p: Dictionary, here: Vector2, speed: float, delta: float) -> float:
 		return speed
 	var movers := _vehicles_near(here, VEHICLES_M)
 	var some: Array = wide.call(here, VEHICLES_M) if wide.is_valid() else []
-	if was or CrossingWay.may_start(road, float(p.speed), some, movers) and not _is_ridden(here, road[0]):
+	if was or CrossingWay.may_start(road, float(p.speed), some, movers) and not _is_ridden(here, here + (p.way as Vector2) * maxf(((road[0] as Vector2) - here).dot(p.way), 0.0)):
 		p.on_road = true
 		# At once: lead() looks only while the street is busy (PT-109, 2026-12-27: in 3 of 50 runs a person crossed before me, and the
 		# game went on to wait for one).

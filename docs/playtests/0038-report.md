@@ -263,6 +263,7 @@ The photos show no family on a scooter. The largest difference: in the photos sc
   - A person between parked motorbikes had no free place. Now it steps close to them, and after 4 s the scooter goes slowly past it, at 2.5 km/h.
   - A person who had stepped aside, and then crossed the street, walked through the scooter that waited for it (0.2 m). Now it crosses after the scooter.
   - In a new unit test, 150 scooters go past two or three people. Before, 20 of them waited for more than 8 s, the longest 37 s. Now the longest wait is 4.2 s. In 12 runs of PT-112 with no picture on six days, nobody waited for more than 5 s, and the least gap to a person was 0.39 m.
+  - Twelve more runs on days 80 to 85 found one more wait, on day 82: a person at the curb, beside the way of the scooter, waited for the scooter, and the scooter waited for them. My new rule for the person who crosses was too strict. Now a person who goes away from the scooter does not wait. Eight runs after this change pass, on days 82 and 86 to 88.
 - While I wait for the taxi and for the first scooter, the game of PT-112 now goes two times as fast. Run 1 needed up to 169 s of the game (the limit is 180 s), and now at most 120 s. Everything that the test measures has the normal speed.
 - In PT-112 each rider waits from the second taxi on, so that the test always has one: the test is about the way over the sidewalk, not about the share.
 - Only 3 of the 36 places that I looked at on Ba Cu have a free way of 1.2 m on the sidewalk. On the web, with its smaller traffic, this habit is rare.
