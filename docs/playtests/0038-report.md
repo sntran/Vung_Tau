@@ -123,6 +123,11 @@ In one of 15 runs, a scooter touched a person who crossed by less than 1 cm, for
 
 Then I rode 110 times on days 71 to 73, with the picture rate of CI (PT-91, PT-98, PT-99, PT-106 to PT-109, PT-111, PT-112). In 2 of the 36 rides of PT-99 I touched a vehicle: at 26.7 km/h beside a parked car on Quang Trung, and at 12.5 km/h at (1052.7, 2159.2). This is the same share as before (13 of 156 rides in step 5 of plan 0037). One more run failed, PT-91 against the stream on day 73. A scooter stood nose to nose with me, and a cyclo was beside it. The rider of the test wanted to go around the scooter, had no room, and drove into it at 3.7 km/h. Now the rider stops before it, or pushes my scooter back. Then 18 days had no touch.
 
+**The first run of CI** (Test 52442716869, `d7560d39`, 2026-12-29). The job 162229494558 (the unit tests) had 564 tests that pass and two that fail. Step 1 alone has other riders than all five steps together, so the traffic took other ways than in my earlier runs. Both faults are in the game since plan 0037 or before.
+
+- On Ba Cu I rode behind a scooter that turned out beside a parked car. It stood still in one step just before my front wheel, and I went 0.75 m into it. A scooter that has me behind it goes on. But at less than 2.1 m, the rule did not see me as "behind". Now it does. A new unit test failed before: the scooter goes on at more than 2 m/s. The test on Ba Cu now moves the bodies in each part of a frame, as the game does since step 5 of plan 0037. Its rider also brakes for the moving bodies. So this test is a little less strict than before.
+- In Bà Triệu the front of a scooter was 0.15 m in a house. The game shows the vehicle between two steps, and the rule looked at the end and at the middle of a step. At two thirds of a step of 1.6 m the scooter was in the wall. Now the rule looks at five places of each step. The deepest place is 0.00 m, with 61 000 points of walls.
+
 ## To correct later
 
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
