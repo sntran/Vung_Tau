@@ -1234,7 +1234,7 @@ func test_on_low_the_traffic_takes_only_the_triangles_that_the_budget_has_left()
 func _meshes_of_low(t: Traffic, eye: Vector3) -> int:
 	var end: float = TrafficView.LEVEL_ENDS.low.y
 	# A vehicle behind my back, farther than Traffic.BODY_RANGE, does not show (D-0035-14).
-	var near := t._list.filter(func(v: Dictionary) -> bool: return (v["at"] as Transform3D).origin.distance_to(eye) <= end)
+	var near := t._list.filter(func(v: TrafficView.Shown) -> bool: return v.at.origin.distance_to(eye) <= end)
 	return mini(TrafficView.MESH_COUNT.low, near.size())
 
 
