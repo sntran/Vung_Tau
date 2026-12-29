@@ -479,7 +479,7 @@ const BRAKING := 4.0
 const TURN_BRAKE := 6.0
 const HARD_BRAKE := 8.0
 ## The most that a two-wheeler turns (degrees each second) up to TURN_SLOW_MS, and from TURN_FAST_MS (m/s): _turns_as_a_rider(). Before
-## 2026-12-29 it was 210 at 2 m/s: 10 of them turned round on the spot in 64 rides, 1 after.
+## 2026-12-29 it was 210 at 2 m/s, and more at a curb: 10 of them turned round on the spot in 64 rides, none after.
 const TURN_SLOW_DEG_S := 120.0
 const TURN_MOST_DEG_S := 360.0
 const TURN_SLOW_MS := 2.0
@@ -489,6 +489,8 @@ const PUSHED_MS := 2.5
 const ROLL_BACK_MS := 1.2
 ## A scooter turns round at once only when it would be nearer to me than this (m).
 const ROLL_GAP := 0.1
+## A turn that is slower than its rider wants keeps this gap from a wide vehicle (m).
+const TURN_WIDE_GAP := 0.03
 ## The box of a scooter that turns slowly can be this far over the curb (m).
 const OVER_CURB_M := 0.1
 ## Plan 0036 (R11): on a narrow road (a half of BACK_HALF m or less: a hẻm), a vehicle
@@ -2989,14 +2991,16 @@ func _turns_as_a_rider(v: _Vehicle, b: BoidsBoid, way: Vector2) -> void:
 		var turn := v.h_last.angle_to(goal)
 		if goal == v.h_now and absf(turn) <= most:
 			return
-		var heading := v.h_last.rotated(clampf(turn, -most, most))
-		# In a narrow turn, its rear would go over the curb, or into a house: it turns faster there.
-		if not _in_wall(v.at, heading) and _is_off_me(v.at, heading, v.h_now, ROLL_GAP) and _off_road(v, heading) <= maxf(_off_road(v, v.h_now), OVER_CURB_M):
-			v.h_now = heading
-			if goal == v.h_last:
-				b.vel = b.vel.limit_length(ROLL_BACK_MS)
-				v.vel = b.vel
-			return
+		# In a narrow turn, its rear would go over the curb, or into a house: a slow one turns less then, and a faster one turns faster.
+		var curb := maxf(_off_road(v, v.h_now), OVER_CURB_M)
+		for part: float in ([1.0, 0.5, 0.0] if speed < TURN_SLOW_MS else [1.0]):
+			var to := v.h_last.rotated(clampf(turn, -most, most) * part)
+			if not _in_wall(v.at, to) and _is_off_me(v.at, to, v.h_now, ROLL_GAP) and _off_road(v, to) <= curb and _is_off_wide(v, to):
+				v.h_now = to
+				if goal == v.h_last:
+					b.vel = b.vel.limit_length(ROLL_BACK_MS)
+					v.vel = b.vel
+				return
 	var turn := v.h_last.angle_to(v.h_now)
 	if absf(turn) <= fast:
 		return
@@ -3016,6 +3020,20 @@ func _off_road(v: _Vehicle, heading: Vector2) -> float:
 		if not routes.in_band(v.edge, corner, v.s):
 			most = maxf(most, routes.road_point(corner).distance_to(corner))
 	return most
+
+
+## True when the box of a two-wheeler along a heading does not touch a wide vehicle, or is not nearer to it than along its heading now.
+func _is_off_wide(v: _Vehicle, heading: Vector2) -> bool:
+	var size := Vector2(v.size.x, v.size.z)
+	for w in _wide_near(v):
+		var far := v.reach + w.reach + TURN_WIDE_GAP
+		if w.at.distance_squared_to(v.at) > far * far:
+			continue
+		var its := Vector2(w.size.x, w.size.z)
+		var gap := WideVehicle.box_gap(v.at, heading, size, w.at, w.h_now, its)
+		if gap < TURN_WIDE_GAP and gap < WideVehicle.box_gap(v.at, v.h_now, size, w.at, w.h_now, its):
+			return false
+	return true
 
 
 ## True when the box of a vehicle at a place along a heading keeps its gap from my body ("keep": this gap, m), or is not nearer to it
