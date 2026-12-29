@@ -17,7 +17,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
 | 4 | `e5c7ff03`: 52037255259, 52037255248 | `023e0a70`: 52058576991, 52058577024 | `023e0a701e56` | 22.5 s, 26.6 s | 852 MB to 930 MB in the pages of PT-85, 376, 170 601 |
 | 5 | `8ddbb065`: 52398400641, 52398400643 | `9bba7f0e`: 52426487639, 52426487627 | `9bba7f0e1203` | 22.3 s, 24.9 s | 756 MB to 930 MB in the pages of PT-85, 376, 170 593 |
-| 6 | `8ea5c045`: 52448798758, 52448798717. The corrections `c4655d08`: 52521365188 | `1ee476da`: 52475736460 (failed), 52475736430. `1fea8c0d`: 52558306902, 52558306932 | DEPLOY6 |
+| 6 | `8ea5c045`: 52448798758, 52448798717. The corrections `c4655d08`: 52521365188 | `1ee476da`: 52475736460 (failed), 52475736430. `1fea8c0d`: 52558306902, 52558306932 | `1fea8c0daf3d` | 27.3 s, 32.3 s (a slow hour of this computer; five more starts: 23.7 s to 25.5 s, and 26.6 s to 30.0 s) | 854 MB to 930 MB in the pages of PT-85, 383, 170 579 |
 
 In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
 
