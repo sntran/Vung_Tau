@@ -351,6 +351,8 @@ const IN_LINE_AHEAD_M := 1.9
 ## right curb, and the one on the left went into the other one at 2 m/s to the side.
 const PAIR_SIDE_M := 0.75
 const PAIR_ALONG_M := 1.7
+## The half length of the middle of a two-wheeler, for one that is in it (m).
+const PAIR_CORE_M := 0.45
 ## This near to me, the rule does not move a rider toward me (m).
 const PAIR_FREE_M := 3.0
 ## A rider that a wide vehicle blocks for this time (s) can go round it on the edge of the sidewalk, at most
@@ -2503,6 +2505,10 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 				var less := push if other.wide == null else 0.0
 				boxes.append([other.at, other.h_now, other.size.x / 2.0 - less, other.size.z / 2.0 - less, other.vel,
 						other.h_last.angle_to(other.h_now) / dt if other.wide != null else 0.0])
+			else:
+				# The middle of such a one stays a body: they can go apart, and not farther into each other (test_crossing.gd, 2026-12-29:
+				# a scooter went on into one that a car blocked, and the two were in one place for 1.3 s).
+				boxes.append([other.at, other.h_now, 0.0, PAIR_CORE_M, other.vel, 0.0])
 	for other in some:
 		if other.id >= STILL_ID:
 			boxes.append([other.at, other.h_now, other.size.x / 2.0, other.size.z / 2.0, Vector2.ZERO])
