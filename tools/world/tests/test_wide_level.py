@@ -23,6 +23,9 @@ FOUR_WHEELS = 2500
 THREE_WHEELS = 3000
 # A person of a group near me on Low.
 PERSON = 800
+# The persons with a rider, for each number of them (0: a load alone). The scooter and its rider have 2 950 more: 3 900 triangles for
+# three people, 4 800 for four, and 6 500 for six (plan 0038, section 7). TrafficView.LOW_WITH_TRIANGLES has the same numbers.
+WITH_RIDER = [800, 800, 950, 1850, 3550, 3550]
 THREE = ("xich_lo", "xe_ba_gac", "xe_lam")
 
 
@@ -47,7 +50,8 @@ def test_the_triangles_are_in_the_limit_of_low():
         assert entry["triangles"] <= most, f"{model_id}: {entry['triangles']} of {most}"
     for name, entry in GROUPS.items():
         for person in entry["people"]:
-            assert person["triangles"] <= PERSON, f"{name}, {person['name']}: {person['triangles']} of {PERSON}"
+            most = WITH_RIDER[person["count"]] if name == "di_cung" else PERSON
+            assert person["triangles"] <= most, f"{name}, {person['name']}: {person['triangles']} of {most}"
 
 
 @pytest.mark.parametrize("model_id", list(RULES))
@@ -72,11 +76,14 @@ def test_a_picture_from_far_has_a_row_for_each_driver():
         with Image.open(wide.ASSETS / f"{model_id}_card.png") as picture:
             wide_px, high_px = picture.size
             cover = np.asarray(picture.convert("RGBA"))[..., 3]
-        rows = max(1, len(entry["drivers"]))
+        # One row for each driver, and then one for each arrangement of the goods.
+        rows = max(1, len(entry["drivers"])) + len(entry.get("loads", []))
+        assert rows == card["rows"], model_id
         assert wide_px % wide.VIEWS == 0 and high_px % rows == 0, model_id
-        # Something stands in each of the 8 directions.
-        cells = cover[: high_px // rows].reshape(high_px // rows, wide.VIEWS, -1)
-        assert (cells.max(axis=(0, 2)) > 200).all(), (model_id, card)
+        # Something stands in each of the 8 directions of each row.
+        for row in np.split(cover, rows):
+            cells = row.reshape(high_px // rows, wide.VIEWS, -1)
+            assert (cells.max(axis=(0, 2)) > 200).all(), (model_id, card)
 
 
 def test_fewer_triangles_keep_the_box():
