@@ -109,6 +109,41 @@ func test_a_bad_boid_does_not_come() -> void:
 	assert_push_error("the boid 3 is there")
 
 
+func test_a_ready_boid_moves_as_a_boid_with_the_same_options() -> void:
+	# PT-94: add_boid() and the ready rules do not check the options again.
+	var path := PackedVector2Array([Vector2.ZERO, Vector2(20.0, 0.0), Vector2(20.0, 30.0)])
+	var apart := [&"separation", 1.5, {"radius": 1.3, "oncoming": false}]
+	var places := []
+	for ready: bool in [false, true]:
+		var sim := TownSim.with_boids(5)
+		sim.use_thread = false
+		for i in 3:
+			var at := Vector2(i * 0.8, 0.4)
+			if not ready:
+				sim.add({"id": i, "pos": at, "vel": Vector2(3.0, 0.0), "group": &"vehicle", "max_speed": 5.0, "max_force": 6.0,
+						"perception": 12.0, "body": {"radius": 0.45},
+						"rules": [[&"follow", 1.0, {"path": path, "ahead": 2.0}], [&"cruise", 0.5, {"speed": 4.0}], apart]})
+				continue
+			var b := BoidsBoid.new()
+			b.id = i
+			b.pos = at
+			b.vel = Vector2(3.0, 0.0)
+			b.group = &"vehicle"
+			b.max_speed = 5.0
+			b.max_force = 6.0
+			b.perception = 12.0
+			b.body = BoidsBody.make({"radius": 0.45})
+			assert_true(b.set_option("rules", [BoidsBoid.follow_rule(path, 1.0, 2.0), [&"cruise", 0.5, {"speed": 4.0}],
+					BoidsBoid.ready_rule(apart)]))
+			assert_eq(sim.add_boid(b), i)
+		for k in 40:
+			sim.advance(0.1)
+		places.append(sim.snapshot())
+	assert_eq(places[0], places[1])
+	assert_gt((places[0][2].pos as Vector2).length(), 5.0, "they moved")
+	assert_eq(BoidsBoid.ready_rule([&"separation", 1.0, {"radius": -1.0}]), {}, "a bad rule is not ready")
+
+
 func test_the_obstacles_of_the_world() -> void:
 	var sim := TownSim.fixed()
 	sim.set_obstacle(&"stall", Vector2(5, 0), 1.5)

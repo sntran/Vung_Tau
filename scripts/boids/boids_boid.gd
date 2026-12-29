@@ -144,10 +144,16 @@ func set_option(key: String, value: Variant) -> bool:
 		"rules":
 			var checked: Array[Dictionary] = []
 			for r: Variant in value:
+				if r is Dictionary:
+					# From ready_rule(): it is good.
+					checked.append(r)
+					continue
 				if not r is Array or not check_rule(r):
 					return _bad(key, r)
 				checked.append(_rule(r))
 			rules = checked
+			if memory.is_empty():
+				return true
 			# A rule that the boid has no more has no memory.
 			var names: Array = []
 			for r: Dictionary in rules:
@@ -176,6 +182,18 @@ static func base_of(rule_name: Variant) -> Variant:
 	if rule_name is Callable:
 		return rule_name
 	return StringName(rule_name)
+
+
+## A rule that many boids have with the same options: the option "rules" also takes this result in the place of [name, weight, opts],
+## and does not check it again (PT-94). Empty for a bad rule.
+static func ready_rule(r: Array) -> Dictionary:
+	return _rule(r) if check_rule(r) else {}
+
+
+## ready_rule() for [&"follow", weight, {"path": path, "ahead": ahead}] with a path of one point or more.
+static func follow_rule(path: PackedVector2Array, weight: float, ahead: float) -> Dictionary:
+	return {"name": &"follow", "base": &"follow", "weight": weight, "opts": {"path": path, "ahead": ahead},
+			"parts": BoidsPath.make(path, false)}
 
 
 static func _rule(r: Array) -> Dictionary:

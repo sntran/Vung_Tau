@@ -148,3 +148,48 @@ func test_the_sight_line_works_with_the_old_look() -> void:
 	var world: VungTau = autofree(VungTau.new())
 	assert_null(world.data_lots)
 	assert_true(world._line_is_open(Vector3(0.0, 2.0, 0.0), Vector3(20.0, 2.0, 0.0)))
+
+
+## PT-94: a look for each step of the line, with the roof and the ground at each one, as clear_line() was before.
+func _clear_at_each_step(field: TownField, eye: Vector3, target: Vector3, step: float) -> bool:
+	var length := eye.distance_to(target)
+	var d := 1.0
+	while d < length - 1.0:
+		var p := eye.lerp(target, d / length)
+		var roof: Array = field._tops.get(Vector2i(floori(p.x / TownField.TOP_CELL), floori(p.z / TownField.TOP_CELL)), [-INF, 0])
+		if p.y < float(roof[0]) or p.y < field.world.ground_height(p.x, p.z):
+			return false
+		d += clampf(d * 0.01, step, maxf(step, TownField.TOP_CELL))
+	return true
+
+
+func test_a_line_of_sight_stops_at_a_roof_and_at_the_ground() -> void:
+	var world: VungTau = autofree(VungTau.new())
+	world.data = GeoData.open()
+	var field := TownField.new()
+	add_child_autofree(field)
+	field.set_process(false)
+	field.set_physics_process(false)
+	assert_true(field.setup(world), "the boxes of the town are in the data")
+	field.update_time(600)
+	var start := Vector3(1737.0, 0.0, -2421.0)
+	while field.build_near(start):
+		pass
+	assert_gt(field._tops.size(), 100, "the roofs near the start")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var counts := {true: 0, false: 0}
+	var wrong := []
+	for i in 600:
+		var at: Array[Vector3] = []
+		for k in 2:
+			var p := start + Vector3(rng.randf_range(-90.0, 90.0), 0.0, rng.randf_range(-90.0, 90.0))
+			# Also from high places, and also under the ground.
+			at.append(Vector3(p.x, world.ground_height(p.x, p.z) + rng.randf_range(-0.3, 1.0) * rng.randf_range(0.0, 25.0), p.z))
+		var clear := field.clear_line(at[0], at[1], 4.0)
+		counts[clear] += 1
+		if clear != _clear_at_each_step(field, at[0], at[1], 4.0):
+			wrong.append(at)
+	assert_eq(wrong, [], "the same result as a look at each step")
+	assert_gt(int(counts[true]), 40, "some lines are open")
+	assert_gt(int(counts[false]), 200, "some lines stop")

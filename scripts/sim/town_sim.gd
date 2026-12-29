@@ -140,8 +140,6 @@ func _init() -> void:
 ## game moves: the player) and "max_dt" (seconds). The result is the id, or
 ## null for a bad option or an id that is there.
 func add(opts: Dictionary) -> Variant:
-	_settle()
-	_snap_valid = false
 	var boid_opts := opts.duplicate()
 	var tick: Variant = boid_opts.get("tick", TICK_MS)
 	boid_opts.erase("tick")
@@ -150,9 +148,8 @@ func add(opts: Dictionary) -> Variant:
 	if not boid_opts.has("id"):
 		_next_id += 1
 		boid_opts["id"] = _next_id
-	var id: Variant = boid_opts.id
-	if _records.has(id):
-		push_error("TownSim: the boid %s is there" % [id])
+	if has(boid_opts.id):
+		push_error("TownSim: the boid %s is there" % [boid_opts.id])
 		return null
 	var manual := tick is StringName or tick is String
 	if manual and StringName(tick) != &"manual" or not manual and not (tick is int or tick is float) :
@@ -161,13 +158,28 @@ func add(opts: Dictionary) -> Variant:
 	var boid := BoidsBoid.make(boid_opts)
 	if boid == null:
 		return null
+	return add_boid(boid, 0.0 if manual else float(tick) / 1000.0, float(max_dt) if max_dt != null else -1.0)
+
+
+## True when a boid with this id is there.
+func has(id: Variant) -> bool:
+	_settle()
+	return _records.has(id)
+
+
+## add() for a boid that the game made itself, with an id that is not there and good values (PT-94: the traffic adds a vehicle in most
+## of the slow frames, and the checks of the options took 0.05 ms). "tick" is in seconds, 0 for a boid that the game moves. "max_dt" of
+## less than 0 is the value of add().
+func add_boid(boid: BoidsBoid, tick := TICK_MS / 1000.0, max_dt := -1.0) -> Variant:
+	_settle()
+	_snap_valid = false
 	boid.rng.seed = rng.randi()
 	var r := Record.new()
 	r.boid = boid
-	r.manual = manual
-	if not manual:
-		r.tick = float(tick) / 1000.0
-		r.max_dt = float(max_dt) if max_dt != null else maxf(0.25, 4.0 * r.tick)
+	r.manual = tick <= 0.0
+	if not r.manual:
+		r.tick = tick
+		r.max_dt = max_dt if max_dt >= 0.0 else maxf(0.25, 4.0 * tick)
 		# Each boid has its own clock: the first steps are not at one time.
 		r.due = time + rng.randf() * r.tick
 	r.last = time
@@ -177,11 +189,11 @@ func add(opts: Dictionary) -> Variant:
 	r.order = _next_order
 	_next_order += 1
 	_sync(r)
-	_records[id] = r
+	_records[boid.id] = r
 	_list.append(r)
 	r.cell = _cell_of(boid.pos)
 	_put_in_cell(r)
-	return id
+	return boid.id
 
 
 ## boids:remove/2. False when the boid is not there.
