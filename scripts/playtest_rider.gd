@@ -86,6 +86,8 @@ const TRACE := 40
 var trace := PackedStringArray()
 ## The most speed before a parked vehicle that stands on my line (m/s).
 var _before_still := INF
+## The line to which I go (m to the left of the route).
+var _goes_to := 0.0
 ## The time since when a scooter stands before me (_stands_long()).
 var _stands := {}
 ## The clock at which I began to stand, and to which I push my scooter back (_goes_back()).
@@ -185,12 +187,14 @@ func _before_people() -> float:
 		var gap := to.dot(way) - Player.RIDE_LENGTH / 2.0 - now * late
 		if gap < -now * late or gap > PEOPLE_M:
 			continue
-		var side := to.dot(right) + out
 		var goes := (one.get("way", Vector2.ZERO) as Vector2).dot(right) * float(one.get("now", 0.0))
-		# From my line now to where the person is when I come there.
-		var then := side + goes * (gap / now + 0.5)
-		if minf(absf(side), absf(then)) < PEOPLE_GAP or side * then < 0.0:
-			most = minf(most, sqrt(2.0 * 3.0 * maxf(gap - 1.5, 0.0)))
+		# Also on the line to which I go: PT-106, 2026-12-29 (day 126 of the traffic), 10 km/h into a person beside the vehicle that I passed.
+		for line: float in [out, _goes_to]:
+			var side := to.dot(right) + line
+			# From my line now to where the person is when I come there.
+			var then := side + goes * (gap / now + 0.5)
+			if minf(absf(side), absf(then)) < PEOPLE_GAP or side * then < 0.0:
+				most = minf(most, sqrt(2.0 * 3.0 * maxf(gap - 1.5, 0.0)))
 	return most
 
 
@@ -296,13 +300,22 @@ func aside() -> float:
 			return absf(body.ahead) < body.reach + 2.5 and body.side > -out and body.side < -goal + body.half + HALF + 0.3):
 		# A vehicle is beside the rider in the lane.
 		goal = out
+	_goes_to = goal
 	out = move_toward(out, goal, SIDE_SPEED * minf(w.get_process_delta_time(), 0.2))
 	_before_still = INF
 	var mine := -Vector2(me.x - p.x, me.z - p.z).dot(Vector2(-way.y, way.x))
 	for body: Dictionary in some:
-		if body.id < WideVehicle.STILL_ID or body.ahead < 0.0 or body.ahead > LOOK_M:
+		if body.ahead < 0.0 or body.ahead > LOOK_M:
 			continue
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
+		if body.id < WideVehicle.STILL_ID:
+			# The same for one that goes. PT-106, 2026-12-29 (day 119 of the traffic): a car braked before me, I began to go to its left,
+			# and I came to its rear corner at 19 km/h before I was beside its line.
+			var out_of_it := -_line_past(body) - mine
+			if body.id == _id and out_of_it > 0.15:
+				# When it brakes to a stand, I also come to a stand behind it.
+				_before_still = minf(_before_still, sqrt(pow(maxf(body.speed, 0.0), 2.0) + 2.0 * STAND_BRAKE * maxf(gap - 0.6, 0.0)))
+			continue
 		if body.id != _id:
 			if _is_in_my_way(body, out if _id >= 0 else 0.0):
 				_before_still = minf(_before_still, sqrt(4.0 * maxf(gap - STAND_M, 0.0)))
