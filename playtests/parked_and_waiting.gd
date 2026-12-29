@@ -22,6 +22,9 @@ const BESIDE_M := 9.0
 ## The ground beside a xích lô is in the shade when it has at most this part of its light without the shade.
 const SHADE_PART := 0.82
 const PLACES := 6
+## No vehicle drives nearer than this to the first xích lô (m) while I take the two pictures. I wait at most FREE_S for it (s).
+const PAST_M := 9.0
+const FREE_S := 20.0
 ## My way goes this far beside the middle of a trunk (m).
 const BESIDE_TRUNK := 0.85
 ## I look this far ahead along that way (m): farther, I cut its corners and come to a trunk.
@@ -242,19 +245,26 @@ func _shade(d: PlaytestDriver, w: VungTau) -> void:
 			await d.wait_until(there, 60.0, "the %d xích lô of place %d stand there at %d:00" % [some.size(), ids[k * ids.size() / PLACES], hour / 60])
 			SunShade.mode = "on"
 			await d.wait_frames(6)
+			# Both pictures show the same moment, and no vehicle goes past: a scooter with two persons was in front of the ground in
+			# one of the two pictures (2026-12-29).
+			var free := func() -> bool:
+				return not w.traffic.vehicles().any(func(v: Dictionary) -> bool:
+					return (v.vel as Vector2).length() > 0.1 and Vector2(v.pos.x - one.at.x, v.pos.z - one.at.z).length() < PAST_M)
+			var latest := Time.get_ticks_msec() + int(FREE_S * 1000.0)
+			while not free.call() and Time.get_ticks_msec() < latest:
+				await d.wait_frames(1)
+			w.sun_shade.process_mode = Node.PROCESS_MODE_ALWAYS
 			w.get_tree().paused = true
 			await d.wait_frames(3)
 			var name := "shade_%d_%02d00" % [k + 1, hour / 60]
 			await d.screenshot(name)
 			var with := d.viewport().get_texture().get_image()
 			SunShade.mode = "off"
-			w.get_tree().paused = false
 			await d.wait_frames(4)
-			w.get_tree().paused = true
-			await d.wait_frames(3)
 			var without := d.viewport().get_texture().get_image()
 			SunShade.mode = "on"
 			w.get_tree().paused = false
+			w.sun_shade.process_mode = Node.PROCESS_MODE_INHERIT
 			var camera := d.viewport().get_camera_3d()
 			var dark := 0
 			var points := 0
