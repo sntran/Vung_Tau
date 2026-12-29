@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Plan | [0037](../plans/0037-the-look-and-the-vehicles.md) |
-| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25). 3: the trees (2026-12-25). 4: vehicles in the traffic (2026-12-26) |
+| Steps | 1: room, light, and shade (2026-12-25). 2: the ground and the walls (2026-12-25). 3: the trees (2026-12-25). 4: vehicles in the traffic (2026-12-26). 5: things that stand still (2026-12-26). 6: the loads and the signs (2026-12-26) |
 | Pictures | `docs/playtests/0037/`: the pictures of the game beside the real photos of `docs/reference/mapillary/`, and before beside after |
 
 All the numbers are from this computer (a software renderer), on Low, if a line does not say another place. The numbers of the web are in the last part of each step.
@@ -15,6 +15,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 1 | `5409c639`: 51827515970, 51827516227 | `41996960`: 51851585216, 51851585254 | `419969600302` | 19.7 s, 25.4 s | 755 MB to 931 MB in the page of PT-85, 350, 189 963 |
 | 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
 | 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
+| 4 | `e5c7ff03`: 52037255259, 52037255248 | `023e0a70`: 52058576991, 52058577024 | `023e0a701e56` | 22.5 s, 26.6 s | 852 MB to 930 MB in the pages of PT-85, 376, 170 601 |
 
 In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
 
@@ -727,6 +728,8 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 | The frames each second with the traffic, against those without | | 91 % (five pairs) | 96 % (three pairs: 93, 84, 110 %) | 90 % or more |
 | The most draw calls, triangles in PT-85 | | 464, 211 460 | 461, 217 193 | 600, 300 000 |
 
+**These values are from a web build in which nothing stood on the streets.** The web build did not find the file of the vehicles that stand (see "The web had no vehicles that stand" in step 6).
+
 One of the three pairs of the frames fails (84 %). The value changes by 20 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 0.9 s to 1.1 s while a pack loads.
 
 **The budget of the traffic (PT-94),** with nothing else on this computer, at 17:00. The limits on Low are 40 draw calls and 40 000 triangles for the traffic, and 2 ms on each level.
@@ -962,6 +965,8 @@ Now each vehicle keeps its body while it is near me, and a body goes to another 
 
 With pictures, PT-90 passes two times: 47 and 43 vehicles passed me in 60 s of the game. PT-92 fails one time and passes one time (3.4 s, and 4 vehicles). PT-105 (runs 10 and 13), PT-106 (run 2), PT-108 (runs 4 and 5), PT-93 (run 1), and PT-94 (run 2) pass.
 
+**The checks after the car that passes.** 67 rides with no picture: PT-91, PT-99, and PT-106. No run failed. The 30 rides of PT-98 on six days of the traffic, just before this correction, all pass too. In 4 of the 36 rides of PT-99 with frames of 0.5 s, as in CI, I touched a vehicle, which this test only counts. In the 16 rides with frames of 1 s, I touched one in 7. One of these bumps was at 34.5 km/h, and it did not come again in the same ride of step 6. The other ones are at junctions, at 4 to 14 km/h: the rider of the test does not look to the side there. All unit tests of the traffic and the people pass.
+
 **The light of the morning.** At 07:00 the road was brown and one warm color was over everything: the shade had the warm color of the twilight. On Ba Cu the road was (128, 106, 93). In the photos the road is neutral, and the shade is cool. Now the shade takes the blue of the sky from 06:30 to 08:00, and the low sun stays warm. This is a fault of step 1 that I saw late. The pictures of the rides at 07:00 in this report have the older light.
 
 ![The light of the morning, before and now](0037/step5_morning.jpg)
@@ -976,9 +981,124 @@ The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công �
 - A parked van stands beside the eye in the first picture. Its rear window has a small step at its edge, 1.5 m from the eye.
 - The hotel on Thùy Vân has orange shutters. They are too loud. Step 6 corrects the color.
 
+**The run Test 52426487639** on `main` (`9bba7f0e`, the merge of this step; its Export 52426487627 was green): attempt 1 had 17 of 18 jobs green. The job 162175182569 (part 10) failed: `showcase_walk` run 7 (PT-74) took more than 180 s. The game of this commit is the same as on the head `8ddbb065`, where this job passed two times. So I ran the job again one time. The cause is in the test. At three pictures in a second, each look and each step with the stick takes 11 s to 13 s, also a short step. The path to the port turns often, and run 7 needs 8 to 11 of these steps. It took 145 s on the head, and 151 s and 167 s here. Now this part of the way is in two runs (in step 6).
+
+## 6. Step 6: the loads (R20, R21)
+
+**What is worse than before.**
+
+- A vehicle with a large load goes at 75 % of its speed, so more scooters wait behind it.
+- **The traffic was over its time in one run.** PT-94 on High at the junction took 2.28 ms of a frame, and the limit is 2 ms. Two more runs had 1.83 ms and 1.93 ms. I did not change the limit.
+- On the web, the frames each second with the traffic are 91 % of those without it, as the mean of six pairs, and the limit is 90 %. Two of the pairs fail.
+
+**What changed.**
+
+- **R20.** Twelve kinds of goods, put together in 21 loads: a wardrobe, a mattress, a refrigerator, long pipes, sacks of rice, crates of bottles, gas bottles, baskets of fish with ice, bundles of vegetables, foam boxes, plastic chairs in a high stack, and cages with chickens. Ropes and rubber straps hold them. A load has 132 to 792 triangles (at most 800).
+- **R21.** One xích lô in three carries goods, and near a market two in three. Nine xe ba gác in ten carry goods, seven xe lam in ten, and one mini truck in two. The box of the vehicle has the size of its load, so nobody goes through it. A xe ba gác with pipes is 4.4 m long, and it takes only the ways that fit.
+
+| Vehicle | Its loads |
+|---|---|
+| Xích lô | a wardrobe (2.45 m high), a refrigerator, sacks of rice, a mattress with a stack of chairs (3.1 m long), chickens with vegetables, fish, crates of bottles |
+| Xe ba gác | long pipes (4.4 m long), the things of a house (2.4 m high), mattresses, sacks of rice, crates of bottles, gas bottles, fish |
+| Xe lam | vegetables, sacks of rice |
+| Mini truck | the things of a house (2.5 m high), long pipes, sacks of rice, crates of bottles, vegetables |
+
+![The loads](0037/step6_loads.jpg)
+
+**The signs of the shops.** I saw rows of the same sign on Ba Cu: four QUÁN ĂN side by side. Two houses side by side must not be the same, so I corrected this too.
+
+- Before, 802 of 10 106 pairs of shops side by side had the same sign. Now it is 46 of 10 228, and most of them are one building with one sign (KHÁCH SẠN, VĂN PHÒNG).
+- There are seven new kinds of signs.
+- The room behind the glass fits the sign: a hairdresser, a dentist, and an office have a bright room with mirrors, a desk, and chairs. An eatery has tables. Before, each of them had the shelves of a shop.
+- Some tall houses in the center kept the sign of a small shop above the lobby of a hotel. They have the sign of a hotel now.
+- A large house has no shutters in the color of an awning. Before, the hotel on Thùy Vân had six floors of loud orange shutters.
+
+**The tests of the vehicles (PT-106).** The three runs pass. The boxes have the size of the loads:
+
+- I rode behind a xe ba gác with a load at 15 km/h to 16 km/h and went past it, in seven runs. The least gap was 0.61 m, and nothing touched me. A van met me on Lê Lai (8.0 m wide) with 0.97 m or more between us.
+- In an eighth run a truck turned to the left out of the street, and the rider of the test went to the left with it: 0.11 m into its box. The rider waits behind a vehicle that turns now.
+- One of three rides of PT-99 did not come to its end: a car at a junction and the rider of the test waited for each other for 90 s. A person rides on when a car waits for them, and now the rider of the test does this too. These were faults of the rider of the test. The game did not change.
+
+**The rides (PT-108)** at 07:00, 14:00, 17:00, and 20:00. The 16 runs passed:
+
+![The rides at four hours](0037/step6_ride.jpg)
+
+From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Thùy Vân, and Trương Công Định.
+
+- **What is right now.** On Trương Công Định a blue mini truck with sacks stands at the curb. On Thùy Vân, a woman with a nón lá rides a bicycle in the morning, beside a car that comes toward me. In the hẻm, a scooter with two people comes past me, near enough to touch. At 07:00, 14:00, and 17:00 the road is neutral grey and the shade is cool. Only on Cầu Đá, toward the low sun, the road at 17:00 is warm.
+- **The largest difference from the photos:** in the photos of Trương Công Định and Lê Hồng Phong, many scooters stand in front of each shop, and the crowns of the trees are larger. Here, some shops have an empty sidewalk.
+- **Smaller differences.** The tall houses behind Quang Trung and Thùy Vân are plain and light grey. In this sheet, only one vehicle carries a load. In the traffic of 17:00, one xích lô in three does.
+
+**With the corrected junctions of step 5,** I rode again with no pictures, at 4 frames in a second of the game, on two new days of the traffic. All 45 runs of PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108 pass. In the 16 long rides of PT-99 I bumped five times into a vehicle, at 4 km/h to 11 km/h. The test counts such a bump and does not fail.
+
+**The light of the late afternoon.** On the live build of step 4, I rode on Ba Cu at 17:00 toward the low sun. The road was brown, and one warm color was over the whole street. From 16:30 to 17:12 the sun is less orange now, and the shade takes more of the blue of the sky. From 17:30 on the light is as before: the sun is near the horizon then, and gold is right. The road in the sun at 16:30 was (152, 141, 130), and it is (149, 145, 142) now. A little gold stays on the walls and near the sun.
+
+![The light of the late afternoon](0037/step6_evening.jpg)
+
+**The web had no vehicles that stand** (2026-12-29). The web build has the files of the map only as compressed copies. The reader of `standing.json` looked only for the file itself. It found nothing, and it gave no error. So on the web, no parked car, no taxi that waits, no xích lô, and no quán cóc of step 5 stood on the streets. On a computer they were all there, so no play test saw it. I found it when plan 0038 had the same fault with an error in the console. Now the reader finds the copy. Two new unit tests failed before: one reads the copy, and one looks at each script that reads a file of the map. The live build of step 5 has this fault. It is corrected in the build of step 6.
+
+**The web.**
+
+| | Main before plan 0037 | Step 5 | Step 6 | Limit |
+|---|---|---|---|---|
+| The start pack | 106.6 MB | 105.8 MB | 105.8 MB | 109.6 MB |
+| "Can move" on Ba Cu (three starts) | 23.1 s | +6.4 % | 24.7 s (+6.9 %) | +10 % |
+| The middle frame time, the shade on against off | | +19.5 % | +17.9 % (567 ms, 481 ms) | +35 % |
+| The time of the scripts of the traffic | | 3.7 % to 4.2 % | 4.4 % to 4.7 % | 10 % |
+| The frames each second with the traffic, against those without | | 96 % (three pairs) | 91 % (six pairs: 100, 87, 75, 94, 97, 91 %) | 90 % or more |
+| The most draw calls, triangles in PT-85 | | 461, 217 193 | 464, 215 001 | 600, 300 000 |
+
+Two of the six pairs of the frames fail (87 % and 75 %). The value of one page changes by 25 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 1.0 s to 1.3 s while a pack loads.
+
+**The budget of the traffic (PT-94),** with nothing else on this computer, at 17:00:
+
+| Place | Draw calls, triangles with the traffic | The traffic adds | The time of the traffic in a frame |
+|---|---|---|---|
+| Ba Cu, Low | 386, 176 075 | 30, 16 551 | 1.51 ms |
+| The junction, Low | 374, 164 897 | 33, 15 712 | 1.59 ms |
+| Ba Cu, High | 585, 1 360 477 | 49, 345 921 | 1.72 ms |
+| The junction, High | 520, 1 137 616 | 56, 435 041 | 1.83 ms and 1.93 ms (2.28 ms in the first run) |
+
+In the run Test 51992174877, the computers of CI had 1.23 ms, 1.37 ms, 1.57 ms, and 1.69 ms at these four places. So the traffic holds its limit there, also on High.
+
+**The run Test 51992174877** on the head `3ba8d93d` (its Export 51992175175 was green). I corrected the cause of each failure, and it is in step 4 too:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160752722015 (part 12) | `traffic_ride_bai_truoc` run 1 (PT-98) | A bump at 13.7 km/h at (74.9, 204.3), where Quang Trung meets Trương Công Định | A scooter 2.7 m before me turned to the right and went slower, 3 m/s. The rider of the test went faster at that time, 4.8 m/s, because the two ways did not cross yet | The rider goes no faster than a vehicle just before it |
+| 160752722091 (part 9) | `geo_chunks` run 3 (PT-37) | I went 463 m of the 500 m on Thùy Vân in 201 taps (limit 200) | I walk in the middle of the street. A taxi stopped before me, a van stood beside it, and I tapped on the taxi until I had no taps left | When two taps do not move me, I go to the side of the vehicle with the joystick, as a person does |
+
+**The run Test 52016683621** on the head `d115cdb8` (its Export 52016683680 was green): 15 of 18 jobs green. The three corrections are in steps 4 and 5 too:
+
+| Job | Test | Value | Cause | Correction |
+|---|---|---|---|---|
+| 160831258659 (part 8) | `traffic_junction` (PT-92) | A vehicle stood for 24.5 s at Lê Lợi and Ba Cu (limit 10 s) | Four causes at that junction, see "The junction, a third time" in step 4 | A car stops before a second junction, a scooter gets out from between a minibus and the curb, and the outer one of two cars goes back |
+| 160831259113 (part 10) | `showcase_walk` run 3 (PT-74) | I was in a person for 16 steps, at (29.9, 90.8) | The test goes at 6 times the speed, and one frame of a slow computer brings a person 4.2 m nearer | The test goes slower from 7 m on |
+| 160831258722 (part 1) | `street_trees` run 7 (PT-105) | More than 180 s | At the curb of 0.29 m on Nguyễn An Ninh, my walk waited for traffic that was not there | It waits only for a vehicle that it can see |
+
+**The run Test 52231256596** on the head `5a1874e9`: I stopped it after 25 minutes, because my own unit tests found a failure on that head. With the loads, the test "a wide vehicle does not stop at once" had 6 stops, and its limit is 5. The cause was a wrong value in step 5: a rider who came near a scooter that waited looked at the speed that its rider wants, and not at its speed now. So the rider did not see that it waited, and went into it. Two riders in one place also braked too softly (now 5 m/s², before 3 m/s²). With both corrections, 24 parts of 400 s have 15 stops at once, before 23. Stops for a vehicle that crosses are more: 19, before 10. I changed the sample of one more test: "the vehicles that went around me come back to my line" has 36 rides now, before 12, and it must count more than 10, before more than 3. The number for each ride is the same as before.
+
+**The run Test 52405269742** on the head `6eacda7f` (its Export 52405269706 was green): attempt 1 is green, and in attempt 2 the job 162150303567 (part 4) failed. `parked_and_waiting` run 3 (PT-107): "the xích lô stand in the shade: 3 of 8 points" at 15:00. The cause is in the test. It takes one picture with the shade of the sun and one without it, and between them the game went on for four frames. A scooter with two persons went past the xích lô, and covered the ground that the test looks at. In all the other runs, this place has 6 of 8 points in the shade. Now the two pictures show the same moment, and the test waits until no vehicle goes past.
+
+**The junction (PT-92) failed in one of seven runs on this computer:** seven vehicles stood at one time, and the limit is six. The longest stand was 9.9 s (the limit is 10 s). The other runs had one to three vehicles and 1.8 s to 5.9 s. My probe with no picture (72 starts of 5 minutes at 17:00) had two stands over 10 s at this junction (12 s and 14 s), and never more than six vehicles. So a long stand is rare, but it is not gone. I did not change the limits.
+
+The walker who turned back in PT-93, and the two failures of the run Test 52283617217 on this step (the truck that touched a scooter, and the car that stood on my half), are corrected in step 5 (see there). After these corrections, I rode the 12 parts of PT-99 on five more days of the traffic, with no picture: no ride failed, and in 5 of the 60 rides I touched a vehicle, at 2 to 18 km/h.
+
+**The checks with the last corrections of step 5 (2026-12-28).** All 541 unit tests pass. I rode 59 times with no picture on days 52 and 53, with the picture rate of CI: PT-91, PT-98, PT-99, PT-106, PT-107, and PT-108. 58 runs pass. The one that failed was PT-106 run 2, "I go on to the sidewalk": the curb of 0.34 m on Ba Cu held me. The test looked for a free way 0.4 m above the ground. Now it looks at the height of my step, and six days pass.
+
+In 2 of the 24 rides of PT-99 I touched a vehicle: one time at 4.5 km/h, and **one time at 34.7 km/h** on Quang Trung. I rode the hard one again, and 20 more rides on four other days: it did not come again, and none of them has a touch. I did not find its cause.
+
+With pictures and nothing else on the computer, the traffic needs 1.62 ms on Low and 1.95 ms on High at the junction (PT-94, limit 2 ms). It adds 31 draw calls and 15 212 triangles on Low.
+
+**Beside the photos.** The web look at 14:00, with the phone settings:
+
+![Beside the photos](0037/step6_photos.jpg)
+
+The colors of R5: dark part and median L are 7.4 % and 55.9 on Trương Công Định, 5.7 % and 36.3 on Lê Lợi, 3.8 % and 60.6 on Lê Hồng Phong, 2.9 % and 44.8 on Thùy Vân, 3.3 % and 57.1 on Ba Cu, 1.1 % and 58.6 on Hạ Long, 3.0 % and 62.7 in the hẻm, and 3.6 % and 56.3 at Bãi Trước. As in step 5, the dark part is less than the 7 % of R5 at seven of the eight places. I did not change the limit. More dark needs older trees with dense crowns over the street, and Low has no room for them now.
+
 ## To correct later
 
-- **Nguyễn An Ninh:** a curb of 0.29 m stands at a steep side road, 71 m along the walk of PT-105. My step is 0.25 m, so I walk around it. It is an old fault of the ground.
+- **Curbs that are too high for my step (0.25 m).** I know three places: 0.29 m at a steep side road of Nguyễn An Ninh, 0.44 m to 0.46 m at the corner of Nguyễn Bỉnh Khiêm and Hoàng Hoa Thám, and 0.34 m at the mouth of a hẻm of Ba Cu, at (147, -576). The sidewalk stays level there, and the side road goes down. I must walk some metres around each one. It is an old fault of the ground. I did not count the other places.
 - The lamps at Cầu Đá: a photo of 2019 or older must show if they stood there then (status Check).
 - The orange pools of light hide the pattern of a sidewalk below them.
 - **A wide turn.** A vehicle that turns right from Nguyễn Trãi into Quang Trung swings up to 4 m to the left of its line. I rode into one in 3 of 780 rides of a probe, only with 3 pictures in a second. A vehicle must turn before the end of its lane.

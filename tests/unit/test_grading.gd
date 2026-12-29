@@ -71,6 +71,15 @@ func test_the_shade_of_the_morning_takes_the_blue_of_the_sky() -> void:
 	assert_almost_eq(float(Grading.at(8 * 60, "mobile").ambient_mix), 0.0, 0.0001, "at 08:00 the shade has the color of the day")
 
 
+func test_the_golden_hour_is_not_one_warm_color() -> void:
+	# At 17:00 on the web, the road of Ba Cu was brown toward the low sun (the live build of 2026-12-27): the sun had 0.9 of the
+	# warm color of the golden hour.
+	for minutes: int in [16 * 60 + 30, 17 * 60, 17 * 60 + 12]:
+		var grade := Grading.at(minutes, "mobile")
+		assert_lt(float(grade.sun_warmth), 0.3, "the sun at %d min" % minutes)
+		assert_gt(float(grade.ambient_mix), 0.7, "the shade at %d min" % minutes)
+
+
 func test_the_web_gets_less_sun_when_the_sun_makes_shade() -> void:
 	# The Compatibility renderer adds the picture of a sun with shade to the picture of the other light (plan 0037, step 1).
 	var plain := Grading.at(14 * 60, "mobile")

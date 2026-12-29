@@ -359,10 +359,11 @@ func _walk(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 	# Over the other half of the street, to the sidewalk; the car goes on behind me.
 	var stood: Vector3 = _of(w, number[0]).get("pos", at)
 	var other := PlaytestDriver.route_point(route, s) + right * (width / 2.0 + Ride.CURB_M)
-	# A tree or a pole can stand at the curb: I take the nearest way that is free.
+	# A tree or a pole can stand at the curb, and at some corners the sidewalk is too high for a step (0.34 m at a hẻm of Ba Cu,
+	# 2026-12-28): I take the nearest way that is free.
 	for side: float in [0.0, 1.5, 3.0, 4.5]:
 		var to := other + along * side - player.global_position
-		if not player.test_move(player.global_transform.translated(Vector3.UP * 0.4), Vector3(to.x, 0.0, to.z)):
+		if not player.test_move(player.global_transform.translated(Vector3.UP * Player.STEP_HEIGHT), Vector3(to.x, 0.0, to.z)):
 			other += along * side
 			break
 	var ok := await d.stick_straight(Vector3(other.x, at.y, other.z))

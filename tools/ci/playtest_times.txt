@@ -72,7 +72,7 @@
 141 showcase_places:1280x720:mobile
 690 showcase_shots:1280x720:mobile
 380 showcase_steps:1280x720:mobile
-658 showcase_walk:1280x720:mobile
+700 showcase_walk:1280x720:mobile
 77 shutters:1280x720:mobile
 122 shutters:2400x1080:mobile
 536 soak:1280x720:mobile

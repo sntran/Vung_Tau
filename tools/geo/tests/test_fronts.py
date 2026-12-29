@@ -22,6 +22,7 @@ from geodata import fronts, town, town_lots  # noqa: E402
 BUILD = ROOT / "data" / "geo" / "build"
 PALETTE = json.loads((ROOT / "data/world/palette.json").read_text(encoding="utf-8"))
 SIGNS = json.loads((ROOT / "data/world/town_signs.json").read_text(encoding="utf-8"))
+TEXTS = {s["id"]: s["text"] for s in SIGNS["signs"]}
 # R1: at least this share of the buildings has a front.
 WITH_FRONT = 0.99
 
@@ -285,7 +286,7 @@ def test_each_lot_keeps_its_height_its_paint_and_its_sign(records, lots):
     paints = json.loads((ROOT / "data/city/lot_paints.json").read_text(encoding="utf-8"))["paints"]
     by_id = {r[0]: r for r in records}
     pixels = lots.reshape(-1, 2, 4)
-    signs = 0
+    signs = own = near = 0
     for lot in [lot for street in _streets() for lot in street["lots"]]:
         r = by_id[lot["id"]]
         assert r[11] == lot["floors"] and r[9][0] == 0, lot["id"]
@@ -293,9 +294,52 @@ def test_each_lot_keeps_its_height_its_paint_and_its_sign(records, lots):
         if lot["id"] in paints:
             assert middle[0, 0] == paints[lot["id"]], lot["id"]
         if lot.get("sign") and lot["kind"] == "tube":
+            # Its own sign, or a sign of the same kind of shop when the shop beside it has the same one.
             signs += 1
-            assert SIGNS["signs"][254 - int(middle[0, 3])]["text"] == lot["sign"]["text"], lot["id"]
+            given = SIGNS["signs"][254 - int(middle[0, 3])]
+            own += given["text"] == lot["sign"]["text"]
+            near += given["text"] == lot["sign"]["text"] or any(
+                {given["text"], lot["sign"]["text"]} <= {TEXTS[i] for i in group} for group in SIGNS["groups"])
     assert signs > 500
+    assert own > 0.5 * signs and near > 0.95 * signs, (own, near, signs)
+
+
+def test_no_two_shops_side_by_side_have_the_same_sign(records, lots):
+    """The owner on plan 0037: no two houses side by side that are the same. A hotel, an office, a school, and a
+    warehouse have one sign for the whole house, but a house of the form of a hotel can have a shop."""
+    signs = json.loads((ROOT / "data/world/town_signs.json").read_text(encoding="utf-8"))["signs"]
+    shop = {i + 1 for i, s in enumerate(signs) if s["text"] not in ("KHÁCH SẠN", "NHÀ NGHỈ")}
+    flat = lots.reshape(-1, 2, 4)
+    shops = []
+    for r in records:
+        if fronts.KINDS[r[10]] not in ("tube", "low", "villa", "hotel"):
+            continue
+        ring, columns = r[6], r[9]
+        for i in range(0, len(columns), 5):
+            wall, first, count = columns[i:i + 3]
+            a = np.array(ring[2 * wall:2 * wall + 2])
+            b = np.array([ring[(2 * wall + 2) % len(ring)], ring[(2 * wall + 3) % len(ring)]])
+            out = np.array([a[1] - b[1], b[0] - a[0]]) / max(float(np.hypot(*(b - a))), 0.1)
+            shops += [(*(a + (b - a) * (k + 0.5) / count), *out, 255 - int(flat[first + k, 0, 3])) for k in range(count)
+                      if 255 - int(flat[first + k, 0, 3]) in shop]
+    shops = np.array(shops)
+    tree = STRtree([Point(x, z) for x, z in shops[:, :2]])
+    a, b = tree.query([Point(x, z) for x, z in shops[:, :2]], predicate="dwithin", distance=7.0)
+    pairs = (a < b) & (np.sum(shops[a, 2:4] * shops[b, 2:4], axis=1) > 0.7)
+    same = pairs & (shops[a, 4] == shops[b, 4])
+    assert np.sum(pairs) > 1000
+    assert np.sum(same) <= 0.01 * np.sum(pairs), (int(np.sum(same)), int(np.sum(pairs)))
+
+
+def test_a_large_house_has_no_shutters_in_the_color_of_an_awning(records, lots):
+    """Plan 0037, the look: a hotel with six floors of orange shutters was the loudest thing on Thùy Vân."""
+    flat = lots.reshape(-1, 2, 4)
+    wrong = []
+    for r in records:
+        if fronts.KINDS[r[10]] in fronts.LARGE_KINDS:
+            wrong += [k for i in range(0, len(r[9]), 5) for k in range(r[9][i + 1], r[9][i + 1] + r[9][i + 2])
+                      if int(flat[k, 1, 1]) % 16 in fronts.AWNING_ACCENTS]
+    assert not wrong, (len(wrong), wrong[:5])
 
 
 def test_no_rest_of_a_box_stands_at_the_curb_of_the_streets_of_the_lots(files):
