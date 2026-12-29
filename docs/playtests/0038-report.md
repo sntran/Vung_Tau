@@ -159,7 +159,21 @@ The job 162229495132 (part 9) failed in PT-34 (`geo_walk_road`), run 2: "the eye
 
 Now PT-106 run 1 passes on 21 of 21 days. I also rode 24 times beside the parked vehicles (PT-107), 36 times over the long ways (PT-99), and 21 times on the known ways (PT-98, PT-108). One ride of PT-99 has a touch, at 12.8 km/h, which that test only counts. One earlier ride of PT-107 had a touch at 13.4 km/h. It did not come again on that day, and the test now writes the last seconds before a touch.
 
-**The third run of CI** (Test 52526654789, `0d249b66`, 2026-12-29): the job 162509338325 (part 9) failed. PT-109 run 4 took more than 300 seconds. **The test** looked at the people for 150 s of the game, and that computer needed more than 270 s for them. Now four runs look for 75 s each, two of them on another day, and the last run adds the counts: at least 10 people cross in 5 minutes, as the plan says. In 24 looks with no picture on 12 days, 3 to 14 people crossed in 75 s, and nothing touched them.
+**The third run of CI** (Test 52526654789, `0d249b66`, 2026-12-29): 16 of 18 jobs are green. The failures:
+
+- **The job 162509338325 (part 9):** PT-109 run 4 took more than 300 seconds. **The test** looked at the people for 150 s of the game, and that computer needed more than 270 s for them. Now four runs look for 75 s each, two of them on another day, and the last run adds the counts: at least 10 people cross in 5 minutes, as the plan says. In 24 looks with no picture on 12 days, 3 to 14 people crossed in 75 s, and nothing touched them.
+- **The job 162509338159 (part 11):** PT-94 run 4. The traffic took **2.09 ms** of the main thread in a frame, at the junction of Lê Lợi and Ba Cu on High. The limit is 2 ms. On other computers of CI, `main` has 1.41 ms to 1.52 ms there, and an earlier head of this step has 1.62 ms (Test 52476922298). That computer was about 30 % slower than the others, and this step adds about 0.1 ms. I did not change the limit. I made the traffic cheaper (the next paragraph).
+
+**The traffic needs less time (PT-94, 2026-12-29).** The course of the traffic did not change: with the same start, all vehicles are at the same places after 90 s, to the last digit, in six runs (three starts, at 4 and at 30 pictures in a second). What changed:
+
+- **The line of sight.** The game asks if I can see a place before a vehicle comes there. It now looks at the roofs first, and at the ground only when no roof stops the line. It gives the same answer as before for 600 lines (`tests/unit/test_town_field.gd`).
+- **A new vehicle.** The simulation does not check the rules of a vehicle again when the traffic made them itself.
+- **My place beside the road.** The nearest point of the road is looked for one time in a frame, and not three times.
+- **The fields of a vehicle** that each frame reads are now in one place of the memory.
+- **The far vehicles, the bodies near me, and the engines** need fewer calls.
+- **On High there are at most 90 vehicles, and not 100.** This is the only change that you can see. The farthest vehicles do not come. Near me the street is as full as before. Low and the web have 60 as before.
+
+At the junction on High, this computer needed 2.04 ms to 2.10 ms before. Now it needs 1.71 ms, 1.95 ms, and 1.83 ms. The table near the end of this report has all four places.
 
 **A small change of PT-33 (`geo_views`).** It takes the mean of eight pictures for the brightness of the land. The wind moves the leaves, and one picture has 0.399 to 0.407, with a limit of 0.40. One run on `main` failed so (see the report of plan 0037). The limit did not change.
 
@@ -266,16 +280,16 @@ The photos of Ba Cu show the car that goes slowly in the middle, and the scooter
 
 **The rides at the four hours, with all five steps.** I rode Lê Lợi, Ba Cu, Trương Công Định, Quang Trung, Cầu Đá, Hạ Long, Thùy Vân, and one hẻm at 07:00, 14:00, 17:00, and 20:00 (PT-108). All 20 runs pass, and I looked at each picture. The light, the shade, and the lamps are right at each hour. The largest difference: at 14:00, Lê Lợi and Hạ Long are nearly empty in the moment of the picture. In the photos some cars and scooters are there at each moment.
 
-**The time of the traffic (PT-94), with all five steps,** three times, with nothing else on this computer, at 17:00. The limit is 2 ms:
+**The time of the traffic (PT-94), with all five steps,** with nothing else on this computer, at 17:00. The limit is 2 ms:
 
-| Place | The time of the traffic in a frame |
-|---|---|
-| Ba Cu, Low | 1.42 ms, 1.41 ms, 1.54 ms |
-| The junction, Low | 1.45 ms, 1.68 ms, 1.54 ms |
-| Ba Cu, High | 1.74 ms, 1.90 ms, 1.87 ms |
-| The junction, High | **2.10 ms, 2.07 ms, 2.04 ms** |
+| Place | Before the cheaper traffic | After it |
+|---|---|---|
+| Ba Cu, Low | 1.42 ms, 1.41 ms, 1.54 ms | 1.54 ms |
+| The junction, Low | 1.45 ms, 1.68 ms, 1.54 ms | 1.62 ms |
+| Ba Cu, High | 1.74 ms, 1.90 ms, 1.87 ms | 1.73 ms |
+| The junction, High | **2.10 ms, 2.07 ms, 2.04 ms** | 1.71 ms, 1.95 ms, 1.83 ms |
 
-**The junction on High is over the limit on this computer.** `main` before plan 0038 has 1.91 ms to 2.10 ms at the same place here, and about 1.5 ms on the computers of CI. I did not change the limit.
+**This computer was slower on the day of the second column:** the code of the first column had 2.33 ms and 2.20 ms at the junction on High on that day. So the values of Low look the same, but they are not. With no pictures, in three runs of each, the traffic at the junction on High needs 1.58 ms to 1.68 ms, and before 2.13 ms to 2.31 ms (26 % less). Most computers of CI are faster than this one. The limit is near, and each thing that a later plan adds to the traffic must be cheap.
 
 **The web, with all five steps** (the local build, 2026-12-29). The numbers are in `docs/web/load.md`. "Can move" comes 4 % later than before plan 0037 (limit 10 %). The traffic takes 5.2 % to 5.9 % of a frame, and the pictures in a second are 92.5 % of those without the traffic (limit 90 %, mean of five pairs; two pairs are under it). **The shade makes a frame 32 % longer** (limit 35 %, twelve pairs). With step 6 of plan 0037 it was 25 % to 28 %. This is worse than before, and near the limit.
 

@@ -158,6 +158,35 @@ const LOW := 2
 const LEVEL_IDS := {"mid": MID, "far": FAR, "low": LOW}
 
 
+## One vehicle of show_vehicles(). PT-94: the traffic changes and reads 60 of them in each frame, and the fields of an object cost less
+## than the keys of a dictionary.
+class Shown:
+	## Its ground point and its heading (+Z to the front), in the frame of the view.
+	var at := Transform3D()
+	## The numbers of its model and of its rider (vehicle_ids, rider_ids).
+	var kind := 0
+	var rider := 0
+	## The turn of its wheels (degrees).
+	var wheel := 0.0
+	var paint := Color.WHITE
+	## The persons or the load with a rider (WideModel.people_of()), and the goods (WideModel.goods_of()), or -1.
+	var with := -1
+	var goods := -1
+	## How much longer than a motorbike it is at each end (m), and how much lower it stands on its wheels (m).
+	var longer := 0.0
+	var low := 0.0
+	## The number of its driver when it stands at its place, or -1.
+	var still := -1
+
+
+	## An entry from a dictionary with the same names (the tests).
+	static func from_dictionary(d: Dictionary) -> Shown:
+		var out := Shown.new()
+		for key: String in d:
+			out.set(key, d[key])
+		return out
+
+
 ## One MultiMesh of the view.
 class _Part:
 	var node: MultiMeshInstance3D
@@ -406,14 +435,17 @@ func wheel_radius(kind: int) -> float:
 	return _kinds[kind].radius
 
 
-## Puts the vehicles of a frame in the MultiMeshes. Each vehicle: "kind" and
-## "rider" (indices of vehicle_ids and rider_ids), "paint" (Color), "at" (its
-## ground point and its heading, +Z to the front, in the frame of the view),
-## and "wheel" (the turn of its wheels, degrees). "most_triangles" is the
+## The vehicles as Shown: the same list, or new entries for a list of dictionaries (a test).
+static func _entries(vehicles: Array) -> Array:
+	return vehicles.map(Shown.from_dictionary) if not vehicles.is_empty() and vehicles[0] is Dictionary else vehicles
+
+
+## Puts the vehicles of a frame in the MultiMeshes (Shown, or a dictionary with the same names). "most_triangles" is the
 ## budget of the triangles of the traffic (-1: no budget), and "most_meshes"
 ## the most vehicles with meshes (-1: MESH_COUNT of the preset).
 func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles := -1, most_meshes := -1) -> void:
 	var ends: Vector2 = LEVEL_ENDS.get(preset, LEVEL_ENDS.low)
+	vehicles = _entries(vehicles)
 	# The traffic asked meshes_within() for this list, and gives its own number: the nearest are known.
 	if most_meshes < 0 or _nearest_of != vehicles.size():
 		most_meshes = mini(meshes_within(preset, most_triangles, vehicles, eye), most_meshes if most_meshes >= 0 else 1000)
@@ -441,17 +473,17 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 	var rider_count := _riders.size()
 	var far_level: int = LEVEL_IDS[_far_level(preset)]
 	var shape_end_sq := SunShade.PEOPLE_M * SunShade.PEOPLE_M if SunShade.is_on() and not _shadows else -1.0
-	for i in vehicles.size():
-		var v: Dictionary = vehicles[i]
-		var at: Transform3D = v.at
+	var i := -1
+	for v: Shown in vehicles:
+		i += 1
+		var at := v.at
 		var o := at.origin
 		var d_sq := eye.distance_squared_to(o)
 		if d_sq > card_end_sq:
 			continue
-		var b := at.basis
-		var k := int(v.kind)
-		if lights_on and _kind_lit[k] and not v.has("still"):
-			_put(_light, Transform3D(b * Basis.from_scale(_kind_light[k]), o), Color.WHITE)
+		var k := v.kind
+		if lights_on and _kind_lit[k] and v.still < 0:
+			_put(_light, Transform3D(at.basis * Basis.from_scale(_kind_light[k]), o), Color.WHITE)
 		if _kind_wide[k] != null:
 			var near: bool = with_mesh.has(i) and (_kind_wide[k] as _Wide).body != null
 			_put_wide(_kind_wide[k], i, v, near, d_sq < shape_end_sq)
@@ -466,19 +498,20 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			continue
 		if d_sq < shape_end_sq:
 			_put(_shape, at, Color.WHITE)
-		var r := int(v.rider) % rider_count
+		var r := v.rider % rider_count
+		var b := at.basis
 		var lifted_origin := o + b.y * _kind_lift[k]
 		if with_mesh.has(i):
 			var level := MID if d_sq < mid_end_sq and _kind_levels[k * 3 + MID] != null else far_level
 			if _kind_levels[k * 3 + level] == null:
 				level = FAR if _kind_levels[k * 3 + FAR] != null else LOW
 			var parts: _Level = _kind_levels[k * 3 + level]
-			var degrees := float(v.get("wheel", 0.0))
-			var paint: Color = v.paint
+			var degrees := v.wheel
+			var paint := v.paint
 			_put(parts.body, at, Color(paint.r, paint.g, paint.b, fposmod(degrees / 360.0 / WideModel.TURNS, 1.0)))
 			_wheel_at[i] = [at, parts.wheels, degrees]
 			_put(_rider_parts[r * 3 + level], Transform3D(b, lifted_origin), Color.WHITE)
-			var with := int(v.get("with", -1))
+			var with := v.with
 			if with >= 0 and _with != null and with < _with.drivers.size():
 				_put(_with.drivers[with], Transform3D(b, lifted_origin), Color(0.0, 0.0, 0.0, 0.0))
 			meshes += 1
@@ -489,21 +522,40 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			continue
 		var card: Variant = _kind_cards[k]
 		if card != null:
-			_put(card, at, v.paint)
+			# PT-94: _put() with no call for the cards and the patches of the far vehicles. A call makes a new copy of each transform.
+			var part: _Part = card
+			var n := part.count
+			if n < part.capacity:
+				if n == 0:
+					_used.append(part)
+				var rid := part.rid
+				RenderingServer.multimesh_instance_set_transform(rid, n, at)
+				RenderingServer.multimesh_instance_set_color(rid, n, v.paint)
+				part.count = n + 1
 		var rider_card: Variant = _rider_cards[r]
 		if rider_card != null:
 			var to_eye := eye - o
 			to_eye.y = 0.0
 			var ahead := to_eye.normalized() * RIDER_CARD_AHEAD if to_eye.length_squared() > 0.0001 else Vector3.ZERO
-			_put(rider_card, Transform3D(b, lifted_origin + b.y * _rider_low[r] + ahead), Color.WHITE)
+			var part: _Part = rider_card
+			var n := part.count
+			if n < part.capacity:
+				if n == 0:
+					_used.append(part)
+				RenderingServer.multimesh_instance_set_transform(part.rid, n, Transform3D(b, lifted_origin + b.y * _rider_low[r] + ahead))
+				part.count = n + 1
 			rider_cards += 1
-			var with := int(v.get("with", -1))
+			var with := v.with
 			if with >= 0 and _with != null and with < _with.rows:
 				# The person behind is nearer to me than the rider when I am behind them.
 				var behind := ahead * (1.0 - WITH_AHEAD * b.z.dot(to_eye.normalized()))
 				_put(_with.card, Transform3D(b, lifted_origin + behind), Color(1.0, 1.0, 1.0, (float(with) + 0.5) / float(_with.rows)))
 		cards += 1
-		_put(_patch, Transform3D(b, o + lift_patch), Color.WHITE)
+		if _patch.count < _patch.capacity:
+			if _patch.count == 0:
+				_used.append(_patch)
+			RenderingServer.multimesh_instance_set_transform(_patch.rid, _patch.count, Transform3D(b, o + lift_patch))
+			_patch.count += 1
 		patches += 1
 	var counts := {"meshes": meshes, "cards": cards, "mid": mids, "far": meshes - mids, "rider_meshes": meshes,
 			"rider_cards": rider_cards, "patches": patches}
@@ -526,11 +578,11 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 
 
 ## Puts a vehicle of WideModel in its parts (R16).
-func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) -> void:
-	var at: Transform3D = v.at
-	var paint: Color = v.paint
+func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool) -> void:
+	var at := v.at
+	var paint := v.paint
 	var size := wide.size
-	var goods := int(v.get("goods", -1))
+	var goods := v.goods
 	if goods >= wide.goods.size():
 		goods = -1
 	if goods >= 0:
@@ -557,14 +609,14 @@ func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) 
 		if wide.rows > 1:
 			# The first rows are the drivers, and then there is one for each arrangement of the goods.
 			var drivers := wide.rows - wide.goods.size()
-			var row := drivers + goods if goods >= 0 else int(v.rider) % drivers
+			var row := drivers + goods if goods >= 0 else v.rider % drivers
 			paint.a = (float(row) + 0.5) / float(wide.rows)
 		_put(wide.card, at, paint)
 		return
 	# Plan 0038, R9: with many people in it, a taxi stands lower on its wheels.
-	var low := float(v.get("low", 0.0))
+	var low := v.low
 	var on := at.translated_local(Vector3.DOWN * low) if low > 0.0 else at
-	var degrees := float(v.get("wheel", 0.0))
+	var degrees := v.wheel
 	# The shader turns the wheels and the crank. A red of less than 0 is a taxi in white and green.
 	var own := Color(paint.r if paint.a >= 0.7 else -1.0, paint.g, paint.b, fposmod(degrees / 360.0 / WideModel.TURNS, 1.0))
 	_put(wide.body_open if goods >= 0 and wide.goods[goods].open and wide.body_open != null else wide.body, on, own)
@@ -572,12 +624,12 @@ func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) 
 		_put(wide.loads[goods], at, Color.WHITE)
 	_wheel_at[index] = [at, wide.wheels, degrees]
 	var crank_turn := deg_to_rad(degrees / WideModel.GEAR)
-	if v.has("still"):
+	if v.still >= 0:
 		# Plan 0037, R18: the driver of a xích lô that waits sleeps or sits in his front seat. A parked car is empty.
 		if not wide.still.is_empty():
-			_put(wide.still[int(v.still) % wide.still.size()], at, Color.WHITE)
+			_put(wide.still[v.still % wide.still.size()], at, Color.WHITE)
 	elif not wide.drivers.is_empty():
-		_put(wide.drivers[int(v.rider) % wide.drivers.size()], on, Color(crank_turn, 0.0, 0.0, 0.0))
+		_put(wide.drivers[v.rider % wide.drivers.size()], on, Color(crank_turn, 0.0, 0.0, 0.0))
 	if paint.a < 0.9:
 		_put(_taxi_sign, on * Transform3D(Basis(), wide.roof), Color.WHITE)
 
@@ -587,6 +639,7 @@ func _put_wide(wide: _Wide, index: int, v: Dictionary, near: bool, shade: bool) 
 ## vehicles get meshes, one after the other, while the triangles of each one (triangles_of()) fit.
 func meshes_within(preset: String, most_triangles: int, vehicles: Array, eye: Vector3) -> int:
 	var most: int = MESH_COUNT.get(preset, MESH_COUNT.low)
+	vehicles = _entries(vehicles)
 	_nearest_ones = _nearest(vehicles, eye, mini(most, vehicles.size()), (LEVEL_ENDS.get(preset, LEVEL_ENDS.low) as Vector2).y)
 	_nearest_of = vehicles.size()
 	if most_triangles < 0 or not built:
@@ -602,12 +655,13 @@ func meshes_within(preset: String, most_triangles: int, vehicles: Array, eye: Ve
 ## The triangles that the meshes of a vehicle of show_vehicles() add to its cards on a preset. A plain
 ## motorbike with its rider is 3 000 triangles on Low, and a xích lô with goods 4 000: with the largest
 ## number for each one, fewer vehicles near me had meshes.
-func triangles_of(preset: String, v: Dictionary) -> int:
-	var wide: _Wide = _kind_wide[int(v.kind)]
+func triangles_of(preset: String, vehicle: Variant) -> int:
+	var v: Shown = Shown.from_dictionary(vehicle) if vehicle is Dictionary else vehicle
+	var wide: _Wide = _kind_wide[v.kind]
 	if wide != null:
-		var goods := int(v.get("goods", -1))
+		var goods := v.goods
 		return maxi(0, wide.triangles + (wide.loads[goods].triangles if goods >= 0 and goods < wide.loads.size() else 0))
-	var with := int(v.get("with", -1))
+	var with := v.with
 	return mesh_triangles(preset) + (_with.drivers[with].triangles if with >= 0 and _with != null and with < _with.drivers.size() else 0)
 
 
@@ -701,12 +755,13 @@ static func _nearest(vehicles: Array, eye: Vector3, most: int, end: float) -> Ar
 	if most <= 0:
 		return best
 	var end_sq := end * end
-	for i in vehicles.size():
-		var d := eye.distance_squared_to((vehicles[i].at as Transform3D).origin)
-		var longer: float = vehicles[i].get("longer", 0.0)
-		if longer > 0.0:
+	var i := -1
+	for v: Shown in vehicles:
+		i += 1
+		var d := eye.distance_squared_to(v.at.origin)
+		if v.longer > 0.0:
 			# Plan 0037, R16: the end of a long vehicle is nearer than its middle.
-			var end_of := maxf(sqrt(d) - longer, 0.0)
+			var end_of := maxf(sqrt(d) - v.longer, 0.0)
 			d = end_of * end_of
 		if d > end_sq or (best.size() == most and d >= best_d[most - 1]):
 			continue

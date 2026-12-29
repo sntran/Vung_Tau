@@ -1038,16 +1038,20 @@ func clear_line(eye: Vector3, target: Vector3, step := 1.0) -> bool:
 func _clear(eye: Vector3, target: Vector3, tag: int, step := 1.0) -> bool:
 	var length := eye.distance_to(target)
 	var d := 1.0
+	var most := maxf(step, TOP_CELL)
+	# PT-94: the roofs come first. They stop most of the lines in the town, and the height of the ground costs much more.
+	var points := PackedVector3Array()
 	while d < length - 1.0:
 		var p := eye.lerp(target, d / length)
-		var cell := Vector2i(floori(p.x / TOP_CELL), floori(p.z / TOP_CELL))
-		var roof: Array = _tops.get(cell, [-INF, 0])
-		if int(roof[1]) == tag:
-			pass
-		elif p.y < float(roof[0]) or p.y < world.ground_height(p.x, p.z):
-			return false
-		d += clampf(d * 0.01, step, maxf(step, TOP_CELL))
-	return true
+		var roof: Variant = _tops.get(Vector2i(floori(p.x / TOP_CELL), floori(p.z / TOP_CELL)))
+		if roof == null:
+			points.append(p)
+		elif int(roof[1]) != tag:
+			if p.y < float(roof[0]):
+				return false
+			points.append(p)
+		d += clampf(d * 0.01, step, most)
+	return not world.data.is_under_ground(points)
 
 
 ## Runs in a worker thread (or at once in prepare_at()): the mesh arrays of the

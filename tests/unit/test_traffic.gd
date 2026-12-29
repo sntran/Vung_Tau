@@ -44,6 +44,27 @@ func _run(t: Traffic, eye: Vector3, seconds: float, each: Callable = Callable())
 			each.call(f)
 
 
+## PT-94, 2026-12-29: _show() takes the vehicles that _upkeep() found. One can go out between the two.
+func test_a_vehicle_that_went_out_in_this_frame_does_not_show() -> void:
+	var t := _traffic(17.0 * 60.0)
+	var eye := _ba_cu()
+	_run(t, eye, 2.0)
+	t.sim.finish()
+	t._show(eye)
+	var shown := t._list.size()
+	assert_gt(shown, 10)
+	var gone: Traffic._Vehicle = t._there[0]
+	t._remove(gone)
+	t._show(eye)
+	assert_eq(t._list.size(), shown - 1, "one vehicle less")
+	assert_false(t._list.has(gone.shown), "not the one that went")
+	t._clear()
+	t._show(eye)
+	assert_eq(t._list.size(), t._still.size(), "after _clear(), only the vehicles that stand still")
+	t.close()
+	t.queue_free()
+
+
 func test_the_vehicles_of_the_hour_fill_the_lanes_near_me() -> void:
 	var t := _traffic(17.0 * 60.0)
 	var eye := _ba_cu()
