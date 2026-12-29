@@ -76,7 +76,7 @@ func setup(world: VungTau, people: TownPeople) -> bool:
 	_world = world
 	_people = people
 	var config: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLACES))
+	var parsed: Variant = JSON.parse_string(GeoData.read_text(PLACES)) if GeoData.has_file(PLACES) else null
 	if not config is Dictionary or not parsed is Dictionary:
 		push_error("TaxiGroups: cannot read %s or %s." % [FILE, PLACES])
 		return false

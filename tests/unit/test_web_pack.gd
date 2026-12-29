@@ -79,6 +79,48 @@ func test_the_game_reads_a_gzip_copy() -> void:
 	assert_eq(GeoData.read_text(WEB), FileAccess.get_file_as_string(WEB), "a JSON file reads as it is")
 
 
+## Plan 0037, step 5 (PT-85, 2026-12-29): the web pack has data/geo/build/standing.json only as its gzip copy. Standing looked only
+## for the JSON, so on the web no car, no xích lô, and no quán cóc stood on the streets, and there was no error.
+func test_the_vehicles_that_stand_come_from_the_gzip_copy_too() -> void:
+	const PATH := "user://test_standing.json"
+	var file := FileAccess.open(PATH + ".gz", FileAccess.WRITE)
+	file.store_buffer(FileAccess.get_file_as_bytes(Standing.FILE).compress(FileAccess.COMPRESSION_GZIP))
+	file.close()
+	var standing := Standing.load_file(PATH)
+	assert_not_null(standing, "the gzip copy reads")
+	if standing:
+		assert_eq(standing.rows.size(), Standing.load_file().rows.size(), "each vehicle is there")
+		assert_eq(standing.stalls.size(), Standing.load_file().stalls.size(), "each quán cóc is there")
+	DirAccess.remove_absolute(PATH + ".gz")
+
+
+## No script reads a JSON of the build with FileAccess: only GeoData finds the gzip copy.
+func test_each_file_of_the_build_is_read_with_its_gzip_copy() -> void:
+	var name_of := RegEx.create_from_string('const (\\w+)[^\\n]*"res://data/geo/build/[^"\\n]*\\.json"')
+	var read := 0
+	for path in _scripts("res://scripts") + _scripts("res://scenes") + _scripts("res://autoload"):
+		if path == "res://scripts/geo/geo_data.gd":
+			continue
+		var text := FileAccess.get_file_as_string(path)
+		assert_false(RegEx.create_from_string('FileAccess\\.\\w+\\([^\\n]*"res://data/geo/build/').search(text) != null, "%s reads a file of the build with FileAccess" % path)
+		for found in name_of.search_all(text):
+			read += 1
+			# The name of the file, or the argument "path" that has it as its default.
+			var names := found.get_string(1) + ("|path" if text.contains("path := " + found.get_string(1)) else "")
+			assert_null(RegEx.create_from_string("FileAccess\\.\\w+\\((%s)\\)" % names).search(text), "%s reads %s with FileAccess: on the web only its gzip copy is there" % [path, found.get_string(1)])
+	assert_gt(read, 4, "the scripts that read the files of the build")
+
+
+func _scripts(folder: String) -> Array[String]:
+	var out: Array[String] = []
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			out.append(folder.path_join(file))
+	for sub in DirAccess.get_directories_at(folder):
+		out.append_array(_scripts(folder.path_join(sub)))
+	return out
+
+
 ## D5 (step 2): each file of a pack of data/web/packs.json is a resource of
 ## the project, and the preset Web leaves it out of the main pack.
 func test_the_files_of_the_packs_are_out_of_the_main_pack() -> void:

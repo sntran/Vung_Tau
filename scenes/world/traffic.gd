@@ -212,6 +212,8 @@ const BODY_TURNS: Array[float] = [1.0, 0.7, 0.4, 0.2, 0.0]
 const TURN_LEAST := 0.3
 ## Plan 0036 (R11): the gap between a box and the wall of a house in a turn (m; _off_corners()).
 const CORNER_GAP := 0.2
+## The parts of a step where _goes_through_a_wall() looks at the box.
+const WALL_PARTS: Array[float] = [1.0, 0.8, 0.6, 0.4, 0.2]
 ## Near a house, the box turns at most this far in one step (radians).
 const CORNER_TURN := PI / 6.0
 ## PT-91: a body that is not in use waits here, far under the world. The
@@ -290,6 +292,8 @@ const TURN_OUT_SPEED := 1.3
 const TURN_OUT_S := 0.35
 const CROSS_FROM_M := 2.0
 const WAY_LOOK_M := 14.0
+## I look for the street that I cross again after this way (m).
+const STREET_AGAIN_M := 0.1
 ## Plan 0038, R4: I am at the curb of a busy street when the asphalt is at most CURB_NEAR_M away, and BUSY vehicles
 ## that move are nearer than BUSY_M.
 const CURB_NEAR_M := 3.0
@@ -812,6 +816,8 @@ var _crosses := false
 var _goes_over := false
 ## The direction of the street that I cross.
 var _my_street := Vector2.ZERO
+## Where I was when I looked for it, or INF.
+var _my_street_at := Vector2.INF
 ## My velocity, my radius, and my reach along a line for the steps in the
 ## thread, from the last frame (_out_of_my_band()).
 var _step_vel := Vector2.ZERO
@@ -829,7 +835,6 @@ var _body_time := 0.0
 ## True until the first physics step after a frame gives the bodies their next places.
 var _bodies_wait := false
 var _show_delta := 0.0
-var _one := PackedFloat64Array()
 ## The time of _aim_bodies() after the last frame (µs). It is a part of update_usec.
 var aim_usec := 0
 ## The vehicle of each body (its id), or NOBODY for a body that waits at BODY_PARK.
@@ -1034,12 +1039,17 @@ func _look_at_my_way(delta: float) -> void:
 		_crossing.forget()
 		_crosses = false
 		_goes_over = false
+		_my_street_at = Vector2.INF
 		return
 	_crossing.add(Vector2(_player_vel.x, _player_vel.z), delta, on)
 	# On my way over it stays the street that I cross. Before, a side street at the end of Lê Hồng Phong was nearer there, and a
 	# scooter behind me sounded its horn (PT-109, 2026-12-27).
-	if not on or not _crossing.goes_over(_my_street):
+	# PT-94: to look for the street takes 0.05 ms, so I do not look again at the same place, and not where there is no street.
+	if not on:
+		_my_street_at = Vector2.INF
+	elif _my_street_at == Vector2.INF or _my_street_at.distance_squared_to(me) > STREET_AGAIN_M * STREET_AGAIN_M and not _crossing.goes_over(_my_street):
 		_my_street = _way_of_road(me)
+		_my_street_at = me
 	_crosses = on and _crossing.is_even(_my_street)
 	_goes_over = on and _crossing.goes_over(_my_street)
 	# The card looks at my walk, and not at the time until the riders trust me: with 2 pictures in a second that time was a quarter
@@ -1568,8 +1578,7 @@ func _stepped(v: _Vehicle, b: BoidsBoid) -> void:
 		# run 51885200583: a vehicle that gave way to me at the corner of Lê Văn Tám went 0.1 m into the house there; my probe
 		# of 168 rides: 0.28 m).
 		var heading := v.held if v.held != Vector2.ZERO else (b.vel.normalized() if b.vel.length_squared() > 0.09 else v.h_now)
-		# The view shows the box between the two steps too: a step round the corner of a wall went 0.06 m through it.
-		if (_in_wall(pos, heading) or _in_wall((v.at + pos) / 2.0, v.h_now.slerp(heading, 0.5) if v.h_now.dot(heading) > -0.99 else heading)) and not _in_wall(v.at, v.h_now):
+		if _goes_through_a_wall(v, pos, heading):
 			pos = v.at
 			b.pos = pos
 			b.vel = Vector2.ZERO
@@ -1723,6 +1732,19 @@ func _on_my_side(v: _Vehicle, b: BoidsBoid, pos: Vector2, place: float, half: fl
 	b.vel += right * maxf(0.0, -b.vel.dot(right))
 	b.pos = pos + right * (least - place)
 	return b.pos
+
+
+## True when a step to this place and heading goes into a wall that the vehicle is not in now. The view shows the box between the two
+## steps too: a step round the corner of a wall went 0.06 m through it. The middle of the step alone is not enough: at two thirds of a
+## step of 1.6 m with a turn of 30 degrees, the front of a scooter was 0.15 m in a house (Test 52442716869, 2026-12-29).
+func _goes_through_a_wall(v: _Vehicle, pos: Vector2, heading: Vector2) -> bool:
+	if routes.corners_near(pos).is_empty() and routes.corners_near(v.at).is_empty():
+		return false
+	for part: float in WALL_PARTS:
+		var there := v.h_now.slerp(heading, part) if v.h_now.dot(heading) > -0.99 else heading
+		if _in_wall(v.at.lerp(pos, part), there):
+			return not _in_wall(v.at, v.h_now)
+	return false
 
 
 ## True when a wall of a house (TrafficRoutes.corners_near()) is in the box of a vehicle.
@@ -2503,9 +2525,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			boxes.append([there[0], there[1], there[2] + PERSON_KEEP / 2.0, there[3] + PERSON_KEEP / 2.0, its])
 	if _step_player != Vector2.INF and _step_player.distance_squared_to(v.at) < 64.0:
 		if _step_riding and _step_forward != Vector2.ZERO:
-			# When I come from behind, it goes on: it stopped in my way, because no way was free of me (my probe, 2026-12-27).
-			var from_behind := (_step_player - v.at).dot(v.h_now) < -(VEHICLE_REACH + RIDING_REACH) and _step_vel.dot(v.h_now) > maxf(speed_now, 0.0)
-			boxes.append([_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, v.vel if from_behind else _step_vel])
+			boxes.append(_my_riding_box(v, speed_now))
 		else:
 			boxes.append([_step_player, v.h_now, Player.RADIUS + 0.2, Player.RADIUS + 0.2, _step_vel])
 	# The points on the walls of the houses: with no look at them, a scooter between a car and the corner of a house took a way into
@@ -2544,6 +2564,14 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	b.pos = to[0]
 	v.held = to[1]
 	return to[0]
+
+
+## My scooter for CloseSteering. When I come from behind, the rider goes on: a scooter stopped in my way, because no way was free of me
+## (my probe, 2026-12-27). Also when I am very near: one stopped dead just before my front wheel, because each step forward came into
+## me (Test 52442716869, 2026-12-29: 0.75 m into me).
+func _my_riding_box(v: _Vehicle, speed_now: float) -> Array:
+	var from_behind := (_step_player - v.at).dot(v.h_now) < -VEHICLE_REACH and _step_vel.dot(v.h_now) > maxf(speed_now, 0.0)
+	return [_step_player, _step_forward, Player.RIDE_RADIUS + 0.2, Player.RIDE_LENGTH / 2.0 + 0.2, v.vel if from_behind else _step_vel]
 
 
 ## Plan 0038, R3: a rider who is just before a person who crosses does not stop there: the person walks on and comes into the side of
@@ -4646,10 +4674,11 @@ func _aim_bodies() -> void:
 	var now: float = sim.settled_time() + _show_delta
 	for k in _bodies.size():
 		var v: _Vehicle = _cars.get(_body_of[k])
-		if v == null or not sim.packed_of(_body_of[k], _one):
+		var r: TownSim.Record = sim.settled_record(_body_of[k]) if v != null else null
+		if r == null:
 			continue
-		var alpha := clampf((now - _one[6]) / (maxf(_one[7], TICK) if web else TICK), 0.0, 1.0)
-		var next := Vector2(_one[4], _one[5]).lerp(Vector2(_one[0], _one[1]), alpha)
+		var alpha := clampf((now - r.step_time) / (maxf(r.step_dt, TICK) if web else TICK), 0.0, 1.0)
+		var next := r.last_pos.lerp(r.boid.pos, alpha)
 		var base := _body_base[k].origin
 		_body_vel[k] = Vector3(next.x - base.x, lerpf(v.y_last, v.y_now, alpha) - base.y, next.y - base.z) / _show_delta
 		_body_turn[k] = v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
