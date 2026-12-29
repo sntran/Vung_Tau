@@ -104,6 +104,11 @@ const BACK_SPEED := 0.8
 const PERSON_BEHIND_M := 1.3
 const PERSON_BEHIND_S := 1.5
 const PERSON_BEHIND_SIDE_M := 0.35
+## It does not go back while a vehicle comes from behind that is there in COMES_BEHIND_S (s) at its speed, or is nearer than COMES_BEHIND_M:
+## a small truck went back at 0.8 m/s into me while I came up behind it (PT-106, CI run 52476922298, 2026-12-29).
+const COMES_BEHIND_S := 2.0
+const COMES_BEHIND_M := 1.0
+const COMES_BEHIND_MS := 0.5
 ## It goes back this far out of the way of a vehicle that has the junction (m).
 const OUT_OF_WAY_M := 2.0
 ## The part of the way back that takes it to its line (a car turns so with its wheel).
@@ -396,7 +401,7 @@ func drive(dt: float, bodies: Array) -> void:
 		_backs = OUT_OF_WAY_M
 		_gives = 0
 		_near_zone.clear()
-	if (_backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies) or stands > WAITS_FOR_ME_S) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields()))) and not _is_person_behind(bodies):
+	if (_backs > 0.0 or (stands > BACK_AFTER_S and blocker != -3 and (blocker != ME or _i_ride(bodies) or stands > WAITS_FOR_ME_S) and _rests(bodies, blocker) and (not _is_wide(bodies, blocker) or blocker >= STILL_ID or _yields()))) and not _is_one_behind(bodies):
 		if _go_back(dt, bodies):
 			moves = -BACK_SPEED
 			_count_way(dt)
@@ -591,18 +596,22 @@ func _holds_it_from_behind() -> bool:
 	return false
 
 
-## True when a person is behind it, or walks there.
-func _is_person_behind(bodies: Array) -> bool:
+## True when a person is behind it, or walks there, or when a vehicle comes from behind.
+func _is_one_behind(bodies: Array) -> bool:
 	var right := Vector2(-heading.y, heading.x)
 	for body: Array in bodies:
-		# Only the people who cross have this last value (Traffic).
-		if body.size() < 8 or not body[7]:
-			continue
 		var to: Vector2 = (body[0] as Vector2) - pos
 		var gap := -to.dot(heading) - size.z / 2.0 - (body[2] as Vector2).y / 2.0
+		var side := to.dot(right)
+		# Only the people who cross have this last value (Traffic).
+		if body.size() < 8 or not body[7]:
+			var comes := (body[3] as Vector2).dot(heading)
+			if comes > COMES_BEHIND_MS and gap > -COMES_BEHIND_M and gap < comes * COMES_BEHIND_S + COMES_BEHIND_M \
+					and absf(side) < (size.x + (body[2] as Vector2).x) / 2.0 + LEAST_GAP:
+				return true
+			continue
 		if gap < -PERSON_BEHIND_M or gap > PERSON_BEHIND_M:
 			continue
-		var side := to.dot(right)
 		var then := side + (body[3] as Vector2).dot(right) * PERSON_BEHIND_S
 		var reach := (size.x + (body[2] as Vector2).x) / 2.0 + PERSON_BEHIND_SIDE_M
 		if absf(side) < reach or absf(then) < reach or side * then < 0.0:
