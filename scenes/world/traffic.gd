@@ -478,10 +478,12 @@ const BRAKING := 4.0
 ## The slowing of a two-wheeler before a turn, and its hard brake (m/s²): _max_speed().
 const TURN_BRAKE := 6.0
 const HARD_BRAKE := 8.0
-## The most that a two-wheeler turns (degrees each second): at rest, more for each m/s, and at most: _turns_as_a_rider().
-const TURN_REST_DEG_S := 90.0
-const TURN_MORE_DEG := 60.0
+## The most that a two-wheeler turns (degrees each second) up to TURN_SLOW_MS, and from TURN_FAST_MS (m/s): _turns_as_a_rider(). Before
+## 2026-12-29 it was 210 at 2 m/s: 10 of them turned round on the spot in 64 rides, 1 after.
+const TURN_SLOW_DEG_S := 120.0
 const TURN_MOST_DEG_S := 360.0
+const TURN_SLOW_MS := 2.0
+const TURN_FAST_MS := 4.5
 ## A two-wheeler that is pushed back against its lane slower than PUSHED_MS rolls back, at most at ROLL_BACK_MS (m/s).
 const PUSHED_MS := 2.5
 const ROLL_BACK_MS := 1.2
@@ -2497,6 +2499,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	# In a knot of riders, it goes between them, as a rider who pushes the scooter with the feet.
 	var push := KNOT_M if v.blocked > KNOT_S else 0.0
 	var near_reach := WIDE_STEER_M + VEHICLE_REACH
+	var cores: Array = []
 	for other: _Vehicle in _cars.values():
 		var far := near_reach + other.reach
 		if other != v and other.at.distance_squared_to(v.at) < far * far:
@@ -2505,10 +2508,8 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 				var less := push if other.wide == null else 0.0
 				boxes.append([other.at, other.h_now, other.size.x / 2.0 - less, other.size.z / 2.0 - less, other.vel,
 						other.h_last.angle_to(other.h_now) / dt if other.wide != null else 0.0])
-			else:
-				# The middle of such a one stays a body: they can go apart, and not farther into each other (test_crossing.gd, 2026-12-29:
-				# a scooter went on into one that a car blocked, and the two were in one place for 1.3 s).
-				boxes.append([other.at, other.h_now, 0.0, PAIR_CORE_M, other.vel, 0.0])
+			elif (other.at - v.at).dot(v.h_now) > 0.0:
+				cores.append([other.at, other.h_now, 0.0, PAIR_CORE_M, other.vel, 0.0])
 	for other in some:
 		if other.id >= STILL_ID:
 			boxes.append([other.at, other.h_now, other.size.x / 2.0, other.size.z / 2.0, Vector2.ZERO])
@@ -2561,6 +2562,10 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	if float(to[2]) < maxf(speed_now, PASSES_LEAST_MS) and not people.is_empty():
 		var on := _passes_before(v, people, boxes, people_from, box, speed_now, road)
 		to = on if not on.is_empty() else to
+	# The middle of one before it that it is in stays a body: the one behind does not go farther into it (test_crossing.gd, 2026-12-29: a
+	# scooter went on into one that a car blocked, and the two were in one place for 1.3 s).
+	if cores.any(func(other: Array) -> bool: return CloseSteering.comes_into(v.at, v.h_now, box, to, other, dt)):
+		to = [v.at, v.h_now, 0.0]
 	v.blocked = v.blocked + dt if absf(to[2]) < 0.15 or (to[2] < 0.0 and v.blocked < WIDE_BACK_S * 2.0) else 0.0
 	# On the edge of the sidewalk it goes on, until it is on the asphalt again.
 	v.curb = (v.curb or stuck) and routes.road_point(to[0]).distance_squared_to(to[0]) > 0.01
@@ -2977,7 +2982,7 @@ func _turns_as_a_rider(v: _Vehicle, b: BoidsBoid, way: Vector2) -> void:
 	var fast := deg_to_rad(TURN_MOST_DEG_S) * sim.step_dt
 	if v.wide == null:
 		var speed := v.vel.length()
-		var most := deg_to_rad(minf(TURN_REST_DEG_S + TURN_MORE_DEG * speed, TURN_MOST_DEG_S)) * sim.step_dt
+		var most := deg_to_rad(remap(clampf(speed, TURN_SLOW_MS, TURN_FAST_MS), TURN_SLOW_MS, TURN_FAST_MS, TURN_SLOW_DEG_S, TURN_MOST_DEG_S)) * sim.step_dt
 		var goal := v.h_now
 		if speed < PUSHED_MS and goal.dot(way) < 0.0 and v.h_last.dot(way) > 0.0:
 			goal = v.h_last
