@@ -1218,3 +1218,19 @@ The frames each second are 3.5 with the traffic and 3.9 without it (89.7 %, limi
 | `ba_cu_no_traffic` | 38.2 s | 43.0 s | 300 m | 202 ms / 877 ms | 270, 59.0 s, 15 ms, 0 | – | **876 ms** / 389 ms (452 ms) | 853 MB (2 097 MB) | 414, 201 522 | FAIL (R18) |
 
 The frames each second are 4.7 with the traffic and 5.0 without it (94 %, limit 90 %). **R16** passes, and **R18** fails as before. The console has no script error.
+
+## Plan 0037, step 6: the loads and the signs (2026-12-29)
+
+**PT-85** on the local build of the branch, one time all pages, with the shade and with the vehicles that stand. The start pack has 105 872 420 bytes (the limit of plan 0037 is 109 626 844).
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 46.4 s | 51.4 s | 300 m | 245 ms / 1 023 ms | 267, 59.2 s, 1 613 ms, 26 | – | **1 029 ms** / **687 ms** (495 ms) | 855 MB (2 178 MB) | 464, 213 320 | FAIL (R18) |
+| `hem` | 42.9 s | 49.0 s | – | 276 ms / 1 168 ms | 38, 9.6 s, 739 ms, 19 | – | **1 138 ms** / **557 ms** (526 ms) | 930 MB (2 223 MB) | 442, 162 165 | FAIL (R18) |
+| `ba_cu_traffic` | 43.7 s | 51.2 s | 303 m | 287 ms / 1 228 ms | 236, 60.1 s, 2 804 ms, 60 | 4.7 % | **1 203 ms** / 490 ms (537 ms) | 856 MB (2 224 MB) | 432, 210 590 | FAIL (R18) |
+| `ba_cu_no_traffic` | 43.1 s | 48.5 s | 304 m | 235 ms / 1 085 ms | 253, 59.6 s, 15 ms, 0 | – | **1 096 ms** / 464 ms (485 ms) | 854 MB (2 095 MB) | 418, 199 097 | FAIL (R18) |
+
+- **D11, the time of the scripts**: the traffic takes 4.5 % to 5.1 % of the time of a frame (at most 10 %).
+- **D11, the frames each second**: at least 90 % of those without the traffic. Six pairs of the page `ba_cu` have **83 %**, 99.6 %, 99.1 %, 91.9 %, 95.8 %, and 96.7 %. The mean is **94 %**. One of the six pairs fails. One pair has a noise of about 20 % on this computer.
+- **The console** has no script error. **R16** passes. **R18** fails as before: the pack `models` has one frame of 1.0 s to 1.2 s on this computer.
+- **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 22.6 s, 22.4 s, and 23.2 s, and at 21.6 s, 22.2 s, and 21.8 s on `main` before plan 0037 (+4 %, limit +10 %). The middle frame time of the first seconds is 595 ms with the shade and 464 ms without it (+28 %, limit +35 %). At most 365 draw calls and 165 275 triangles.

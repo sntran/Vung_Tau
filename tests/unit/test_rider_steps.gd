@@ -55,9 +55,8 @@ func test_a_scooter_beside_me_does_not_spin() -> void:
 			_spins_at(place, way, spins, creeps)
 	gut.p("%d spins: %s; a scooter goes on and gives the velocity 0: %d of %d times" % [spins.size(), spins.slice(0, 8), creeps[1], creeps[0]])
 	assert_eq(spins.size(), 0, "a slow scooter does not turn round in one second")
-	# PT-98, 2026-12-29: one went across before my wheel at 0.6 m/s, and I started to go, because it gave the velocity 0.
-	# It was 143 times. One that stops in this frame still shows a part of its last step.
-	assert_lt(creeps[1], 5, "a scooter that goes on does not say that it stands")
+	# PT-98, 2026-12-29: one went across before my wheel at 0.6 m/s, and I started to go, because it gave the velocity 0. 141 times before.
+	assert_eq(creeps[1], 0, "a scooter that goes on does not say that it stands")
 
 
 ## I ride to the place in the mouth of a junction at 10 km/h, wait there for 6 s, and ride on. I do this again and again for 100 s.
@@ -93,9 +92,10 @@ func _spins_at(place: Vector2, way: Vector2, spins: Array[String], creeps: Array
 			if v.wide != null or v.at.distance_to(me) > 20.0:
 				continue
 			creeps[0] += 1
-			if v.render != Vector3.INF and v.vel_show.length() < 0.1 and places.has(id) and v.render.distance_to(places[id]) > 0.3 * STEP_S:
+			var shows := Vector2(v.render.x, v.render.z)
+			if places.has(id) and int(places[id][0]) == i - 1 and v.vel_show.length() < 0.1 and shows.distance_to(places[id][1]) > 0.3 * STEP_S:
 				creeps[1] += 1
-			places[id] = v.render
+			places[id] = [i, shows]
 			# For the last second: the heading, the speed, and the sum of the turns.
 			var rows: Array = before.get(id, [])
 			rows.append([v.h_now, v.vel.length(), 0.0 if rows.is_empty() else float(rows[-1][2]) + (rows[-1][0] as Vector2).angle_to(v.h_now)])
