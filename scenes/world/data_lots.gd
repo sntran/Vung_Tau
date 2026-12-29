@@ -534,7 +534,8 @@ func on_line(a: Vector2, b: Vector2, step := LINE_STEP) -> bool:
 	var steps := ceili(a.distance_to(b) / step)
 	for k in range(1, steps):
 		var p := a.lerp(b, float(k) / steps)
-		if lot_at(p.x, p.y) >= 0:
+		# PT-94: most of the cells have no lot.
+		if _lookup.has(Vector2i(floori(p.x / LOOKUP_CELL), floori(p.y / LOOKUP_CELL))) and lot_at(p.x, p.y) >= 0:
 			return true
 	return false
 
