@@ -5,8 +5,11 @@ extends RefCounted
 # of Hải Âu, and 60 m onto the jetty. The player does not fall, does not walk
 # through a wall or a person, and stays on the ground (or on the deck of the
 # jetty). A screenshot every 50 m, and one of Hải Âu from the path. The walk of
-# about 1.3 km is in eight runs, so that a run takes less than 180 s also at 3
-# frames per second (PLAYTEST_MAX_FPS=3; report 0026, D-0026-01). The game
+# about 1.3 km is in nine runs, so that a run takes less than 180 s also at 3
+# frames per second (PLAYTEST_MAX_FPS=3; report 0026, D-0026-01). The path to
+# the port turns often, and each turn is one more look and one more step of the
+# stick (11 s to 13 s at 3 frames per second), so its part is in two runs (CI
+# run 52426487639: one run needed more than 180 s). The game
 # runs six times faster and does up to 48 physics steps in one frame (a setup
 # of the run, as the time scale of PT-34): the player walks at the same speed
 # in game time, and the checks run at each physics step. The way along the sea
@@ -29,8 +32,11 @@ extends RefCounted
 # phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
 # phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
 # phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start-time=17:00 --quality=low --traffic=off
 
-const RUNS := 8
+## The cuts of the way (parts of its length): one run goes from each cut to the next.
+const CUTS := [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.8125, 0.875, 1.0]
+const RUNS := 9
 const TIME_SCALE := 6.0
 ## Beside a person (m) the walk goes at this speed. At 6 times the speed, one frame of a slow computer is 1.6 s of the game: the
 ## person and I come 4.2 m nearer in it (CI run 52016683621: 16 steps in a person, with 5 m here).
@@ -101,8 +107,8 @@ func run(d: PlaytestDriver) -> void:
 	var jetty_start := length - ON_JETTY
 	var hai_au := _hai_au(w)
 	var hai_au_at := PlaytestDriver.route_distance(route, hai_au) if hai_au != Vector3.INF else -1.0
-	var from := length * (d.phase - 1) / RUNS
-	var to := length * d.phase / RUNS
+	var from: float = length * CUTS[d.phase - 1]
+	var to: float = length * CUTS[d.phase]
 	if d.phase == RUNS:
 		to = length - 1.0
 	d.step("run %d of %d: %.0f m to %.0f m of %.0f m" % [d.phase, RUNS, from, to, length])

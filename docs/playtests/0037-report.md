@@ -979,6 +979,8 @@ The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công �
 - A parked van stands beside the eye in the first picture. Its rear window has a small step at its edge, 1.5 m from the eye.
 - The hotel on Thùy Vân has orange shutters. They are too loud. Step 6 corrects the color.
 
+**The run Test 52426487639** on `main` (`9bba7f0e`, the merge of this step; its Export 52426487627 was green): attempt 1 had 17 of 18 jobs green. The job 162175182569 (part 10) failed: `showcase_walk` run 7 (PT-74) took more than 180 s. The game of this commit is the same as on the head `8ddbb065`, where this job passed two times. So I ran the job again one time. The cause is in the test. At three pictures in a second, each look and each step with the stick takes 11 s to 13 s, also a short step. The path to the port turns often, and run 7 needs 8 to 11 of these steps. It took 145 s on the head, and 151 s and 167 s here. Now this part of the way is in two runs (in step 1 of plan 0038).
+
 ## 6. Step 6: the loads (R20, R21)
 
 **What is worse than before.**
