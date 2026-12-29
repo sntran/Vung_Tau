@@ -1091,6 +1091,15 @@ In 2 of the 24 rides of PT-99 I touched a vehicle: one time at 4.5 km/h, and **o
 
 With pictures and nothing else on the computer, the traffic needs 1.62 ms on Low and 1.95 ms on High at the junction (PT-94, limit 2 ms). It adds 31 draw calls and 15 212 triangles on Low.
 
+**Two failures of CI after the merge (2026-12-29).**
+
+| Run | Job | What failed | Cause | Correction |
+|---|---|---|---|---|
+| Test 52475736460, `main` at `1ee476da` | 162337902415 (part 8) | PT-33 (`geo_views`) run 2: "the mean value of the land is 0.40, it must be 0.40 to 0.55" | The wind moves the leaves. One picture has 0.399 to 0.407 | The test takes the mean of eight pictures. The limit did not change |
+| Test 52488017480, `c178fe8f`, attempt 2 | 162435992195 (part 12) | PT-93 (`walkers_boids`) run 5: "105 of 106 meetings (not: walkers 25 and 26 at (-47, -237): the two were 0.46 m apart)" | **The game.** A walker is shown up to 0.15 m beside its line, so that the foot on the ground does not slide. Two walkers side by side were each shown toward the other one | A walker is not shown nearer to another one than their two bodies (0.56 m) or their lines |
+
+In 24 walks of PT-93 before the correction, the nearest two walkers were 0.41 m apart. In the same 24 walks after it, they are 0.56 m apart, and 2 763 of 2 763 meetings pass. The new unit test had 0.31 m before. The check needs 0.06 ms for each frame with 27 walkers. The fault is as old as the feet that stay on the ground (plan 0033).
+
 **Beside the photos.** The web look at 14:00, with the phone settings:
 
 ![Beside the photos](0037/step6_photos.jpg)
