@@ -159,7 +159,21 @@ The job 162229495132 (part 9) failed in PT-34 (`geo_walk_road`), run 2: "the eye
 
 Now PT-106 run 1 passes on 21 of 21 days. I also rode 24 times beside the parked vehicles (PT-107), 36 times over the long ways (PT-99), and 21 times on the known ways (PT-98, PT-108). One ride of PT-99 has a touch, at 12.8 km/h, which that test only counts. One earlier ride of PT-107 had a touch at 13.4 km/h. It did not come again on that day, and the test now writes the last seconds before a touch.
 
-**The third run of CI** (Test 52526654789, `0d249b66`, 2026-12-29): the job 162509338325 (part 9) failed. PT-109 run 4 took more than 300 seconds. **The test** looked at the people for 150 s of the game, and that computer needed more than 270 s for them. Now four runs look for 75 s each, two of them on another day, and the last run adds the counts: at least 10 people cross in 5 minutes, as the plan says. In 24 looks with no picture on 12 days, 3 to 14 people crossed in 75 s, and nothing touched them.
+**The third run of CI** (Test 52526654789, `0d249b66`, 2026-12-29): 16 of 18 jobs are green. The failures:
+
+- **The job 162509338325 (part 9):** PT-109 run 4 took more than 300 seconds. **The test** looked at the people for 150 s of the game, and that computer needed more than 270 s for them. Now four runs look for 75 s each, two of them on another day, and the last run adds the counts: at least 10 people cross in 5 minutes, as the plan says. In 24 looks with no picture on 12 days, 3 to 14 people crossed in 75 s, and nothing touched them.
+- **The job 162509338159 (part 11):** PT-94 run 4. The traffic took **2.09 ms** of the main thread in a frame, at the junction of Lê Lợi and Ba Cu on High. The limit is 2 ms. On other computers of CI, `main` has 1.41 ms to 1.52 ms there, and an earlier head of this step has 1.62 ms (Test 52476922298). That computer was about 30 % slower than the others, and this step adds about 0.1 ms. I did not change the limit. I made the traffic cheaper (the next paragraph).
+
+**The traffic needs less time (PT-94, 2026-12-29).** The course of the traffic did not change: with the same start, all vehicles are at the same places after 90 s, to the last digit, in six runs (three starts, at 4 and at 30 pictures in a second). What changed:
+
+- **The line of sight.** The game asks if I can see a place before a vehicle comes there. It now looks at the roofs first, and at the ground only when no roof stops the line. It gives the same answer as before for 600 lines (`tests/unit/test_town_field.gd`).
+- **A new vehicle.** The simulation does not check the rules of a vehicle again when the traffic made them itself.
+- **My place beside the road.** The nearest point of the road is looked for one time in a frame, and not three times.
+- **The fields of a vehicle** that each frame reads are now in one place of the memory.
+- **The far vehicles, the bodies near me, and the engines** need fewer calls.
+- **On High there are at most 90 vehicles, and not 100.** This is the only change that you can see. The farthest vehicles do not come. Near me the street is as full as before. Low and the web have 60 as before.
+
+At the junction on High, this computer needed 2.04 ms to 2.10 ms before. Now it needs 1.71 ms, 1.95 ms, and 1.83 ms. The table near the end of this report has all four places.
 
 **A small change of PT-33 (`geo_views`).** It takes the mean of eight pictures for the brightness of the land. The wind moves the leaves, and one picture has 0.399 to 0.407, with a limit of 0.40. One run on `main` failed so (see the report of plan 0037). The limit did not change.
 
