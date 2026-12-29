@@ -711,10 +711,19 @@ func make_way(shop: Dictionary, wish: float, steps := false, least := ROOM, more
 		for k in count:
 			if not box.grow(MOST).has_point(curbs[k]):
 				continue
+			# Also half a step before and after it, and beside each corner: a corner of a house can be between two steps.
+			var along := outs[k].orthogonal()
+			var looks := PackedFloat32Array([0.0, -STEP / 2.0, STEP / 2.0])
+			for corner in outline:
+				var ahead := (corner - curbs[k]).dot(along)
+				if absf(ahead) < STEP * 0.6:
+					looks.append(ahead)
 			for c in columns:
 				var q := curbs[k] + outs[k] * (FIRST + c * COLUMN)
-				if box.has_point(q) and Geometry2D.is_point_in_polygon(q, outline):
-					cost[k * columns + c] += 40.0
+				for ahead in looks:
+					if box.has_point(q + along * ahead) and Geometry2D.is_point_in_polygon(q + along * ahead, outline):
+						cost[k * columns + c] += 40.0
+						break
 	for thing: Array in things:
 		await _pause(steps)
 		var radius := float(thing[1]) + least
@@ -876,6 +885,11 @@ func _line_of(cost: PackedFloat32Array, columns: int, curbs: PackedVector2Array,
 		for near in range(maxi(k - 1, low), mini(k + 1, high) + 1):
 			off += FIRST + offs[near] * COLUMN
 			n += 1.0
+		# The middle of three steps can be in the corner that the steps go around (PT-101, 2026-12-29: 0.2 m in a house).
+		var column := (off / n - FIRST) / COLUMN
+		if cost[k * columns + floori(column)] >= 40.0 or cost[k * columns + ceili(column)] >= 40.0:
+			off = FIRST + offs[k] * COLUMN
+			n = 1.0
 		line.append(curbs[k] + outs[k] * (off / n))
 		lifts.append(_lift(line[-1]))
 	return {"line": line, "lifts": lifts, "roads": crossing.slice(low, high + 1), "outs": outs.slice(low, high + 1)}
