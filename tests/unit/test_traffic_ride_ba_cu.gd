@@ -308,15 +308,14 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 func _next_places(t: Traffic, frame: float) -> Dictionary:
 	t.sim.finish()
 	var now := t.sim.settled_time() + frame
-	var one := PackedFloat64Array()
-	one.resize(TownSim.PACKED)
 	var out := {}
 	for id: int in t._cars:
 		var v: Traffic._Vehicle = t._cars[id]
 		out[id] = [v.render, v.render, v.h_show, v.h_show]
-		if v.render != Vector3.INF and t.sim.packed_of(id, one):
-			var alpha := clampf((now - one[6]) / Traffic.TICK, 0.0, 1.0)
-			var next := Vector2(one[4], one[5]).lerp(Vector2(one[0], one[1]), alpha)
+		var r := t.sim.settled_record(id)
+		if v.render != Vector3.INF and r != null:
+			var alpha := clampf((now - r.step_time) / Traffic.TICK, 0.0, 1.0)
+			var next := r.last_pos.lerp(r.boid.pos, alpha)
 			out[id][1] = Vector3(next.x, v.render.y, next.y)
 			out[id][3] = v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
 	return out
@@ -379,11 +378,14 @@ func test_i_ride_past_the_parked_vehicles_of_ba_cu() -> void:
 			var me := _chain_point(chain, s)
 			var f := _chain_tangent(chain, s)
 			var bodies: Array = []
+			var nexts := {}
+			var steps := int(round(frame / H))
 			while s < 309.0 and time < 120.0:
-				for k in int(round(frame / H)):
+				for k in steps:
 					time += H
 					var want := TOP if time > 5.0 else 0.0
 					for v: Dictionary in bodies:
+						_move_body(v, nexts[v.id], float(k + 1) / steps, me, f)
 						var to := Vector2(v.pos.x, v.pos.z) - me
 						var before: float = to.dot(f) - (v.size.z + Player.RIDE_LENGTH) / 2.0
 						if before > -0.5 and before < 12.0 and absf(to.dot(Vector2(-f.y, f.x))) < (v.size.x + body.x) / 2.0 + 0.15:
@@ -407,6 +409,7 @@ func test_i_ride_past_the_parked_vehicles_of_ba_cu() -> void:
 				t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), frame)
 				t.sim.finish()
 				bodies = t.vehicles()
+				nexts = _next_places(t, frame)
 				for v: Dictionary in bodies:
 					if (Vector2(v.pos.x, v.pos.z) - me).dot(f) > 3.0 and Vector2(v.pos.x, v.pos.z).distance_to(me) < 8.0 and (v.vel as Vector2).dot(f) > 0.0:
 						passed["%s_%d_%d" % [frame, seed_value, v.id]] = true

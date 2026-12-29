@@ -728,6 +728,8 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 | The frames each second with the traffic, against those without | | 91 % (five pairs) | 96 % (three pairs: 93, 84, 110 %) | 90 % or more |
 | The most draw calls, triangles in PT-85 | | 464, 211 460 | 461, 217 193 | 600, 300 000 |
 
+**These values are from a web build in which nothing stood on the streets.** The web build did not find the file of the vehicles that stand (see "The web had no vehicles that stand" in step 6).
+
 One of the three pairs of the frames fails (84 %). The value changes by 20 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 0.9 s to 1.1 s while a pack loads.
 
 **The budget of the traffic (PT-94),** with nothing else on this computer, at 17:00. The limits on Low are 40 draw calls and 40 000 triangles for the traffic, and 2 ms on each level.
@@ -979,7 +981,7 @@ The colors of R5: dark part and median L are 11.3 % and 58.7 on Trương Công �
 - A parked van stands beside the eye in the first picture. Its rear window has a small step at its edge, 1.5 m from the eye.
 - The hotel on Thùy Vân has orange shutters. They are too loud. Step 6 corrects the color.
 
-**The run Test 52426487639** on `main` (`9bba7f0e`, the merge of this step; its Export 52426487627 was green): attempt 1 had 17 of 18 jobs green. The job 162175182569 (part 10) failed: `showcase_walk` run 7 (PT-74) took more than 180 s. The game of this commit is the same as on the head `8ddbb065`, where this job passed two times. So I ran the job again one time. The cause is in the test. At three pictures in a second, each look and each step with the stick takes 11 s to 13 s, also a short step. The path to the port turns often, and run 7 needs 8 to 11 of these steps. It took 145 s on the head, and 151 s and 167 s here. Now this part of the way is in two runs (in step 1 of plan 0038).
+**The run Test 52426487639** on `main` (`9bba7f0e`, the merge of this step; its Export 52426487627 was green): attempt 1 had 17 of 18 jobs green. The job 162175182569 (part 10) failed: `showcase_walk` run 7 (PT-74) took more than 180 s. The game of this commit is the same as on the head `8ddbb065`, where this job passed two times. So I ran the job again one time. The cause is in the test. At three pictures in a second, each look and each step with the stick takes 11 s to 13 s, also a short step. The path to the port turns often, and run 7 needs 8 to 11 of these steps. It took 145 s on the head, and 151 s and 167 s here. Now this part of the way is in two runs (in step 6).
 
 ## 6. Step 6: the loads (R20, R21)
 
@@ -1032,6 +1034,8 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 **The light of the late afternoon.** On the live build of step 4, I rode on Ba Cu at 17:00 toward the low sun. The road was brown, and one warm color was over the whole street. From 16:30 to 17:12 the sun is less orange now, and the shade takes more of the blue of the sky. From 17:30 on the light is as before: the sun is near the horizon then, and gold is right. The road in the sun at 16:30 was (152, 141, 130), and it is (149, 145, 142) now. A little gold stays on the walls and near the sun.
 
 ![The light of the late afternoon](0037/step6_evening.jpg)
+
+**The web had no vehicles that stand** (2026-12-29). The web build has the files of the map only as compressed copies. The reader of `standing.json` looked only for the file itself. It found nothing, and it gave no error. So on the web, no parked car, no taxi that waits, no xích lô, and no quán cóc of step 5 stood on the streets. On a computer they were all there, so no play test saw it. I found it when plan 0038 had the same fault with an error in the console. Now the reader finds the copy. Two new unit tests failed before: one reads the copy, and one looks at each script that reads a file of the map. The live build of step 5 has this fault. It is corrected in the build of step 6.
 
 **The web.**
 
