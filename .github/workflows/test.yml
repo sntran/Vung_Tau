@@ -76,7 +76,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install pytest, numpy, scipy, and Pillow
-        run: pip install pytest numpy scipy pillow
+        run: pip install pytest numpy scipy pillow shapely
 
       # Plan 0023, R3: the files of assets/world agree with data/world/lock.json and orders.json.
       - name: Check the models of World

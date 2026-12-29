@@ -204,6 +204,8 @@ Run 3 has a picture of each kind of family and of each load, from the back and f
 
 The photos show no family on a scooter. The largest difference: in the photos scooters stand in rows before the shops, and the game has only a few of them in these pictures.
 
+**The first run of CI of step 2** (Test 52590629072, `7b597c2f`, 2026-12-29): the job 162730897349 (Models of World) failed. The new test `test_bodies.py` needs the package `shapely`, and this job did not install it. When I ran the tests of this job again here with only the packages of the job, two more tests failed. `test_wide_level.py` did not know the families and the loads of the bicycle: it had one limit for each group of persons (800 triangles), and it counted only the drivers in the pictures from far. Now the test has the limits of the plan (3 900 triangles for three people, 4 800 for four, and 6 500 for six), and it looks at each row of each picture. **My mistake:** I had not run these tests after I made the families. I stopped the other jobs of that run, because its head was old.
+
 ## To correct later
 
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
