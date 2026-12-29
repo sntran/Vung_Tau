@@ -58,6 +58,12 @@ const PHOTO_CANOPY_VALUE := 0.16
 const MIN_TOWN_SATURATED := 0.4
 const LAND_STEP_M := 20.0
 const LAND_RADIUS_M := 1500.0
+## The wind moves the leaves, and most points of the view up the Hải Đăng road
+## are on leaves, so the value of one picture changes from picture to picture.
+## The check takes the mean of LAND_PICTURES pictures, each one LAND_APART
+## frames after the one before.
+const LAND_PICTURES := 8
+const LAND_APART := 4
 ## Report 0020, D-0020-01: things nearer than NEAR_M to the camera (for
 ## example a tree crown at the eye) cover NEAR_SHARE of a view or less.
 const NEAR_M := 3.0
@@ -113,7 +119,7 @@ func run(d: PlaytestDriver) -> void:
 			# not land (plan 0036, R13).
 			w.street_poles.visible = false
 			await d.wait_frames(3)
-			_check_land(d, w, view.name)
+			await _check_land(d, w, view.name)
 			w.street_poles.visible = true
 			await d.wait_frames(3)
 		if time == "1200" and view.name == "bai_sau_from_road":
@@ -267,30 +273,44 @@ static func _check_land(d: PlaytestDriver, w: VungTau, view_name: String) -> voi
 				land_part.append(1)
 			else:
 				land_part.append(0 if cover.r + cover.g > 0.3 else 2)
-	var colors := pixel_colors(d, land)
-	var green := 0
+	# The mean value of each point in the pictures, and the count of green points in a picture.
+	var values: Array[float] = []
+	values.resize(land.size())
+	values.fill(0.0)
+	var green := 0.0
+	var each: Array[String] = []
+	for picture in LAND_PICTURES:
+		if picture > 0:
+			await d.wait_frames(LAND_APART)
+		var colors := pixel_colors(d, land)
+		var sum := 0.0
+		for k in colors.size():
+			var c := colors[k]
+			if c.g >= c.r and c.g >= c.b:
+				green += 1.0 / LAND_PICTURES
+			values[k] += c.v / LAND_PICTURES
+			sum += c.v
+		each.append("%.4f" % (sum / maxf(colors.size(), 1)))
+	d.step("%s: the mean value of the land in each picture: %s" % [view_name, ", ".join(each)])
 	var value := 0.0
 	var near_sum := Vector2.ZERO
-	for k in colors.size():
-		var c := colors[k]
-		if c.g >= c.r and c.g >= c.b:
-			green += 1
-		value += c.v
+	for k in values.size():
+		value += values[k]
 		if land_near[k]:
-			near_sum += Vector2(c.v, 1.0)
+			near_sum += Vector2(values[k], 1.0)
 	d.step("%s: eye %.0f m above the ground; %d points nearer than 300 m, with a mean value of %.2f" % [
 			view_name, eye.y - w.ground_height(eye.x, eye.z), near_sum.y, near_sum.x / maxf(near_sum.y, 1.0)])
-	var n := maxf(colors.size(), 1)
-	d.step("%s, 12:00 day 1: %d land points, %.0f %% green, mean value %.2f" % [view_name, colors.size(), 100.0 * green / n, value / n])
-	d.expect(colors.size() >= 30, "%s: the view shows land: %d points" % [view_name, colors.size()])
+	var n := maxf(values.size(), 1)
+	d.step("%s, 12:00 day 1: %d land points, %.0f %% green, mean value %.3f" % [view_name, values.size(), 100.0 * green / n, value / n])
+	d.expect(values.size() >= 30, "%s: the view shows land: %d points" % [view_name, values.size()])
 	d.expect(green >= MIN_GREEN * n, "%s: %.0f %% of the land is green, it must be %.0f %% or more (D-0005-09)" % [
 			view_name, 100.0 * green / n, MIN_GREEN * 100.0])
 	# Report 0009, Q11: the mean value of each part of the land, and a picture
 	# of the frame with the points of each part (green: the trees of the hills,
 	# blue: the town, yellow: the rest).
 	var parts := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-	for k in colors.size():
-		parts[land_part[k]] += Vector2(colors[k].v, 1.0)
+	for k in values.size():
+		parts[land_part[k]] += Vector2(values[k], 1.0)
 	var mean_of := func(sums: Array) -> float:
 		var total := Vector2.ZERO
 		for v: Vector2 in sums:
@@ -310,7 +330,7 @@ static func _check_land(d: PlaytestDriver, w: VungTau, view_name: String) -> voi
 		d.step("open (report 0009, Q11: until the later pass of the look): %s: the mean value of the land is %.2f (%.2f to %.2f); with the trees of the hills at the value of the canopy of the photo (%.2f) %.2f: OUT OF THE LIMIT only because of the trees" % [
 				view_name, mean, VALUE_RANGE.x, VALUE_RANGE.y, PHOTO_CANOPY_VALUE, with_photo_trees])
 	else:
-		d.expect(in_range, "%s: the mean value of the land is %.2f, it must be %.2f to %.2f (D-0005-09)" % [
+		d.expect(in_range, "%s: the mean value of the land is %.3f, it must be %.2f to %.2f (D-0005-09)" % [
 				view_name, mean, VALUE_RANGE.x, VALUE_RANGE.y])
 	if view_name == "nui_lon_south_east":
 		var town_colors := pixel_colors(d, town)
