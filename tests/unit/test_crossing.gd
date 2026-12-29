@@ -270,6 +270,53 @@ func test_a_car_does_not_go_back_into_a_person() -> void:
 	assert_gt(least, 0.3, "the least gap to the person who walks behind it")
 
 
+## A car that goes back waits for a rider who comes up behind it (PT-106, CI run 52476922298, 2026-12-29: a small truck went back
+## into me at 7 km/h). The rider brakes late, and stops behind the car.
+func test_a_car_does_not_go_back_into_a_rider_who_comes() -> void:
+	var lane := -1
+	var least := INF
+	var back := 0.0
+	var while_i_come := 0
+	for dt: float in [DT, LONG_DT]:
+		for speed: float in [2.0, 5.0, 9.0]:
+			for start in range(0, 16, 2):
+				var car := WideVehicle.new()
+				car.kind_class = "truck"
+				car.size = Vector3(1.6, 1.9, 4.2)
+				car.base = 2.4
+				car.cruise = 6.0
+				car.chance = func() -> float: return 0.5
+				if lane < 0:
+					for edge in int(routes.count):
+						if routes.name_of(edge) == "Ba Cu" and routes.length(edge) > 90.0 and car.start(routes, ways, edge, 50.0):
+							lane = edge
+							break
+				if not car.start(routes, ways, lane, 50.0):
+					assert_true(false, "the car starts on Ba Cu")
+					return
+				for i in int(3.0 / DT):
+					car.drive(DT, [])
+				car.speed = 0.0
+				var from := car.pos
+				var its := car.heading
+				var stands := [car.pos + its * (car.size.z / 2.0 + 1.3), -its, Vector2(0.7, 1.9), Vector2.ZERO, 500, false]
+				# I come at my speed, see the rear of the truck, brake, and stop 0.6 m behind it.
+				var me := from - its * (car.size.z / 2.0 + speed * start + 0.6 + 0.95)
+				for i in int(24.0 / dt):
+					var gap := (car.pos - me).dot(its) - car.size.z / 2.0 - 0.95
+					var mine := minf(speed, sqrt(2.0 * 3.0 * maxf(gap - 0.6, 0.0)))
+					mine = minf(mine, maxf(gap - 0.6, 0.0) / dt)
+					car.drive(dt, [stands, [me, its, Vector2(0.7, 1.9), its * mine, WideVehicle.ME, false]])
+					if car.moves < 0.0 and mine > 1.0 and gap < 4.0:
+						while_i_come += 1
+					me += its * mine * dt
+					least = minf(least, WideVehicle.box_gap(car.pos, car.heading, Vector2(car.size.x, car.size.z), me, its, Vector2(0.7, 1.9)))
+					back = maxf(back, (from - car.pos).dot(its))
+	assert_eq(while_i_come, 0, "steps in which the truck goes back while I come")
+	assert_gt(back, 0.4, "the truck goes back for the scooter in front of it")
+	assert_gt(least, 0.05, "the least gap to me")
+
+
 ## R2: 5 minutes with four people who cross each street again and again: no vehicle touches a person, most two-wheelers do not stop,
 ## and none sounds its horn.
 func test_people_cross_three_busy_streets() -> void:
