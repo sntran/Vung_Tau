@@ -288,6 +288,8 @@ The photos show no family on a scooter. The largest difference: in the photos sc
   - Twelve more runs on days 80 to 85 found one more wait, on day 82: a person at the curb, beside the way of the scooter, waited for the scooter, and the scooter waited for them. My new rule for the person who crosses was too strict. Now a person who goes away from the scooter does not wait. Eight runs after this change pass, on days 82 and 86 to 88.
 - While I wait for the taxi and for the first scooter, the game of PT-112 now goes two times as fast. Run 1 needed up to 169 s of the game (the limit is 180 s), and now at most 120 s. Everything that the test measures has the normal speed.
 - In PT-112 each rider waits from the second taxi on, so that the test always has one: the test is about the way over the sidewalk, not about the share.
+- **One more lock at Lê Lợi and Ba Cu is corrected (PT-92).** I measured the junction again (2026-12-30, 40 runs of 270 s). Two of them had a long lock, 87 s and 49 s, and the two had the same cause. A car had left the junction beside its line, because it had passed something. It waited for the way of the truck **behind** it. The truck let the car go first, so it waited too. Now a car does not wait for a vehicle that comes behind it into its lane. In a unit test, 5 of 16 such pairs stood without an end before, and now none.
+- **The number of the shorter stands did not change.** In 100 runs after this, 33 have a stand over 10 s or more than 6 vehicles that stand (before: 35 in 140 runs). No lock is over 60 s now (before: 2). The longest is 55 s: a van turned left, and the two-wheelers from two sides closed the way in front of it.
 - Only 3 of the 36 places that I looked at on Ba Cu have a free way of 1.2 m on the sidewalk. On the web, with its smaller traffic, this habit is rare.
 
 ![A scooter on the sidewalk](0038/step4_sidewalk.jpg)
@@ -332,7 +334,7 @@ The photos of Ba Cu show the car that goes slowly in the middle, and the scooter
 
 ## To correct later
 
-- The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 44 s and 71 s (step 1, PT-92). In the lock of 44 s, a car stood although no vehicle was before it. I did not find out which rule held it.
+- The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 32 s and 55 s. In one run of three, a vehicle stands for more than 10 s (step 4, PT-92). With no traffic light, the two-wheelers from two sides close the way of a car that turns.
 - In one of 57 runs of PT-106 with no picture, at 3 pictures in a second, a scooter came out of a side street, stopped with its nose in my line, and I touched it at 15 km/h.
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
 - A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
