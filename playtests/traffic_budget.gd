@@ -4,9 +4,10 @@ extends RefCounted
 # 17:00 with the houses of the data (--look=data): along Ba Cu on Low (run 1),
 # the junction on Low (run 2), along Ba Cu on High (run 3), and the junction on
 # High (run 4). One view in each run: in CI a run with two views on High took
-# more than 180 s of game time. In each view the run counts FRAMES frames with
+# more than 180 s of game time. In each view the run counts FRAMES frames (on
+# High at least LEAST_FRAMES) with
 # the traffic (when at least IN_VIEW vehicles are in the view), then FRAMES
-# frames (on High a quarter of them) with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
+# frames (on High HIGH_OFF_FRAMES) with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
 # adds at most ADD_DRAW_CALLS draw calls and ADD_TRIANGLES triangles (the most
 # with the traffic, less the median with no traffic), and the view stays in
 # the budget of Low (plan 0009); on each preset the traffic takes at most
@@ -21,6 +22,12 @@ extends RefCounted
 const TrafficFlow := preload("res://playtests/traffic_flow.gd")
 const TrafficJunction := preload("res://playtests/traffic_junction.gd")
 const FRAMES := 120
+## On High, the count with the traffic ends after COUNT_S s when it has LEAST_FRAMES frames, and the count with no traffic has
+## HIGH_OFF_FRAMES. CI runs 52652144701 and 52667399337 (2026-12-30): with frames of 1.1 to 2.6 s, run 3 went past the time limit of the
+## run (300 s).
+const LEAST_FRAMES := 60
+const COUNT_S := 60.0
+const HIGH_OFF_FRAMES := 12
 const IN_VIEW := 3
 const ADD_DRAW_CALLS := 40
 const ADD_TRIANGLES := 40000
@@ -84,13 +91,13 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 		for v: Dictionary in w.traffic.vehicles():
 			near += 1 if (v.pos as Vector3).distance_to(center) < radius else 0
 		return near >= IN_VIEW, 30.0, "%d vehicles in the view" % IN_VIEW)
-	var with := await _count(d, w)
+	var with := await _count(d, w, FRAMES, FRAMES if low else LEAST_FRAMES)
 	await d.screenshot("%s_traffic" % label)
 	w.traffic.level = "off"
 	await d.wait_frames(10)
 	# On High there is no check of the frames with no traffic: a part of them is enough (a slow computer of CI
 	# went past TIME_LIMIT in run 3).
-	var without := await _count(d, w, FRAMES if low else FRAMES / 4)
+	var without := await _count(d, w, FRAMES if low else HIGH_OFF_FRAMES, FRAMES if low else HIGH_OFF_FRAMES)
 	await d.screenshot("%s_no_traffic" % label)
 	w.traffic.level = "town"
 	var added_calls: int = int(with.most_calls) - int(without.median_calls)
@@ -99,8 +106,8 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 			label, GameState.arg_value("quality"), with.vehicles, with.median_calls, with.most_calls, with.median_triangles,
 			with.most_triangles, without.median_calls, without.median_triangles, added_calls, added_triangles])
 	var parts: Array = (with.parts_ms as Dictionary).keys().map(func(k: String) -> String: return "%s %.2f" % [k, with.parts_ms[k]])
-	d.step("%s (%s): the time of the traffic on the main thread in a frame (the median frame %.0f ms): mean %.2f ms, median %.2f ms, 95 %% %.2f ms, the longest %.2f ms; the mean of each part: %s" % [
-			label, GameState.arg_value("quality"), with.frame_median_ms, with.mean_ms, with.median_ms, with.p95_ms, with.longest_ms,
+	d.step("%s (%s): the time of the traffic on the main thread in a frame (%d frames, the median frame %.0f ms): mean %.2f ms, median %.2f ms, 95 %% %.2f ms, the longest %.2f ms; the mean of each part: %s" % [
+			label, GameState.arg_value("quality"), with.frames, with.frame_median_ms, with.mean_ms, with.median_ms, with.p95_ms, with.longest_ms,
 			", ".join(parts)])
 	if low:
 		d.expect(added_calls <= ADD_DRAW_CALLS, "%s: the traffic adds at most %d draw calls on Low: %d" % [label, ADD_DRAW_CALLS, added_calls])
@@ -116,13 +123,14 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 
 
 ## Some frames: the draw calls, the triangles, and the time of the traffic.
-func _count(d: PlaytestDriver, w: VungTau, frames := FRAMES) -> Dictionary:
+func _count(d: PlaytestDriver, w: VungTau, frames: int, least: int) -> Dictionary:
 	var calls: Array = []
 	var triangles: Array = []
 	var times: Array = []
 	var parts := {}
 	var frame_ms: Array = []
 	var last := Time.get_ticks_usec()
+	var start := last
 	var most_vehicles := 0
 	for i in frames:
 		await d.wait_frames(1)
@@ -133,8 +141,12 @@ func _count(d: PlaytestDriver, w: VungTau, frames := FRAMES) -> Dictionary:
 		triangles.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 		times.append(w.traffic.update_usec / 1000.0)
 		for part: String in w.traffic.cost_usec:
-			parts[part] = float(parts.get(part, 0.0)) + w.traffic.cost_usec[part] / 1000.0 / frames
+			parts[part] = float(parts.get(part, 0.0)) + w.traffic.cost_usec[part] / 1000.0
 		most_vehicles = maxi(most_vehicles, w.traffic.vehicles().size())
+		if i + 1 >= least and now - start > COUNT_S * 1000000.0:
+			break
+	for part: String in parts:
+		parts[part] /= times.size()
 	frame_ms.sort()
 	calls.sort()
 	triangles.sort()
@@ -147,4 +159,4 @@ func _count(d: PlaytestDriver, w: VungTau, frames := FRAMES) -> Dictionary:
 			"median_triangles": triangles[triangles.size() / 2], "most_triangles": triangles[-1],
 			"mean_ms": total / times.size(), "median_ms": sorted[sorted.size() / 2],
 			"p95_ms": sorted[int(sorted.size() * 0.95)], "longest_ms": sorted[-1], "vehicles": most_vehicles,
-			"parts_ms": parts, "frame_median_ms": frame_ms[frame_ms.size() / 2]}
+			"parts_ms": parts, "frames": times.size(), "frame_median_ms": frame_ms[frame_ms.size() / 2]}

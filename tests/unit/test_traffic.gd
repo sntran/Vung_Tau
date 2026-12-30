@@ -787,7 +787,7 @@ func test_the_vehicles_near_me_have_bodies() -> void:
 ## eye is not in the view (I cannot see it, nor its shadow). Each other vehicle
 ## is in the view, and each vehicle has its place (vehicles()) for the play
 ## tests and the sounds.
-## PT-94 (D11): a vehicle past BODY_RANGE and out of VIEW_HALF_DEG to each
+## PT-94 (D11): a vehicle past BODY_RANGE and out of SHOW_HALF_DEG to each
 ## side of the eye is not in the view. The camera sees at most 45 degrees to
 ## each side (the Settings app: 90 degrees at most), and its shadow is not in
 ## the view either.
@@ -809,7 +809,7 @@ func test_the_view_has_no_far_vehicle_out_of_the_sight_of_the_eye() -> void:
 		var expected := 0
 		var behind := 0
 		var side := 0
-		var cos_half := cos(deg_to_rad(Traffic.VIEW_HALF_DEG))
+		var cos_half := cos(deg_to_rad(Traffic.SHOW_HALF_DEG))
 		for v: Dictionary in t.vehicles():
 			var at: Vector3 = v.pos
 			var to := Vector2(at.x - eye.x, at.z - eye.z)

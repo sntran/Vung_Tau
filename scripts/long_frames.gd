@@ -6,6 +6,8 @@ extends RefCounted
 
 const LONG_MS := 900.0
 const MOST_LINES := 20
+## One tick of the times of Linux (ms).
+const TICK_MS := 10
 const PIPELINES := {
 	"2D": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
 	"new meshes": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
@@ -45,8 +47,13 @@ func frame(where := Callable()) -> String:
 			if _post_draw >= _pre_draw:
 				parts.append("%d ms the draw" % ((_post_draw - _pre_draw) / 1000))
 				parts.append("%d ms after the draw and the physics" % ((now - _post_draw) / 1000))
+		if values.has("processor"):
+			parts.append("%d ms of processor time" % (int(values.processor) - int(_before.get("processor", 0))))
+			parts.append("%d ms that the host took" % (int(values.host) - int(_before.get("host", 0))))
 		var fresh := PackedStringArray()
 		for key: String in values:
+			if key in ["processor", "host"]:
+				continue
 			var more: int = int(values[key]) - int(_before.get(key, 0))
 			if more != 0:
 				fresh.append("%+d %s" % [more, key])
@@ -64,4 +71,24 @@ func _values() -> Dictionary:
 		out["pipelines of " + key] = RenderingServer.get_rendering_info(PIPELINES[key])
 	for key: String in COUNTS:
 		out[key] = int(Performance.get_monitor(COUNTS[key]))
+	out.merge(_processor())
 	return out
+
+
+## The processor time of the game (all threads), and the time that the host of a virtual computer took from all its processors (ms). A long
+## frame with little processor time is a pause of the computer, not work of the game (PT-87 run 4, CI run 52682443561, 2026-12-30: a
+## frame of 583 ms where four other runs have 415 ms, and nothing told why). Only Linux has these files.
+static func _processor() -> Dictionary:
+	if OS.get_name() != "Linux":
+		return {}
+	var own := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	var all := FileAccess.open("/proc/stat", FileAccess.READ)
+	if own == null or all == null:
+		return {}
+	var a := own.get_line()
+	a = a.substr(a.rfind(")") + 2)
+	var fields := a.split(" ", false)
+	var cpu := all.get_line().split(" ", false)
+	if fields.size() < 13 or cpu.size() < 9:
+		return {}
+	return {"processor": (int(fields[11]) + int(fields[12])) * TICK_MS, "host": int(cpu[8]) * TICK_MS}
