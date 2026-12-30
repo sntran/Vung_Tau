@@ -484,7 +484,23 @@ static func _nearest(w: VungTau, player: Player) -> String:
 	# CI run 48905468068: after a bump the scooter was under the ground.
 	return "at (%.1f, %.2f, %.1f) (the ground at %.2f m), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s; the hit: %s)" % [
 			me.x, player.global_position.y, me.z, w.ground_height(me.x, me.z), near.id, best, rel.dot(along),
-			rel.dot(Vector2(-along.y, along.x)), near.vel, Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note]
+			rel.dot(Vector2(-along.y, along.x)), near.vel, Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note] + _nearest_person(w, me, along)
+
+
+## The nearest person in the town (CI run 52621383948, 2026-12-29: the record did not say what the person before me did).
+static func _nearest_person(w: VungTau, me: Vector3, along: Vector2) -> String:
+	if w.town == null or w.town.people == null:
+		return ""
+	var best := 6.0
+	var text := ""
+	for one: Dictionary in w.town.people.people:
+		var at: Vector3 = (one.model as Node3D).global_position
+		var rel := Vector2(at.x - me.x, at.z - me.z)
+		if rel.length() < best:
+			best = rel.length()
+			text = "; a person %.1f m ahead, %.1f m right, walks %.1f m/s to %s, %s" % [rel.dot(along), rel.dot(Vector2(-along.y, along.x)),
+					float(one.get("now", 0.0)), one.get("way", Vector2.ZERO), "on the road" if one.get("on_road", false) else "on the sidewalk"]
+	return text
 
 
 ## The vehicles within AROUND_M m of me along the road and within the width of

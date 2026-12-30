@@ -816,7 +816,7 @@ func _zone_of(zone: Array) -> Dictionary:
 	var u: float = zone[0] - (base + size.z) / 2.0
 	var end: float = zone[1] + (size.z - base) / 2.0 + STOP_GAP + 0.6
 	while true:
-		var box := _box_at(minf(u, end), 0.0)
+		var box := _box_at(minf(u, end), _side_at(minf(u, end)))
 		places.append(box[0])
 		ways_there.append(box[1])
 		middle += box[0]
@@ -844,6 +844,12 @@ func _zone_of(zone: Array) -> Dictionary:
 	return {"id": zone[4], "places": places, "ways": ways_there, "from": zone[2], "to": zone[3], "size": Vector2(size.x, size.z),
 			"first": zone[0], "start": zone[0] - (base + size.z) / 2.0, "passed": 0, "speeds": speeds,
 			"middle": middle, "reach": reach + size.z / 2.0}
+
+
+## Where it is beside its line when its rear axle is at the distance u of its way (PT-92, 2026-12-29: a car came back from the other
+## half of the road in a junction. The others saw it on its line, and it stood nose to nose with one of them for 180 s).
+func _side_at(u: float) -> float:
+	return move_toward(shift, shift_to, maxf(u - _u, 0.0) * SHIFT_PART)
 
 
 ## The place and the heading of its box with the rear axle at the distance u of its way.
@@ -922,10 +928,19 @@ func _may_take(zone: Array) -> bool:
 			zone_why = "%d stops there" % other.id
 			return false
 		if other._asks_s > maxf(ASK_S, _asks_s) and not other._asks.is_empty() and _zones_touch(_asks, other._asks) \
-				and not _in_zone(other._asks, pos, heading, Vector2(size.x, size.z), ZONE_ROOM):
+				and not _in_zone(other._asks, pos, heading, Vector2(size.x, size.z), ZONE_ROOM) and not other._is_second():
 			zone_why = "%d waits longer" % other.id
 			return false
 	return true
+
+
+## True when another vehicle on its edge goes into the junction before it. It cannot use the junction yet, so nobody waits for it
+## (PT-92, 2026-12-29: a van waited for a car, the car for the truck beside it, and the truck for the van).
+func _is_second() -> bool:
+	for other in others:
+		if other != self and other.edge == edge and edge == _asks.get("from", -1) and other._has.is_empty() and _is_before(other):
+			return true
+	return false
 
 
 ## True when another vehicle on the same edge goes before it. Of two side by side, the one in its own line goes first
@@ -944,7 +959,8 @@ func _rest() -> PackedVector2Array:
 			continue
 		if zone[0] - _u > REST_M:
 			break
-		return _box_at(maxf(zone[0] - 0.3 - (base + size.z) / 2.0, _u), 0.0)
+		var u := maxf(zone[0] - 0.3 - (base + size.z) / 2.0, _u)
+		return _box_at(u, _side_at(u))
 	return PackedVector2Array()
 
 
@@ -1065,8 +1081,10 @@ func way_at(at: Vector2) -> Vector2:
 ## next one of a row.
 func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 	var parked := not before.is_empty() and int(before[0][4]) >= STILL_ID
-	var next_one := parked and not _beside and _passes >= ME and int(before[0][4]) != _passes
-	if (_passes >= ME or _beside) and not next_one:
+	# -2: it passes nobody. A person who crosses has a number less than -10 (PT-92, 2026-12-29: a car went around a person, and with
+	# "_passes >= ME" here it stayed 7 m beside its line, on the other half of the road, and locked the junction for 100 s and more).
+	var next_one := parked and not _beside and _passes != -2 and int(before[0][4]) != _passes
+	if (_passes != -2 or _beside) and not next_one:
 		for body: Array in bodies:
 			if body[4] != _passes:
 				continue
@@ -1103,6 +1121,10 @@ func _go_around(dt: float, bodies: Array, before: Array, want: float) -> void:
 			if zone[1] > _u and zone[0] < _u + REST_M:
 				pass_why = "a zone"
 				return
+	# A person who crosses goes on in a moment.
+	if body.size() > 7 and body[4] != ME and stands < WAITS_FOR_ME_S:
+		pass_why = "a person"
+		return
 	var k := _nearest(body[0])
 	var way := _t[k]
 	var side := ((body[0] as Vector2) - _p[k]).dot(Vector2(-way.y, way.x))

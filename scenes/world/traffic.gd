@@ -717,6 +717,10 @@ var triangle_budget := -1
 var _mesh_most := -1
 var _mesh_rise_left := 0.0
 var web := false
+## The start of the web build, also in a play test with --web-start: before the first vehicle comes, each kind of material draws one
+## time in its own frame (TrafficView.draw_new()). PT-87 run 4, CI run 52621383948 (2026-12-29): the play test did not do this, and
+## its first frame with the vehicles was 321 ms longer than the median frame.
+var draws_first := false
 ## The vehicles that went (at an exit or far from me).
 var removed := 0
 ## The times that a vehicle came back to the road at the curb.
@@ -890,7 +894,7 @@ var _heard: Array = []
 
 ## The routes, the table of data/traffic.json, and the options: "seed",
 ## "view" (false: no TrafficView, for a unit test), "sounds" (false: no
-## TrafficSounds), and "web".
+## TrafficSounds), "web", and "draws_first".
 func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 	if r == null or r.count == 0:
 		return false
@@ -899,6 +903,7 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 	routes.mark_names(table.get("coast", {}).get("streets", []))
 	rng.seed = int(options.get("seed", 0))
 	web = bool(options.get("web", OS.has_feature("web")))
+	draws_first = bool(options.get("draws_first", web or GameState.web_start()))
 	ways = options.get("ways")
 	standing = options.get("standing")
 	for id: String in TrafficView.VEHICLES:
@@ -996,7 +1001,7 @@ func _update(eye: Vector3, forward: Vector3, delta: float) -> void:
 		# at once, and the vehicles do not all come from the edge of reach().
 		_eye = Vector3.INF
 		_show(eye, Vector3.ZERO, delta)
-		if web and view != null:
+		if draws_first and view != null:
 			view.draw_new(eye + forward * 3.0)
 		if sounds:
 			sounds.silence()
@@ -1225,8 +1230,8 @@ func _view_ready() -> bool:
 		view.build_step()
 		if view.built:
 			_files_wait = view.waits_for_files()
-	# On the web, each part draws one time first (D-0035-19).
-	_view_shown = _view_shown or (view.built and not (web and view.has_new_parts()))
+	# In the start of the web build, each part draws one time first (D-0035-19).
+	_view_shown = _view_shown or (view.built and not (draws_first and view.has_new_parts()))
 	return _view_shown
 
 
