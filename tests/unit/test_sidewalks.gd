@@ -207,3 +207,19 @@ func test_no_short_piece_of_a_sidewalk_stands_alone_in_a_junction() -> void:
 		var runs := RoadBuilder._sidewalk_runs(line, 5.0, 1.0, PackedFloat32Array(), Vector3.ZERO, RoadBuilder._carriageways(data, Vector2i(0, 0)), 0)
 		pieces[free] = runs.filter(func(run: Array) -> bool: return float(run[0]) > 0.0).size()
 	assert_eq(pieces, {2.0: 2, 3.5: 2, 6.0: 3}, "the pieces of the sidewalk")
+
+
+## PT-99, CI run 52725307818 (2026-12-30): the width of Thùy Vân was 12 m for the rider of the play tests, with 8 m between the curbs,
+## and it rode along the far curb, into the trunk of a tree.
+func test_the_width_of_the_asphalt_goes_from_curb_to_curb() -> void:
+	var known := 0
+	for road: Dictionary in _data.roads:
+		# The tool of the roads writes the width of some streets.
+		if road.has("asphalt"):
+			known += 1
+			assert_almost_eq(GeoData.asphalt_of(road), float(road.asphalt), 0.01, "the asphalt of %s" % road.name)
+	assert_gt(known, 30, "roads with a known width of the asphalt")
+	var road := _data.road_at(2252.8, 102.9)
+	assert_eq(str(road.get("name", "")), "Thùy Vân")
+	assert_almost_eq(GeoData.asphalt_of(road), 8.0, 0.01, "the asphalt of Thùy Vân at the place of the touch")
+	assert_eq(GeoData.asphalt_of({}, 3.0), 3.0, "no road")

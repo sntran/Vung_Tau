@@ -102,9 +102,9 @@ func run(d: PlaytestDriver) -> void:
 			if w.traffic.clock - maxf(_waited, brought[0]) > BRING_S and _bring(w):
 				brought[0] = w.traffic.clock
 				_brought += 1
-			return w.traffic.clock - stopped > STOP_S or w.traffic.clock - _waited > NOBODY_S or not w.traffic._on_sidewalk.is_empty(), STOP_S + 5.0, "a scooter goes up")
+			return w.traffic.clock - stopped > STOP_S or w.traffic.clock - _waited > NOBODY_S or _one_up(w) != null, STOP_S + 5.0, "a scooter goes up")
 		d.set_time_scale(1.0)
-		if not w.traffic._on_sidewalk.is_empty():
+		if _one_up(w) != null:
 			if part == "stand":
 				await _stand(d, w)
 			else:
@@ -226,8 +226,17 @@ func _note(what: String, gap: float, v: Traffic._Vehicle) -> void:
 			_where[what] = "%d at %s" % [v.id, v.at]
 
 
+## The first rider with a wheel on the curb or on the sidewalk, or null. One that is still on the road can give up its way when somebody
+## stands in it. CI run 52725311410 (2026-12-30): the first rider did so, and the test waited 30 s for it to come back.
+func _one_up(w: VungTau) -> Traffic._Vehicle:
+	for v: Traffic._Vehicle in w.traffic._on_sidewalk:
+		if v.ride != null and v.ride.is_on_walk():
+			return v
+	return null
+
+
 func _pictures(d: PlaytestDriver, w: VungTau) -> void:
-	var v: Traffic._Vehicle = w.traffic._on_sidewalk[0]
+	var v := _one_up(w)
 	var ride := v.ride
 	# From the sidewalk, at the side of the houses, 4 m past the place where it comes down.
 	var end: Array = ride.pose(ride.down)
