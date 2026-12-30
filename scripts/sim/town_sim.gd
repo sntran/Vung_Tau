@@ -71,6 +71,9 @@ var moves := true
 ## game that change at a step. It must not change the game: the main thread
 ## reads the game while the thread steps.
 var after_step := Callable()
+## The part of the game before the steps of one frame (PT-94): a function with no numbers, in the same thread as after_step. It gives the
+## boids that came in this frame the options that take a long time. It must not change the game.
+var before_steps := Callable()
 ## The time of the step that calls after_step (s).
 var step_dt := 0.0
 ## True: begin_advance() makes the steps in a thread. False (the web build
@@ -371,7 +374,20 @@ func near(pos: Vector2, radius: float) -> Array:
 ## no copies; PT-94).
 func has_near(pos: Vector2, radius: float) -> bool:
 	_settle()
-	return not _gather(pos, radius).is_empty()
+	# As _gather(), but with no list: the first one is enough (0.02 ms for each new vehicle before, 2026-12-30).
+	var r2 := radius * radius
+	for cx in range(floori((pos.x - radius) / CELL), floori((pos.x + radius) / CELL) + 1):
+		for cy in range(floori((pos.y - radius) / CELL), floori((pos.y + radius) / CELL) + 1):
+			var cell: Variant = _cells.get((cx << 20) | (cy & 0xFFFFF))
+			if cell == null:
+				continue
+			for rec: Record in cell:
+				var bp := rec.boid.pos
+				var dx := float(bp.x) - pos.x
+				var dy := float(bp.y) - pos.y
+				if dx * dx + dy * dy <= r2:
+					return true
+	return false
 
 
 ## In after_step only: the boids that were at the distance radius or less from the boid at the start of its step, the nearest first.
@@ -511,6 +527,8 @@ func _advance(dt: float) -> int:
 	time += dt
 	if not moves:
 		return 0
+	if before_steps.is_valid():
+		before_steps.call()
 	var made := 0
 	for r: Record in _list:
 		if r.manual or r.due > time:

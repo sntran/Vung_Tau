@@ -112,11 +112,15 @@ const SIGHT_S := 2.0
 const SIGHT_LOOKS := 1
 ## The eye looks this far to each side: a point out of this angle is behind it (degrees).
 const VIEW_HALF_DEG := 75.0
+## The view has the vehicles to this angle at each side of the eye (degrees). The camera sees at most 45, and the rest is for the
+## shadows. It was VIEW_HALF_DEG until 2026-12-30 (PT-94: some vehicles fewer to draw in each frame).
+const SHOW_HALF_DEG := 60.0
 ## An eye that moves this far in one frame jumps: the lanes fill again (m).
 const JUMP := 100.0
-## D4: the most vehicles of each preset (and 60 on the web). High had 100. With 90 the farthest vehicles do not come, and the lanes near
-## me are as full as before (PT-94, 2026-12-29: 2.09 ms on a slow computer of CI, with a limit of 2 ms).
-const MOST := {"low": 60, "medium": 80, "high": 90, "ultra": 90}
+## D4: the most vehicles of each preset (and 60 on the web). High had 100, and then 90. With 84 the farthest vehicles do not come, and the
+## lanes near me are as full as before (PT-94 on slow computers of CI, with a limit of 2 ms: 2.09 ms on 2026-12-29 and 2.05 ms on
+## 2026-12-30).
+const MOST := {"low": 60, "medium": 80, "high": 84, "ultra": 84}
 const WEB_MOST := 60
 ## R11: the traffic of each value of the switch, as a part of the traffic of the town.
 const LEVELS := {"off": 0.0, "some": 0.5, "town": 1.0}
@@ -756,6 +760,12 @@ var _rows: Array[Dictionary] = []
 var _of_kind := PackedInt32Array()
 ## _waiting_near() of this frame (empty before its first call).
 var _waiting_list: Array = []
+## The vehicles that came in this frame, with their boids: _give_new_rules() has them.
+var _new_ones: Array = []
+## The place, the velocity, and the radius of my boid.
+var _boid_pos := Vector2.INF
+var _boid_vel := Vector2.INF
+var _boid_radius := 0.0
 var _ids: Array = []
 var _values := PackedFloat64Array()
 var _next_id := 0
@@ -911,6 +921,7 @@ func setup(r: TrafficRoutes, numbers: Dictionary, options := {}) -> bool:
 	_of_kind.resize(_rows.size())
 	sim = TownSim.with_boids(rng.randi())
 	sim.after_step = _after_step
+	sim.before_steps = _give_new_rules
 	if bool(options.get("view", true)):
 		view = TrafficView.new()
 		view.name = "TrafficView"
@@ -1288,7 +1299,7 @@ func _upkeep(eye: Vector3, look_to: Vector2, delta: float) -> void:
 			v.wait = 0.0
 			v.stop_speed = INF
 			continue
-		if v.behind > 0.0 and sidewalk.is_valid():
+		if v.behind > 0.0 and clock >= v.looks_at and sidewalk.is_valid():
 			_look_at_sidewalk(v)
 		var look := LOOK
 		var to_me := pos.distance_squared_to(player) if has_player else INF
@@ -3747,10 +3758,18 @@ func _add(edge: int, s: float, check_near := true, next := -1, spread := rng.ran
 	boid.max_force = 6.0
 	boid.perception = 12.0
 	boid.body = _boid_body
-	boid.set_option("rules", _rules(v))
 	sim.add_boid(boid)
+	_new_ones.append([v, boid])
 	_keep(v)
 	return true
+
+
+## PT-94: the rules of the vehicles that came in this frame, in the thread of the simulation before its steps. To make the line of one
+## vehicle took 0.03 ms of the main thread, and at one frame in a second two vehicles come in each frame (2026-12-30).
+func _give_new_rules() -> void:
+	for one: Array in _new_ones:
+		(one[1] as BoidsBoid).set_option("rules", _rules(one[0]))
+	_new_ones.clear()
 
 
 ## The next lane of a two-wheeler: the one of its way (call_past()), or any one.
@@ -3905,6 +3924,8 @@ func _pick_kind(edge: int, s: float) -> int:
 	var id := _pick_vehicle(place, _near_market(routes.point_at(edge, s)))
 	var kind := maxi(0, TrafficView.VEHICLES.find(id))
 	var row := _rows[kind]
+	if row.is_empty():
+		return kind
 	if row.has("streets") and street not in row.streets:
 		return _two_wheeler()
 	var limit := TrafficTable.most_of(table, id)
@@ -4165,10 +4186,14 @@ func _touches_a_car(v: _Vehicle) -> bool:
 
 
 func _free_of_still(at: Vector2, reach_m: float) -> bool:
-	for things: Array in [_still.values(), _left]:
-		for other: _Vehicle in things:
-			if other.at.distance_to(at) < other.reach + reach_m:
-				return false
+	for id: int in _still:
+		var other: _Vehicle = _still[id]
+		var gap := other.reach + reach_m
+		if other.at.distance_squared_to(at) < gap * gap:
+			return false
+	for other in _left:
+		if other.at.distance_to(at) < other.reach + reach_m:
+			return false
 	return true
 
 
@@ -4508,8 +4533,12 @@ func _update_player_boid() -> void:
 	if sim.lookup(PLAYER_ID) == null:
 		sim.add({"id": PLAYER_ID, "pos": pos, "vel": vel, "group": &"player", "tick": &"manual",
 				"body": {"radius": radius, "blocked": true}})
-	else:
+	elif pos != _boid_pos or vel != _boid_vel or radius != _boid_radius:
+		# PT-94: with no change there is nothing to give: the check of the options took 0.05 ms in each frame (2026-12-30).
 		sim.update(PLAYER_ID, {"pos": pos, "vel": vel, "body": {"radius": radius, "blocked": true}})
+	_boid_pos = pos
+	_boid_vel = vel
+	_boid_radius = radius
 
 
 # --- The view and the bodies -------------------------------------------------
@@ -4524,11 +4553,12 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 	_show_delta = delta
 	var look := Vector2(forward.x, forward.z)
 	look = look.normalized() if look.length_squared() > 0.0001 else Vector2.ZERO
-	# PT-94 (D11): a vehicle past BODY_RANGE and out of VIEW_HALF_DEG to each
+	# PT-94 (D11): a vehicle past BODY_RANGE and out of SHOW_HALF_DEG to each
 	# side of the eye is not in the view. The camera sees at most 45 degrees to
 	# each side (Settings: 90 degrees), and I cannot see the vehicle nor its
 	# shadow.
-	var cos_half := cos(deg_to_rad(VIEW_HALF_DEG))
+	var cos_half := cos(deg_to_rad(SHOW_HALF_DEG))
+	var turns_wheels := view != null and view.built
 	for k in _there.size():
 		var v := _there[k]
 		if v.removed:
@@ -4536,7 +4566,11 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 		var i := _there_at[k]
 		# On the web a step has its own length (FEW_STEPS_M): it shows in that time.
 		var alpha := clampf((now - _values[i + 6]) / (maxf(_values[i + 7], TICK) if web else TICK), 0.0, 1.0)
-		var p := Vector2(_values[i + 4], _values[i + 5]).lerp(Vector2(_values[i], _values[i + 1]), alpha)
+		# PT-94: in a slow frame each vehicle is at the end of its step, and there is nothing to mix.
+		var at_end := alpha == 1.0
+		var p := Vector2(_values[i], _values[i + 1])
+		if not at_end:
+			p = Vector2(_values[i + 4], _values[i + 5]).lerp(p, alpha)
 		if v.slid:
 			# The line from the last place to the new one can cut the corner of
 			# the curb or of a house. PT-94: in the band of its lane, it is on
@@ -4555,15 +4589,14 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 				p = _near_the_road(p, most)
 			if keep_out.is_valid():
 				p = keep_out.call(p)
-		var y := lerpf(v.y_last, v.y_now, alpha)
-		var origin := Vector3(p.x, y, p.y)
+		var origin := Vector3(p.x, v.y_now if at_end else lerpf(v.y_last, v.y_now, alpha), p.y)
 		var d := eye.distance_to(origin)
 		if d <= TrafficSounds.RANGE:
 			_heard.append([v.id, origin, v.vel.length()])
 		var to := Vector2(p.x - eye.x, p.y - eye.z)
 		# Also behind me: the heading goes with the place (a jump of 26 degrees at the start of a step put a scooter 0.18 m into
 		# a car in the check of the boxes, 2026-12-25).
-		var h := v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
+		var h := v.h_now if at_end or v.h_last.dot(v.h_now) <= -0.99 else v.h_last.slerp(v.h_now, alpha)
 		v.h_show = h
 		if d > BODY_RANGE and look != Vector2.ZERO and to.dot(look) < cos_half * to.length() - v.reach:
 			v.render = origin
@@ -4575,7 +4608,7 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 			var front := Vector3(h.x, lerpf(v.slope_last, v.slope_now, alpha), h.y).normalized()
 			var right := at.basis.x
 			at.basis = Basis(right, front.cross(right), front)
-		if d < WHEEL_RANGE and v.render != Vector3.INF and view != null and view.built:
+		if d < WHEEL_RANGE and turns_wheels and v.render != Vector3.INF:
 			v.wheel = fmod(v.wheel + rad_to_deg(v.render.distance_to(at.origin) / view.wheel_radius(v.kind)), WHEEL_TURNS * 360.0)
 		v.render = at.origin
 		var shown := v.shown

@@ -45,7 +45,12 @@ func test_the_nearest_vehicles_have_meshes_and_the_others_cards() -> void:
 		pending("the riders of World are not in the game yet: the person in their place has no card")
 	else:
 		assert_eq(counts.rider_cards, counts.cards, "a far vehicle has its person")
-	assert_eq(counts.patches, 30, "each vehicle has a patch on Low (the traffic casts no shadow)")
+	# The eye is on the ground: a patch shows to 61 m, and that of a wide vehicle to 89 m.
+	var patches := _line(30).filter(func(v: Dictionary) -> bool:
+		var far: float = TrafficView.WIDE_PATCH_FAR if WideModel.has(TrafficView.VEHICLES[v.kind]) else TrafficView.PATCH_FAR
+		return v.at.origin.length_squared() < far).size()
+	assert_eq(counts.patches, patches, "each vehicle near me has a patch on Low (the traffic casts no shadow)")
+	assert_between(patches, 15, 29)
 	# The nearest ones: the first five of the line.
 	assert_eq(view.mesh_vehicles(), [0, 1, 2, 3, 4])
 
