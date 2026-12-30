@@ -7,7 +7,7 @@ extends RefCounted
 # more than 180 s of game time. In each view the run counts FRAMES frames (on
 # High at least LEAST_FRAMES) with
 # the traffic (when at least IN_VIEW vehicles are in the view), then FRAMES
-# frames (on High a quarter of them) with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
+# frames (on High HIGH_OFF_FRAMES) with the traffic off (Traffic.level "off"). The checks of D11: on Low the traffic
 # adds at most ADD_DRAW_CALLS draw calls and ADD_TRIANGLES triangles (the most
 # with the traffic, less the median with no traffic), and the view stays in
 # the budget of Low (plan 0009); on each preset the traffic takes at most
@@ -22,10 +22,12 @@ extends RefCounted
 const TrafficFlow := preload("res://playtests/traffic_flow.gd")
 const TrafficJunction := preload("res://playtests/traffic_junction.gd")
 const FRAMES := 120
-## On High, the count with the traffic ends after COUNT_S s when it has LEAST_FRAMES frames. CI run 52652144701 (2026-12-30): with
-## frames of 1.1 to 2.6 s, run 3 went past the time limit of the run (300 s).
+## On High, the count with the traffic ends after COUNT_S s when it has LEAST_FRAMES frames, and the count with no traffic has
+## HIGH_OFF_FRAMES. CI runs 52652144701 and 52667399337 (2026-12-30): with frames of 1.1 to 2.6 s, run 3 went past the time limit of the
+## run (300 s).
 const LEAST_FRAMES := 60
-const COUNT_S := 100.0
+const COUNT_S := 60.0
+const HIGH_OFF_FRAMES := 12
 const IN_VIEW := 3
 const ADD_DRAW_CALLS := 40
 const ADD_TRIANGLES := 40000
@@ -95,7 +97,7 @@ func _view(d: PlaytestDriver, w: VungTau, label: String, foot: Vector3, look: Ve
 	await d.wait_frames(10)
 	# On High there is no check of the frames with no traffic: a part of them is enough (a slow computer of CI
 	# went past TIME_LIMIT in run 3).
-	var without := await _count(d, w, FRAMES if low else FRAMES / 4, FRAMES if low else FRAMES / 4)
+	var without := await _count(d, w, FRAMES if low else HIGH_OFF_FRAMES, FRAMES if low else HIGH_OFF_FRAMES)
 	await d.screenshot("%s_no_traffic" % label)
 	w.traffic.level = "town"
 	var added_calls: int = int(with.most_calls) - int(without.median_calls)
