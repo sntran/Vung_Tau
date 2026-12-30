@@ -1796,8 +1796,12 @@ func ride_along(route: PackedVector3Array, to: float, speed_kmh := 40.0, check :
 			# The brake takes at most the speed that is too much in one frame: in a frame of 0.5 s it took the speed from 12 to
 			# -2 km/h, and the scooter rolled back into the vehicle behind it (PT-99, 2026-12-27).
 			if want < 0.0:
-				# The rider pushes the scooter back (scripts/playtest_rider.gd).
+				# The rider pushes the scooter back (scripts/playtest_rider.gd). Going back, the front turns to the other side: with the
+				# same turn, the scooter then had the parked vehicle before its front wheel again (PT-99, 2026-12-30, day 186).
 				y = 1.0
+				steer_input = -steer_input
+				# The way starts again here: one push back is not always enough, and the rider had 4 s to be past the old place.
+				best = here
 			elif v > want + 1.5:
 				y = clampf(minf((v - want) * 0.5, (v - want) / (ScooterMotion.BRAKE * frame)), 0.0, 1.0)
 			elif want < 0.1 and v > 0.1:

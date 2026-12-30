@@ -93,6 +93,8 @@ var _stands := {}
 ## The clock at which I began to stand, and to which I push my scooter back (_goes_back()).
 var _stood_from := 0.0
 var _back_until := 0.0
+## True while I want to push my scooter back and a vehicle stands behind me: I wait until it goes.
+var _is_between := false
 ## The direction of the scooter that rides beside me (beside()).
 var beside_way := Vector2.ZERO
 
@@ -110,6 +112,8 @@ func speed() -> float:
 		return INF
 	if _goes_back():
 		return -ScooterMotion.PUSH_BACK
+	if _is_between:
+		return 0.0
 	var most := minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id))
 	if most < CREEP and _creeps() and _creep_comes_on():
 		most = CREEP
@@ -229,6 +233,7 @@ func _goes_back() -> bool:
 	if not goes and player.ride_speed_kmh() > 1.0:
 		_stood_from = now
 	var stood := now - _stood_from
+	_is_between = false
 	if not goes and stood < WAITS_PARKED_S:
 		return false
 	# The time for which I go back now (s).
@@ -239,14 +244,17 @@ func _goes_back() -> bool:
 		var gap: float = absf(body.ahead) - body.reach - Player.RIDE_LENGTH / 2.0
 		if body.ahead < 0.0:
 			if gap < (0.5 if goes else 2.0):
-				_back_until = now
-				return false
+				_is_between = true
 			continue
 		var one: WideVehicle = w.traffic.wide_of(body.id)
 		if body.id >= WideVehicle.STILL_ID:
 			back = maxf(back, BACK_PARKED_S if gap < 0.5 else 0.0)
 		elif stood >= WAITS_S and ((not body.wide and not body.moves and gap < 0.8) or (one != null and one.stands > STANDS_LONG_S and one.blocker == WideVehicle.ME and gap < 1.5)):
 			back = maxf(back, BACK_S)
+	if _is_between:
+		_is_between = back > 0.0
+		_back_until = now
+		return false
 	if not goes and back > 0.0:
 		_back_until = now + back
 		_stood_from = _back_until
