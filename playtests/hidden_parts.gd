@@ -73,9 +73,19 @@ func run(d: PlaytestDriver) -> void:
 			await d.wait_ground(60.0)
 			var with_all := await _picture(d)
 			var all := _triangles()
-			Engine.time_scale = 1.0
 			var other := _other_pixels(with_table, with_all)
 			var name := "%s %.0f, %.0f, turn %.0f" % [p[0], at.x, at.z, turn]
+			if other > MOST_PIXELS:
+				# A part of the town can come between the two pictures, on a slow computer. A part that the table hides by mistake is
+				# also not there in the next picture. CI run 52725307818 (2026-12-30): the first picture had 52 triangles less than in
+				# each other run, and 43 other pixels.
+				w.hidden.on = true
+				await d.wait_ground(60.0)
+				with_table = await _picture(d)
+				d.step("%s: %d other pixels, and %d triangles; the next picture has %d triangles" % [name, other, less, _triangles()])
+				less = _triangles()
+				other = _other_pixels(with_table, with_all)
+			Engine.time_scale = 1.0
 			print("hidden_parts: %s: %d pixels, %d triangles in place of %d" % [name, other, less, all])
 			if not d.expect(other <= MOST_PIXELS, "%s: the picture is the same without the hidden parts: %d other pixels" % [name, other]):
 				with_table.save_png(d.out_dir.path_join("%d_%d_with_table.png" % [i, turn]))

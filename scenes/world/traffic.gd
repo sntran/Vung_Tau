@@ -2394,7 +2394,11 @@ func _other_half_free(v: _Vehicle, pos: Vector2, way: Vector2, far: float, aside
 		if other == v or other.at == Vector2.INF:
 			continue
 		var to := other.at - pos
-		if to.length_squared() > far * far or to.dot(way) < 0.0 or other.vel.dot(way) > -0.3:
+		if to.length_squared() > far * far or to.dot(way) < 0.0:
+			continue
+		# One that stands there and faces the rider also closes it: at a parked car, riders from the two sides went out one after the other,
+		# and stood nose to nose (CI run 52749528261, 2026-12-30: I stood for 90 s where Lê Hồng Phong meets Thùy Vân).
+		if other.vel.dot(way) > -0.3 and (other.wide != null or other.h_now.dot(way) > -0.5):
 			continue
 		if absf(to.dot(Vector2(-way.y, way.x)) - aside) < other.size.x / 2.0 + BODY_SIZE.x / 2.0 + MEET_GAP_M:
 			return false
@@ -4580,9 +4584,11 @@ func _show(eye: Vector3, forward := Vector3.ZERO, delta := 0.0) -> void:
 				# Beside a wide vehicle (_steer_near_wide()) its middle can be a little off the road. The
 				# nearest point of the road was 0.07 m nearer to that vehicle, and its box went into it.
 				# It goes back only to that limit, and not from a place where the simulation has it: a step to the road itself was a
-				# jump of 0.12 m into a xích lô (2026-12-25).
+				# jump of 0.12 m into a xích lô (2026-12-25). The same near me: with less than 1 m between my scooter and the curb,
+				# _out_of_my_band() has it 0.7 m on the sidewalk, and it showed on the road, 0.05 m in my scooter (PT-91 against the
+				# stream, 2026-12-30: 1 of 60 days).
 				var most := 0.0
-				if v.curb or v.near_wide:
+				if v.curb or v.near_wide or p.distance_squared_to(Vector2(_player.x, _player.z)) < NEAR_PLAYER * NEAR_PLAYER:
 					most = CURB_M if v.curb else NEAR_ROAD * 1.22
 					for q: Vector2 in [Vector2(_values[i], _values[i + 1]), Vector2(_values[i + 4], _values[i + 5])]:
 						most = maxf(most, q.distance_to(routes.road_point(q)))
