@@ -268,11 +268,11 @@ func road_name_at(x: float, z: float, last := "") -> String:
 	return str(road_at(x, z).get("name", ""))
 
 
-## The width of the asphalt of a road, from curb to curb (plan 0032, Q5):
-## "asphalt" of the record when it is known, or else its whole width ("width",
-## with the sidewalks of the road builder). "fallback": for no road.
+## The width of the asphalt of a road, from curb to curb (plan 0032, Q5), as the road builder draws it. "fallback": for no road.
+## It was the whole width of a road whose record has no "asphalt": 12 m on Thùy Vân, with 8 m between the curbs. The rider of the play
+## tests then passed a vehicle on the far curb, and its scooter touched the trunk of a tree (PT-99, CI run 52725307818, 2026-12-30).
 static func asphalt_of(road: Dictionary, fallback := 0.0) -> float:
-	return float(road.get("asphalt", road.get("width", fallback)))
+	return fallback if road.is_empty() else RoadBuilder.carriageway_half(road) * 2.0
 
 
 ## The found landmark with the ID, or {}.
