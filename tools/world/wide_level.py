@@ -488,9 +488,16 @@ def hold_mirrors(body: Surface) -> int:
 
 
 def goods(rules: dict) -> Surface:
-    """One arrangement of loads (R20): each item with its place, its turn, and its paint, and the straps."""
+    """One arrangement of loads (R20): each item with its place, its turn, and its paint, and the straps. "with": persons
+    in the vehicle (plan 0038, R12), each at a place and with a turn."""
     out = Surface()
-    for item in rules["items"]:
+    for person in rules.get("with", []):
+        surface, _ = driver({k: v for k, v in person.items() if k not in ("at", "turn")}, None)
+        a = math.radians(float(person.get("turn", 0.0)))
+        turn = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+        for points, normals, colors in zip(surface.points, surface.normals, surface.colors):
+            out.add(points @ turn.T + game(person["at"]), normals @ turn.T, colors)
+    for item in rules.get("items", []):
         document, blob = ll.read_glb(ASSETS / f"{item['load']}.far.glb")
         at = ll.globals_of(document)
         turn = np.eye(4)
@@ -501,6 +508,9 @@ def goods(rules: dict) -> Surface:
             i, j = (axis + 1) % 3, (axis + 2) % 3
             m[i, i], m[i, j], m[j, i], m[j, j] = c, -s, s, c
             turn = m @ turn
+        if "long" in item:
+            # A longer one of the same load: pipes of 6 m from the bundle of 3.9 m.
+            turn = turn @ np.diag([1.0, 1.0, float(item["long"]), 1.0])
         turn[:3, 3] = game(item["at"])
         paint = rgb_of(item.get("paint", "#ffffff"))
         for i, node in enumerate(document["nodes"]):
@@ -668,8 +678,8 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
 
 def people(rules: dict) -> tuple[dict[str, bytes], dict]:
     """One file with some persons who stay in a place (plan 0037, R19): a node for each of them. A row with "with"
-    is some persons in one node: the ones who ride with the rider of a motorbike (R13). Rows with "with" also
-    get a far picture, with one row for each."""
+    is some persons in one node: the ones who ride with the rider of a motorbike (R13). It can also have goods
+    behind the rider ("items" and "straps", plan 0038, R7). Rows with "with" get a far picture, with one row for each."""
     file = File()
     facts = {"people": []}
     rows = []
@@ -681,10 +691,14 @@ def people(rules: dict) -> tuple[dict[str, bytes], dict]:
             away = max(away, more["away_m"])
             for name in ("points", "normals", "colors", "uvs", "ways", "turns"):
                 getattr(every, name).extend(getattr(surface, name))
+        if "items" in one:
+            carried = goods({k: v for k, v in one.items() if k != "with"})
+            for name in ("points", "normals", "colors", "uvs", "ways", "turns"):
+                getattr(every, name).extend(getattr(carried, name))
         file.node(one["name"], np.zeros(3), every, False)
         rows.append([(every, np.zeros(3))])
         facts["people"].append({"name": one["name"], "count": len(one.get("with", [one])), "triangles": every.triangles(), "away_m": away}
-                               | {k: one[k] for k in ("part", "school", "model") if k in one})
+                               | ({"load": True} if "items" in one else {}) | {k: one[k] for k in ("part", "school", "model") if k in one})
     facts["triangles"] = max(p["triangles"] for p in facts["people"]) if "with" in rules["people"][0] \
         else sum(p["triangles"] for p in facts["people"])
     files = {f"{rules['file']}.low.glb": file.bytes()}
@@ -882,10 +896,13 @@ class File:
 def sources(model_id: str, rules: dict) -> list[Path]:
     if "people" in rules:
         persons = [person for one in rules["people"] for person in one.get("with", [one])]
-        return [ASSETS / n for n in sorted({f"{person['model']}.far.glb" for person in persons})]
+        names = {f"{person['model']}.far.glb" for person in persons}
+        names |= {f"{item['load']}.far.glb" for one in rules["people"] for item in one.get("items", [])}
+        return [ASSETS / n for n in sorted(names)]
     names = {f"{model_id}{rules.get('body', '.mid')}.glb", f"{model_id}{rules.get('wheels', '.far')}.glb"}
     names |= {f"{one['model']}.far.glb" for one in rules.get("drivers", []) + rules.get("still", [])}
-    names |= {f"{item['load']}.far.glb" for one in rules.get("loads", []) for item in one["items"]}
+    names |= {f"{item['load']}.far.glb" for one in rules.get("loads", []) for item in one.get("items", [])}
+    names |= {f"{person['model']}.far.glb" for one in rules.get("loads", []) for person in one.get("with", [])}
     return [ASSETS / n for n in sorted(names)]
 
 

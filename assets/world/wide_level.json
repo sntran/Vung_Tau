@@ -2,11 +2,11 @@
 	"note": "The files of the vehicles of the traffic (plan 0037, R16): tools/world/wide_level.py makes them.",
 	"models": {
 		"xe_dap": {
-			"key": "fddba9fed8d357f79b4e2d514e114403d33c95ead05d43099f635f180478f16a",
+			"key": "da1ccbc6f70da5e704e7f9c87dcb8443830eeeb43da7cd3e335972d084fefa2d",
 			"files": {
-				"xe_dap.low.glb": "9e75c68fa8851007a6fbcc7dbc7d5617f448e7ecda3b8411785d61658b55a8f7",
-				"xe_dap_card.png": "3c9f5dc260b686ab2053ca1e215a7d8782b364bf114b74bf716b941f89a0deef",
-				"xe_dap_card_normal.png": "e52d606c837d65624312fe5aa8b1a50382e66a105e8cecf3e9101842d0cd7128"
+				"xe_dap.low.glb": "24c625d03099473c86d0a0b1ccc1551e9fa16b2f0bf8cd8ecbcb6e75aa269281",
+				"xe_dap_card.png": "92039e9803c1ac83b9930c209217d44eeda1f963758035ecd49a9239327a824e",
+				"xe_dap_card_normal.png": "3ebaf79d710e9aa6671aa3e898fa8713c344e747e86f98ae830c5a41808007e5"
 			},
 			"body": 442,
 			"wheels": 440,
@@ -29,6 +29,56 @@
 			],
 			"crank": 68,
 			"wheel_radius": 0.33,
+			"loads": [
+				{
+					"name": "foam boxes",
+					"triangles": 108,
+					"open": false,
+					"part": 3.0,
+					"size": [
+						0.636,
+						1.453,
+						1.657
+					],
+					"middle": -0.11
+				},
+				{
+					"name": "vegetables",
+					"triangles": 340,
+					"open": false,
+					"part": 3.0,
+					"size": [
+						0.71,
+						1.138,
+						1.769
+					],
+					"middle": -0.166
+				},
+				{
+					"name": "baskets",
+					"triangles": 746,
+					"open": false,
+					"part": 2.0,
+					"size": [
+						0.656,
+						1.76,
+						1.774
+					],
+					"middle": -0.168
+				},
+				{
+					"name": "balloons",
+					"triangles": 480,
+					"open": false,
+					"part": 1.0,
+					"size": [
+						0.665,
+						2.21,
+						1.689
+					],
+					"middle": -0.126
+				}
+			],
 			"size": [
 				0.58,
 				1.011,
@@ -37,11 +87,11 @@
 			"triangles": 2150,
 			"card": {
 				"size": [
-					1.875,
-					1.8125
+					2.1875,
+					2.3125
 				],
 				"views": 8,
-				"rows": 3
+				"rows": 7
 			}
 		},
 		"xich_lo": {
@@ -181,11 +231,11 @@
 			}
 		},
 		"xe_ba_gac": {
-			"key": "e0c926b3a619c5058691131031495c0ea88bea028a4898a273dcd3b028abb307",
+			"key": "64e243c9b2d2c372305eaa7988688b2507e468166622d45f6a4c6ff2dd0b3d2f",
 			"files": {
-				"xe_ba_gac.low.glb": "76f36a014fa43fceef947bf61f8e0e66e59c2dcec0a8e0ec2df34563f2110c7c",
-				"xe_ba_gac_card.png": "6ffc04519033af0f1efde245a0188b6c49fb21e0eee25bd493ee5a662fbf9062",
-				"xe_ba_gac_card_normal.png": "509cde486d52856c9ca2c764ee75789b551a0d7393286ed0e37bc7f7ebf8377f"
+				"xe_ba_gac.low.glb": "38621c2a93b904fb02852675572fa3ac9b4056b8352cad4b51c192ae13c27147",
+				"xe_ba_gac_card.png": "f1292e4a6b61cf7042d1466c3a19e37e2365fdbe6b93208c36e1dddd3f766d9c",
+				"xe_ba_gac_card_normal.png": "fd08c5fb0972e3f6070177d74e18b20f8b2ca1e9fd49a8ad0d43bd1bd653a27f"
 			},
 			"body": 480,
 			"wheels": 624,
@@ -281,6 +331,18 @@
 						3.025
 					],
 					"middle": -0.045
+				},
+				{
+					"name": "long pipes",
+					"triangles": 696,
+					"open": false,
+					"part": 0.0,
+					"size": [
+						1.286,
+						1.198,
+						6.168
+					],
+					"middle": -1.256
 				}
 			],
 			"size": [
@@ -291,20 +353,20 @@
 			"triangles": 2303,
 			"card": {
 				"size": [
-					6.1667,
+					8.9167,
 					2.5833
 				],
 				"views": 8,
-				"rows": 8
+				"rows": 9
 			}
 		},
 		"xe_lam": {
-			"key": "56821cb6a9ba2e8ca0073ee19d47f7ead2c9f3e8da636b5cdd3035a49703f22f",
+			"key": "615c887b9ce2b33c6110c92d46a2cedf49e40c7ad5118cb67f55c145a4b67e36",
 			"files": {
-				"xe_lam.low.glb": "7782c4a6edc76ac17306796ca568f07cf273cc10610880b5016acf6299abc20e",
+				"xe_lam.low.glb": "94586f59cf582fc9b264bd1e57105d02f422c1268680de59b51b0eac923d2f18",
 				"xe_lam_body.png": "84a33f67b6747b0ff4c73b3b70317dbee43ee312c800fa19a2772358ace6089a",
-				"xe_lam_card.png": "10c26ceba04af3903288cf76441b2cc2423b953ed96669dbc70a1c1679425c46",
-				"xe_lam_card_normal.png": "2d6237b8d7352ebd4d773f2f176c009f9b44a1f56e73de6fc56d61b6aaec5f42"
+				"xe_lam_card.png": "f0df0fb5e5f06665d3451315db6fa51d6bf15f39ea7877713d5634318cfe70d3",
+				"xe_lam_card_normal.png": "ed77f2a638cbf7d3c66b77418600040ba5fd291d38ff614232c5d64ab47bc838"
 			},
 			"body": 1950,
 			"wheels": 612,
@@ -334,6 +396,18 @@
 						2.955
 					],
 					"middle": -0.023
+				},
+				{
+					"name": "people",
+					"triangles": 2646,
+					"open": false,
+					"part": 0.0,
+					"size": [
+						1.364,
+						2.089,
+						3.256
+					],
+					"middle": -0.173
 				}
 			],
 			"size": [
@@ -344,11 +418,11 @@
 			"triangles": 2562,
 			"card": {
 				"size": [
-					3.3333,
+					3.75,
 					2.1667
 				],
 				"views": 8,
-				"rows": 3
+				"rows": 4
 			}
 		},
 		"xe_tai_nho": {
@@ -632,11 +706,11 @@
 			"triangles": 4797
 		},
 		"di_cung": {
-			"key": "992da48680a3c20360ac63e9d9b7b4660084db3cd996d831f4d4b19775d8427c",
+			"key": "281ea47554d045d31da8f49bb80196f489642aa02954aa04b5ce44847fa93098",
 			"files": {
-				"di_cung.low.glb": "1e9beff6ba737b70bf478dd2e7f05ced026400947b4f1461ef373b28e381b61a",
-				"di_cung_card.png": "a77ceb343936aa1fe724623746b32b31c242d6e1b5b2540d3517c93deac725c3",
-				"di_cung_card_normal.png": "18826508ea287b787cb1aa0050028f8f95ace9b2d4494adae678444912c8c958"
+				"di_cung.low.glb": "e0d9acd02c779317aee63b0e80d622669550a88107744a1559d0a1d4e2201bca",
+				"di_cung_card.png": "424edef167ab0f493585939fa9859440fd221d466ff1b8efcdc56992ea86aef4",
+				"di_cung_card_normal.png": "d84de3b41e82f3d8706bbffeb913f997031cb92250c0f767c86e7ba515b8d413"
 			},
 			"people": [
 				{
@@ -683,16 +757,116 @@
 					"away_m": 0.0,
 					"part": 2,
 					"school": true
+				},
+				{
+					"name": "boy and wife",
+					"count": 2,
+					"triangles": 950,
+					"away_m": 0.016,
+					"part": 4
+				},
+				{
+					"name": "two children",
+					"count": 2,
+					"triangles": 949,
+					"away_m": 0.003,
+					"part": 3,
+					"school": true
+				},
+				{
+					"name": "girl in front and mother",
+					"count": 2,
+					"triangles": 950,
+					"away_m": 0.008,
+					"part": 2
+				},
+				{
+					"name": "family of four",
+					"count": 3,
+					"triangles": 1800,
+					"away_m": 0.014,
+					"part": 3
+				},
+				{
+					"name": "family of six",
+					"count": 5,
+					"triangles": 3316,
+					"away_m": 0.012,
+					"part": 0
+				},
+				{
+					"name": "foam boxes",
+					"count": 0,
+					"triangles": 108,
+					"away_m": 0.0,
+					"load": true,
+					"part": 4
+				},
+				{
+					"name": "eggs",
+					"count": 0,
+					"triangles": 796,
+					"away_m": 0.0,
+					"load": true,
+					"part": 2
+				},
+				{
+					"name": "baskets",
+					"count": 0,
+					"triangles": 746,
+					"away_m": 0.0,
+					"load": true,
+					"part": 2
+				},
+				{
+					"name": "sacks",
+					"count": 0,
+					"triangles": 152,
+					"away_m": 0.0,
+					"load": true,
+					"part": 3
+				},
+				{
+					"name": "balloons",
+					"count": 0,
+					"triangles": 480,
+					"away_m": 0.0,
+					"load": true,
+					"part": 1
+				},
+				{
+					"name": "glass",
+					"count": 1,
+					"triangles": 784,
+					"away_m": 0.0,
+					"load": true,
+					"part": 1
+				},
+				{
+					"name": "refrigerator",
+					"count": 0,
+					"triangles": 144,
+					"away_m": 0.0,
+					"load": true,
+					"part": 0
+				},
+				{
+					"name": "dog",
+					"count": 0,
+					"triangles": 336,
+					"away_m": 0.0,
+					"load": true,
+					"part": 0
 				}
 			],
-			"triangles": 759,
+			"triangles": 3316,
 			"card": {
 				"size": [
-					1.625,
-					1.6875
+					2.6875,
+					2.375
 				],
 				"views": 8,
-				"rows": 6
+				"rows": 19
 			}
 		}
 	}

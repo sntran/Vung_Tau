@@ -41,9 +41,10 @@ const VEHICLES: Array[String] = ["scooter_tay_ga_1", "cub_50", "dream_100", "xe_
 		"xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_16_cho", "xe_dien_du_lich"]
 ## Plan 0037, R13: the persons who ride with the rider: the group of assets/world/wide_level.json.
 const WITH := "di_cung"
-## On Low, the persons with a rider have at most this many triangles (one person), so that a scooter with two
-## people has at most LOW_MESH_TRIANGLES and this.
-const LOW_WITH_TRIANGLES := 760
+## On Low, the persons with a rider have at most this many triangles for each number of them (0: a load), so that a
+## scooter with its people has at most LOW_MESH_TRIANGLES and this (plan 0038, section 7: 3 900 for three people,
+## 4 800 for four, and 6 500 for six).
+const LOW_WITH_TRIANGLES: Array[int] = [800, 800, 950, 1850, 3550, 3550]
 ## Plan 0037, R16: on Low, a three-wheeler with its people has at most 3 000 triangles, and its goods 800.
 const LOW_WIDE_TRIANGLES := 3800
 const RIDERS: Array[String] = ["rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6"]
@@ -612,10 +613,13 @@ func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool) -> vo
 			paint.a = (float(row) + 0.5) / float(wide.rows)
 		_put(wide.card, at, paint)
 		return
+	# Plan 0038, R9: with many people in it, a taxi stands lower on its wheels.
+	var low := v.low
+	var on := at.translated_local(Vector3.DOWN * low) if low > 0.0 else at
 	var degrees := v.wheel
 	# The shader turns the wheels and the crank. A red of less than 0 is a taxi in white and green.
 	var own := Color(paint.r if paint.a >= 0.7 else -1.0, paint.g, paint.b, fposmod(degrees / 360.0 / WideModel.TURNS, 1.0))
-	_put(wide.body_open if goods >= 0 and wide.goods[goods].open and wide.body_open != null else wide.body, at, own)
+	_put(wide.body_open if goods >= 0 and wide.goods[goods].open and wide.body_open != null else wide.body, on, own)
 	if goods >= 0:
 		_put(wide.loads[goods], at, Color.WHITE)
 	_wheel_at[index] = [at, wide.wheels, degrees]
@@ -625,9 +629,9 @@ func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool) -> vo
 		if not wide.still.is_empty():
 			_put(wide.still[v.still % wide.still.size()], at, Color.WHITE)
 	elif not wide.drivers.is_empty():
-		_put(wide.drivers[v.rider % wide.drivers.size()], at, Color(crank_turn, 0.0, 0.0, 0.0))
+		_put(wide.drivers[v.rider % wide.drivers.size()], on, Color(crank_turn, 0.0, 0.0, 0.0))
 	if paint.a < 0.9:
-		_put(_taxi_sign, at * Transform3D(Basis(), wide.roof), Color.WHITE)
+		_put(_taxi_sign, on * Transform3D(Basis(), wide.roof), Color.WHITE)
 
 
 ## D11, PT-69: the most vehicles with meshes on a preset, when the traffic has a budget of

@@ -222,6 +222,22 @@
 				"hang_binh_ga.receipt.json": "cd393d83888f74da7bc7cf9b30ec5524f04117d8201fbfdd0b22df4c8e11db33"
 			}
 		},
+		"hang_bong_bong": {
+			"hash": "0c43967e002c2c1c1f78e4325c59028b",
+			"files": {
+				"hang_bong_bong.far.glb": "443680acb531fd61c8e68bb4cec9447d842d8c5da5d5aaaf9b2ba67403223f09",
+				"hang_bong_bong.parts.json": "b0a86df3a2839df9522aec697f6adda9e50ae9f8b4cf90c422bace215cf4f394",
+				"hang_bong_bong.receipt.json": "84eaad859470115aa6f1d33192379773722d95d8f0e70f4a6572b64aea3baa83"
+			}
+		},
+		"hang_con_cho": {
+			"hash": "757556cb01eaf0e17ac73810d14536fa",
+			"files": {
+				"hang_con_cho.far.glb": "442689339811478da25d763112ad972c12600656aaa21d05c0de4d13ffa99942",
+				"hang_con_cho.parts.json": "83e8e4748a197ce407ac8eb2f7344cb322b69d49e1b7e767de98f8bae53ecf45",
+				"hang_con_cho.receipt.json": "7d3bb34f2817c9fd29e2cf9152d58082584ed9701c7a49510a4b3d7a2bef8c01"
+			}
+		},
 		"hang_ghe_nhua": {
 			"hash": "733b6ee2188031706f24dbb48eb23650",
 			"files": {
@@ -236,6 +252,22 @@
 				"hang_ket_nuoc.far.glb": "a69964049cf68e487b0a6f65a1ac0fb4a43509e00eb374365d78965cea15f40b",
 				"hang_ket_nuoc.parts.json": "375897693e593ab8cb2ff368d45e31cfafca63070643f404c6fee85909be1d99",
 				"hang_ket_nuoc.receipt.json": "780e53dfd78372483a7b5418e7bf70c568719594631954a1da910262db076e6e"
+			}
+		},
+		"hang_khay_trung": {
+			"hash": "ba35dac51d331fa74051c728a57c272e",
+			"files": {
+				"hang_khay_trung.far.glb": "b630bfafcce75d365e1851489a8077908d091dc9c63a6f87709317a6f70855c2",
+				"hang_khay_trung.parts.json": "7c9469d88ac267a9f5002dbc6f5ad0e017e518ca124eebc42b4a7bb8592e49ce",
+				"hang_khay_trung.receipt.json": "37a567b0b861e4c5d5621fc0b6aa53e7372d407ff5556135824dad6c3dc3c416"
+			}
+		},
+		"hang_kinh": {
+			"hash": "30822e98c093c1bbc2630c057932e759",
+			"files": {
+				"hang_kinh.far.glb": "33e5ad35dd389c47822a0bd6f433f18653375e4b25a56492ae16263917ab0d9b",
+				"hang_kinh.parts.json": "6c1b40c2fd8f10aaadca501952939a83490801e895c440c021dd7be9930810fe",
+				"hang_kinh.receipt.json": "33545e532f0d1aa0c4674419282a62f2833ee0d1e9fa877466b26b41d287006f"
 			}
 		},
 		"hang_long_ga": {
@@ -298,6 +330,14 @@
 				"hang_ro_ca.receipt.json": "813365da2d625f42cf1cfdb22a3b44e9b0c6fbad20d021d975c7de72ed5fabe4"
 			}
 		},
+		"hang_ro_tre": {
+			"hash": "f74800f7d71c2a0c99180518178fdcee",
+			"files": {
+				"hang_ro_tre.far.glb": "1befbeaefad47a47d4bd3f06619614264056a7a02b56009f55a323ce6e1cae21",
+				"hang_ro_tre.parts.json": "9f009c4caad49bb9ff336f259e6a7ac333cb91835a7bb2da299bb6249fa982d8",
+				"hang_ro_tre.receipt.json": "1f73937e23a6649e4474635b40ce303d27c58d723e240d3494c502cb0f8156a1"
+			}
+		},
 		"hang_thung_xop": {
 			"hash": "06b04b5a0bab746e6f8a3e5ba6f7d916",
 			"files": {
@@ -320,6 +360,22 @@
 				"hang_tu_lanh.far.glb": "633170790439c0d889af8e219ea42d61e3375efa74a1fa227a2cf066a859a177",
 				"hang_tu_lanh.parts.json": "e764a6da3ac07c061119832abe0cb03e102a541410dbe3d217146599ee3ed210",
 				"hang_tu_lanh.receipt.json": "985579a92220105f78074923c76d5ffa110225a033cc52e1f8f5b720c878c24c"
+			}
+		},
+		"hanh_ly_tui": {
+			"hash": "b7b64e785e5fe7e4a5a8976d2cbf8798",
+			"files": {
+				"hanh_ly_tui.far.glb": "e678cb60df6d82bc5954c53bbe908bd7e6184daf4bee3b987948f3a3ce531d9a",
+				"hanh_ly_tui.parts.json": "13c3ee5cec994e0af60d85a2be3495baa6fdd8c93c11e2b0badb851dadb43985",
+				"hanh_ly_tui.receipt.json": "14c2d281ef5607c29274e6230860fa1b56bd2a043b3b4bb253749ca2e8e63574"
+			}
+		},
+		"hanh_ly_vali": {
+			"hash": "ea7e2886fa0620b363fb1cacaa6b3b1c",
+			"files": {
+				"hanh_ly_vali.far.glb": "fb3251876d2c62caa755aebf853a58b5d0f174ddf043aa143185d9a686043c7c",
+				"hanh_ly_vali.parts.json": "e6c90917a15f95785f45df6f75bdb8f18dd87c6c89162d5b7ef73b70697bca7d",
+				"hanh_ly_vali.receipt.json": "a9fc0f0942b23bf8ecedaf307822c2cd350cdaa91c57c73e9ad02a70db2f4adf"
 			}
 		},
 		"ke_da_bai_truoc": {

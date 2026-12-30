@@ -60519,6 +60519,2976 @@
 			"drawing": "data/world/drawings/hang_long_ga.json",
 			"catalog": null,
 			"raw": true
+		},
+		{
+			"id": "hang_khay_trung",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hang_khay_trung",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"part_02": {
+								"color": "#8f8779",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#c79a72",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_04": {
+								"color": "#ddd5c4",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.0
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.02
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.135,
+												-0.135,
+												0.02
+											],
+											"to": [
+												0.135,
+												0.135,
+												0.075
+											]
+										},
+										"material": "part_04"
+									},
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.075
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.0958
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.135,
+												-0.135,
+												0.0958
+											],
+											"to": [
+												0.135,
+												0.135,
+												0.1508
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.1508
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.1716
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.135,
+												-0.135,
+												0.1716
+											],
+											"to": [
+												0.135,
+												0.135,
+												0.2266
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.2266
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.2474
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.135,
+												-0.135,
+												0.2474
+											],
+											"to": [
+												0.135,
+												0.135,
+												0.3024
+											]
+										},
+										"material": "part_04"
+									},
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.3024
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.3232
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.135,
+												-0.135,
+												0.3232
+											],
+											"to": [
+												0.135,
+												0.135,
+												0.3782
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.3782
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.399
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.135,
+												-0.135,
+												0.399
+											],
+											"to": [
+												0.135,
+												0.135,
+												0.454
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.15,
+												-0.15,
+												0.454
+											],
+											"to": [
+												0.15,
+												0.15,
+												0.4748
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											-0.1,
+											-0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											-0.1,
+											-0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											-0.1,
+											0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											-0.1,
+											0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											-0.035,
+											-0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											-0.035,
+											-0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											-0.035,
+											0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											-0.035,
+											0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											0.035,
+											-0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											0.035,
+											-0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											0.035,
+											0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											0.035,
+											0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											0.1,
+											-0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_04",
+										"at": [
+											0.1,
+											-0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											0.1,
+											0.035,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.022,
+													0.0
+												],
+												[
+													0.02,
+													0.022
+												],
+												[
+													0.0,
+													0.04
+												]
+											]
+										},
+										"sides": 4,
+										"material": "part_03",
+										"at": [
+											0.1,
+											0.1,
+											0.475
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hang_khay_trung.json",
+			"catalog": null,
+			"raw": true
+		},
+		{
+			"id": "hang_kinh",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hang_kinh",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"part_02": {
+								"color": "#9db8b8",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#3f6d62",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_04": {
+								"color": "#d8d2bf",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_05": {
+								"color": "#c6d6d6",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"box": {
+											"from": [
+												-0.004,
+												-0.55,
+												0.0
+											],
+											"to": [
+												0.004,
+												0.55,
+												0.85
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.0055,
+												-0.55,
+												0.0
+											],
+											"to": [
+												0.0055,
+												0.55,
+												0.012
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.0055,
+												-0.55,
+												0.838
+											],
+											"to": [
+												0.0055,
+												0.55,
+												0.85
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.0055,
+												-0.55,
+												0.0
+											],
+											"to": [
+												0.0055,
+												-0.538,
+												0.85
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.0055,
+												0.538,
+												0.0
+											],
+											"to": [
+												0.0055,
+												0.55,
+												0.85
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"box": {
+											"from": [
+												-0.0052,
+												-0.07,
+												0.36
+											],
+											"to": [
+												0.0052,
+												0.07,
+												0.46
+											]
+										},
+										"material": "part_04"
+									},
+									{
+										"rings": {
+											"rings": [
+												[
+													[
+														-0.0052,
+														-0.4,
+														0.2
+													],
+													[
+														0.0052,
+														-0.4,
+														0.2
+													],
+													[
+														0.0052,
+														-0.34,
+														0.2
+													],
+													[
+														-0.0052,
+														-0.34,
+														0.2
+													]
+												],
+												[
+													[
+														-0.0052,
+														0.05,
+														0.75
+													],
+													[
+														0.0052,
+														0.05,
+														0.75
+													],
+													[
+														0.0052,
+														0.11,
+														0.75
+													],
+													[
+														-0.0052,
+														0.11,
+														0.75
+													]
+												]
+											]
+										},
+										"material": "part_05"
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hang_kinh.json",
+			"catalog": null,
+			"raw": true
+		},
+		{
+			"id": "hang_bong_bong",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hang_bong_bong",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"part_02": {
+								"color": "#b5302b",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#d3a22f",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_04": {
+								"color": "#2f62a3",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_05": {
+								"color": "#c9698a",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_06": {
+								"color": "#3c8452",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_07": {
+								"color": "#cfcabb",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_02",
+										"at": [
+											0.0,
+											0.0,
+											1.02
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													0.0,
+													0.0
+												],
+												[
+													0.0,
+													0.0,
+													0.89
+												]
+											],
+											"radius": 0.003
+										},
+										"sides": 3,
+										"material": "part_07"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_03",
+										"at": [
+											0.2,
+											0.05,
+											0.92
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_04",
+										"at": [
+											-0.2,
+											0.03,
+											0.95
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													0.0,
+													0.0
+												],
+												[
+													-0.2,
+													0.03,
+													0.82
+												]
+											],
+											"radius": 0.003
+										},
+										"sides": 3,
+										"material": "part_07"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_05",
+										"at": [
+											0.05,
+											0.22,
+											0.9
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_06",
+										"at": [
+											-0.03,
+											-0.22,
+											0.92
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													0.0,
+													0.0
+												],
+												[
+													-0.03,
+													-0.22,
+													0.79
+												]
+											],
+											"radius": 0.003
+										},
+										"sides": 3,
+										"material": "part_07"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_02",
+										"at": [
+											0.17,
+											-0.16,
+											1.12
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_03",
+										"at": [
+											-0.17,
+											0.17,
+											1.14
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													0.0,
+													0.0
+												],
+												[
+													-0.17,
+													0.17,
+													1.01
+												]
+											],
+											"radius": 0.003
+										},
+										"sides": 3,
+										"material": "part_07"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_04",
+										"at": [
+											0.12,
+											0.16,
+											1.24
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_05",
+										"at": [
+											-0.14,
+											-0.13,
+											1.22
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													0.0,
+													0.0
+												],
+												[
+													-0.14,
+													-0.13,
+													1.09
+												]
+											],
+											"radius": 0.003
+										},
+										"sides": 3,
+										"material": "part_07"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_06",
+										"at": [
+											0.0,
+											0.02,
+											1.38
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_02",
+										"at": [
+											0.22,
+											0.0,
+											0.7
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													0.0,
+													0.0
+												],
+												[
+													0.22,
+													0.0,
+													0.57
+												]
+											],
+											"radius": 0.003
+										},
+										"sides": 3,
+										"material": "part_07"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													-0.143
+												],
+												[
+													0.091,
+													-0.0806
+												],
+												[
+													0.13,
+													0.0156
+												],
+												[
+													0.0884,
+													0.1014
+												],
+												[
+													0.0,
+													0.13
+												]
+											]
+										},
+										"sides": 9,
+										"material": "part_03",
+										"at": [
+											-0.18,
+											-0.12,
+											0.7
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hang_bong_bong.json",
+			"catalog": null,
+			"raw": true
+		},
+		{
+			"id": "hang_ro_tre",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hang_ro_tre",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"part_02": {
+								"color": "#b0925a",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#8d7040",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.0
+												],
+												[
+													0.2,
+													0.0
+												],
+												[
+													0.3,
+													0.2
+												],
+												[
+													0.315,
+													0.2
+												],
+												[
+													0.315,
+													0.222
+												],
+												[
+													0.285,
+													0.222
+												],
+												[
+													0.19,
+													0.03
+												]
+											]
+										},
+										"sides": 10,
+										"material": "part_03",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.09
+												],
+												[
+													0.2,
+													0.09
+												],
+												[
+													0.3,
+													0.29
+												],
+												[
+													0.315,
+													0.29
+												],
+												[
+													0.315,
+													0.312
+												],
+												[
+													0.285,
+													0.312
+												],
+												[
+													0.19,
+													0.12
+												]
+											]
+										},
+										"sides": 10,
+										"material": "part_02",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.18
+												],
+												[
+													0.2,
+													0.18
+												],
+												[
+													0.3,
+													0.38
+												],
+												[
+													0.315,
+													0.38
+												],
+												[
+													0.315,
+													0.402
+												],
+												[
+													0.285,
+													0.402
+												],
+												[
+													0.19,
+													0.21
+												]
+											]
+										},
+										"sides": 10,
+										"material": "part_03",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.27
+												],
+												[
+													0.2,
+													0.27
+												],
+												[
+													0.3,
+													0.47
+												],
+												[
+													0.315,
+													0.47
+												],
+												[
+													0.315,
+													0.492
+												],
+												[
+													0.285,
+													0.492
+												],
+												[
+													0.19,
+													0.3
+												]
+											]
+										},
+										"sides": 10,
+										"material": "part_02",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.36
+												],
+												[
+													0.2,
+													0.36
+												],
+												[
+													0.3,
+													0.56
+												],
+												[
+													0.315,
+													0.56
+												],
+												[
+													0.315,
+													0.582
+												],
+												[
+													0.285,
+													0.582
+												],
+												[
+													0.19,
+													0.39
+												]
+											]
+										},
+										"sides": 10,
+										"material": "part_03",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.45
+												],
+												[
+													0.2,
+													0.45
+												],
+												[
+													0.3,
+													0.65
+												],
+												[
+													0.315,
+													0.65
+												],
+												[
+													0.315,
+													0.672
+												],
+												[
+													0.285,
+													0.672
+												],
+												[
+													0.19,
+													0.48
+												]
+											]
+										},
+										"sides": 10,
+										"material": "part_02",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.68
+												],
+												[
+													0.14,
+													0.68
+												],
+												[
+													0.22,
+													0.8
+												],
+												[
+													0.235,
+													0.8
+												],
+												[
+													0.235,
+													0.82
+												],
+												[
+													0.2,
+													0.82
+												]
+											]
+										},
+										"sides": 8,
+										"material": "part_02",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.73
+												],
+												[
+													0.14,
+													0.73
+												],
+												[
+													0.22,
+													0.85
+												],
+												[
+													0.235,
+													0.85
+												],
+												[
+													0.235,
+													0.87
+												],
+												[
+													0.2,
+													0.87
+												]
+											]
+										},
+										"sides": 8,
+										"material": "part_03",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.78
+												],
+												[
+													0.14,
+													0.78
+												],
+												[
+													0.22,
+													0.9
+												],
+												[
+													0.235,
+													0.9
+												],
+												[
+													0.235,
+													0.92
+												],
+												[
+													0.2,
+													0.92
+												]
+											]
+										},
+										"sides": 8,
+										"material": "part_02",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.83
+												],
+												[
+													0.14,
+													0.83
+												],
+												[
+													0.22,
+													0.95
+												],
+												[
+													0.235,
+													0.95
+												],
+												[
+													0.235,
+													0.97
+												],
+												[
+													0.2,
+													0.97
+												]
+											]
+										},
+										"sides": 8,
+										"material": "part_03",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.88
+												],
+												[
+													0.14,
+													0.88
+												],
+												[
+													0.22,
+													1.0
+												],
+												[
+													0.235,
+													1.0
+												],
+												[
+													0.235,
+													1.02
+												],
+												[
+													0.2,
+													1.02
+												]
+											]
+										},
+										"sides": 8,
+										"material": "part_02",
+										"at": [
+											0,
+											0,
+											0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hang_ro_tre.json",
+			"catalog": null,
+			"raw": true
+		},
+		{
+			"id": "hang_con_cho",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hang_con_cho",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"part_02": {
+								"color": "#9a6a3c",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#5f3f26",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_04": {
+								"color": "#1d1714",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_05": {
+								"color": "#b85a5a",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"loft": {
+											"rows": [
+												[
+													-0.24,
+													0.24,
+													0.35,
+													0.05,
+													2
+												],
+												[
+													-0.18,
+													0.2,
+													0.39,
+													0.075,
+													2
+												],
+												[
+													0.02,
+													0.19,
+													0.39,
+													0.075,
+													2
+												],
+												[
+													0.14,
+													0.17,
+													0.41,
+													0.085,
+													2
+												],
+												[
+													0.2,
+													0.25,
+													0.45,
+													0.06,
+													2
+												]
+											],
+											"x": 0.0
+										},
+										"sides": 8,
+										"material": "part_02"
+									},
+									{
+										"loft": {
+											"rows": [
+												[
+													0.14,
+													0.32,
+													0.44,
+													0.055,
+													2
+												],
+												[
+													0.2,
+													0.38,
+													0.54,
+													0.055,
+													2
+												],
+												[
+													0.23,
+													0.42,
+													0.57,
+													0.05,
+													2
+												]
+											],
+											"x": 0.0
+										},
+										"sides": 6,
+										"material": "part_02"
+									},
+									{
+										"loft": {
+											"rows": [
+												[
+													0.17,
+													0.46,
+													0.58,
+													0.05,
+													2
+												],
+												[
+													0.24,
+													0.45,
+													0.6,
+													0.062,
+													2
+												],
+												[
+													0.29,
+													0.46,
+													0.57,
+													0.05,
+													2
+												],
+												[
+													0.32,
+													0.47,
+													0.535,
+													0.03,
+													2
+												],
+												[
+													0.4,
+													0.475,
+													0.52,
+													0.02,
+													2
+												]
+											],
+											"x": 0.0
+										},
+										"sides": 7,
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.012,
+												0.395,
+												0.498
+											],
+											"to": [
+												0.012,
+												0.41,
+												0.52
+											]
+										},
+										"material": "part_04"
+									},
+									{
+										"box": {
+											"from": [
+												-0.012,
+												0.29,
+												0.437
+											],
+											"to": [
+												0.012,
+												0.385,
+												0.447
+											]
+										},
+										"material": "part_05"
+									},
+									{
+										"box": {
+											"from": [
+												-0.02,
+												0.27,
+												0.452
+											],
+											"to": [
+												0.02,
+												0.37,
+												0.463
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													-0.034,
+													0.15,
+													0.0
+												],
+												[
+													-0.034,
+													0.138,
+													0.13
+												],
+												[
+													-0.0323,
+													0.15,
+													0.24
+												]
+											],
+											"radius": 0.018
+										},
+										"sides": 4,
+										"material": "part_02"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													-0.034,
+													-0.18,
+													0.0
+												],
+												[
+													-0.034,
+													-0.192,
+													0.13
+												],
+												[
+													-0.0323,
+													-0.18,
+													0.24
+												]
+											],
+											"radius": 0.018
+										},
+										"sides": 4,
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.041,
+												0.305,
+												0.545
+											],
+											"to": [
+												-0.027,
+												0.32,
+												0.557
+											]
+										},
+										"material": "part_04"
+									},
+									{
+										"rings": {
+											"rings": [
+												[
+													[
+														-0.0656,
+														0.2,
+														0.585
+													],
+													[
+														-0.0296,
+														0.2,
+														0.585
+													],
+													[
+														-0.0296,
+														0.225,
+														0.585
+													],
+													[
+														-0.0656,
+														0.225,
+														0.585
+													]
+												],
+												[
+													[
+														-0.0557,
+														0.19,
+														0.66
+													],
+													[
+														-0.0497,
+														0.19,
+														0.66
+													],
+													[
+														-0.0497,
+														0.2,
+														0.66
+													],
+													[
+														-0.0557,
+														0.2,
+														0.66
+													]
+												]
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.034,
+													0.15,
+													0.0
+												],
+												[
+													0.034,
+													0.138,
+													0.13
+												],
+												[
+													0.0323,
+													0.15,
+													0.24
+												]
+											],
+											"radius": 0.018
+										},
+										"sides": 4,
+										"material": "part_02"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.034,
+													-0.18,
+													0.0
+												],
+												[
+													0.034,
+													-0.192,
+													0.13
+												],
+												[
+													0.0323,
+													-0.18,
+													0.24
+												]
+											],
+											"radius": 0.018
+										},
+										"sides": 4,
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												0.027,
+												0.305,
+												0.545
+											],
+											"to": [
+												0.041,
+												0.32,
+												0.557
+											]
+										},
+										"material": "part_04"
+									},
+									{
+										"rings": {
+											"rings": [
+												[
+													[
+														0.0296,
+														0.2,
+														0.585
+													],
+													[
+														0.0656,
+														0.2,
+														0.585
+													],
+													[
+														0.0656,
+														0.225,
+														0.585
+													],
+													[
+														0.0296,
+														0.225,
+														0.585
+													]
+												],
+												[
+													[
+														0.0497,
+														0.19,
+														0.66
+													],
+													[
+														0.0557,
+														0.19,
+														0.66
+													],
+													[
+														0.0557,
+														0.2,
+														0.66
+													],
+													[
+														0.0497,
+														0.2,
+														0.66
+													]
+												]
+											]
+										},
+										"material": "part_03"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.0,
+													-0.23,
+													0.33
+												],
+												[
+													0.0,
+													-0.3,
+													0.4
+												],
+												[
+													0.0,
+													-0.29,
+													0.5
+												],
+												[
+													0.0,
+													-0.23,
+													0.52
+												]
+											],
+											"radius": 0.016
+										},
+										"sides": 4,
+										"material": "part_03"
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hang_con_cho.json",
+			"catalog": null,
+			"raw": true
+		},
+		{
+			"id": "hanh_ly_vali",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hanh_ly_vali",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"paint": {
+								"color": "#ffffff",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_02": {
+								"color": "#26282b",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#9a9c9d",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"box": {
+											"from": [
+												-0.2,
+												-0.13,
+												0.05
+											],
+											"to": [
+												0.2,
+												0.13,
+												0.64
+											]
+										},
+										"material": "paint",
+										"round": 0.05
+									},
+									{
+										"box": {
+											"from": [
+												-0.203,
+												-0.006,
+												0.06
+											],
+											"to": [
+												0.203,
+												0.006,
+												0.63
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.06,
+												-0.012,
+												0.64
+											],
+											"to": [
+												0.06,
+												0.012,
+												0.665
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.166,
+												-0.1,
+												0.0
+											],
+											"to": [
+												-0.134,
+												-0.06,
+												0.05
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.166,
+												0.06,
+												0.0
+											],
+											"to": [
+												-0.134,
+												0.1,
+												0.05
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												0.134,
+												-0.1,
+												0.0
+											],
+											"to": [
+												0.166,
+												-0.06,
+												0.05
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												0.134,
+												0.06,
+												0.0
+											],
+											"to": [
+												0.166,
+												0.1,
+												0.05
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"box": {
+											"from": [
+												-0.17,
+												0.13,
+												0.12
+											],
+											"to": [
+												0.17,
+												0.134,
+												0.13
+											]
+										},
+										"material": "part_02"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													-0.09,
+													-0.115,
+													0.6
+												],
+												[
+													-0.09,
+													-0.115,
+													0.97
+												],
+												[
+													0.09,
+													-0.115,
+													0.97
+												],
+												[
+													0.09,
+													-0.115,
+													0.6
+												]
+											],
+											"radius": 0.009
+										},
+										"sides": 4,
+										"material": "part_03"
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hanh_ly_vali.json",
+			"catalog": null,
+			"raw": true
+		},
+		{
+			"id": "hanh_ly_tui",
+			"order": {
+				"blueprint": "drawing",
+				"options": {
+					"drawing": {
+						"name": "hanh_ly_tui",
+						"kind": "prop",
+						"sources": [
+							"The large loads that the small vehicles of the town carried (my memory, plan 0037, section 3e and R20).",
+							"No name and no brand on the model."
+						],
+						"materials": {
+							"paint": {
+								"color": "#ffffff",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_02": {
+								"color": "#3a332c",
+								"roughness": 0.8,
+								"metalness": 0.0
+							},
+							"part_03": {
+								"color": "#b8423a",
+								"roughness": 0.8,
+								"metalness": 0.0
+							}
+						},
+						"parts": {
+							"goods": {
+								"shapes": [
+									{
+										"loft": {
+											"rows": [
+												[
+													-0.27,
+													0.03,
+													0.22,
+													0.1,
+													3
+												],
+												[
+													-0.2,
+													0.0,
+													0.29,
+													0.14,
+													3
+												],
+												[
+													0.2,
+													0.0,
+													0.29,
+													0.14,
+													3
+												],
+												[
+													0.27,
+													0.03,
+													0.22,
+													0.1,
+													3
+												]
+											],
+											"x": 0.0
+										},
+										"sides": 10,
+										"material": "paint"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													0.05,
+													-0.12,
+													0.24
+												],
+												[
+													0.06,
+													-0.08,
+													0.38
+												],
+												[
+													0.06,
+													0.08,
+													0.38
+												],
+												[
+													0.05,
+													0.12,
+													0.24
+												]
+											],
+											"radius": 0.012
+										},
+										"sides": 4,
+										"material": "part_02"
+									},
+									{
+										"tube": {
+											"line": [
+												[
+													-0.05,
+													-0.12,
+													0.24
+												],
+												[
+													-0.06,
+													-0.08,
+													0.37
+												],
+												[
+													-0.06,
+													0.08,
+													0.37
+												],
+												[
+													-0.05,
+													0.12,
+													0.24
+												]
+											],
+											"radius": 0.012
+										},
+										"sides": 4,
+										"material": "part_02"
+									},
+									{
+										"lathe": {
+											"profile": [
+												[
+													0.0,
+													0.0
+												],
+												[
+													0.09,
+													0.01
+												],
+												[
+													0.11,
+													0.1
+												],
+												[
+													0.06,
+													0.2
+												],
+												[
+													0.02,
+													0.24
+												],
+												[
+													0.035,
+													0.3
+												]
+											]
+										},
+										"sides": 7,
+										"material": "part_03",
+										"at": [
+											0.27,
+											0.05,
+											0.0
+										],
+										"axis": [
+											0,
+											0,
+											1
+										]
+									}
+								]
+							}
+						},
+						"nodes": [
+							{
+								"name": "goods",
+								"part": "goods"
+							}
+						]
+					}
+				}
+			},
+			"levels": [
+				"far"
+			],
+			"impostor": false,
+			"uses": "Plan 0037, R20: the goods on a xích lô, a xe ba gác, a xe lam, or a mini truck.",
+			"drawing": "data/world/drawings/hanh_ly_tui.json",
+			"catalog": null,
+			"raw": true
 		}
 	],
 	"sets": [

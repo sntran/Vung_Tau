@@ -182,7 +182,92 @@ def chicken_cage():
     return load("hang_long_ga", "Lồng gà: a cage with chickens", shapes, (0.86, 0.54, 0.3), bamboo="#a98d5a", hen="#9a5a2c", hen_dark="#4d3324", comb="#a8231f")
 
 
-MADE = [wardrobe, mattress, refrigerator, pipes, sack, crates, gas_bottle, fish_basket, vegetables, foam_box, chairs, chicken_cage]
+def egg_trays():
+    """Six paper trays of eggs, one on the other, with the eggs of the top tray."""
+    shapes = [box((-0.15, -0.15, 0.0), (0.15, 0.15, 0.02), "paper")]
+    for i in range(6):
+        z = 0.02 + 0.0758 * i
+        shapes.append(box((-0.135, -0.135, z), (0.135, 0.135, z + 0.055), "egg" if i % 3 else "egg_white"))
+        shapes.append(box((-0.15, -0.15, z + 0.055), (0.15, 0.15, z + 0.0758), "paper"))
+    for x in (-0.1, -0.035, 0.035, 0.1):
+        for y in (-0.1, -0.035, 0.035, 0.1):
+            shapes.append(lathe([[0.022, 0.0], [0.02, 0.022], [0.0, 0.04]], "egg" if (x > 0) == (y > 0) else "egg_white", 4, (x, y, 0.475)))
+    return load("hang_khay_trung", "Khay trứng: paper trays of eggs", shapes, (0.3, 0.3, 0.52), paper="#8f8779", egg="#c79a72", egg_white="#ddd5c4")
+
+
+def glass_sheet():
+    """A sheet of glass that stands on its long edge, with two stickers of paper."""
+    shapes = [box((-0.004, -0.55, 0.0), (0.004, 0.55, 0.85), "glass"), box((-0.0055, -0.55, 0.0), (0.0055, 0.55, 0.012), "edge"),
+              box((-0.0055, -0.55, 0.838), (0.0055, 0.55, 0.85), "edge"), box((-0.0055, -0.55, 0.0), (0.0055, -0.538, 0.85), "edge"),
+              box((-0.0055, 0.538, 0.0), (0.0055, 0.55, 0.85), "edge"), box((-0.0052, -0.07, 0.36), (0.0052, 0.07, 0.46), "paper"),
+              {"rings": {"rings": [[[-0.0052, -0.4, 0.2], [0.0052, -0.4, 0.2], [0.0052, -0.34, 0.2], [-0.0052, -0.34, 0.2]],
+                                   [[-0.0052, 0.05, 0.75], [0.0052, 0.05, 0.75], [0.0052, 0.11, 0.75], [-0.0052, 0.11, 0.75]]]}, "material": "shine"}]
+    return load("hang_kinh", "Tấm kính: a sheet of glass", shapes, (0.02, 1.1, 0.85), glass="#9db8b8", edge="#3f6d62", paper="#d8d2bf", shine="#c6d6d6")
+
+
+def balloons():
+    """A bundle of balloons on their strings."""
+    shapes, colors = [], ("red", "yellow", "blue", "pink", "green")
+    places = [(0.0, 0.0, 1.02), (0.2, 0.05, 0.92), (-0.2, 0.03, 0.95), (0.05, 0.22, 0.9), (-0.03, -0.22, 0.92), (0.17, -0.16, 1.12), (-0.17, 0.17, 1.14),
+              (0.12, 0.16, 1.24), (-0.14, -0.13, 1.22), (0.0, 0.02, 1.38), (0.22, 0.0, 0.7), (-0.18, -0.12, 0.7)]
+    for i, (x, y, z) in enumerate(places):
+        r = 0.13
+        shapes.append(lathe([[0.0, -r * 1.1], [r * 0.7, -r * 0.62], [r, r * 0.12], [r * 0.68, r * 0.78], [0.0, r]], colors[i % 5], 9, (x, y, z)))
+        if i % 2 == 0:
+            shapes.append(tube([[0.0, 0.0, 0.0], [x, y, z - r]], 0.003, "string", 3))
+    return load("hang_bong_bong", "Bong bóng: a bundle of balloons", shapes, (0.7, 0.7, 1.51), red="#b5302b", yellow="#d3a22f", blue="#2f62a3", pink="#c9698a", green="#3c8452", string="#cfcabb")
+
+
+def baskets():
+    """Bamboo baskets of two sizes, one in the other."""
+    shapes = []
+    for i in range(6):
+        z = 0.09 * i
+        shapes.append(lathe([[0.0, z], [0.2, z], [0.3, z + 0.2], [0.315, z + 0.2], [0.315, z + 0.222], [0.285, z + 0.222], [0.19, z + 0.03]], "bamboo" if i % 2 else "bamboo_dark", 10))
+    for i in range(5):
+        z = 0.68 + 0.05 * i
+        shapes.append(lathe([[0.0, z], [0.14, z], [0.22, z + 0.12], [0.235, z + 0.12], [0.235, z + 0.14], [0.2, z + 0.14]], "bamboo_dark" if i % 2 else "bamboo", 8))
+    return load("hang_ro_tre", "Rổ tre: bamboo baskets, one in the other", shapes, (0.63, 0.63, 1.02), bamboo="#b0925a", bamboo_dark="#8d7040")
+
+
+def suitcase():
+    """A suitcase that stands on its wheels, with its long handle out."""
+    shapes = [box((-0.2, -0.13, 0.05), (0.2, 0.13, 0.64), "paint", round=0.05), box((-0.203, -0.006, 0.06), (0.203, 0.006, 0.63), "dark"),
+              box((-0.06, -0.012, 0.64), (0.06, 0.012, 0.665), "dark")]
+    shapes += [box((x - 0.016, y - 0.02, 0.0), (x + 0.016, y + 0.02, 0.05), "dark") for x in (-0.15, 0.15) for y in (-0.08, 0.08)]
+    shapes += [box((x - 0.17, 0.13, 0.12), (x + 0.17, 0.134, 0.13), "dark") for x in (0.0,)]
+    shapes += [tube([[-0.09, -0.115, 0.6], [-0.09, -0.115, 0.97], [0.09, -0.115, 0.97], [0.09, -0.115, 0.6]], 0.009, "metal", 4)]
+    return load("hanh_ly_vali", "Vali: a suitcase on wheels", shapes, (0.41, 0.26, 0.98), dark="#26282b", metal="#9a9c9d")
+
+
+def travel_bag():
+    """A soft travel bag with two handles, and a plastic bag of fruit beside it."""
+    shapes = [loft([[-0.27, 0.03, 0.22, 0.1, 3], [-0.2, 0.0, 0.29, 0.14, 3], [0.2, 0.0, 0.29, 0.14, 3], [0.27, 0.03, 0.22, 0.1, 3]], "paint", 10),
+              tube([[0.05, -0.12, 0.24], [0.06, -0.08, 0.38], [0.06, 0.08, 0.38], [0.05, 0.12, 0.24]], 0.012, "strap", 4),
+              tube([[-0.05, -0.12, 0.24], [-0.06, -0.08, 0.37], [-0.06, 0.08, 0.37], [-0.05, 0.12, 0.24]], 0.012, "strap", 4),
+              lathe([[0.0, 0.0], [0.09, 0.01], [0.11, 0.1], [0.06, 0.2], [0.02, 0.24], [0.035, 0.3]], "plastic", 7, (0.27, 0.05, 0.0))]
+    return load("hanh_ly_tui", "Túi du lịch: a travel bag, and a plastic bag", shapes, (0.52, 0.54, 0.39), strap="#3a332c", plastic="#b8423a")
+
+
+def dog():
+    """A small brown dog that stands, with its mouth open to the wind."""
+    def leg(y, x):
+        return tube([[x, y, 0.0], [x, y - 0.012, 0.13], [x * 0.95, y, 0.24]], 0.018, "fur", 4)
+    shapes = [loft([[-0.24, 0.24, 0.35, 0.05, 2], [-0.18, 0.2, 0.39, 0.075, 2], [0.02, 0.19, 0.39, 0.075, 2], [0.14, 0.17, 0.41, 0.085, 2], [0.2, 0.25, 0.45, 0.06, 2]], "fur", 8),
+              loft([[0.14, 0.32, 0.44, 0.055, 2], [0.2, 0.38, 0.54, 0.055, 2], [0.23, 0.42, 0.57, 0.05, 2]], "fur", 6),
+              loft([[0.17, 0.46, 0.58, 0.05, 2], [0.24, 0.45, 0.6, 0.062, 2], [0.29, 0.46, 0.57, 0.05, 2], [0.32, 0.47, 0.535, 0.03, 2], [0.4, 0.475, 0.52, 0.02, 2]], "fur", 7),
+              box((-0.012, 0.395, 0.498), (0.012, 0.41, 0.52), "dark"), box((-0.012, 0.29, 0.437), (0.012, 0.385, 0.447), "tongue"),
+              box((-0.02, 0.27, 0.452), (0.02, 0.37, 0.463), "fur")]
+    for x in (-0.034, 0.034):
+        shapes += [leg(0.15, x), leg(-0.18, x), box((x - 0.007, 0.305, 0.545), (x + 0.007, 0.32, 0.557), "dark"),
+                   {"rings": {"rings": [[[x * 1.4 - 0.018, 0.2, 0.585], [x * 1.4 + 0.018, 0.2, 0.585], [x * 1.4 + 0.018, 0.225, 0.585], [x * 1.4 - 0.018, 0.225, 0.585]],
+                                        [[x * 1.55 - 0.003, 0.19, 0.66], [x * 1.55 + 0.003, 0.19, 0.66], [x * 1.55 + 0.003, 0.2, 0.66], [x * 1.55 - 0.003, 0.2, 0.66]]]}, "material": "fur_dark"}]
+    shapes.append(tube([[0.0, -0.23, 0.33], [0.0, -0.3, 0.4], [0.0, -0.29, 0.5], [0.0, -0.23, 0.52]], 0.016, "fur_dark", 4))
+    return load("hang_con_cho", "Con chó: a small dog that rides with its owner", shapes, (0.17, 0.72, 0.66), fur="#9a6a3c", fur_dark="#5f3f26", dark="#1d1714", tongue="#b85a5a")
+
+
+MADE = [wardrobe, mattress, refrigerator, pipes, sack, crates, gas_bottle, fish_basket, vegetables, foam_box, chairs, chicken_cage,
+        egg_trays, glass_sheet, balloons, baskets, dog, suitcase, travel_bag]
 
 
 def main(argv=None) -> int:

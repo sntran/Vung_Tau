@@ -101,16 +101,20 @@ func test_on_low_a_vehicle_with_its_rider_has_at_most_the_triangles_of_the_level
 	for kind in TrafficView.VEHICLES.size():
 		if WideModel.has(TrafficView.VEHICLES[kind]):
 			for goods in range(-1, WideModel.goods_of(TrafficView.VEHICLES[kind]).size()):
-				assert_lte(view.triangles_of("low", {"kind": kind, "goods": goods}), TrafficView.LOW_WIDE_TRIANGLES,
+				# Plan 0038, R12: the full xe lam is a rare sight, one at a time. It has the limit of six persons on a scooter.
+				var full: bool = goods >= 0 and str(WideModel.goods_of(TrafficView.VEHICLES[kind])[goods].name) == "people"
+				assert_lte(view.triangles_of("low", {"kind": kind, "goods": goods}), TrafficView.LOW_MESH_TRIANGLES + TrafficView.LOW_WITH_TRIANGLES[5] if full else TrafficView.LOW_WIDE_TRIANGLES,
 						"%s with the goods %d on Low" % [TrafficView.VEHICLES[kind], goods])
 	var scooter: Array = [{"kind": 0, "rider": 0, "paint": Color.WHITE, "at": Transform3D(Basis(), Vector3(0.0, 0.0, 4.0)), "wheel": 0.0}]
 	view.show_vehicles(scooter, Vector3.ZERO, "low")
 	var alone := int(view.cost().triangles)
 	assert_lte(alone, TrafficView.LOW_MESH_TRIANGLES, "a motorbike with its rider on Low")
+	# Plan 0038, section 7: 3 900 triangles for three persons, 4 800 for four, and 6 500 for six.
 	for with in WideModel.people_of(TrafficView.WITH).size():
+		var row: Dictionary = WideModel.people_of(TrafficView.WITH)[with]
 		scooter[0]["with"] = with
 		view.show_vehicles(scooter, Vector3.ZERO, "low")
-		assert_between(int(view.cost().triangles) - alone, 1, TrafficView.LOW_WITH_TRIANGLES, "the persons %d with the rider" % with)
+		assert_between(int(view.cost().triangles) - alone, 1, TrafficView.LOW_WITH_TRIANGLES[int(row.count)], "%s with the rider" % row.name)
 	assert_gt(view.mesh_triangles("medium"), view.mesh_triangles("low"), "the other presets keep their levels")
 	view.show_vehicles(_line(60), Vector3.ZERO, "low")
 	assert_eq(int(view.counts().meshes), TrafficView.MESH_COUNT.low)

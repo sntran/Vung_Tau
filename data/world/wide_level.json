@@ -8,6 +8,12 @@
 				{"model": "nguoi_xe_dap_1", "triangles": 1200, "hat": ["non_la", "#d8c79c"], "hips": [0, -0.27, 0.95], "lean": 12, "hands": [0.27, 0.1, 1.04], "pedals": true},
 				{"model": "nguoi_xe_dap_2", "triangles": 1200, "hips": [0, -0.27, 0.95], "lean": 10, "hands": [0.27, 0.1, 1.04], "pedals": true},
 				{"model": "nguoi_xe_dap_3", "triangles": 1200, "hips": [0, -0.27, 0.95], "lean": 14, "hands": [0.27, 0.1, 1.04], "pedals": true, "hat": ["bucket", "#6f6a58"]}
+			],
+			"loads": [
+				{"name": "foam boxes", "part": 3, "items": [{"load": "hang_thung_xop", "at": [0, -0.72, 0.74]}, {"load": "hang_thung_xop", "at": [0.01, -0.72, 1.09]}], "straps": [[-0.72, -0.31, 0.31, 0.6, 1.445]]},
+				{"name": "vegetables", "part": 3, "items": [{"load": "hang_rau", "at": [0, -0.7, 0.74]}]},
+				{"name": "baskets", "part": 2, "items": [{"load": "hang_ro_tre", "at": [0, -0.74, 0.74]}], "straps": [[-0.74, -0.32, 0.32, 0.6, 1.3, "#c9a54a"]]},
+				{"name": "balloons", "part": 1, "items": [{"load": "hang_bong_bong", "at": [0, -0.62, 0.7]}]}
 			]
 		},
 		"xich_lo": {
@@ -46,7 +52,8 @@
 				{"name": "rice", "part": 3, "items": [{"load": "hang_bao_gao", "at": [-0.26, -0.38, 0.6], "paint": "#38648f"}, {"load": "hang_bao_gao", "at": [-0.26, -1.12, 0.6], "paint": "#38648f"}, {"load": "hang_bao_gao", "at": [0.26, -0.38, 0.6], "paint": "#38648f"}, {"load": "hang_bao_gao", "at": [0.26, -1.12, 0.6], "paint": "#38648f"}, {"load": "hang_bao_gao", "at": [-0.26, -0.38, 0.79], "paint": "#a5382f"}, {"load": "hang_bao_gao", "at": [-0.26, -1.12, 0.79], "paint": "#a5382f"}, {"load": "hang_bao_gao", "at": [0.26, -0.38, 0.79], "paint": "#a5382f"}, {"load": "hang_bao_gao", "at": [0.26, -1.12, 0.79], "paint": "#a5382f"}, {"load": "hang_bao_gao", "at": [0.02, -0.7, 0.98], "paint": "#a5382f", "turn": 84}]},
 				{"name": "bottles", "part": 2, "items": [{"load": "hang_ket_nuoc", "at": [-0.36, -0.2, 0.6], "paint": "#a5382f"}, {"load": "hang_ket_nuoc", "at": [0.08, -0.2, 0.6], "paint": "#c3973a"}, {"load": "hang_ket_nuoc", "at": [-0.36, -0.53, 0.6], "paint": "#a5382f"}, {"load": "hang_thung_xop", "at": [0.24, -1.2, 0.6]}, {"load": "hang_thung_xop", "at": [-0.36, -1.2, 0.6]}, {"load": "hang_thung_xop", "at": [0.24, -0.76, 0.6]}], "straps": [[-0.2, -0.58, 0.3, 0.6, 1.48]]},
 				{"name": "gas", "part": 2, "items": [{"load": "hang_binh_ga", "at": [-0.43, -0.22, 0.6], "paint": "#8b9195"}, {"load": "hang_binh_ga", "at": [-0.14, -0.22, 0.6], "paint": "#38648f"}, {"load": "hang_binh_ga", "at": [0.15, -0.22, 0.6], "paint": "#8b9195"}, {"load": "hang_binh_ga", "at": [0.44, -0.22, 0.6], "paint": "#a5382f"}, {"load": "hang_binh_ga", "at": [-0.14, -0.56, 0.6], "paint": "#8b9195"}, {"load": "hang_binh_ga", "at": [0.15, -0.56, 0.6], "paint": "#38648f"}, {"load": "hang_binh_ga", "at": [0.44, -0.56, 0.6], "paint": "#8b9195"}], "straps": [[-0.22, -0.585, 0.6, 0.62, 1.12], [-0.56, -0.585, 0.6, 0.62, 1.12]]},
-				{"name": "fish", "part": 3, "items": [{"load": "hang_ro_ca", "at": [-0.26, -0.35, 0.6], "paint": "#38648f"}, {"load": "hang_ro_ca", "at": [0.3, -0.42, 0.6], "paint": "#a5382f"}, {"load": "hang_thung_xop", "at": [-0.29, -1.0, 0.6]}, {"load": "hang_thung_xop", "at": [0.3, -1.05, 0.6]}, {"load": "hang_thung_xop", "at": [-0.29, -1.0, 0.95]}, {"load": "hang_thung_xop", "at": [0.3, -1.05, 0.95]}, {"load": "hang_thung_xop", "at": [0.0, -1.34, 0.6]}]}
+				{"name": "fish", "part": 3, "items": [{"load": "hang_ro_ca", "at": [-0.26, -0.35, 0.6], "paint": "#38648f"}, {"load": "hang_ro_ca", "at": [0.3, -0.42, 0.6], "paint": "#a5382f"}, {"load": "hang_thung_xop", "at": [-0.29, -1.0, 0.6]}, {"load": "hang_thung_xop", "at": [0.3, -1.05, 0.6]}, {"load": "hang_thung_xop", "at": [-0.29, -1.0, 0.95]}, {"load": "hang_thung_xop", "at": [0.3, -1.05, 0.95]}, {"load": "hang_thung_xop", "at": [0.0, -1.34, 0.6]}]},
+				{"name": "long pipes", "part": 0, "items": [{"load": "hang_ong_nuoc", "at": [0.4, -1.25, 0.87], "long": 1.5}, {"load": "hang_bao_gao", "at": [-0.05, -0.28, 0.6], "paint": "#3d7a55", "turn": 90}, {"load": "hang_bao_gao", "at": [-0.05, -0.76, 0.6], "paint": "#3d7a55", "turn": 90}, {"load": "hang_bao_gao", "at": [-0.05, -1.24, 0.6], "paint": "#3d7a55", "turn": 90}], "straps": [[-0.75, 0.165, 0.635, 0.8, 1.19, "#8a2a22"]]}
 			]
 		},
 		"xe_lam": {
@@ -55,7 +62,16 @@
 			"wheel_triangles": 208,
 			"loads": [
 				{"name": "vegetables", "part": 1, "items": [{"load": "hang_rau", "at": [-0.26, -0.1, 1.67]}, {"load": "hang_thung_xop", "at": [0.25, -0.95, 1.67]}, {"load": "hang_thung_xop", "at": [-0.32, -1.0, 1.67]}, {"load": "hang_ro_ca", "at": [0, -0.95, 0.73], "paint": "#38648f"}], "straps": [[-0.1, -0.62, 0.62, 1.6, 2.05]]},
-				{"name": "rice", "part": 1, "items": [{"load": "hang_bao_gao", "at": [0, -0.35, 0.73], "paint": "#3d7a55"}, {"load": "hang_bao_gao", "at": [0, -1.1, 0.73], "paint": "#3d7a55"}, {"load": "hang_bao_gao", "at": [0, -0.35, 0.9199999999999999], "paint": "#3d7a55"}, {"load": "hang_bao_gao", "at": [0, -1.1, 0.9199999999999999], "paint": "#3d7a55"}, {"load": "hang_long_ga", "at": [0, -0.4, 1.67]}, {"load": "hang_thung_xop", "at": [-0.25, -1.05, 1.67]}, {"load": "hang_thung_xop", "at": [0.36, -1.05, 1.67]}], "straps": [[-0.4, -0.44, 0.44, 1.6, 1.98]]}
+				{"name": "rice", "part": 1, "items": [{"load": "hang_bao_gao", "at": [0, -0.35, 0.73], "paint": "#3d7a55"}, {"load": "hang_bao_gao", "at": [0, -1.1, 0.73], "paint": "#3d7a55"}, {"load": "hang_bao_gao", "at": [0, -0.35, 0.9199999999999999], "paint": "#3d7a55"}, {"load": "hang_bao_gao", "at": [0, -1.1, 0.9199999999999999], "paint": "#3d7a55"}, {"load": "hang_long_ga", "at": [0, -0.4, 1.67]}, {"load": "hang_thung_xop", "at": [-0.25, -1.05, 1.67]}, {"load": "hang_thung_xop", "at": [0.36, -1.05, 1.67]}], "straps": [[-0.4, -0.44, 0.44, 1.6, 1.98]]},
+				{"name": "people", "part": 0, "with": [
+					{"model": "walker_4", "hips": [0, 0, 0.8], "lean": 6, "look": 0, "knees": 0.25, "hands": [0.12, 0.3, 0.98], "feet": [0.1, 0.34, 0.74], "triangles": 270, "scale": 0.86, "aside": 18, "at": [0.4, -1.2, 0], "turn": 90, "hat": ["non_la", "#d9c38c"]},
+					{"model": "walker_2", "hips": [0, 0, 0.8], "lean": 2, "look": 0, "knees": 0.25, "hands": [0.12, 0.3, 0.98], "feet": [0.1, 0.34, 0.74], "triangles": 270, "scale": 0.86, "aside": -14, "at": [0.4, -0.68, 0], "turn": 90},
+					{"model": "walker_1", "hips": [0, 0, 0.8], "lean": 8, "look": 0, "knees": 0.25, "hands": [0.12, 0.3, 0.98], "feet": [0.1, 0.34, 0.74], "triangles": 270, "scale": 0.86, "aside": 10, "at": [0.4, -0.16, 0], "turn": 90},
+					{"model": "walker_6", "hips": [0, 0, 0.8], "lean": 4, "look": 0, "knees": 0.25, "hands": [0.12, 0.3, 0.98], "feet": [0.1, 0.34, 0.74], "triangles": 270, "scale": 0.86, "aside": -20, "at": [-0.4, -1.16, 0], "turn": -90},
+					{"model": "sitter_1", "hips": [0, 0, 0.8], "lean": 6, "look": 0, "knees": 0.25, "hands": [0.12, 0.3, 0.98], "feet": [0.1, 0.34, 0.74], "triangles": 270, "scale": 0.86, "aside": 12, "at": [-0.4, -0.64, 0], "turn": -90},
+					{"model": "walker_3", "hips": [0, 0, 0.8], "lean": 2, "look": 0, "knees": 0.25, "hands": [0.12, 0.3, 0.98], "feet": [0.1, 0.34, 0.74], "triangles": 270, "scale": 0.86, "aside": -8, "at": [-0.4, -0.12, 0], "turn": -90},
+					{"model": "walker_1", "triangles": 420, "hips": [0, -1.72, 1.12], "lean": 10, "look": -4, "aside": -24, "knees": 0.1, "hands": [0.36, -1.44, 1.6], "feet": [0.12, -1.66, 0.3], "at": [0, 0, 0]}],
+					"items": [{"load": "hang_ro_ca", "at": [0.2, -0.4, 1.67], "paint": "#38648f"}, {"load": "hang_rau", "at": [-0.24, -0.9, 1.67]}], "straps": [[-0.4, -0.44, 0.44, 1.6, 1.98]]}
 			]
 		},
 		"xe_tai_nho": {
@@ -122,9 +138,38 @@
 			{"name": "schoolgirl", "part": 1, "school": true, "with": [
 				{"model": "nguoi_xe_dap_2", "triangles": 760, "hips": [0, -0.66, 0.8], "lean": 4, "look": 2, "aside": -14, "knees": 0.45, "hands": [0.18, -0.42, 0.9], "feet": [0.21, -0.42, 0.33], "hat": ["helmet", "#e8e6e0"]}]},
 			{"name": "boy", "part": 3, "school": true, "with": [
-				{"model": "walker_5", "triangles": 620, "scale": 0.92, "hips": [0, -0.62, 0.79], "lean": 8, "look": -2, "aside": 26, "knees": 0.7, "hands": [0.18, -0.4, 0.9], "feet": [0.22, -0.4, 0.4], "hat": ["helmet", "#3f6fa8"]}]},
+				{"model": "walker_5", "colors": {"t_shirt": "#eef0ee", "quan_dui": "#2a3550"}, "triangles": 620, "scale": 0.92, "hips": [0, -0.62, 0.79], "lean": 8, "look": -2, "aside": 26, "knees": 0.7, "hands": [0.18, -0.4, 0.9], "feet": [0.22, -0.4, 0.4], "hat": ["helmet", "#3f6fa8"]}]},
 			{"name": "girl", "part": 2, "school": true, "with": [
-				{"model": "sitter_3", "triangles": 700, "hips": [0, -0.66, 0.79], "lean": 6, "look": 0, "aside": -20, "knees": 0.6, "hands": [0.18, -0.4, 0.9], "feet": [0.22, -0.4, 0.36], "hat": ["helmet", "#e7a9b6"]}]}
+				{"model": "sitter_3", "colors": {"t_shirt": "#eef0ee", "quan_dui": "#2a3550"}, "triangles": 700, "hips": [0, -0.66, 0.79], "lean": 6, "look": 0, "aside": -20, "knees": 0.6, "hands": [0.18, -0.4, 0.9], "feet": [0.22, -0.4, 0.36], "hat": ["helmet", "#e7a9b6"]}]},
+			{"name": "boy and wife", "part": 4, "with": [
+				{"model": "walker_5", "colors": {"t_shirt": "#5b7fa8", "quan_dui": "#6b6250"}, "triangles": 400, "scale": 0.8, "hips": [0, -0.58, 0.8], "lean": 4, "look": -2, "aside": 24, "knees": 0.8, "hands": [0.17, -0.38, 0.9], "feet": [0.2, -0.36, 0.46]},
+				{"model": "walker_2", "triangles": 550, "hips": [0, -0.86, 0.81], "lean": 8, "look": 4, "aside": -14, "knees": 0.7, "hands": [0.2, -0.5, 0.94], "feet": [0.25, -0.5, 0.33], "hat": ["helmet", "#d39aa8"]}]},
+			{"name": "two children", "part": 3, "school": true, "with": [
+				{"model": "walker_5", "colors": {"t_shirt": "#eef0ee", "quan_dui": "#2a3550"}, "triangles": 430, "scale": 0.82, "hips": [0, -0.58, 0.8], "lean": 4, "aside": -24, "knees": 0.8, "hands": [0.17, -0.38, 0.9], "feet": [0.2, -0.36, 0.46], "hat": ["helmet", "#3f6fa8"]},
+				{"model": "sitter_3", "colors": {"t_shirt": "#eef0ee", "quan_dui": "#2a3550"}, "triangles": 520, "scale": 0.92, "hips": [0, -0.83, 0.8], "lean": 6, "aside": 20, "knees": 0.7, "hands": [0.18, -0.54, 0.92], "feet": [0.24, -0.5, 0.36], "hat": ["helmet", "#e7a9b6"]}]},
+			{"name": "girl in front and mother", "part": 2, "with": [
+				{"model": "swimmer_3", "triangles": 400, "scale": 0.76, "hips": [0, -0.06, 0.88], "lean": 6, "aside": 16, "knees": 0.5, "hands": [0.15, 0.17, 0.98], "feet": [0.16, 0.1, 0.56]},
+				{"model": "walker_4", "triangles": 550, "hips": [0, -0.66, 0.8], "lean": 10, "aside": -10, "knees": 0.55, "hands": [0.19, -0.42, 0.94], "feet": [0.23, -0.42, 0.33], "hat": ["helmet", "#8f2f2c"]}]},
+			{"name": "family of four", "part": 3, "with": [
+				{"model": "swimmer_3", "triangles": 520, "scale": 0.76, "hips": [0, -0.06, 0.88], "lean": 6, "aside": -14, "knees": 0.5, "hands": [0.15, 0.17, 0.98], "feet": [0.16, 0.1, 0.56]},
+				{"model": "walker_5", "colors": {"t_shirt": "#b5483c"}, "triangles": 560, "scale": 0.8, "hips": [0, -0.58, 0.8], "lean": 4, "aside": 26, "knees": 0.8, "hands": [0.17, -0.38, 0.9], "feet": [0.2, -0.36, 0.46], "hat": ["helmet", "#3f6fa8"]},
+				{"model": "sitter_1", "triangles": 720, "hips": [0, -0.86, 0.81], "lean": 8, "look": 4, "knees": 0.7, "hands": [0.2, -0.5, 0.94], "feet": [0.25, -0.5, 0.33], "hat": ["helmet", "#e8e6e0"]}]},
+			{"name": "family of six", "part": 0, "with": [
+				{"model": "walker_5", "triangles": 620, "scale": 0.78, "hips": [0, 0.14, 0.78], "lean": 2, "aside": 12, "knees": 0.3, "hands": [0.2, 0.2, 1.0], "feet": [0.07, 0.12, 0.35]},
+				{"model": "swimmer_3", "triangles": 620, "scale": 0.72, "hips": [0, -0.1, 0.9], "lean": 2, "aside": -20, "knees": 0.8, "hands": [0.14, 0.12, 1.02], "feet": [0.2, 0.04, 0.58]},
+				{"model": "walker_5", "colors": {"t_shirt": "#4f8a63", "quan_dui": "#7a6a50"}, "triangles": 620, "scale": 0.74, "hips": [0, -0.56, 0.8], "lean": 2, "aside": -30, "knees": 0.8, "hands": [0.17, -0.38, 0.88], "feet": [0.19, -0.36, 0.48]},
+				{"model": "walker_2", "triangles": 760, "hips": [0, -0.8, 0.81], "lean": 6, "look": 4, "aside": 16, "knees": 0.7, "hands": [0.2, -0.46, 0.94], "feet": [0.25, -0.46, 0.33], "hat": ["helmet", "#d39aa8"]},
+				{"model": "sitter_3", "triangles": 700, "scale": 0.9, "hips": [0, -1.03, 0.84], "lean": 10, "aside": -16, "knees": 0.7, "hands": [0.18, -0.78, 0.96], "feet": [0.26, -0.72, 0.4]}]},
+			{"name": "foam boxes", "part": 4, "with": [], "items": [{"load": "hang_thung_xop", "at": [0, -0.86, 0.79]}, {"load": "hang_thung_xop", "at": [0.01, -0.86, 1.14]}], "straps": [[-0.86, -0.31, 0.31, 0.74, 1.495]]},
+			{"name": "eggs", "part": 2, "with": [], "items": [{"load": "hang_khay_trung", "at": [-0.155, -0.84, 0.79]}, {"load": "hang_khay_trung", "at": [0.155, -0.84, 0.79]}], "straps": [[-0.84, -0.31, 0.31, 0.74, 1.28]]},
+			{"name": "baskets", "part": 2, "with": [], "items": [{"load": "hang_ro_tre", "at": [0, -0.9, 0.79]}], "straps": [[-0.9, -0.32, 0.32, 0.74, 1.35, "#c9a54a"]]},
+			{"name": "sacks", "part": 3, "with": [], "items": [{"load": "hang_bao_gao", "at": [0, -0.8, 0.78], "paint": "#3d7a55", "turn": 91}, {"load": "hang_bao_gao", "at": [0.01, -0.82, 0.965], "paint": "#a5382f", "turn": 88}]},
+			{"name": "balloons", "part": 1, "with": [], "items": [{"load": "hang_bong_bong", "at": [0, -0.86, 0.79]}]},
+			{"name": "glass", "part": 1, "with": [
+				{"model": "walker_4", "triangles": 700, "hips": [-0.02, -0.7, 0.8], "lean": 6, "look": -4, "aside": -18, "knees": 0.55, "hands": [0.3, -0.42, 1.1], "feet": [0.24, -0.44, 0.33], "hat": ["helmet", "#8f2f2c"]}],
+				"items": [{"load": "hang_kinh", "at": [0.33, -0.5, 0.62]}]},
+			{"name": "refrigerator", "part": 0, "with": [], "items": [{"load": "hang_tu_lanh", "at": [0, -0.95, 0.8], "turn": 180}], "straps": [[-0.8, -0.295, 0.295, 0.74, 2.285], [-1.05, -0.295, 0.295, 0.74, 2.285]]},
+			{"name": "dog", "part": 0, "with": [], "items": [{"load": "hang_con_cho", "at": [0, 0.1, 0.6], "lie": 40}]}
 		]
 	}
 }

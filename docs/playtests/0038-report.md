@@ -203,6 +203,33 @@ I read the long locks. The causes, each with a unit test that failed before:
 
 **A curb that is too high for my step.** In one ride of PT-99, with long frames, I rode into the corner of a sidewalk that is 0.33 m high, on Trương Công Định at (1174, -1221). My step is 0.25 m. It is an old fault of the ground, and the fourth place that I know (see the report of plan 0037).
 
+## 2. Step 2: the family on one scooter (R5 to R7)
+
+**What changed.**
+
+- **R5.** One person on 70 % of the scooters, two on 22 %, three on 5 %, and four on 3 %. Three people are two adults with a child between them, or one adult with two children. Four are two adults and two children, with one child in front of the rider. From 06:30 to 07:30 and from 16:30 to 17:30, many of the children go to school or home behind a parent.
+- **R6.** Five or six people come only as a rare sight (step 5).
+- **R7.** One scooter or bicycle in fifteen carries a large load behind its rider.
+- A new test of the tools (`tools/world/tests/test_bodies.py`) measures that no body goes through another one.
+
+**PT-110 (`families`)** passes. On Ba Cu, Trương Công Định, Lê Hồng Phong, and Thùy Vân I counted the scooters near me:
+
+| Hour | Scooters | One person | Two | Three | Four | With a large load | With a school child |
+|---|---|---|---|---|---|---|---|
+| 07:00 | 213 | 154 | 44 | 9 | 6 | 12 | 44 |
+| 17:00 | 207 | 153 | 37 | 13 | 4 | 13 | 37 |
+| Both, and the plan | 420 | 73 % (70 %) | 19 % (22 %) | 5 % (5 %) | 2 % (3 %) | one in 17 (one in 15) | – |
+
+Run 3 has a picture of each kind of family and of each load, from the back and from the front. No body goes through another one. I looked at each picture.
+
+![The families and the loads](0038/step2_families.jpg)
+
+![Beside the photos](0038/step2_photos.jpg)
+
+The photos show no family on a scooter. The largest difference: in the photos scooters stand in rows before the shops, and the game has only a few of them in these pictures.
+
+**The first run of CI of step 2** (Test 52590629072, `7b597c2f`, 2026-12-29): the job 162730897349 (Models of World) failed. The new test `test_bodies.py` needs the package `shapely`, and this job did not install it. When I ran the tests of this job again here with only the packages of the job, two more tests failed. `test_wide_level.py` did not know the families and the loads of the bicycle: it had one limit for each group of persons (800 triangles), and it counted only the drivers in the pictures from far. Now the test has the limits of the plan (3 900 triangles for three people, 4 800 for four, and 6 500 for six), and it looks at each row of each picture. **My mistake:** I had not run these tests after I made the families. I stopped the other jobs of that run, because its head was old.
+
 ## To correct later
 
 - The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 44 s and 71 s (step 1, PT-92). In the lock of 44 s, a car stood although no vehicle was before it. I did not find out which rule held it.
