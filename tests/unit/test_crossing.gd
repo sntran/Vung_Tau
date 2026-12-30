@@ -76,6 +76,39 @@ func test_when_a_person_starts() -> void:
 	assert_false(CrossingWay.must_stop(Vector2(0.0, 1.0), Vector2(0.0, -1.0), [truck]), "it goes past behind the person")
 
 
+## A person who stands does not start before my scooter, when I cannot stop any more: PT-106, CI run 52621383948 (2026-12-29).
+func test_a_person_lets_my_scooter_pass() -> void:
+	var road := [Vector2(0.0, 6.0), Vector2(0.0, -6.0)]
+	var size := Vector3(0.7, 1.7, 1.9)
+	var touches := 0
+	var waits := 0
+	for speed: float in [3.0, 6.0, 8.0]:
+		for line: float in [4.0, 3.0, 2.0]:
+			for k in range(2, 40):
+				# I come from the left, k m before the way of the person, and I brake when the person starts, 0.8 s later.
+				var me := [Vector2(-k, line), Vector2(speed, 0.0), Vector2.RIGHT, size]
+				if not CrossingWay.may_start(road, 1.2, [], [me]) or CrossingWay.comes_before_me(road[0], Vector2.UP, 1.2, me):
+					waits += 1
+					continue
+				var mine := speed
+				var time := 0.0
+				var at := Vector2(-k, line)
+				while time < 8.0:
+					time += 0.05
+					mine = mine if time < 0.8 else maxf(mine - 3.0 * 0.05, 0.0)
+					at.x += mine * 0.05
+					var person := Vector2(0.0, 6.0 - 1.2 * time)
+					# A person goes around a scooter that stands (around()).
+					if mine > 0.3 and WideVehicle.box_gap(at, Vector2.RIGHT, Vector2(size.x, size.z), person, Vector2.RIGHT, Vector2.ONE * Crossing.HALF * 2.0) < 0.05:
+						touches += 1
+						break
+	assert_eq(touches, 0, "times that I touch the person who starts")
+	assert_between(waits, 40, 200, "times that the person waits for me")
+	assert_false(CrossingWay.comes_before_me(road[0], Vector2.UP, 1.2, []), "I am on foot")
+	assert_false(CrossingWay.comes_before_me(road[0], Vector2.UP, 1.2, [Vector2(-1.0, 4.0), Vector2.ZERO, Vector2.RIGHT, size]), "I stand and wait")
+	assert_false(CrossingWay.comes_before_me(road[0], Vector2.UP, 1.2, [Vector2(-28.0, 3.0), Vector2(8.0, 0.0), Vector2.RIGHT, size]), "I am far")
+
+
 ## A person goes around a scooter that stands in the street, on the shorter side.
 func test_a_person_goes_around_a_scooter_that_stands() -> void:
 	var way := Vector2(0.0, -1.0)
@@ -220,6 +253,41 @@ func _ends(p: Vector2, out: Vector2) -> Array:
 				and on_line.distance_to(at) < routes.half_of(sample[0]) + CrossingWay.MOUTH_M:
 			return []
 	return [float(ends[0]) + 1.2, float(ends[1]) - 1.2]
+
+
+## A car waits for a person who crosses, and does not go around them. When it waited long and goes around, it comes back to its line
+## (PT-92, 2026-12-29: cars and a xích lô stayed up to 7 m beside their line after a person, and locked a junction).
+func test_a_car_stays_on_its_line_for_a_person() -> void:
+	var lane := -1
+	for edge in int(routes.count):
+		if routes.name_of(edge) == "Ba Cu" and routes.length(edge) > 150.0 and not routes.is_oneway(edge):
+			lane = edge
+			break
+	assert_true(lane >= 0, "a lane of Ba Cu")
+	for stands: float in [2.0, 5.0, 40.0]:
+		for side: float in [-0.6, 0.0, 0.6]:
+			var car := WideVehicle.new()
+			car.kind_class = "car"
+			car.size = Vector3(1.75, 1.45, 4.4)
+			car.base = 2.6
+			car.cruise = 8.0
+			car.chance = func() -> float: return 0.5
+			assert_true(car.start(routes, ways, lane, 20.0))
+			var its := car.heading
+			var right := Vector2(-its.y, its.x)
+			var person := car.pos + its * 25.0 + right * side
+			var farthest := 0.0
+			var clock := 0.0
+			while clock < stands + 25.0:
+				var body := [person, its, Vector2.ONE * Crossing.HALF * 2.0, Vector2.ZERO, -15, false, 0.0, true]
+				car.drive(0.25, [body] if clock < stands + 5.0 else [])
+				clock += 0.25
+				farthest = maxf(farthest, absf(car.shift))
+			var text := "a person who stands %.0f s, %.1f m beside the line" % [stands + 5.0, side]
+			if stands < 10.0:
+				assert_lt(farthest, 0.2, "the car waits on its line: " + text)
+			assert_lt(absf(car.shift), 0.2, "at the end the car is on its line: " + text)
+			assert_gt((car.pos - person).dot(its), 5.0, "the car goes on: " + text)
 
 
 ## A car that goes back waits for a person who walks behind it (PT-109, 2026-12-28: a car on Ba Cu went back into one).

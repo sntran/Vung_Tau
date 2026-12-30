@@ -106,14 +106,15 @@ func _cross(d: PlaytestDriver, w: VungTau) -> void:
 	await d.wait_seconds(4.0)
 	await d.screenshot("the_person_in_the_road")
 	await d.look_at_point(there + Vector3.UP * 1.2)
-	# I wait for a car or a truck, as the card says.
+	# I wait for a car or a truck, as the card says, and I go into a busy street, not into a gap (CI, 2026-12-29: on Thùy Vân no
+	# vehicle came nearer than 27 m while I crossed, so there was nothing to look at).
 	var roads: PackedByteArray = _x.roads
 	var road := [line[roads.find(2)], line[roads.rfind(2)]]
 	var steer := func() -> Vector2: return _steer(w, player, line[0], line[-1])
 	await d.free_stick()
 	await d.wait_until_game(func() -> bool:
-			return CrossingWay.may_start(road, Player.WALK_SPEED, w.traffic.wide_near(line[0], 60.0), w.traffic.near(line[0], 60.0)), 40.0,
-			"no truck comes")
+			return w.traffic.at_a_busy_curb() and CrossingWay.may_start(road, Player.WALK_SPEED, w.traffic.wide_near(line[0], 60.0), w.traffic.near(line[0], 60.0)), 40.0,
+			"the street is busy, and no truck comes")
 	var ride: Object = Ride.new()
 	var touch := {"least": INF, "where": [], "count": 0}
 	var horns: Array[String] = []
