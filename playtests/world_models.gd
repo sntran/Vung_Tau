@@ -12,7 +12,7 @@ extends RefCounted
 # (report 0026, D-0026-32; on Low only: the outline is the same on each
 # preset). The last phase makes one sheet for each model (sheet_ID.png): a row
 # for each level, a column for each view. The models are in phases of GROUP_SIZE,
-# so that a phase takes less than the time limit under lavapipe.
+# a large one with a small one, so that a phase takes less than the time limit under lavapipe.
 # world_models_high has the same on High: in one test, the two took 2 hours in CI.
 # sizes: 1280x720
 # phase: --world=vung_tau --start-time=12:00 --quality=low --renderer=forward_plus
@@ -85,7 +85,7 @@ func run(d: PlaytestDriver) -> void:
 	# the test, also when the place of the row is ready before the models (CI run 51810241175).
 	var grounds := WorldModel.grounds.duplicate()
 	WorldModel.grounds.clear()
-	for i in range(group * GROUP_SIZE, mini((group + 1) * GROUP_SIZE, ids.size())):
+	for i: int in _group(ids, group):
 		var model := WorldModel.make(ids[i], Color("#B0302A"))
 		if not d.expect(model != null, "%s loads with the materials of the game" % ids[i]):
 			continue
@@ -125,6 +125,27 @@ func run(d: PlaytestDriver) -> void:
 		_show_all(model)
 		await _check_level_changes(d, model)
 	d.fly_end()
+
+
+## The numbers of the models of a phase. A model with three levels has nine pictures, and a large one needs the most time for each of
+## them. So the first one in this order goes with the last one: with two hotels in one phase, a slow computer of CI needed more than
+## the time limit of 300 s on High (CI run 52795291515, 2026-12-30; 263 s on main).
+static func _group(ids: Array[String], group: int) -> Array[int]:
+	var order: Array[int] = []
+	var weight := {}
+	for i in ids.size():
+		order.append(i)
+		var receipt: Variant = JSON.parse_string(FileAccess.get_file_as_string(WorldModel.ROOT + ids[i] + ".receipt.json"))
+		var size: Array = receipt.get("size", [0.0]) if receipt is Dictionary else [0.0]
+		weight[i] = WorldModel.levels_of(ids[i]).size() * 1000.0 + float(size.max())
+	order.sort_custom(func(a: int, b: int) -> bool: return weight[a] > weight[b] or weight[a] == weight[b] and a < b)
+	var result: Array[int] = []
+	# The large ones and the small ones one after the other: the two parts of the runs in CI need about the same time.
+	var first := group / 2 if group % 2 == 0 else GROUPS - 1 - group / 2
+	for place: int in [first, GROUP_SIZE * GROUPS - 1 - first]:
+		if place < order.size():
+			result.append(order[place])
+	return result
 
 
 static func _base(i: int) -> Vector3:
