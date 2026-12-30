@@ -49,12 +49,15 @@ static func parts(text: String, prefix := 0, max_lines := MAX_LINES, max_chars :
 ## The parts for the "both" setting: each part has one Vietnamese line and
 ## one English line. The two texts split into the same number of parts.
 static func parts_both(vi: String, en: String, prefix := 0, max_chars := MAX_CHARS) -> Array[Dictionary]:
-	_limit = mini(max_chars, MAX_CHARS)
+	var most := mini(max_chars, MAX_CHARS)
 	var vi_words := vi.strip_edges().split(" ", false)
 	var en_words := en.strip_edges().split(" ", false)
 	for count in range(1, 40):
-		var vi_lines := _split_words(vi_words, count, prefix)
-		var en_lines := _split_words(en_words, count, 0)
+		# Each part shows the name of the speaker again, so each Vietnamese line is shorter by the name.
+		_limit = most - prefix
+		var vi_lines := _split_words(vi_words, count)
+		_limit = most
+		var en_lines := _split_words(en_words, count)
 		if vi_lines.is_empty() or en_lines.is_empty():
 			continue
 		var result: Array[Dictionary] = []
@@ -143,19 +146,19 @@ static func _word_chunks(text: String, prefix: int, max_lines: int) -> Array[Str
 ## Splits the words into exactly "count" lines that fit (the first line has
 ## "prefix" characters less). The lines are as even as possible. Returns an
 ## empty list when the words do not fit in "count" lines.
-static func _split_words(words: PackedStringArray, count: int, prefix: int) -> PackedStringArray:
+static func _split_words(words: PackedStringArray, count: int) -> PackedStringArray:
 	if words.size() < count:
 		return PackedStringArray()
 	# The narrowest width that fits the words in "count" lines or fewer.
 	var width := -1
 	for w in range(1, _limit + 1):
-		var lines := _fill(words, w, prefix)
+		var lines := _fill(words, w)
 		if not lines.is_empty() and lines.size() <= count:
 			width = w
 			break
 	if width < 0:
 		return PackedStringArray()
-	var result := _fill(words, width, prefix)
+	var result := _fill(words, width)
 	# Fewer lines than "count": split the line with the most words.
 	while result.size() < count:
 		var longest := -1
@@ -172,23 +175,21 @@ static func _split_words(words: PackedStringArray, count: int, prefix: int) -> P
 	return result
 
 
-## Fills lines of "width" characters or fewer (the first line: "prefix" less).
+## Fills lines of "width" characters or fewer.
 ## Returns an empty list when a word is too long.
-static func _fill(words: PackedStringArray, width: int, prefix: int) -> PackedStringArray:
+static func _fill(words: PackedStringArray, width: int) -> PackedStringArray:
 	var lines := PackedStringArray()
 	var line := ""
-	var budget := width - prefix
 	for word in words:
 		var next := word if line == "" else line + " " + word
-		if next.length() <= budget:
+		if next.length() <= width:
 			line = next
 			continue
 		if line == "":
 			return PackedStringArray()
 		lines.append(line)
 		line = word
-		budget = width
-		if line.length() > budget:
+		if line.length() > width:
 			return PackedStringArray()
 	lines.append(line)
 	return lines

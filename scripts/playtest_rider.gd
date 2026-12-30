@@ -27,6 +27,9 @@ const TURNS := 0.15
 const ACROSS := 0.5
 ## The rider waits so far behind a parked vehicle (m): nearer, the scooter has no room to turn out.
 const STAND_M := 8.0
+## The rider looks PEOPLE_M ahead for people who cross, and keeps PEOPLE_GAP to the side of them (m).
+const PEOPLE_M := 25.0
+const PEOPLE_GAP := 1.1
 ## I stop this far before a scooter that stands in my way (m; _before_standing()).
 const STAND_GAP_M := 2.0
 ## I slow down for it so (m/s²).
@@ -83,6 +86,8 @@ const TRACE := 40
 var trace := PackedStringArray()
 ## The most speed before a parked vehicle that stands on my line (m/s).
 var _before_still := INF
+## The line to which I go (m to the left of the route).
+var _goes_to := 0.0
 ## The time since when a scooter stands before me (_stands_long()).
 var _stands := {}
 ## The clock at which I began to stand, and to which I push my scooter back (_goes_back()).
@@ -108,7 +113,7 @@ func speed() -> float:
 	var most := minf(BaiTruocRide._most_speed(w, player, route, out, _id), TownRide._follow_speed(w, player, _id))
 	if most < CREEP and _creeps() and _creep_comes_on():
 		most = CREEP
-	return minf(minf(most, _before_still), _before_one_that_comes())
+	return minf(minf(most, _before_still), minf(_before_people(), _before_one_that_comes()))
 
 
 ## False when I push on and do not come on.
@@ -157,6 +162,41 @@ func _creeps() -> bool:
 			if gap < CREEP_GAP and gap < before - 0.02:
 				return false
 	return true
+
+
+## The most speed before a person who crosses the street (plan 0038, R2): the rider slows, and passes behind the person. PT-99,
+## 2026-12-27: the rider went 20 km/h into a person on Ba Cu.
+func _before_people() -> float:
+	if w.town == null or w.town.people == null:
+		return INF
+	var me := player.ride_middle()
+	var here := PlaytestDriver.route_distance(route, me)
+	var p := PlaytestDriver.route_point(route, here)
+	var q := PlaytestDriver.route_point(route, here + 4.0)
+	var way := Vector2(q.x - p.x, q.z - p.z).normalized()
+	var right := Vector2(-way.y, way.x)
+	var now := maxf(player.ride_speed_kmh() / 3.6, 2.0)
+	var late := minf(player.get_process_delta_time(), 0.5)
+	var most := INF
+	for one in w.town.people.people:
+		if not one.get("on_road", false):
+			continue
+		var at: Vector3 = (one.model as Node3D).global_position
+		var to := Vector2(at.x - p.x, at.z - p.z)
+		# The stick works one frame later: I go on for so long.
+		var gap := to.dot(way) - Player.RIDE_LENGTH / 2.0 - now * late
+		if gap < -now * late or gap > PEOPLE_M:
+			continue
+		var goes := (one.get("way", Vector2.ZERO) as Vector2).dot(right) * float(one.get("now", 0.0))
+		# Also on the line to which I go: PT-106, 2026-12-29 (day 126 of the traffic), 10 km/h into a person beside the vehicle that I passed.
+		# And at the place where I am: between two lines, the scooter is on none of them.
+		for line: float in [out, _goes_to, Vector2(p.x - me.x, p.z - me.z).dot(right)]:
+			var side := to.dot(right) + line
+			# From my line now to where the person is when I come there.
+			var then := side + goes * (gap / now + 0.5)
+			if minf(absf(side), absf(then)) < PEOPLE_GAP or side * then < 0.0:
+				most = minf(most, sqrt(2.0 * 3.0 * maxf(gap - 1.5, 0.0)))
+	return most
 
 
 ## The most speed before a car or a truck that is on my line with its front toward me: I stop, and it goes back to its own half.
@@ -261,13 +301,22 @@ func aside() -> float:
 			return absf(body.ahead) < body.reach + 2.5 and body.side > -out and body.side < -goal + body.half + HALF + 0.3):
 		# A vehicle is beside the rider in the lane.
 		goal = out
+	_goes_to = goal
 	out = move_toward(out, goal, SIDE_SPEED * minf(w.get_process_delta_time(), 0.2))
 	_before_still = INF
 	var mine := -Vector2(me.x - p.x, me.z - p.z).dot(Vector2(-way.y, way.x))
 	for body: Dictionary in some:
-		if body.id < WideVehicle.STILL_ID or body.ahead < 0.0 or body.ahead > LOOK_M:
+		if body.ahead < 0.0 or body.ahead > LOOK_M:
 			continue
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
+		if body.id < WideVehicle.STILL_ID:
+			# The same for one that goes. PT-106, 2026-12-29 (day 119 of the traffic): a car braked before me, I began to go to its left,
+			# and I came to its rear corner at 19 km/h before I was beside its line.
+			var out_of_it := -_line_past(body) - mine
+			if body.id == _id and out_of_it > 0.15:
+				# When it brakes to a stand, I also come to a stand behind it.
+				_before_still = minf(_before_still, sqrt(pow(maxf(body.speed, 0.0), 2.0) + 2.0 * STAND_BRAKE * maxf(gap - 0.6, 0.0)))
+			continue
 		if body.id != _id:
 			if _is_in_my_way(body, out if _id >= 0 else 0.0):
 				_before_still = minf(_before_still, sqrt(4.0 * maxf(gap - STAND_M, 0.0)))
@@ -329,6 +378,8 @@ func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary
 
 ## The most speed for ride_along() against the stream: the scooters go around me, and I go around the wide vehicles.
 func speed_against() -> float:
+	if _goes_back():
+		return -ScooterMotion.PUSH_BACK
 	return minf(minf(_before_still, _before_crossing()), _before_standing())
 
 
@@ -350,8 +401,10 @@ func _before_standing() -> float:
 	var most := INF
 	for body: Dictionary in _bodies(w, me, forward, true):
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
-		if not body.wide and not body.moves and gap > -0.5 and gap < LOOK_M and absf(body.side) < body.half + HALF + 0.1 and not _stands_long(body):
-			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - STAND_GAP_M, 0.0)))
+		if not body.wide and not body.moves and gap > -0.5 and gap < LOOK_M and absf(body.side) < body.half + HALF + 0.1:
+			# I turn out before one that stands longer, but I do not push into it: PT-91, 2026-12-29 (day 73 of the traffic): a cyclo was
+			# beside it, and the rider went straight on into the scooter at 3.7 km/h.
+			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - (STAND_GAP_M if not _stands_long(body) else CREEP_GAP * 2.0), 0.0)))
 	return most
 
 

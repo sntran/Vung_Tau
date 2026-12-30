@@ -58,6 +58,10 @@ const NEAR_M := 8.0
 const CURB_M := 0.8
 
 
+## The rider of the ride, for the record of a bump.
+var _rider: Object = null
+
+
 func run(d: PlaytestDriver) -> void:
 	var w := d.world()
 	if not d.expect(w != null, "the Vũng Tàu world starts"):
@@ -94,7 +98,7 @@ func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, width: floa
 		return
 	await d.wait_seconds(5.0)
 	var bumps_at: Array = []
-	var on_bump := func() -> void: bumps_at.append(_nearest(w, player))
+	var on_bump := func() -> void: bumps_at.append(_nearest(w, player) + ("" if _rider == null else "; before: " + " / ".join(_rider.trace.slice(-8))))
 	player.bumped.connect(on_bump)
 	var touch := {"least": INF, "where": [], "count": 0}
 	# D-0035-05: the vehicles, the riders, and me in the boxes of the town.
@@ -135,6 +139,7 @@ func _with_the_stream(d: PlaytestDriver, w: VungTau, player: Player, lane: Packe
 	var bumps_before: int = d.state().bumps
 	# Plan 0037, R15: with xích lô, trucks, and parked vehicles in the lane, I keep a distance and pass, as a person does.
 	var rider: Object = Rider.new(w, player, lane, RIDE_KMH)
+	_rider = rider
 	var ok := await d.ride_along(lane, from + RIDE, RIDE_KMH, record, true, 120.0, Callable(), "", false, rider.speed, rider.aside)
 	d.expect(ok, "I ride %.0f m along Ba Cu on the right lane" % RIDE)
 	var s := d.state()
@@ -288,6 +293,7 @@ func _wrong_side(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVec
 			elif a < -1.0 and ahead.has(v.id):
 				met[v.id] = true
 	var rider: Object = Rider.new(w, player, lane, RIDE_KMH)
+	_rider = rider
 	rider.keeps = CURB_SIDE
 	rider.out = CURB_SIDE
 	var ok := await d.ride_along(lane, from + WRONG, RIDE_KMH, watch, true, 60.0, Callable(), "", false, rider.speed_against, rider.aside_against)
@@ -478,7 +484,23 @@ static func _nearest(w: VungTau, player: Player) -> String:
 	# CI run 48905468068: after a bump the scooter was under the ground.
 	return "at (%.1f, %.2f, %.1f) (the ground at %.2f m), the nearest vehicle %d at %.1f m (ahead %.1f m, right %.1f m, its velocity %s, my speed %.1f m/s; the hit: %s)" % [
 			me.x, player.global_position.y, me.z, w.ground_height(me.x, me.z), near.id, best, rel.dot(along),
-			rel.dot(Vector2(-along.y, along.x)), near.vel, Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note]
+			rel.dot(Vector2(-along.y, along.x)), near.vel, Vector2(player.velocity.x, player.velocity.z).length(), player.hit_note] + _nearest_person(w, me, along)
+
+
+## The nearest person in the town (CI run 52621383948, 2026-12-29: the record did not say what the person before me did).
+static func _nearest_person(w: VungTau, me: Vector3, along: Vector2) -> String:
+	if w.town == null or w.town.people == null:
+		return ""
+	var best := 6.0
+	var text := ""
+	for one: Dictionary in w.town.people.people:
+		var at: Vector3 = (one.model as Node3D).global_position
+		var rel := Vector2(at.x - me.x, at.z - me.z)
+		if rel.length() < best:
+			best = rel.length()
+			text = "; a person %.1f m ahead, %.1f m right, walks %.1f m/s to %s, %s" % [rel.dot(along), rel.dot(Vector2(-along.y, along.x)),
+					float(one.get("now", 0.0)), one.get("way", Vector2.ZERO), "on the road" if one.get("on_road", false) else "on the sidewalk"]
+	return text
 
 
 ## The vehicles within AROUND_M m of me along the road and within the width of

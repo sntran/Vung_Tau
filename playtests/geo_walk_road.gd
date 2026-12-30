@@ -14,6 +14,8 @@ const LENGTH := 500.0
 const RUNS := 2
 ## My line on the asphalt is this far from its edge (m).
 const EDGE_M := 0.9
+## The number of points around my body where the test looks for the ground.
+const AROUND := 16
 
 
 func run(d: PlaytestDriver) -> void:
@@ -62,12 +64,13 @@ func run(d: PlaytestDriver) -> void:
 		if not s.on_floor:
 			return
 		# The surfaces under the body: a sidewalk, or the road mesh, which is RoadBuilder.LIFT above the ground collision. At
-		# the curb of the middle strip, my body stands on the curb, and the road is under my eye.
+		# the curb of the middle strip, my body stands on the curb, and the road is under my eye. The edge of my body can be on the
+		# curb in one direction only: with four points around it, the test did not see the curb (Test 52442716869: 1.74 m).
 		var eye_point: Vector3 = s.eye
 		var low := INF
 		var high := -INF
-		for off: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-			var from_point := eye_point + off * Player.RADIUS
+		for k in AROUND + 1:
+			var from_point := eye_point + (Vector3.FORWARD.rotated(Vector3.UP, k * TAU / AROUND) * Player.RADIUS if k < AROUND else Vector3.ZERO)
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from_point,
 					from_point - Vector3(0, 4.0, 0), Layers.FLOOR))
 			if hit.is_empty():

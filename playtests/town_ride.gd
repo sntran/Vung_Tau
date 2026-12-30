@@ -246,7 +246,8 @@ static func _follow_speed(w: VungTau, player: Player, passes := -1) -> float:
 		var rel := Vector2(v.pos.x - me.x, v.pos.z - me.z)
 		var ahead := rel.dot(forward)
 		var speed := (v.vel as Vector2).dot(forward) * part
-		var side := FOLLOW_SIDE
+		# A taxi at the curb stands beside my line, with half its width in my way (PT-91, 2026-12-26: 1.4 m to the right).
+		var side: float = maxf(FOLLOW_SIDE, v.size.x / 2.0 + Player.RIDE_RADIUS + 0.3) if v.wide else FOLLOW_SIDE
 		var longer: float = (v.size.z - Traffic.BODY_SIZE.z) / 2.0 if v.wide else 0.0
 		var turned := absf((v.heading as Vector2).cross(forward))
 		if v.wide and turned > TURNS and not waits_for_me(w, v.id):

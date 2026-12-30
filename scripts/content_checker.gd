@@ -506,6 +506,41 @@ func _check_traffic(traffic: Dictionary, exists: Callable) -> void:
 				ok = ok and speeds[0] <= speeds[1]
 			if not ok:
 				_error(file, "speed_kmh", "\"speed_kmh.%s\" must be a list of 2 speeds in km/h, the lowest first" % road)
+	_check_traffic_people(traffic, file)
+
+
+## Plan 0037, R13 and R21, and plan 0038, R5, R7, and R11: the shares of the persons with the rider and of the large loads, the speed of
+## a vehicle with goods, the classes of the long vehicles, and the time that a scooter waits before it takes the sidewalk.
+func _check_traffic_people(traffic: Dictionary, file: String) -> void:
+	if _is_dict(traffic.get("riders", {}), file, "riders"):
+		var riders: Dictionary = traffic.get("riders", {})
+		var total := 0.0
+		if _is_dict(riders.get("more", {}), file, "riders"):
+			for count: String in riders.get("more", {}):
+				var share: Variant = riders.more[count]
+				if count not in ["1", "2", "3"] or (typeof(share) != TYPE_FLOAT and typeof(share) != TYPE_INT) or share < 0:
+					_error(file, "riders", "\"more.%s\" must be the share of the motorbikes with 1, 2, or 3 more persons" % count)
+				else:
+					total += share
+		if total > 1.0:
+			_error(file, "riders", "the shares of \"more\" must be 1 or less, not %s" % total)
+		if typeof(riders.get("load", 0.0)) != TYPE_FLOAT or riders.get("load", 0.0) < 0.0 or riders.get("load", 0.0) + total > 1.0:
+			_error(file, "riders", "\"load\" must be a share, and 1 or less with the shares of \"more\"")
+	var slower: Variant = traffic.get("goods_speed", 1.0)
+	if (typeof(slower) != TYPE_FLOAT and typeof(slower) != TYPE_INT) or slower <= 0.0 or slower > 1.0:
+		_error(file, "goods_speed", "must be more than 0 and at most 1")
+	for name: String in ["long", "very_long"]:
+		if traffic.has(name) and not traffic.get("wide", {}).has(traffic[name]):
+			_error(file, name, "the class \"%s\" is not in \"wide\"" % traffic[name])
+	if traffic.has("sidewalk") and _is_dict(traffic.sidewalk, file, "sidewalk"):
+		var after: Variant = traffic.sidewalk.get("after_s")
+		if not traffic.get("levels", {}).has(traffic.sidewalk.get("level", "")):
+			_error(file, "sidewalk", "the level \"%s\" is not in \"levels\"" % traffic.sidewalk.get("level", ""))
+		if (typeof(after) != TYPE_FLOAT and typeof(after) != TYPE_INT) or after <= 0:
+			_error(file, "sidewalk", "\"after_s\" must be a time in seconds")
+		var waits: Variant = traffic.sidewalk.get("waits", 0.0)
+		if (typeof(waits) != TYPE_FLOAT and typeof(waits) != TYPE_INT) or waits < 0 or waits > 1:
+			_error(file, "sidewalk", "\"waits\" must be the share of the riders who wait behind a taxi that stands, 0 to 1")
 
 
 ## Plan 0037, R14: the shares of each place are vehicles of "vehicles" and are less than 1 with the shares near a
@@ -550,6 +585,7 @@ func _check_traffic_mix(traffic: Dictionary, exists: Callable, file: String) -> 
 			paints += float(paint[1]) if typeof(paint) == TYPE_ARRAY and paint.size() == 2 else INF
 		if absf(paints - 1.0) > 0.001:
 			_error(file, where, "the shares of \"paints\" must make 1")
+
 
 
 func _check_traffic_hours(hours: Array, levels: Dictionary, file: String, field: String, whole_day: bool) -> void:

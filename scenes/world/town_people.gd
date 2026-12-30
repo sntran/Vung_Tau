@@ -10,6 +10,10 @@ extends Node3D
 ## when I stand in front of it, or stops when it has no room, and its body stops me. Before the mouth of a small street
 ## it waits until no vehicle comes. The simulation of the people of the showcase
 ## (ShowcasePeople) is not in use here: a line beside a road needs no more rules.
+##
+## Plan 0038, R1: some walkers cross the street: their way goes along one sidewalk, straight over the street
+## (CrossingWay), and along the other sidewalk. They walk slowly at one speed, and they do not wait for an empty street.
+## The traffic goes behind them (Traffic, people_on_road = on_road()).
 
 const FILE := "res://data/town_people.json"
 ## A person comes at this distance from the camera (m), or nearer (COME_HIDDEN) where I
@@ -42,16 +46,50 @@ const CROSS_M := 9.0
 const LOOK_M := 1.3
 const LOOK_S := 1.0
 const WAIT_S := 8.0
+## Plan 0038, R1: a person waits at most this long at the curb of a busy street (s). The way of a person who crosses has
+## at most ALONG steps on each sidewalk, and TRIES places to cross are looked at.
+const CROSS_WAIT_S := 25.0
+const ALONG := 16
+const TRIES := 6
+## The other sidewalk: a shop there is at most this far from the end of the crossing (m).
+const OTHER_M := 14.0
+const NO_ID := -10
+## Plan 0038, R4: the person who crosses before me is at most LEAD_M away, its way goes LEAD_NEAR_M or nearer to me, and it steps
+## on the street BESIDE_M from me.
+const LEAD_M := 30.0
+const LEAD_NEAR_M := 5.0
+const BESIDE_M := 3
 ## A walker keeps this distance from the walker in front of it, and from me (m).
 const BEHIND_M := 1.1
 const MEET_M := 2.4
 const ASIDE_M := 0.32
+## Plan 0038, R11: a scooter needs a way of this width on the sidewalk (m), about RIDE_WISH from the curb, on a street with
+## SHOPS_LEAST shops within SHOPS_M.
+const RIDE_WIDE := 1.2
+const RIDE_WISH := 0.9
+const SHOPS_M := 25.0
+const SHOPS_LEAST := 2
+## A walker steps aside for a scooter that comes on the sidewalk: from this distance (m), to this distance from its line (m).
+const LET_PAST_M := 7.0
+const LET_PAST_SIDE := 0.95
+## Nearer than this in front of the scooter, the walker goes only to the side (m).
+const LET_STOP_M := 2.4
+const LET_SLACK := 0.06
+## The scooter is past when its middle is this far in front of the walker (m).
+const LET_BESIDE_M := 1.3
+## A walker that comes from behind goes past a scooter that stands, or stops behind it: from this distance (m).
+const LET_BEHIND_M := 3.0
+## With no free side, it turns back after this time (s), and it goes in front of the scooter with this part of its speed.
+const LET_BACK_S := 2.0
+const LET_AHEAD := 1.25
 ## A walker that meets me looks for free ground beside me from AROUND_FROM_M, and goes past me at AROUND_M from its middle to
 ## mine, at most AROUND_MOST from its own line (m). Nearer than AROUND_STOP_M it stops first and then steps aside.
 const AROUND_FROM_M := 2.6
 const AROUND_M := 0.74
 const AROUND_MOST := 1.0
 const AROUND_STOP_M := 0.85
+## In the street, a person steps aside for me from this distance on (m).
+const STREET_FROM_M := 5.0
 ## After this time in front of me it looks for free ground again (s).
 const AROUND_S := 1.5
 ## Nobody walks into my scooter: a person stops this far from it (m), and turns back after RIDE_WAIT_S (s) (PT-100, 2026-12-27: I
@@ -89,8 +127,17 @@ var frame_triangles := func() -> int:
 	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 ## Gives the vehicles near a place, [the place, the velocity] each (Traffic.near()).
 var vehicles := Callable()
-## Gives me on my scooter: [the place, the velocity, the heading, the size], or [] when I am on foot (Traffic.my_ride()).
+## Gives me on my scooter as one more vehicle: [the place, the velocity, the heading, the size], or [] when I am on foot
+## (Traffic.my_ride()).
 var my_ride := Callable()
+## Gives the scooters on the sidewalk, SidewalkRide.poses_ahead() of each (Traffic.sidewalk_riders()).
+var riders := Callable()
+## Gives the wide vehicles near a place, [the place, the velocity, the size] each (Traffic.wide_near()).
+var wide := Callable()
+## The people who came to the other side of a street since the start.
+var crossed := 0
+## Plan 0038, R4: true when a person near me started to cross a street because I stood at its curb (lead()).
+var led := false
 
 var _world: VungTau
 var _config: Dictionary = {}
@@ -104,6 +151,7 @@ var _busy := false
 var _slice := 0
 var _budget := BUDGET_US.x
 var _spare: Dictionary = {}  # model id -> WorldModels that nobody uses
+var _number := NO_ID
 var _eye := Vector3.INF
 var _eye_vel := Vector2.ZERO
 
@@ -157,12 +205,16 @@ func _come_and_go(camera: Camera3D) -> void:
 	var at := Vector2(eye.x, eye.z)
 	var walkers := 0
 	var standers := 0
+	# Plan 0038, R8: the people of a group belong to it (TaxiGroups), and they count.
+	var kept := kept_people()
 	for i in range(people.size() - 1, -1, -1):
 		var p := people[i]
+		if p.get("kept", false):
+			continue
 		var place: Vector3 = (p.model as Node3D).position
 		var far := at.distance_to(Vector2(place.x, place.z))
 		var count := standers if bool(p.stand) else walkers
-		var too_many := count >= most("standers" if bool(p.stand) else "walkers") and not _is_seen(camera, place)
+		var too_many := count >= (_standers_most(kept) if bool(p.stand) else most("walkers")) and not _is_seen(camera, place)
 		if far > GO_M or too_many:
 			_free_person(i)
 			continue
@@ -180,8 +232,62 @@ func _come_and_go(camera: Camera3D) -> void:
 			_busy = true
 			await _add_walker(camera)
 			_busy = false
-	elif standers < most("standers"):
+	elif standers < _standers_most(kept):
 		_add_stander(camera)
+
+
+## The number of people who belong to a group.
+func kept_people() -> int:
+	return people.reduce(func(sum: int, p: Dictionary) -> int: return sum + int(p.get("kept", false)), 0)
+
+
+## The most people who stand in front of the shops while "kept" people of the groups are there: all of them together are at most
+## "stand_most" (plan 0038, section 7).
+func _standers_most(kept: int) -> int:
+	return clampi(int(_config.get("stand_most", {}).get(preset, 6)) - kept, 0, most("standers"))
+
+
+## How many people a group can have now.
+func room_for_group() -> int:
+	return int(_config.get("stand_most", {}).get(preset, 6)) - kept_people() if _room() >= ROOM_LEAST else 0
+
+
+## A person of a group, who stands at a place and looks to "face", or {}. It stays until leave().
+func guest(place: Vector2, face: Vector2, id := "", height := 1.0) -> Dictionary:
+	var p := _person(id)
+	if p.is_empty():
+		return {}
+	p.merge({"line": PackedVector2Array([place]), "lifts": PackedFloat32Array([_lift(place)]), "at": 0.0, "sign": 1.0, "speed": 0.0,
+			"roads": PackedByteArray(), "hand": false, "on_road": false, "leads": false, "now": 0.0, "aside": 0.0, "stand": true,
+			"face": face, "kept": true, "size": height, "wait": 0.0}, true)
+	p.erase("outs")
+	p.y = _ground(place) + float(p.lifts[0])
+	people.append(p)
+	_place(p, 0.0)
+	(p.model as WorldModel).set_animation_active(true)
+	return p
+
+
+## A person of a group walks to a place, and then stands there and looks to "face".
+func send(p: Dictionary, to: Vector2, face: Vector2, speed := 1.1) -> void:
+	var from := _place_of(p)
+	var long := from.distance_to(to)
+	var count := maxi(1, roundi(long / STEP))
+	var line := PackedVector2Array()
+	var lifts := PackedFloat32Array()
+	for i in count + 1:
+		line.append(from.lerp(to, float(i) / count))
+		lifts.append(_lift(line[-1]))
+	var band := WalkerGait.band(p.gait)
+	p.merge({"line": line, "lifts": lifts, "roads": PackedByteArray(), "at": 0.0, "sign": 1.0, "speed": clampf(speed, band.x, band.y),
+			"step": maxf(long / count, 0.05), "stand": false, "end_face": face}, true)
+
+
+## A person of a group goes out of the game.
+func leave(p: Dictionary) -> void:
+	var i := people.find(p)
+	if i >= 0:
+		_free_person(i)
 
 
 ## The triangles that the last frame left of the budget of Low; on the other presets there is room.
@@ -195,6 +301,8 @@ func _free_farthest(camera: Camera3D) -> void:
 	var farthest := -1
 	var most_far := 0.0
 	for i in people.size():
+		if people[i].get("kept", false):
+			continue
 		var place: Vector3 = (people[i].model as Node3D).position
 		var far := Vector2(eye.x, eye.z).distance_to(Vector2(place.x, place.z))
 		if far > most_far and (far > COME_SEEN or not _is_seen(camera, place)):
@@ -210,6 +318,12 @@ func _free_person(i: int) -> void:
 	var model: WorldModel = p.model
 	model.visible = false
 	model.set_animation_active(false)
+	HandLow.hold(model, 0)
+	model.scale = Vector3.ONE
+	for key: String in ["kept", "size", "step", "end_face"]:
+		p.erase(key)
+	p.hand_now = 0
+	p.leads = false
 	(p.body as AnimatableBody3D).collision_layer = 0
 	# The physics gets a new place one step after the layer. A person who comes again must not have a body at the old place, where I can
 	# be now (as Traffic.BODY_PARK).
@@ -220,13 +334,16 @@ func _free_person(i: int) -> void:
 
 
 ## A person of the next model of the list, or {} when no model has its files.
-func _person() -> Dictionary:
+func _person(id := "", adult := false) -> Dictionary:
 	if _models.is_empty():
 		_models = ShowcasePeople._with_files(_config.get("models", []))
 		if _models.is_empty():
 			return {}
-	var id := str(_models[_next % _models.size()])
-	_next += 1
+	if id == "" or id not in _models:
+		id = str(_models[_next % _models.size()])
+		_next += 1
+		if adult and _is_child(id):
+			id = str(_models[_next % _models.size()])
 	var list: Array = _spare.get(id, [])
 	if not list.is_empty():
 		var again: Dictionary = list.pop_back()
@@ -243,6 +360,11 @@ func _person() -> Dictionary:
 	model.apply_ranges()
 	ShowcasePeople._far_no_shadow(model)
 	return {"id": id, "model": model, "body": _body(model), "gait": WalkerGait.speeds_of(model.clips())}
+
+
+## A child of the walkers does not cross a street alone.
+func _is_child(id: String) -> bool:
+	return id in _config.get("children", [])
 
 
 static func _body(model: WorldModel) -> AnimatableBody3D:
@@ -301,9 +423,92 @@ func _shop(eye: Vector2) -> Dictionary:
 	return {}
 
 
-func _add_walker(camera: Camera3D) -> void:
+## Plan 0038, R4: I stand at a busy street and do not know how to cross it: a walker near me goes over it first. True when one
+## is on its way. When nobody is near, a new walker comes along my sidewalk, from where I do not see it.
+func lead(me: Vector2) -> bool:
+	for p in people:
+		if p.get("leads", false):
+			led = led or bool(p.on_road)
+			return true
+	if _busy:
+		return false
+	var some := people.filter(func(p: Dictionary) -> bool:
+		return not p.stand and not p.on_road and p.has("outs") and not _is_child(p.id) and _place_of(p).distance_to(me) < LEAD_M)
+	some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _place_of(a).distance_squared_to(me) < _place_of(b).distance_squared_to(me))
+	for p: Dictionary in some:
+		if _go_over(p, me):
+			p.leads = true
+			return true
+	var camera := get_viewport().get_camera_3d()
+	var shop := _shop_near(me)
+	if camera != null and not shop.is_empty():
+		_busy = true
+		await _add_walker(camera, shop)
+		_busy = false
+	return false
+
+
+## This walker turns over the street BESIDE_M before the point of its way that is the nearest to me. False when it cannot.
+func _go_over(p: Dictionary, me: Vector2) -> bool:
+	var line: PackedVector2Array = p.line
+	var near := 0
+	for i in line.size():
+		if line[i].distance_squared_to(me) < line[near].distance_squared_to(me):
+			near = i
+	var here := clampi(roundi(float(p.at)), 0, line.size() - 1)
+	if line[near].distance_to(me) > LEAD_NEAR_M:
+		return false
+	var before := signi(here - near) if here != near else 1
+	for off: int in [BESIDE_M, BESIDE_M + 1, BESIDE_M + 2, BESIDE_M - 1]:
+		var k := near + before * off
+		if k < 1 or k > line.size() - 2 or 1 in (p.roads as PackedByteArray).slice(maxi(k - 1, 0), k + 2):
+			continue
+		var over := _over_from(line[k], p.outs[k])
+		if over.is_empty():
+			continue
+		var new_line := PackedVector2Array([_place_of(p)])
+		var new_roads := PackedByteArray([0])
+		var on := signi(k - here)
+		for i in range(here + on, k, on) if on != 0 else []:
+			new_line.append(line[i])
+			new_roads.append(p.roads[i])
+		new_line.append_array(over.line)
+		new_roads.append_array(over.roads)
+		var lifts := PackedFloat32Array()
+		for i in new_line.size():
+			lifts.append(0.0 if new_roads[i] == 2 else _lift(new_line[i]))
+		p.merge({"line": new_line, "roads": new_roads, "lifts": lifts, "at": 0.0, "sign": 1.0, "aside": 0.0, "wait": 0.0, "hand": true}, true)
+		p.speed = clampf(float(p.speed), 0.8, 1.1)
+		p.erase("outs")
+		return true
+	return false
+
+
+func _place_of(p: Dictionary) -> Vector2:
+	var place: Vector3 = (p.model as Node3D).position
+	return Vector2(place.x, place.z)
+
+
+## The nearest lot with a front at the street of a place, or {}.
+func _shop_near(at: Vector2) -> Dictionary:
+	var best := {}
+	var far := OTHER_M
+	for cell in fronts.cells_near(at, OTHER_M + TownWalls.CELL):
+		for lot in fronts.lots_of(cell):
+			var d := (lot.middle as Vector2).distance_to(at)
+			if d < far and float(lot.free) >= 1.0:
+				far = d
+				best = lot
+	return best
+
+
+## A new walker, on the way beside the road in front of a lot ("shop": this one).
+func _add_walker(camera: Camera3D, shop := {}) -> void:
 	var eye := Vector2(camera.global_position.x, camera.global_position.z)
-	var shop := _shop(eye)
+	var mine := not shop.is_empty()
+	if not mine:
+		shop = _shop(eye)
 	if shop.is_empty():
 		return
 	_slice = Time.get_ticks_usec()
@@ -311,22 +516,35 @@ func _add_walker(camera: Camera3D) -> void:
 	ways_made += 1
 	if way.is_empty() or not is_instance_valid(camera) or not is_inside_tree():
 		return
+	var cross: Dictionary = _config.get("cross", {})
+	if not mine and _rng.randf() < float(cross.get("share", 0.0)):
+		var over: Dictionary = await make_crossing(way, true)
+		if not is_instance_valid(camera) or not is_inside_tree():
+			return
+		way = over if not over.is_empty() else way
+	var crosses: bool = way.get("crosses", false)
 	var line: PackedVector2Array = way.line
 	# It starts at the first point of its way where it can come.
 	var first := _rng.randi() % line.size()
 	for k in range(0, line.size(), 4):
 		var i := (first + k) % line.size()
-		if not _can_come(camera, line[i]) or _near_a_person(line[i], 1.6):
+		if way.roads[i] != 0 or not _can_come(camera, line[i]) or _near_a_person(line[i], 1.6):
 			continue
-		var p := _person()
+		var p := _person("", crosses)
 		if p.is_empty():
 			return
-		var speeds: Array = _config.get("speed_m_s", [0.8, 1.2])
+		var speeds: Array = cross.get("speed_m_s", [0.8, 1.1]) if crosses else _config.get("speed_m_s", [0.8, 1.2])
 		var band := WalkerGait.band(p.gait)
 		p.merge({"line": line, "lifts": way.lifts, "roads": way.roads, "wait": 0.0, "at": float(i), "sign": 1.0 if _rng.randf() < 0.5 else -1.0,
 				"speed": clampf(_rng.randf_range(float(speeds[0]), float(speeds[1])), band.x, band.y), "now": 0.0, "aside": 0.0,
-				"stand": false, "face": Vector2.ZERO}, true)
+				"stand": false, "face": Vector2.ZERO, "hand": crosses and _rng.randf() < float(cross.get("hand", 0.0))}, true)
 		p.y = _ground(line[i]) + float(way.lifts[i])
+		_number -= 1
+		p.merge({"number": _number, "way": Vector2.ZERO, "on_road": false, "leads": false}, true)
+		if way.has("outs"):
+			p.outs = way.outs
+		else:
+			p.erase("outs")
 		people.append(p)
 		_place(p, 0.0)
 		(p.model as WorldModel).set_animation_active(true)
@@ -355,7 +573,7 @@ func _add_stander(camera: Camera3D) -> void:
 	if person.is_empty():
 		return
 	person.merge({"line": PackedVector2Array([p]), "lifts": PackedFloat32Array([_lift(p)]), "at": 0.0, "sign": 1.0, "speed": 0.0,
-			"now": 0.0, "aside": 0.0, "stand": true, "face": (shop.normal as Vector2).rotated(_rng.randf_range(-0.7, 0.7))}, true)
+			"roads": PackedByteArray(), "hand": false, "on_road": false, "leads": false, "now": 0.0, "aside": 0.0, "stand": true, "face": (shop.normal as Vector2).rotated(_rng.randf_range(-0.7, 0.7))}, true)
 	person.y = _ground(p) + float(person.lifts[0])
 	people.append(person)
 	_place(person, 0.0)
@@ -407,8 +625,9 @@ func _things(p: Vector2, radius: float) -> Array:
 ## A way beside the road in front of a lot, about "wish" m from the asphalt:
 ## {"line": its points (each about STEP m), "lifts": the height of the sidewalk at each one,
 ## "roads": 1 at each point on another road}, or {}.
-## With "steps", it waits for the next frame each BUDGET_US.
-func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
+## With "steps", it waits for the next frame each BUDGET_US. "room" is the least distance to a wall and to a thing, and
+## "more" has more things in the way: [the middle, the radius] each.
+func make_way(shop: Dictionary, wish: float, steps := false, least := ROOM, more: Array = []) -> Dictionary:
 	var normal: Vector2 = shop.normal
 	var gate := (shop.middle as Vector2) + normal * (float(shop.free) + 0.8)
 	var road := data.road_at(gate.x, gate.y)
@@ -464,7 +683,7 @@ func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
 				if ahead > reach:
 					break
 				if absf(to.dot(outs[k])) < 2.5:
-					var room := float(lot.free) + to.dot(outs[k]) - goods - ROOM
+					var room := float(lot.free) + to.dot(outs[k]) - goods - least
 					rooms[k] = room if rooms[k] < 0.0 else minf(rooms[k], room)
 	# The columns that are free, and the line with the fewest turns through them.
 	var columns := int((MOST - FIRST) / COLUMN) + 1
@@ -473,13 +692,14 @@ func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
 	for cell in fronts.cells_near(center, HALF_M + 4.0 + TownWalls.CELL):
 		await _pause(steps)
 		things.append_array(scooters.circles_of(cell))
+	things.append_array(more)
 	await _pause(steps)
 	var others := _roads_along(curbs)
 	await _pause(steps)
 	var cost := PackedFloat32Array()
 	cost.resize(count * columns)
 	for k in count:
-		var room := clampf(rooms[k] if rooms[k] >= 0.0 else walk - ROOM, FIRST, MOST)
+		var room := clampf(rooms[k] if rooms[k] >= 0.0 else walk - least, FIRST, MOST)
 		for c in columns:
 			var off := FIRST + c * COLUMN
 			cost[k * columns + c] = absf(off - wish) * 0.5 + (0.0 if off <= room + 0.01 else 40.0)
@@ -491,13 +711,22 @@ func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
 		for k in count:
 			if not box.grow(MOST).has_point(curbs[k]):
 				continue
+			# Also half a step before and after it, and beside each corner: a corner of a house can be between two steps.
+			var along := outs[k].orthogonal()
+			var looks := PackedFloat32Array([0.0, -STEP / 2.0, STEP / 2.0])
+			for corner in outline:
+				var ahead := (corner - curbs[k]).dot(along)
+				if absf(ahead) < STEP * 0.6:
+					looks.append(ahead)
 			for c in columns:
 				var q := curbs[k] + outs[k] * (FIRST + c * COLUMN)
-				if box.has_point(q) and Geometry2D.is_point_in_polygon(q, outline):
-					cost[k * columns + c] += 40.0
+				for ahead in looks:
+					if box.has_point(q + along * ahead) and Geometry2D.is_point_in_polygon(q + along * ahead, outline):
+						cost[k * columns + c] += 40.0
+						break
 	for thing: Array in things:
 		await _pause(steps)
-		var radius := float(thing[1]) + ROOM
+		var radius := float(thing[1]) + least
 		for k in range(maxi(_index(curbs, thing[0], radius + 0.5), 0), count):
 			var to: Vector2 = (thing[0] as Vector2) - curbs[k]
 			var ahead := absf(to.dot(outs[k].orthogonal()))
@@ -520,6 +749,45 @@ func make_way(shop: Dictionary, wish: float, steps := false) -> Dictionary:
 					cost[k * columns + c] = absf(FIRST + c * COLUMN - wish) * 0.5
 				break
 	return await _line_of(cost, columns, curbs, outs, crossing, clampi(int((from - first) / STEP), 0, count - 1), steps)
+
+
+## Plan 0038, R11: the free way of RIDE_WIDE for a scooter on the sidewalk beside a place at the curb. "out" is the direction
+## from the road to the houses. The result: a way of make_way() with "things", the things near it: [the middle, the radius]
+## each. {} when there is no such way, or when the street has no shops there.
+func ride_way(curb: Vector2, out: Vector2) -> Dictionary:
+	if fronts == null or data == null:
+		return {}
+	var shops := 0
+	for cell in fronts.cells_near(curb, SHOPS_M):
+		for lot in fronts.lots_of(cell):
+			var rule: Array = TownScooters.AT.get(TownParts.GROUNDS[lot.ground], [])
+			shops += 1 if not rule.is_empty() and float(rule[2]) >= 0.5 and (lot.middle as Vector2).distance_to(curb) < SHOPS_M else 0
+	if shops < SHOPS_LEAST:
+		return {}
+	while _busy:
+		await get_tree().process_frame
+	_busy = true
+	_slice = Time.get_ticks_usec()
+	var still: Array = []
+	for p in people:
+		if bool(p.stand):
+			still.append([_place_of(p), 0.3])
+	var way: Dictionary = await make_way({"middle": curb + out * 1.6, "normal": -out, "free": 0.0}, RIDE_WISH, true, RIDE_WIDE / 2.0, still)
+	_busy = false
+	if not way.is_empty():
+		still.append_array(_things(curb, HALF_M))
+		way["things"] = still
+	return way
+
+
+## The people near a place, for a scooter on the sidewalk: [the place, the velocity] each.
+func near(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for p in people:
+		var here := _place_of(p)
+		if here.distance_squared_to(at) < radius * radius:
+			out.append([here, (p.face as Vector2) * float(p.now) if not bool(p.stand) else Vector2.ZERO])
+	return out
 
 
 ## The end of a step of make_way(): the next frame, when the step took its time.
@@ -617,9 +885,123 @@ func _line_of(cost: PackedFloat32Array, columns: int, curbs: PackedVector2Array,
 		for near in range(maxi(k - 1, low), mini(k + 1, high) + 1):
 			off += FIRST + offs[near] * COLUMN
 			n += 1.0
+		# The middle of three steps can be in the corner that the steps go around (PT-101, 2026-12-29: 0.2 m in a house).
+		var column := (off / n - FIRST) / COLUMN
+		if cost[k * columns + floori(column)] >= 40.0 or cost[k * columns + ceili(column)] >= 40.0:
+			off = FIRST + offs[k] * COLUMN
+			n = 1.0
 		line.append(curbs[k] + outs[k] * (off / n))
 		lifts.append(_lift(line[-1]))
-	return {"line": line, "lifts": lifts, "roads": crossing.slice(low, high + 1)}
+	return {"line": line, "lifts": lifts, "roads": crossing.slice(low, high + 1), "outs": outs.slice(low, high + 1)}
+
+
+## Plan 0038, R1: the way of a person who crosses the street of a way (make_way()): along its sidewalk, over the street
+## at one of its places ("at": this place, when it is not less than 0), and along the other sidewalk when shops are there. {} when
+## there is no place to cross.
+func make_crossing(way: Dictionary, steps := false, at := -1) -> Dictionary:
+	var line: PackedVector2Array = way.line
+	var roads: PackedByteArray = way.roads
+	var outs: PackedVector2Array = way.outs
+	for n in TRIES:
+		var k: int = at + int([0, 1, -1, 2, -2, 3][n]) if at >= 0 else _rng.randi_range(3, line.size() - 4)
+		if k < 1 or k > line.size() - 2 or 1 in roads.slice(maxi(k - 4, 0), k + 5):
+			continue
+		await _pause(steps)
+		var over := _over_from(line[k], outs[k])
+		if over.is_empty():
+			continue
+		await _pause(steps)
+		var back := _rng.randf() < 0.5
+		var first := line.slice(maxi(k - ALONG, 0), k) if not back else line.slice(k + 1, mini(k + 1 + ALONG, line.size()))
+		if back:
+			first.reverse()
+		var all_line := first.duplicate()
+		var all_roads := PackedByteArray()
+		all_roads.resize(first.size())
+		all_line.append_array(over.line)
+		all_roads.append_array(over.roads)
+		var end: Vector2 = over.line[-1]
+		var shop := _shop_at(end, -outs[k])
+		var other: Dictionary = await make_way(shop, 1.2, steps) if not shop.is_empty() else {}
+		if not other.is_empty():
+			var side := _side_of(other, end)
+			all_line.append_array(side)
+			all_roads.resize(all_line.size())
+		var lifts := PackedFloat32Array()
+		for i in all_line.size():
+			await _pause(steps)
+			lifts.append(0.0 if all_roads[i] == 2 else _lift(all_line[i]))
+		return {"line": all_line, "roads": all_roads, "lifts": lifts, "crosses": true}
+	return {}
+
+
+## The way over the street from a point of a sidewalk ("out": away from the street), or {}.
+func _over_from(at: Vector2, out: Vector2) -> Dictionary:
+	var over := CrossingWay.over(_roads_along(PackedVector2Array([at, at - out * CrossingWay.MOST_M])), at, -out)
+	return over if not over.is_empty() and _is_open(over.line) else {}
+
+
+## The other sidewalk of a crossing: up to ALONG steps of its way, from the point that is the nearest to the end of the crossing.
+func _side_of(other: Dictionary, end: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var line: PackedVector2Array = other.line
+	var near := 0
+	for i in line.size():
+		if line[i].distance_squared_to(end) < line[near].distance_squared_to(end):
+			near = i
+	if line[near].distance_to(end) > 3.0:
+		return out
+	var up := near + 1 < line.size() - near if _rng.randf() < 0.8 else near + 1 >= line.size() - near
+	var some := line.slice(near, mini(near + ALONG, line.size())) if up else line.slice(maxi(near - ALONG, 0), near + 1)
+	if not up:
+		some.reverse()
+	for i in some.size():
+		var k := near + i if up else near - i
+		if other.roads[k] != 0:
+			break
+		if i > 0 or some[0].distance_to(end) >= 0.5:
+			out.append(some[i])
+	return out
+
+
+## True when no tree, no pole, no parked motorbike, and no house is on a line over a street.
+func _is_open(line: PackedVector2Array) -> bool:
+	for outline: PackedVector2Array in _outlines(line[-1], 1.0):
+		if Geometry2D.is_point_in_polygon(line[-1], outline):
+			return false
+	var middle := (line[0] + line[-1]) / 2.0
+	for thing: Array in _things(middle, line[0].distance_to(line[-1]) / 2.0 + 1.0):
+		if Geometry2D.get_closest_point_to_segment(thing[0], line[0], line[-1]).distance_to(thing[0]) < float(thing[1]) + ROOM:
+			return false
+	return true
+
+
+## The shop at the end of a crossing: its front looks back over the street. {} when there is none (the beach).
+func _shop_at(end: Vector2, to: Vector2) -> Dictionary:
+	var best := {}
+	var far := OTHER_M
+	for cell in fronts.cells_near(end, OTHER_M + TownWalls.CELL):
+		for lot in fronts.lots_of(cell):
+			if (lot.normal as Vector2).dot(to) > -0.7:
+				continue
+			var d := (lot.middle as Vector2).distance_to(end)
+			if d < far:
+				far = d
+				best = lot
+	return best
+
+
+## Plan 0038, R2: the people who are on a street now, or step on it now: [the place, the velocity, a number] each.
+func on_road(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for p in people:
+		if not bool(p.get("on_road", false)):
+			continue
+		var place: Vector3 = (p.model as Node3D).position
+		var here := Vector2(place.x, place.z)
+		if here.distance_squared_to(at) < radius * radius:
+			out.append([here, (p.way as Vector2) * float(p.now), p.number])
+	return out
 
 
 # --- The walk ----------------------------------------------------------------
@@ -632,6 +1014,7 @@ func step(delta: float, eye: Vector3) -> void:
 	_eye = eye
 	delta = minf(delta, 0.5)
 	var movers := []
+	var rides: Array = riders.call() if riders.is_valid() else []
 	var mine: Array = my_ride.call() if my_ride.is_valid() else []
 	for p in people:
 		if bool(p.stand):
@@ -655,8 +1038,10 @@ func step(delta: float, eye: Vector3) -> void:
 				aside = ASIDE_M
 			elif far < BEHIND_M:
 				speed = minf(speed, float(other.now) * 0.9)
+		if 2 in (p.get("roads", PackedByteArray()) as PackedByteArray):
+			speed = _cross(p, here, speed, delta)
 		var road := _road_ahead(p)
-		if not road.is_empty():
+		if not road.is_empty() and road.size() == 2:
 			if movers.is_empty():
 				movers = _movers()
 			if _is_free(road, movers, (road[0] as Vector2).distance_to(road[1]) / maxf(float(p.speed), 0.3) + LOOK_S):
@@ -667,28 +1052,151 @@ func step(delta: float, eye: Vector3) -> void:
 				if float(p.wait) > WAIT_S:
 					p.wait = 0.0
 					_turn_round(p)
-		var around := _around_me(p, here, me, eye.y - place.y, delta)
-		speed *= around.y
-		if p.has("pass"):
-			aside = around.x
-		var goes := move_toward(float(p.aside), aside, 0.5 * delta)
-		if not _walks_into(mine, here, ahead.orthogonal() * (float(p.aside) - goes)):
-			p.aside = goes
-		if _walks_into(mine, here, ahead * speed * delta):
-			speed = 0.0
-			p.stops = float(p.get("stops", 0.0)) + delta
-			if float(p.stops) > RIDE_WAIT_S:
-				p.stops = 0.0
-				_turn_round(p)
+		var on_road := bool(p.get("on_road", false))
+		if on_road:
+			p.erase("pass")
+			# In the street it stops only when I am just in front of it.
+			if absf(eye.y - place.y) < 3.0 and me.length() < AROUND_STOP_M and me.dot(ahead) > 0.5 * me.length():
+				speed = 0.0
 		else:
-			p.stops = 0.0
+			var around := _around_me(p, here, me, eye.y - place.y, delta)
+			speed *= around.y
+			if p.has("pass"):
+				aside = around.x
+			elif not rides.is_empty():
+				var past := _let_past(p, here, rides, delta)
+				speed *= past
+				aside = float(p.aside) if past != 1.0 else aside
+			elif p.has("off"):
+				p.off = (p.off as Vector2).move_toward(Vector2.ZERO, 0.5 * delta)
+				if p.off == Vector2.ZERO:
+					p.erase("off")
+		if on_road:
+			p.aside = CrossingWay.step_aside(here, p.way, float(p.aside), _aside_in_street(p, me, eye.y - place.y), CrossingWay.ASIDE_SPEED * delta,
+					_vehicles_near(here, CrossingWay.COMES_M))
+		else:
+			var goes := move_toward(float(p.aside), aside, 0.5 * delta)
+			if not _walks_into(mine, here, ahead.orthogonal() * (float(p.aside) - goes)):
+				p.aside = goes
+			if _walks_into(mine, here, ahead * speed * delta):
+				speed = 0.0
+				p.stops = float(p.get("stops", 0.0)) + delta
+				if float(p.stops) > RIDE_WAIT_S:
+					p.stops = 0.0
+					_turn_round(p)
+			else:
+				p.stops = 0.0
 		p.now = speed
-		var at := float(p.at) + float(p.sign) * speed * delta / STEP
+		var at := float(p.at) + float(p.sign) * speed * delta / float(p.get("step", STEP))
 		if at <= 0.0 or at >= line.size() - 1:
 			at = clampf(at, 0.0, line.size() - 1)
+			if p.get("kept", false):
+				p.merge({"line": PackedVector2Array([line[-1]]), "lifts": PackedFloat32Array([p.lifts[-1]]), "at": 0.0, "now": 0.0,
+						"stand": true, "aside": 0.0, "face": p.end_face}, true)
+				_place(p, 0.0)
+				continue
 			_turn_round(p)
 		p.at = at
 		_place(p, delta)
+
+
+## Plan 0038, R1: the speed of a person whose way goes over a street: at the curb it waits only for a wide vehicle that comes, or
+## for the scooter just in front of it. In the street it keeps its speed, and stops only for a wide vehicle that cannot stop.
+func _cross(p: Dictionary, here: Vector2, speed: float, delta: float) -> float:
+	var on := float(p.sign)
+	var line: PackedVector2Array = p.line
+	var roads: PackedByteArray = p.roads
+	var i := clampi(int(p.at), 0, line.size() - 2)
+	p.way = (line[i + 1] - line[i]).normalized() * on
+	var in_road := roads[i] == 2 and roads[i + 1] == 2
+	if bool(p.get("hand", false)):
+		_hold_hand(p, in_road, roads, i, on)
+	if in_road:
+		var was_on := bool(p.get("on_road", false))
+		p.on_road = true
+		p.wait = 0.0
+		# The street is no place to stop for another walker.
+		speed = float(p.speed)
+		if wide.is_valid() and CrossingWay.must_stop(here, p.way, wide.call(here, VEHICLES_M)):
+			speed = 0.0
+		var near_it := _vehicles_near(here, CrossingWay.AROUND_M + 3.0)
+		var around := CrossingWay.around(here, p.way, float(p.aside), near_it)
+		p.around = around[0]
+		if around[1] or CrossingWay.steps_into(here, p.way, speed * delta, near_it):
+			speed = 0.0
+		elif speed > 0.0 and was_on and float(p.now) == 0.0 and float(p.get("goes_on", 0.0)) < CrossingWay.GO_ON_MOST_S \
+				and (CrossingWay.comes_before_me(here, p.way, speed, _my_ride()) or not CrossingWay.may_go_on(here, p.way, speed, _vehicles_near(here, CrossingWay.COMES_M))):
+			p.goes_on = float(p.get("goes_on", 0.0)) + delta
+			return 0.0
+		p.goes_on = 0.0
+		return speed
+	var was: bool = p.get("on_road", false)
+	var road := _road_ahead(p)
+	if road.size() != 3:
+		if was:
+			p.around = 0.0
+			p.on_road = false
+			crossed += 1
+		return speed
+	var movers := _vehicles_near(here, VEHICLES_M)
+	var some: Array = wide.call(here, VEHICLES_M) if wide.is_valid() else []
+	if was or CrossingWay.may_start(road, float(p.speed), some, movers) and not CrossingWay.comes_before_me(road[0], p.way, float(p.speed), _my_ride()):
+		p.on_road = true
+		# At once: lead() looks only while the street is busy (PT-109, 2026-12-27: in 3 of 50 runs a person crossed before me, and the
+		# game went on to wait for one).
+		led = led or bool(p.get("leads", false))
+		p.wait = 0.0
+		return float(p.speed)
+	p.wait = float(p.get("wait", 0.0)) + delta
+	if float(p.wait) > CROSS_WAIT_S:
+		p.wait = 0.0
+		_turn_round(p)
+		# It goes away: another one can cross before me.
+		p.leads = false
+	return 0.0
+
+
+func _my_ride() -> Array:
+	return my_ride.call() if my_ride.is_valid() else []
+
+
+## The vehicles near a place, and me on my scooter (PT-99, 2026-12-27: a person who crossed Ba Cu walked into the side of my
+## scooter, because it looked at the traffic only).
+func _vehicles_near(here: Vector2, radius: float) -> Array:
+	var out: Array = vehicles.call(here, radius) if vehicles.is_valid() else []
+	var mine := _my_ride()
+	if not mine.is_empty() and (mine[0] as Vector2).distance_to(here) < radius:
+		out.append(mine)
+	return out
+
+
+## The vehicles of the near half of a street come from the left, and those of the other half from the right.
+func _hold_hand(p: Dictionary, in_road: bool, roads: PackedByteArray, i: int, on: float) -> void:
+	var to := 0
+	if in_road:
+		var first := roads.find(2)
+		var last := roads.rfind(2)
+		var part := (float(p.at) - first) / maxf(last - first, 1.0)
+		to = 1 if (part if on > 0.0 else 1.0 - part) < 0.5 else -1
+	if to != int(p.get("hand_now", 0)):
+		p.hand_now = to
+		HandLow.hold(p.model, to)
+
+
+## How far to the side of its line a person in the street goes (m): around the vehicles that stand there, and around me when I
+## come toward it or stand in its way. "me" is my place from its place.
+func _aside_in_street(p: Dictionary, me: Vector2, high: float) -> float:
+	var goes := float(p.get("around", 0.0))
+	var way: Vector2 = p.way
+	if absf(high) >= 3.0 or me.length() > STREET_FROM_M or me.dot(way) < -0.3:
+		p.erase("street_side")
+		return goes
+	var side := me.dot(Vector2(-way.y, way.x)) + float(p.aside)
+	if not p.has("street_side"):
+		if absf(side - goes) >= AROUND_M:
+			return goes
+		p.street_side = -1.0 if side - goes > 0.1 else 1.0
+	return side + float(p.street_side) * (AROUND_M + 0.06)
 
 
 ## True when a step takes a person into my scooter ("mine", see my_ride), or nearer than RIDE_GAP to it.
@@ -735,6 +1243,62 @@ func _around_me(p: Dictionary, here: Vector2, me: Vector2, high: float, delta: f
 	return Vector2(p.pass, 0.0 if me.length() < AROUND_STOP_M else 0.4)
 
 
+## Plan 0038, R11: a walker lets a scooter on the sidewalk go past. It steps away from the line of the scooter ("off", a move on
+## the ground, because its way can also go across this line), to the side that is free. Near the scooter it does not go into its
+## line. With no free side, it goes away on its own way, or turns back first. The result: the part of its speed (1: no scooter).
+func _let_past(p: Dictionary, here: Vector2, rides: Array, delta: float) -> float:
+	var step := 0.5 * delta
+	for ride: Array in rides:
+		# Its pose beside the walker, and the least gap on its way: it has curves, up to the sidewalk and down.
+		var near := 0
+		var far := INF
+		var least := INF
+		for k in ride.size():
+			var d := (ride[k][0] as Vector2).distance_squared_to(here)
+			if d < far:
+				far = d
+				near = k
+			if d < 9.0:
+				least = minf(least, SidewalkRide.circle_gap(ride[k][0], ride[k][1], here, SidewalkRide.PERSON_RADIUS))
+		var heading: Vector2 = ride[near][1]
+		var right := Vector2(-heading.y, heading.x)
+		var to := here - (ride[near][0] as Vector2)
+		var ahead := to.dot(heading) + near * SidewalkRide.AHEAD_STEP
+		var side := to.dot(right)
+		var way := (p.face as Vector2)
+		var behind := ahead < -LET_BESIDE_M
+		if ahead > LET_PAST_M or absf(side) > LET_PAST_SIDE + 0.5 or behind and (ahead < -LET_BEHIND_M or way.dot(heading) < 0.3):
+			continue
+		# The scooter goes on when no person is nearer than PERSON_GAP to its way.
+		var need := maxf(LET_PAST_SIDE - absf(side), SidewalkRide.PERSON_GAP + LET_SLACK - least)
+		if need <= 0.0:
+			p.no_side = 0.0
+			return 0.0 if not behind and way.dot(right) * side < -0.1 * absf(side) else 0.6
+		var mine := 1.0 if side >= 0.0 else -1.0
+		for move: float in [mine * need, -mine * (absf(side) + LET_PAST_SIDE)]:
+			var off: Vector2 = p.get("off", Vector2.ZERO)
+			if (off + right * move).length() > AROUND_MOST + 0.3 or not _is_free_ground(here + right * move, p):
+				continue
+			p.off = off + right * clampf(move, -step, step)
+			p.no_side = 0.0
+			if behind:
+				return 1.0 if ahead < -LET_BESIDE_M - 0.6 else 0.0
+			return 0.15 if ahead > LET_STOP_M else 0.0
+		if behind:
+			return 0.0 if ahead > -LET_BESIDE_M - 0.6 else 1.0
+		if way.dot(heading) > 0.3 and ahead > 0.0 or way.dot(right) * side > 0.3 * absf(side):
+			p.no_side = 0.0
+			return LET_AHEAD
+		p.no_side = float(p.get("no_side", 0.0)) + delta
+		if float(p.no_side) > LET_BACK_S:
+			p.no_side = 0.0
+			_turn_round(p)
+		return 0.0
+	p.no_side = 0.0
+	p.off = (p.get("off", Vector2.ZERO) as Vector2).move_toward(Vector2.ZERO, step)
+	return 1.0
+
+
 ## True when a person can stand at a point: on the same sidewalk, with no house, tree, pole, motorbike, or other person.
 func _is_free_ground(at: Vector2, p: Dictionary) -> bool:
 	if data != null and absf(_lift(at) - float(p.lifts[clampi(int(p.at), 0, p.lifts.size() - 1)])) > 0.03:
@@ -754,19 +1318,19 @@ func _is_free_ground(at: Vector2, p: Dictionary) -> bool:
 
 
 ## The road that a walker is at now: [its first point, its last point] on the way, or [].
-## On the road, it goes on.
+## On the road, it goes on. For a street that it crosses (R1), the list has a third entry.
 static func _road_ahead(p: Dictionary) -> Array:
 	var roads: PackedByteArray = p.get("roads", PackedByteArray())
 	var line: PackedVector2Array = p.line
 	var on := 1 if float(p.sign) > 0.0 else -1
 	var here := int(p.at) if on > 0 else ceili(float(p.at))
 	var next := here + on
-	if roads.is_empty() or next < 0 or next >= roads.size() or roads[here] == 1 or roads[next] == 0:
+	if roads.is_empty() or next < 0 or next >= roads.size() or roads[here] != 0 or roads[next] == 0:
 		return []
 	var last := next
-	while last + on >= 0 and last + on < roads.size() and roads[last + on] == 1:
+	while last + on >= 0 and last + on < roads.size() and roads[last + on] == roads[next]:
 		last += on
-	return [line[next], line[last]]
+	return [line[next], line[last]] if roads[next] == 1 else [line[next], line[last], true]
 
 
 ## Me and the vehicles: [the place, the velocity].
@@ -808,11 +1372,12 @@ func _place(p: Dictionary, delta: float) -> void:
 		var face: Vector2 = p.face
 		p.face = way if face == Vector2.ZERO or delta == 0.0 \
 				else face.rotated(clampf(face.angle_to(way), -4.0 * delta, 4.0 * delta))
-		at += Vector2(-way.y, way.x) * float(p.aside)
+		at += Vector2(-way.y, way.x) * float(p.aside) + (p.get("off", Vector2.ZERO) as Vector2)
 	var goal := _ground(at) + lift + 0.02
 	p.y = goal if delta == 0.0 else move_toward(float(p.y), goal, delta * 1.2)
 	var front := Vector3(p.face.x, 0.0, p.face.y)
-	model.transform = Transform3D(Basis.looking_at(-front, Vector3.UP), Vector3(at.x, p.y, at.y))
+	model.transform = Transform3D(Basis.looking_at(-front, Vector3.UP) * Basis.from_scale(Vector3.ONE * float(p.get("size", 1.0))),
+			Vector3(at.x, p.y, at.y))
 	var gait: Dictionary = p.gait
 	if gait.is_empty():
 		return

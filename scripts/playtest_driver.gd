@@ -252,8 +252,12 @@ func grips_in_view() -> bool:
 ## releases (plan 0002, R26). A direction of length 1 is full speed. On the
 ## screen, up is -y: Vector2(0, -1) walks forward (on a scooter: the throttle),
 ## and Vector2(0, 1) walks back (on a scooter: the brake). With "until", the finger goes up when it is true.
-func hold_stick(direction: Vector2, seconds: float, until := Callable()) -> void:
-	var start := await _free_point("stick")
+## With "shot", it takes this picture after shot_after s and does not stop the walk: the game stands still for the picture.
+## With "steer", the direction comes from it in each frame, and "direction" is only the first one. The caller finds the moment to go
+## after free_stick(): the search for a free point takes some frames, and on a slow computer a truck came in this time (PT-109).
+func hold_stick(direction: Vector2, seconds: float, until := Callable(), shot := "", shot_after := 0.0, steer := Callable()) -> void:
+	var start := _stick_at if _stick_at != Vector2.INF else await _free_point("stick")
+	_stick_at = Vector2.INF
 	var radius := Joystick.RADIUS
 	var target := start + direction.limit_length(1.0) * radius
 	var s_start := to_screen(start)
@@ -267,6 +271,8 @@ func hold_stick(direction: Vector2, seconds: float, until := Callable()) -> void
 	var last := s_start
 	var timer: SceneTreeTimer = null
 	while timer == null or timer.time_left > 0.0:
+		if steer.is_valid():
+			s_target = to_screen(start + (steer.call() as Vector2).limit_length(1.0) * radius)
 		var event := InputEventScreenDrag.new()
 		event.index = 0
 		event.position = s_target
@@ -282,12 +288,25 @@ func hold_stick(direction: Vector2, seconds: float, until := Callable()) -> void
 		# real time.
 		if timer == null:
 			timer = _tree.create_timer(seconds, false, true)
+		elif shot != "" and seconds - timer.time_left >= shot_after:
+			_tree.paused = true
+			await screenshot(shot)
+			_tree.paused = false
+			shot = ""
 	var release := InputEventScreenTouch.new()
 	release.index = 0
 	release.position = s_target
 	release.pressed = false
 	Input.parse_input_event(release)
 	await wait_frames(1)
+
+
+## Finds the point of the next hold_stick() now, so that the walk starts at once.
+func free_stick() -> void:
+	_stick_at = await _free_point("stick")
+
+
+var _stick_at := Vector2.INF
 
 
 ## Returns a point (base coordinates) in the zone ("stick" or "look") that no control covers.
@@ -1345,6 +1364,13 @@ func fly_to(eye: Vector3, look_at: Vector3) -> void:
 	if world() != null and world().data_lots != null:
 		world().data_lots.build_all()
 	await wait_frames(2)
+
+
+## Turns the view of the player to a point in one step, also to a thing that moves (a test setup step).
+func turn_now(point: Vector3) -> void:
+	var player: Player = main().player
+	var to := point - player.eye_position()
+	player.place(player.global_position, rad_to_deg(atan2(-to.x, -to.z)), rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length())))
 
 
 func fly_end() -> void:

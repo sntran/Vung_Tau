@@ -278,6 +278,34 @@ func test_while_the_view_is_in_its_build_a_new_part_draws_in_one_frame_only() ->
 	assert_eq(other._drawn, other._parts.size())
 
 
+## PT-87 run 4, CI run 52621383948 (2026-12-29): in the start of the web build that a play test makes on a computer, the first frame with
+## the vehicles compiled six shaders. As on the web, each kind draws in its own frame before the first vehicle.
+func test_the_start_of_the_web_build_draws_each_kind_first() -> void:
+	for first: bool in [false, true]:
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(TrafficRoutes.load_file(), Content.traffic, {"seed": 1, "sounds": false, "draws_first": first}))
+		t.preset = "low"
+		FirstDraw.clear()
+		var most := 0
+		var frames := 0
+		var drew := 0
+		while t.vehicles().is_empty() and frames < 400:
+			await wait_process_frames(1)
+			var before := FirstDraw._kinds.size()
+			t.update(Vector3(23, 1.6, -503), Vector3.FORWARD, 0.1)
+			most = maxi(most, FirstDraw._kinds.size() - before)
+			frames += 1
+			drew = t.view._drawn
+		assert_gt(t.vehicles().size(), 0, "the vehicles come")
+		if first:
+			assert_eq(drew, t.view._parts.size(), "each part drew before the first vehicle")
+			assert_eq(most, 1, "at most one new kind of material in a frame")
+		else:
+			assert_eq(drew, 0)
+		t.close()
+
+
 ## Plan 0037, step 4: at night each motorbike and each car has its lights: one draw call for all of them. A bicycle and a
 ## xích lô have none, and a vehicle that stands at the curb has none.
 func test_the_vehicles_have_their_lights_at_night() -> void:

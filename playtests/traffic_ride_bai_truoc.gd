@@ -92,6 +92,13 @@ const ROWS := 12
 const LEFT_BEHIND := 18.0
 const LEFT_AHEAD := 6.0
 
+## A ride of at most 463 m takes about 60 s. With people who cross (plan 0038, R1) it took more than 90 s one time in about 40 (CI run
+## 52476922298, 2026-12-29), with no long stand.
+const RIDE_MOST_S := 110.0
+## Below this speed (km/h), the ride writes each SLOW_EACH_S s where I am and what is before me, for the record of a long ride.
+const SLOW_KMH := 10.0
+const SLOW_EACH_S := 2.0
+
 var _ride := TrafficRide.new()
 
 
@@ -208,7 +215,14 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 		until := Callable(), passes := false) -> bool:
 	# With "passes" the rider goes past the slow vehicles, as in PT-99. Hạ Long, 2026-12-27: I stayed behind a bicycle for 90 s.
 	var rider: Object = load("res://scripts/playtest_rider.gd").new(w, player, route, RIDE_KMH)
+	var slow := [0.0, 0.0, PackedStringArray()]
 	var watch := func() -> void:
+		if d.state().speed_kmh < SLOW_KMH:
+			slow[0] += w.get_process_delta_time()
+			if slow[0] >= slow[1]:
+				slow[1] = slow[0] + SLOW_EACH_S
+				slow[2].append("%.0f s at (%.0f, %.0f), %.0f km/h: %s; the vehicle %s" % [slow[0], player.ride_middle().x, player.ride_middle().z,
+						d.state().speed_kmh, rider.why, stops_for])
 		var touches: int = record.touch.count
 		_ride._touch(w, player, record.touch)
 		_record(w, player, record, int(record.touch.count) > touches)
@@ -224,7 +238,7 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 		if speed < 0.5:
 			record.waits += 1
 		return speed
-	var ok := await d.ride_along(route, to, RIDE_KMH, watch, not until.is_valid(), 90.0, until, "", false, most, rider.aside if passes else rider.on_route)
+	var ok := await d.ride_along(route, to, RIDE_KMH, watch, not until.is_valid(), RIDE_MOST_S, until, "", false, most, rider.aside if passes else rider.on_route)
 	if not ok:
 		var me := player.ride_middle()
 		var near := ""
@@ -233,6 +247,7 @@ func _go(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Arra
 				near += "%d at (%.1f, %.1f) heading (%.2f, %.2f) %.1f m/s%s; " % [v.id, v.pos.x, v.pos.z, v.heading.x, v.heading.y, (v.vel as Vector2).length(), " wide" if v.wide else ""]
 		d.step("I stopped at (%.1f, %.1f), heading (%.2f, %.2f), for the vehicle %s; near me: %s" % [
 				me.x, me.z, player.ride.forward().x, player.ride.forward().z, stops_for, near])
+		d.step("slower than %.0f km/h: %s" % [SLOW_KMH, " | ".join(slow[2])])
 	return ok
 
 

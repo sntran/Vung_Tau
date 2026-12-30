@@ -396,7 +396,13 @@ func setup(folder := GeoData.ROOT) -> bool:
 		town = null
 	elif town.people != null and traffic != null:
 		town.people.vehicles = traffic.near
+		town.people.wide = traffic.wide_near
 		town.people.my_ride = traffic.my_ride
+		town.people.riders = traffic.sidewalk_riders
+		traffic.people_on_road = town.people.on_road
+		traffic.sidewalk = town.people.ride_way
+		traffic.walkers = town.people.near
+		traffic.ground = func(p: Vector2) -> float: return ground_height(p.x, p.y)
 	StartProfile.mark("setup(): the town")
 	sun_shade = SunShade.new()
 	sun_shade.name = "SunShade"

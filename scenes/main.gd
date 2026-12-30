@@ -316,6 +316,7 @@ func _start_vung_tau() -> void:
 	world_name = "vung_tau"
 	if world.traffic:
 		world.traffic.honked.connect(_on_honked)
+		world.traffic.i_crossed.connect(_on_i_crossed)
 		world.traffic.car_honked.connect(_on_honked.bind("car_horn"))
 		_apply_traffic()
 	for node: Node in [$World/Hem, $World/Sun, $World/Environment]:
@@ -404,6 +405,7 @@ func _process(delta: float) -> void:
 	_update_focus()
 	_update_traffic()
 	_update_people()
+	_watch_the_street(delta)
 	_update_road_name(delta)
 	_update_ride_hint(delta)
 	_update_speech(delta)
@@ -677,6 +679,32 @@ func _update_traffic() -> void:
 	var sounds := vung_tau.traffic.sounds
 	if not riding and sounds != null and sounds.nearest_m <= float(Content.sound("traffic").get("range_m", 8.0)):
 		_show_engines_caption()
+
+
+## Plan 0038, R4: the first time that I stand at a busy street, a person near me crosses first. After my first crossing at an
+## even speed, I get the card.
+const CROSSING_CARD := "crossing"
+const CURB_S := 1.5
+var _curb_s := 0.0
+
+func _watch_the_street(delta: float) -> void:
+	if vung_tau == null or vung_tau.traffic == null or vung_tau.town == null or vung_tau.town.people == null:
+		return
+	if vung_tau.town.people.led or GameState.knows(CROSSING_CARD) or player.is_riding() or player.velocity.length() > 0.3:
+		_curb_s = 0.0
+		return
+	# A short gap in the traffic does not start my wait again.
+	if not vung_tau.traffic.at_a_busy_curb():
+		_curb_s = maxf(_curb_s - delta / 4.0, 0.0)
+		return
+	_curb_s += delta
+	if _curb_s >= CURB_S:
+		_curb_s = CURB_S - 0.5
+		vung_tau.town.people.lead(Vector2(player.global_position.x, player.global_position.z))
+
+
+func _on_i_crossed() -> void:
+	GameState.learn(CROSSING_CARD)
 
 
 ## The caption of the engines waits while the caption of another sound shows.

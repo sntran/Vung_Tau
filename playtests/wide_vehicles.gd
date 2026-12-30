@@ -28,6 +28,9 @@ const PUT_AHEAD := 24.0
 ## I ride behind it for this long (s), then I pass it.
 const BEHIND_S := 7.0
 const PASS_KMH := 42.0
+## My speed past a xích lô (10 km/h) and a xe ba gác (14 km/h). At 42 km/h I need 17 m to stop: in 2 of 21 rides I touched a scooter that
+## braked before me (2026-12-29).
+const PASS_SLOW_KMH := 30.0
 ## When the vehicle turns into another street before I am past it, I try with a new one.
 const TRIES := 3
 const TURNED_OFF_M := 9.0
@@ -136,7 +139,7 @@ static func _put(w: VungTau, id: String, at: Vector3, along: Vector2, goods := -
 	if int(place[0]) < 0:
 		return -1
 	if not way.is_empty():
-		w.traffic._forced_way = [[], _lanes_along(w, id, place[0], way)]
+		w.traffic._forced_way = [[], _lanes_along(w, id, place[0], way), false]
 	var number := w.traffic.put(id, place[0], place[1], goods)
 	w.traffic._forced_way = []
 	return number
@@ -187,6 +190,7 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 			number[0] = _put(w, id, ahead, Vector2(along.x, along.z), _goods_of(id, "pipes") if id == "xe_ba_gac" else -1, route)
 			return number[0] >= 0, 60.0, "%s: a free place for the vehicle" % id):
 		return false
+	var my_kmh := PASS_KMH if id == "xe_tai_nho" else PASS_SLOW_KMH
 	var touch := {"least": INF, "where": [], "count": 0}
 	var ride: Object = Ride.new()
 	var watch := func() -> void: ride._touch(w, player, touch)
@@ -195,10 +199,13 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var behind := func() -> bool:
 		time[0] += w.get_process_delta_time()
 		return time[0] > BEHIND_S
+	# Also for the people who cross (plan 0038, R1). Without them, I began to pass at 34 km/h with a person 6 m before me (CI run
+	# 52476922298, 2026-12-29: 29 km/h into a person).
+	var looks: Object = Rider.new(w, player, lane, my_kmh)
 	var most := func() -> float:
-		return minf(TownRide._follow_speed(w, player), BaiTruocRide._most_speed(w, player, lane))
+		return minf(minf(TownRide._follow_speed(w, player), BaiTruocRide._most_speed(w, player, lane)), looks._before_people())
 	_what = "behind the %s" % id
-	var ok := await d.ride_along(lane, LENGTH_M, PASS_KMH, watch, false, 60.0, behind, "", false, most)
+	var ok := await d.ride_along(lane, LENGTH_M, my_kmh, watch, false, 60.0, behind, "", false, most)
 	var v := _of(w, number[0])
 	if not d.expect(ok and not v.is_empty(), "%s: I ride behind it for %.0f s" % [id, BEHIND_S]):
 		return false
@@ -210,7 +217,7 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 			return true
 		var rel := (now.pos as Vector3) - player.ride_middle()
 		return Vector2(rel.x, rel.z).dot(Vector2(player.ride.forward().x, player.ride.forward().z)) < -PAST_M
-	var rider: Object = Rider.new(w, player, lane, PASS_KMH)
+	var rider: Object = Rider.new(w, player, lane, my_kmh)
 	# What I did before the first touch, for the record of a failure.
 	var before := [PackedStringArray()]
 	var watch_past := func() -> void:
@@ -218,12 +225,12 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 		if touch.count > 0 and before[0].is_empty():
 			before[0] = rider.trace.duplicate()
 	_what = "past the %s" % id
-	ok = await d.ride_along(lane, LENGTH_M, PASS_KMH, watch_past, false, 90.0, past, "past_%s" % id, false, rider.speed, rider.aside)
+	ok = await d.ride_along(lane, LENGTH_M, my_kmh, watch_past, false, 90.0, past, "past_%s" % id, false, rider.speed, rider.aside)
 	var after := _of(w, number[0])
 	var off := INF if after.is_empty() else PlaytestDriver.route_point(lane, PlaytestDriver.route_distance(lane, after.pos)).distance_to(after.pos)
 	if (off > TURNED_OFF_M or not past.call()) and touch.count == 0 and not last:
 		d.step("%s: %s before I was past it, I try again" % [id, "it turned into another street" if off > TURNED_OFF_M else "I came to the end of my way"])
-		await _brake(d, player, lane, id)
+		await _brake(d, player, lane, id, rider)
 		return true
 	d.expect(ok and not after.is_empty() and past.call(), "%s: I pass it (it is %.0f m beside my street)%s" % [id, off, "" if ok or rider.why.is_empty() else " (the last time that I waited: %s)" % rider.why])
 	d.step("%s: at %.0f km/h; the least gap %.2f m, %d frames with a touch %s" % [
@@ -231,16 +238,22 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	if not d.expect(touch.count == 0, "%s: no box touches me: %s" % [id, touch.where]):
 		for line: String in before[0]:
 			d.step("  " + line)
-	await _brake(d, player, lane, id)
+	await _brake(d, player, lane, id, rider)
 	return false
 
 
-func _brake(d: PlaytestDriver, player: Player, lane: PackedVector3Array, id: String) -> void:
+func _brake(d: PlaytestDriver, player: Player, lane: PackedVector3Array, id: String, rider: Object) -> void:
+	var my_kmh := PASS_KMH if id == "xe_tai_nho" else PASS_SLOW_KMH
 	# I brake. With no hand on the stick, the scooter rolled on for 20 m into the back of a slow scooter (2026-12-26).
 	_what = "after the %s" % id
 	# The brake of ride_along(): with the stick held down in frames of 0.25 s, I rolled back into the scooter behind me (2026-12-27).
-	await d.ride_along(lane, LENGTH_M + 60.0, PASS_KMH, Callable(), false, 8.0,
-			func() -> bool: return Vector2(player.velocity.x, player.velocity.z).length() < 0.3, "", false, func() -> float: return 0.0)
+	# The rider keeps its line: with the line of the lane, I went back behind a slow scooter that I had begun to pass, and touched it at
+	# 20 km/h (day 66 of the traffic, 2026-12-29).
+	var stops := func() -> float:
+		rider.speed()
+		return 0.0
+	await d.ride_along(lane, LENGTH_M + 60.0, my_kmh, Callable(), false, 8.0,
+			func() -> bool: return Vector2(player.velocity.x, player.velocity.z).length() < 0.3, "", false, stops, rider.aside)
 
 
 ## A van comes toward me on a street of about 7 m.

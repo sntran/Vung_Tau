@@ -70,7 +70,9 @@ func run(d: PlaytestDriver) -> void:
 		ok = ok and await d.ride_along(route, end, kmh, Callable(), true, RIDE_S, Callable(), "", false, rider.speed, rider.aside)
 		player.bumped.disconnect(on_bump)
 		if not d.expect(ok, "%s: I ride %.0f m" % [id, end]):
-			d.step("near me at (%.1f, %.1f): %s; %s" % [player.ride_middle().x, player.ride_middle().z, rider.near_me(), rider.why])
+			var people: Array = w.traffic._step_people.filter(func(one: Array) -> bool:
+				return (one[0] as Vector2).distance_to(Vector2(player.global_position.x, player.global_position.z)) < 20.0)
+			d.step("near me at (%.1f, %.1f): %s; %s; people on the road: %s" % [player.ride_middle().x, player.ride_middle().z, rider.near_me(), rider.why, people])
 			for line in rider.trace:
 				d.step("  " + line)
 		d.expect(bumps.is_empty(), "%s: no bump into a building or another thing: %s" % [id, bumps])

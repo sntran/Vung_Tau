@@ -16,6 +16,8 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 2 | `76b1f024`: 51931154051, 51931154060 | `5ddce381`: 51949310053, 51949310058 | `5ddce3811971` | 23.0 s, 30.2 s | 756 MB to 932 MB in the page of PT-85, 350, 190 737 |
 | 3 | `92e6e27f`: 51963627505, 51963627527 | `dbfb5d66`: 51988276629, 51988276711 | `dbfb5d6650e0` | 22.5 s, 25.7 s | 753 MB to 935 MB in the pages of PT-85, 383, 170 601 |
 | 4 | `e5c7ff03`: 52037255259, 52037255248 | `023e0a70`: 52058576991, 52058577024 | `023e0a701e56` | 22.5 s, 26.6 s | 852 MB to 930 MB in the pages of PT-85, 376, 170 601 |
+| 5 | `8ddbb065`: 52398400641, 52398400643 | `9bba7f0e`: 52426487639, 52426487627 | `9bba7f0e1203` | 22.3 s, 24.9 s | 756 MB to 930 MB in the pages of PT-85, 376, 170 593 |
+| 6 | `8ea5c045`: 52448798758, 52448798717. The corrections `c4655d08`: 52521365188 | `1ee476da`: 52475736460 (failed), 52475736430. `1fea8c0d`: 52558306902, 52558306932 | `1fea8c0daf3d` | 27.3 s, 32.3 s (a slow hour of this computer; five more starts: 23.7 s to 25.5 s, and 26.6 s to 30.0 s) | 854 MB to 930 MB in the pages of PT-85, 383, 170 579 |
 
 In the second Test run of step 3, the job 160700422168 (the tests of the tools for the map) was stopped: its copy of the repository did not arrive in 15 minutes, before a test started. I ran this job again one time, and it was green.
 
@@ -961,7 +963,7 @@ Now each vehicle keeps its body while it is near me, and a body goes to another 
 **What is still not good.**
 
 - **PT-99 touches a vehicle in 13 of 156 rides** (the days of the traffic from 42 on; 3 of 36 on the three new days). This test only counts these touches. The pictures of these rides are 0.5 s of the game apart, as in CI. The hardest touch was 38 km/h, on Thùy Vân: a scooter before me went from 35 km/h to a stop in one picture beside a parked cyclo, and I rode into it. I did not find why it stopped so hard.
-- **The junction of Lê Lợi and Ba Cu locks for some seconds (PT-92).** I ran this test with no picture for 30 days, 270 s of the game each. In 3 of the 30 runs a vehicle stood more than 10 s, or more than 6 vehicles stood at one time. The worst: 14.5 s and 10 vehicles. A small truck stood in the middle, and a van of 16 seats went across before it. Each one waited for the other one, and the scooters behind them stood too. The code before the corrections of today gives the same three failures with the same values, so they are not new. I counted the time of the game here. The test itself counts the clock of the computer, so a slow computer makes a stand longer. The worst stand in CI was 24.5 s (run 52016683621, step 6).
+- **The junction of Lê Lợi and Ba Cu locks for some seconds (PT-92).** I ran this test with no picture for 30 days, 270 s of the game each. In 3 of the 30 runs a vehicle stood more than 10 s, or more than 6 vehicles stood at one time. The worst: 14.5 s and 10 vehicles. A small truck stood in the middle, and a van of 16 seats went across before it. Each one waited for the other one, and the scooters behind them stood too. The code before the corrections of today gives the same three failures with the same values, so they are not new. I counted the time of the game here. The test itself counts the clock of the computer, so a slow computer makes a stand longer. The worst stand in CI was 24.5 s (run 52016683621, step 6). **This count was too small** (2026-12-29): in 40 more runs of `main`, 10 have such a stand, at most 28.8 s. See the report of plan 0038, step 1.
 
 With pictures, PT-90 passes two times: 47 and 43 vehicles passed me in 60 s of the game. PT-92 fails one time and passes one time (3.4 s, and 4 vehicles). PT-105 (runs 10 and 13), PT-106 (run 2), PT-108 (runs 4 and 5), PT-93 (run 1), and PT-94 (run 2) pass.
 
@@ -1042,13 +1044,13 @@ From the top: Lê Lợi, a hẻm, Ba Cu, Hạ Long, Cầu Đá, Quang Trung, Th�
 | | Main before plan 0037 | Step 5 | Step 6 | Limit |
 |---|---|---|---|---|
 | The start pack | 106.6 MB | 105.8 MB | 105.8 MB | 109.6 MB |
-| "Can move" on Ba Cu (three starts) | 23.1 s | +6.4 % | 24.7 s (+6.9 %) | +10 % |
-| The middle frame time, the shade on against off | | +19.5 % | +17.9 % (567 ms, 481 ms) | +35 % |
-| The time of the scripts of the traffic | | 3.7 % to 4.2 % | 4.4 % to 4.7 % | 10 % |
-| The frames each second with the traffic, against those without | | 96 % (three pairs) | 91 % (six pairs: 100, 87, 75, 94, 97, 91 %) | 90 % or more |
-| The most draw calls, triangles in PT-85 | | 461, 217 193 | 464, 215 001 | 600, 300 000 |
+| "Can move" on Ba Cu (three starts) | 21.9 s | +6.4 % | 22.7 s (+4 %) | +10 % |
+| The middle frame time, the shade on against off | | +19.5 % | +28 % (595 ms, 464 ms) | +35 % |
+| The time of the scripts of the traffic | | 3.7 % to 4.2 % | 4.5 % to 5.1 % | 10 % |
+| The frames each second with the traffic, against those without | | 96 % (three pairs) | 94 % (six pairs: 83, 100, 99, 92, 96, 97 %) | 90 % or more |
+| The most draw calls, triangles in PT-85 | | 461, 217 193 | 464, 213 320 | 600, 300 000 |
 
-Two of the six pairs of the frames fail (87 % and 75 %). The value of one page changes by 25 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 1.0 s to 1.3 s while a pack loads.
+The values of step 6 are from the build with the vehicles that stand (2026-12-29). The values of step 5 are from the build without them. The shade takes more time with them: +28 % against +19.5 %. It stays below the limit of 35 %. One of the six pairs of the frames fails (83 %). The value of one page changes by about 20 % from run to run on this computer. PT-85 also fails for R18 of plan 0031, as before: a frame of 1.0 s to 1.2 s while a pack loads.
 
 **The budget of the traffic (PT-94),** with nothing else on this computer, at 17:00:
 
@@ -1089,6 +1091,15 @@ The walker who turned back in PT-93, and the two failures of the run Test 522836
 In 2 of the 24 rides of PT-99 I touched a vehicle: one time at 4.5 km/h, and **one time at 34.7 km/h** on Quang Trung. I rode the hard one again, and 20 more rides on four other days: it did not come again, and none of them has a touch. I did not find its cause.
 
 With pictures and nothing else on the computer, the traffic needs 1.62 ms on Low and 1.95 ms on High at the junction (PT-94, limit 2 ms). It adds 31 draw calls and 15 212 triangles on Low.
+
+**Two failures of CI after the merge (2026-12-29).**
+
+| Run | Job | What failed | Cause | Correction |
+|---|---|---|---|---|
+| Test 52475736460, `main` at `1ee476da` | 162337902415 (part 8) | PT-33 (`geo_views`) run 2: "the mean value of the land is 0.40, it must be 0.40 to 0.55" | The wind moves the leaves. One picture has 0.399 to 0.407 | The test takes the mean of eight pictures. The limit did not change |
+| Test 52488017480, `c178fe8f`, attempt 2 | 162435992195 (part 12) | PT-93 (`walkers_boids`) run 5: "105 of 106 meetings (not: walkers 25 and 26 at (-47, -237): the two were 0.46 m apart)" | **The game.** A walker is shown up to 0.15 m beside its line, so that the foot on the ground does not slide. Two walkers side by side were each shown toward the other one | A walker is not shown nearer to another one than their two bodies (0.56 m) or their lines |
+
+In 24 walks of PT-93 before the correction, the nearest two walkers were 0.41 m apart. In the same 24 walks after it, they are 0.56 m apart, and 2 763 of 2 763 meetings pass. The new unit test had 0.31 m before. The check needs 0.06 ms for each frame with 27 walkers. The fault is as old as the feet that stay on the ground (plan 0033).
 
 **Beside the photos.** The web look at 14:00, with the phone settings:
 

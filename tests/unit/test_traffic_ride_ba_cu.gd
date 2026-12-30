@@ -143,7 +143,7 @@ func test_i_ride_ba_cu_through_the_junctions_and_no_body_touches_my_scooter() ->
 				t.update(Vector3(me0.x, 1.6, me0.y), Vector3(f0.x, 0.0, f0.y), frame)
 			while s < 310.0 - 0.3 or speed > 0.0:
 				var bodies := t.vehicles()
-				var nexts := _next_places(t)
+				var nexts := _next_places(t, frame)
 				var steps := int(round(frame / h))
 				var me := _chain_point(chain, s)
 				var forward := _chain_tangent(chain, s)
@@ -260,7 +260,7 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 			# Between two frames, each body goes to its place of the next frame, as in the game (Traffic._physics_process()). With the
 			# bodies at rest in a frame of 0.27 s, I rode 0.03 m into a scooter that was on its way out of my line (seed 87).
 			var bodies := t.vehicles()
-			var nexts := _next_places(t)
+			var nexts := _next_places(t, frame)
 			var steps := int(round(frame / h))
 			for k in steps:
 				var want := minf(top, sqrt(2.0 * 3.0 * maxf(start + 50.0 - s, 0.0)))
@@ -304,19 +304,20 @@ func _ride_against(some: Array, seen: Array, from: float) -> void:
 	assert_gte(float(least[0]), 0.0, "no body touches my scooter: the least gap %.2f m (%s), %d rides with a touch" % [least[0], least[1], rides_with_touch])
 
 
-## The place and the heading that the game shows now and at the next frame, for the vehicles of vehicles().
-func _next_places(t: Traffic) -> Dictionary:
+## The place and the heading that the game shows now and at the next frame, for the vehicles of vehicles(), as Traffic._aim_bodies().
+func _next_places(t: Traffic, frame: float) -> Dictionary:
 	t.sim.finish()
+	var now := t.sim.settled_time() + frame
 	var out := {}
-	for k in t._ids.size():
-		var v: Traffic._Vehicle = t._cars.get(t._ids[k])
-		if v != null and v.render != Vector3.INF:
-			var i := k * TownSim.PACKED
-			out[v.id] = [v.render, Vector3(t._values[i], v.render.y, t._values[i + 1]), v.h_show, v.h_now]
 	for id: int in t._cars:
-		if not out.has(id):
-			var v: Traffic._Vehicle = t._cars[id]
-			out[id] = [v.render, v.render, v.h_show, v.h_show]
+		var v: Traffic._Vehicle = t._cars[id]
+		out[id] = [v.render, v.render, v.h_show, v.h_show]
+		var r := t.sim.settled_record(id)
+		if v.render != Vector3.INF and r != null:
+			var alpha := clampf((now - r.step_time) / Traffic.TICK, 0.0, 1.0)
+			var next := r.last_pos.lerp(r.boid.pos, alpha)
+			out[id][1] = Vector3(next.x, v.render.y, next.y)
+			out[id][3] = v.h_last.slerp(v.h_now, alpha) if v.h_last.dot(v.h_now) > -0.99 else v.h_now
 	return out
 
 
@@ -377,11 +378,14 @@ func test_i_ride_past_the_parked_vehicles_of_ba_cu() -> void:
 			var me := _chain_point(chain, s)
 			var f := _chain_tangent(chain, s)
 			var bodies: Array = []
+			var nexts := {}
+			var steps := int(round(frame / H))
 			while s < 309.0 and time < 120.0:
-				for k in int(round(frame / H)):
+				for k in steps:
 					time += H
 					var want := TOP if time > 5.0 else 0.0
 					for v: Dictionary in bodies:
+						_move_body(v, nexts[v.id], float(k + 1) / steps, me, f)
 						var to := Vector2(v.pos.x, v.pos.z) - me
 						var before: float = to.dot(f) - (v.size.z + Player.RIDE_LENGTH) / 2.0
 						if before > -0.5 and before < 12.0 and absf(to.dot(Vector2(-f.y, f.x))) < (v.size.x + body.x) / 2.0 + 0.15:
@@ -405,6 +409,7 @@ func test_i_ride_past_the_parked_vehicles_of_ba_cu() -> void:
 				t.update(Vector3(me.x, 1.6, me.y), Vector3(f.x, 0.0, f.y), frame)
 				t.sim.finish()
 				bodies = t.vehicles()
+				nexts = _next_places(t, frame)
 				for v: Dictionary in bodies:
 					if (Vector2(v.pos.x, v.pos.z) - me).dot(f) > 3.0 and Vector2(v.pos.x, v.pos.z).distance_to(me) < 8.0 and (v.vel as Vector2).dot(f) > 0.0:
 						passed["%s_%d_%d" % [frame, seed_value, v.id]] = true

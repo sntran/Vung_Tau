@@ -119,22 +119,32 @@ static func pick_goods(kind: Dictionary, parts: Array, near_market: bool, r: flo
 		t -= parts[i]
 		if t < 0.0:
 			return i
-	return parts.size() - 1
+	# t was the whole total: the first load that comes at all.
+	for i in parts.size():
+		if parts[i] > 0.0:
+			return i
+	return -1
 
 
-## Plan 0037, R13: the row of the persons who ride with the rider of a motorbike, or -1 for a rider alone.
-## "rows" is WideModel.people_of(): "count" is their number, and "part" is how often the row comes among the rows
-## with the same number. "riders.more" has the share of the motorbikes for each number of them, and "riders.school"
-## has the hours when the school children ("school") come more often. r and t are random numbers.
+## Plan 0037, R13, and plan 0038, R5 and R7: the row of the persons who ride with the rider of a motorbike, or of
+## the load behind the rider ("load"), or -1 for a rider alone. "rows" is WideModel.people_of(): "count" is the number
+## of the persons, and "part" is how often the row comes among the rows with the same number, or among the loads
+## (0: only as a rare sight, R12). "riders.more" has the share of the motorbikes for each number of persons,
+## "riders.load" the share with a load, and "riders.school" the hours when the school children ("school") come more
+## often. r and t are random numbers.
 static func pick_with(traffic: Dictionary, rows: Array, minute: float, r: float, t: float) -> int:
 	var riders: Dictionary = traffic.get("riders", {})
 	var count := 0
+	r -= float(riders.get("load", 0.0))
+	var load_there := r < 0.0
 	for key: String in riders.get("more", {}):
+		if load_there:
+			break
 		r -= float(riders.more[key])
 		if r < 0.0:
 			count = int(key)
 			break
-	if count == 0:
+	if count == 0 and not load_there:
 		return -1
 	var school := 1.0
 	for hours: Dictionary in riders.get("school", []):
@@ -143,7 +153,7 @@ static func pick_with(traffic: Dictionary, rows: Array, minute: float, r: float,
 	var parts: Array[float] = []
 	var total := 0.0
 	for row: Dictionary in rows:
-		var part := float(row.get("part", 1.0)) * (school if row.get("school", false) else 1.0) if int(row.count) == count else 0.0
+		var part := float(row.get("part", 1.0)) * (school if row.get("school", false) else 1.0) if (row.get("load", false) if load_there else int(row.count) == count and not row.get("load", false)) else 0.0
 		parts.append(part)
 		total += part
 	t *= total
