@@ -77,6 +77,12 @@ const WITH_AHEAD := 0.25
 ## The patch on the ground: its width and its length (m), and its darkness.
 const PATCH_SIZE := Vector2(1.0, 2.2)
 const PATCH_ALPHA := 0.45
+## PT-94: a patch with less than about one pixel in its height does not show: past the distance d with d * d = PATCH_FAR * the height of the
+## eye over the ground (at least 1 m): 80 m for a person who stands. A patch of a wide vehicle is longer.
+const PATCH_FAR := 3700.0
+const WIDE_PATCH_FAR := 8000.0
+## The box of the parts goes with the eye in steps of this length (m), so that the renderer does not get a new box in each frame.
+const BOX_STEP := 32.0
 ## The seat of the scooter of World: the point under the hips of a rider, in
 ## x and z of the frame of the model (+Z to the front).
 const SEAT_POINT := Vector2(0.0, -0.33)
@@ -240,6 +246,25 @@ class _Wide:
 	var size := Vector3.ONE
 	var closed := true
 	var triangles := 0
+	## PT-94: the transforms in the box of the vehicle with no goods (row 0) and with each of its goods: the patch, the simple shape
+	## for the shade, the shape of the goods, and the middle of the body. To make them for each vehicle in each frame took
+	## 2 microseconds.
+	var patches: Array[Transform3D] = []
+	var shapes: Array[Transform3D] = []
+	var goods_shapes: Array[Transform3D] = []
+	var bodies: Array[Transform3D] = []
+
+	func measure() -> void:
+		for g in range(-1, goods.size()):
+			var box := size if g < 0 else Vector3(goods[g].size[0], goods[g].size[1], goods[g].size[2])
+			var flat := Vector3(box.x * WIDE_PATCH.x, 1.0, box.z * WIDE_PATCH.y)
+			if not closed:
+				flat = Vector3(flat.x * OPEN_PATCH.x, OPEN_PATCH.y, flat.z * OPEN_PATCH.x)
+			patches.append(Transform3D(Basis.from_scale(flat), Vector3(0.0, 0.03, 0.0)))
+			shapes.append(Transform3D(Basis.from_scale(box if closed else Vector3(maxf(box.x / 0.75, 1.0), 1.0, box.z / 1.9)), Vector3.ZERO))
+			# The goods over the seat or over the bed: _put_wide() adds GOODS_AHEAD.
+			goods_shapes.append(Transform3D(Basis.from_scale(Vector3(box.x * 0.85, box.y - GOODS_FROM, box.z * GOODS_LONG)), Vector3(0.0, GOODS_FROM, 0.0)))
+			bodies.append(Transform3D(Basis(), Vector3(0.0, 0.0, 0.0 if g < 0 else -float(goods[g].middle))))
 
 
 ## Makes the parts of all the levels at once. False when a model has no files.
@@ -457,9 +482,10 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		part.count = 0
 	_mesh_vehicles = _nearest_ones.slice(0, most_meshes)
 	_nearest_of = -1
-	var with_mesh := {}
+	var with_mesh := PackedByteArray()
+	with_mesh.resize(vehicles.size())
 	for i in _mesh_vehicles:
-		with_mesh[i] = true
+		with_mesh[i] = 1
 	_wheel_at.clear()
 	# PT-94 (D11): the counts in numbers, and each entry read one time.
 	var meshes := 0
@@ -485,15 +511,16 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		if lights_on and _kind_lit[k] and v.still < 0:
 			_put(_light, Transform3D(at.basis * Basis.from_scale(_kind_light[k]), o), Color.WHITE)
 		if _kind_wide[k] != null:
-			var near: bool = with_mesh.has(i) and (_kind_wide[k] as _Wide).body != null
-			_put_wide(_kind_wide[k], i, v, near, d_sq < shape_end_sq)
+			var near := with_mesh[i] == 1 and (_kind_wide[k] as _Wide).body != null
+			var patch := (not near or not _shadows) and d_sq < WIDE_PATCH_FAR * maxf(eye.y - o.y, 1.0)
+			_put_wide(_kind_wide[k], i, v, near, d_sq < shape_end_sq, patch)
 			# The driver is in the picture of the vehicle.
 			if near:
 				meshes += 1
 			else:
 				cards += 1
 				rider_cards += 1
-			if not near or not _shadows:
+			if patch:
 				patches += 1
 			continue
 		if d_sq < shape_end_sq:
@@ -501,7 +528,7 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		var r := v.rider % rider_count
 		var b := at.basis
 		var lifted_origin := o + b.y * _kind_lift[k]
-		if with_mesh.has(i):
+		if with_mesh[i] == 1:
 			var level := MID if d_sq < mid_end_sq and _kind_levels[k * 3 + MID] != null else far_level
 			if _kind_levels[k * 3 + level] == null:
 				level = FAR if _kind_levels[k * 3 + FAR] != null else LOW
@@ -536,7 +563,8 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 		if rider_card != null:
 			var to_eye := eye - o
 			to_eye.y = 0.0
-			var ahead := to_eye.normalized() * RIDER_CARD_AHEAD if to_eye.length_squared() > 0.0001 else Vector3.ZERO
+			var way := to_eye.normalized() if to_eye.length_squared() > 0.0001 else Vector3.ZERO
+			var ahead := way * RIDER_CARD_AHEAD
 			var part: _Part = rider_card
 			var n := part.count
 			if n < part.capacity:
@@ -548,9 +576,11 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			var with := v.with
 			if with >= 0 and _with != null and with < _with.rows:
 				# The person behind is nearer to me than the rider when I am behind them.
-				var behind := ahead * (1.0 - WITH_AHEAD * b.z.dot(to_eye.normalized()))
+				var behind := ahead * (1.0 - WITH_AHEAD * b.z.dot(way))
 				_put(_with.card, Transform3D(b, lifted_origin + behind), Color(1.0, 1.0, 1.0, (float(with) + 0.5) / float(_with.rows)))
 		cards += 1
+		if d_sq > PATCH_FAR * maxf(eye.y - o.y, 1.0):
+			continue
 		if _patch.count < _patch.capacity:
 			if _patch.count == 0:
 				_used.append(_patch)
@@ -560,7 +590,8 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 	var counts := {"meshes": meshes, "cards": cards, "mid": mids, "far": meshes - mids, "rider_meshes": meshes,
 			"rider_cards": rider_cards, "patches": patches}
 	_counts = counts
-	var box := AABB(eye - Vector3(CARD_END, 60.0, CARD_END), Vector3(2.0 * CARD_END, 120.0, 2.0 * CARD_END))
+	var reach := Vector3(CARD_END, 60.0, CARD_END) + Vector3.ONE * BOX_STEP
+	var box := AABB(eye.snappedf(BOX_STEP) - reach, reach * 2.0)
 	for part in last:
 		if part.count == 0:
 			part.node.visible = false
@@ -578,39 +609,30 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 
 
 ## Puts a vehicle of WideModel in its parts (R16).
-func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool) -> void:
+func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool, patch: bool) -> void:
 	var at := v.at
 	var paint := v.paint
-	var size := wide.size
 	var goods := v.goods
 	if goods >= wide.goods.size():
 		goods = -1
-	if goods >= 0:
-		# Plan 0037, R21: "at" is the middle of the box of the vehicle with its goods.
-		size = Vector3(wide.goods[goods].size[0], wide.goods[goods].size[1], wide.goods[goods].size[2])
-	var flat := Vector3(size.x * WIDE_PATCH.x, 1.0, size.z * WIDE_PATCH.y)
-	if not wide.closed:
-		flat = Vector3(flat.x * OPEN_PATCH.x, OPEN_PATCH.y, flat.z * OPEN_PATCH.x)
+	# Plan 0037, R21: "at" is the middle of the box of the vehicle with its goods.
+	var row := goods + 1
 	if shade:
 		if wide.closed:
-			_put(_box_shape, at * Transform3D(Basis.from_scale(size), Vector3.ZERO), Color.WHITE)
+			_put(_box_shape, at * wide.shapes[row], Color.WHITE)
 		else:
-			_put(_shape, at * Transform3D(Basis.from_scale(Vector3(maxf(size.x / 0.75, 1.0), 1.0, size.z / 1.9)), Vector3.ZERO),
-					Color.WHITE)
+			_put(_shape, at * wide.shapes[row], Color.WHITE)
 			if goods >= 0:
-				# The goods over the seat or over the bed.
-				_put(_box_shape, at * Transform3D(Basis.from_scale(Vector3(size.x * 0.85, size.y - GOODS_FROM, size.z * GOODS_LONG)),
-						Vector3(0.0, GOODS_FROM, GOODS_AHEAD if wide.pedals else -GOODS_AHEAD)), Color.WHITE)
-	if not near or not _shadows:
-		_put(_wide_patch, at * Transform3D(Basis.from_scale(flat), Vector3(0.0, 0.03, 0.0)), Color.WHITE)
+				_put(_box_shape, at.translated_local(Vector3(0.0, 0.0, GOODS_AHEAD if wide.pedals else -GOODS_AHEAD)) * wide.goods_shapes[row], Color.WHITE)
+	if patch:
+		_put(_wide_patch, at * wide.patches[row], Color.WHITE)
 	if goods >= 0:
-		at = at * Transform3D(Basis(), Vector3(0.0, 0.0, -float(wide.goods[goods].middle)))
+		at = at * wide.bodies[row]
 	if not near:
 		if wide.rows > 1:
 			# The first rows are the drivers, and then there is one for each arrangement of the goods.
 			var drivers := wide.rows - wide.goods.size()
-			var row := drivers + goods if goods >= 0 else v.rider % drivers
-			paint.a = (float(row) + 0.5) / float(wide.rows)
+			paint.a = (float(drivers + goods if goods >= 0 else v.rider % drivers) + 0.5) / float(wide.rows)
 		_put(wide.card, at, paint)
 		return
 	# Plan 0038, R9: with many people in it, a taxi stands lower on its wheels.
@@ -866,6 +888,7 @@ func _make_wide(id: String) -> Dictionary:
 	wide.size = WideModel.size_of(id)
 	wide.goods = WideModel.goods_of(id)
 	wide.closed = CLOSED.has(id)
+	wide.measure()
 	if WideModel.near_is_there(id):
 		_make_wide_near(kind)
 	return kind

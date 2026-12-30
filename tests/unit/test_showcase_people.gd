@@ -361,7 +361,7 @@ func test_no_walker_is_shown_in_my_body_while_i_walk_among_walkers() -> void:
 				if to.length() < 0.3:
 					goal = (goal + 1) % goals.size()
 					to = goals[goal] - me
-				me = _move_and_stop(me, to.limit_length(Player.WALK_SPEED * frame), list, touch)
+				me = _move_and_stop(me, to.limit_length(Player.WALK_SPEED * frame), list.map(_xz), touch)
 				people.step_walkers(Vector3(me.x, 0.0, me.y), frame)
 				t += frame
 				for w in list:
@@ -372,12 +372,55 @@ func test_no_walker_is_shown_in_my_body_while_i_walk_among_walkers() -> void:
 					frame, seed_value, nearest])
 
 
+## PT-74 run 2 (CI run 52703685478, 2026-12-30): a walker was 0.50 m from me for one physics step (the bodies touch at 0.53 m). A walker moves
+## in a frame of the picture, and the physics has its new place only after the next step. In that step my body goes on, and only the old
+## place of the walker stops it.
+func test_a_walker_that_comes_to_me_is_not_in_my_body_after_my_next_step() -> void:
+	var touch := Player.RADIUS + ShowcasePeople.BODY_RADIUS
+	var step := Player.WALK_SPEED / Engine.physics_ticks_per_second
+	var people := _people()
+	var w := _walker(people, 10.0, 1.0, 0.0)
+	var model := w.model as Node3D
+	var nearest := INF
+	# I walk to +x. The walker was 1 m to 1.4 m from me, and it comes to my body from each side in one long frame.
+	for degrees in range(-180, 180, 15):
+		for from_m: float in [1.0, 1.4]:
+			var me := Vector2(10.0, 0.0)
+			var side := Vector2.RIGHT.rotated(deg_to_rad(degrees))
+			var before := me + side * from_m
+			model.position = Vector3(before.x, 0.0, before.y)
+			people.keep_bodies()
+			people._player_pos = me
+			people._player_step = step
+			var to := me + side.rotated(0.3) * 0.4
+			people._show_at(w, model.transform.basis, to, Vector2.ZERO, to, touch)
+			me = _move_and_stop(me, Vector2(step, 0.0), [before], touch)
+			nearest = minf(nearest, _xz(w).distance_to(me))
+	assert_gt(nearest, touch - 0.001, "no walker is in my body after my next step: the nearest %.3f m" % nearest)
+
+
+## A walker that stands stays where it is when I walk against it: I cannot push it along.
+func test_i_do_not_push_a_walker_that_stands() -> void:
+	var touch := Player.RADIUS + ShowcasePeople.BODY_RADIUS
+	var people := _people()
+	var w := _walker(people, 10.0, 1.0, 0.0)
+	people.step_walkers(Vector3.INF, DT)
+	var p := _xz(w)
+	var me := p - Vector2(touch, 0.0)
+	people._player_step = Player.WALK_SPEED / 60.0
+	for f in 60:
+		people.keep_bodies()
+		people._player_pos = me
+		people._show_at(w, (w.model as Node3D).transform.basis, p, Vector2.ZERO, p, touch)
+		me = _move_and_stop(me, Vector2(Player.WALK_SPEED / 60.0, 0.0), [_xz(w)], touch)
+	assert_lt(_xz(w).distance_to(p), 0.001, "it stays at its place")
+
+
 ## My body (a circle) moves by "motion" from "me" and stops where it touches a
-## walker where the walker is shown ("touch": the two radii). From a place in
+## walker ("places": where the walkers are shown; "touch": the two radii). From a place in
 ## a walker, it first goes out of it (the physics does that).
-func _move_and_stop(me: Vector2, motion: Vector2, list: Array[Dictionary], touch: float) -> Vector2:
-	for w in list:
-		var s := _xz(w)
+func _move_and_stop(me: Vector2, motion: Vector2, places: Array, touch: float) -> Vector2:
+	for s: Vector2 in places:
 		var gap := me.distance_to(s)
 		if gap < touch:
 			me = s + (me - s).normalized() * touch if gap > 0.0 else s + Vector2(touch, 0.0)
@@ -386,8 +429,8 @@ func _move_and_stop(me: Vector2, motion: Vector2, list: Array[Dictionary], touch
 	if length <= 0.0:
 		return me
 	var dir := motion / length
-	for w in list:
-		var rel := _xz(w) - me
+	for s: Vector2 in places:
+		var rel := s - me
 		var along := rel.dot(dir)
 		if along <= 0.0:
 			continue
@@ -923,7 +966,7 @@ func test_a_walker_that_comes_nearer_than_me_comes_first() -> void:
 			var a := _walker(people, 37.5, 1.0, 0.84, 1.0, 1.003)
 			var list: Array[Dictionary] = [a, b]
 			var walk_me := func(me: Vector3, dt: float) -> Vector3:
-				var at := _move_and_stop(Vector2(me.x, me.z), Vector2(-1.4 * dt, 0.0), list, touch)
+				var at := _move_and_stop(Vector2(me.x, me.z), Vector2(-1.4 * dt, 0.0), list.map(_xz), touch)
 				return Vector3(at.x, 0.0, at.y)
 			var result := _meetings(people, list, frame, 40.0, Vector3(40.5 + 0.4 * shift, 0.0, 0.0), walk_me)
 			people.close()
