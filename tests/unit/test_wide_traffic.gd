@@ -307,6 +307,108 @@ func test_a_car_does_not_pass_a_bicycle_when_i_come() -> void:
 	assert_eq(in_my_way.size(), 0, "\n".join(in_my_way))
 
 
+## The lanes that go into the junction of Lê Lợi and Ba Cu.
+func _lanes_into_the_junction() -> PackedInt32Array:
+	var lanes := PackedInt32Array()
+	for lane in int(routes.count):
+		if not routes.is_hem(lane) and routes.length(lane) > 40.0 and routes.point_at(lane, routes.length(lane)).distance_to(Vector2(23.16, -503.41)) < 14.0:
+			lanes.append(lane)
+	return lanes
+
+
+## A car that came to the line of its junction, alone: it asks for the junction, and does not have it. "at": m before the end of the lane.
+func _at_the_line(lane: int, chance: float, at := 0.0) -> WideVehicle:
+	var car := WideVehicle.new()
+	car.size = Vector3(1.75, 1.45, 4.4)
+	car.kind_class = "car"
+	car.chance = func() -> float: return chance
+	if not car.start(routes, ways, lane, routes.length(lane) - 30.0):
+		return null
+	car.others = [car]
+	for i in 200:
+		car.drive(0.1, [])
+		if car.has_junction():
+			break
+	if not car.has_junction():
+		return null
+	car._asks = car._has
+	car._has = {}
+	while car._u + (car.base + car.size.z) / 2.0 < float(car._asks.first) - 0.3 - at:
+		car._u += 0.05
+	car._place()
+	car.speed = 0.0
+	return car
+
+
+## PT-92, 2026-12-29: three wide vehicles at one junction waited for each other. A van waited for a car that asked for a longer time. That
+## car waited for the truck beside it, which was before it. And the truck waited for the van.
+func test_no_ring_of_three_at_a_junction() -> void:
+	var rings := 0
+	var stands := 0
+	for one in _lanes_into_the_junction():
+		for two in _lanes_into_the_junction():
+			for chance: float in [0.1, 0.5, 0.9]:
+				var van := _at_the_line(one, chance)
+				var truck := _at_the_line(two, 0.5)
+				var car := _at_the_line(two, 0.5, 0.6)
+				if one == two or van == null or truck == null or car == null:
+					continue
+				# The car is beside the truck, on the other half of the road.
+				car.shift = -2.4
+				car.shift_to = -2.4
+				car._place()
+				var all: Array[WideVehicle] = [van, truck, car]
+				for its in all:
+					its.others = all
+					its._touching.clear()
+				van._asks_s = 5.0
+				car._asks_s = 9.0
+				truck._asks_s = 0.5
+				if not van._zones_touch(van._asks, car._asks) or not van._zones_touch(van._asks, truck._asks):
+					continue
+				rings += 1
+				var goes := all.any(func(its: WideVehicle) -> bool:
+					for zone: Array in its._zones:
+						if zone[4] == its._asks.id:
+							return its._may_take(zone)
+					return false)
+				stands += 0 if goes else 1
+	gut.p("%d places with three wide vehicles: in %d of them nobody goes" % [rings, stands])
+	assert_gt(rings, 5)
+	assert_eq(stands, 0)
+
+
+## PT-92, 2026-12-29: a car came back to its line in the junction, from the other half of the road. The way that it took had it on its line,
+## so another car went in, and the two stood nose to nose for 180 s.
+func test_the_way_that_a_vehicle_takes_is_its_real_way() -> void:
+	var cars := 0
+	var farthest := 0.0
+	for lane in _lanes_into_the_junction():
+		for chance: float in [0.1, 0.5, 0.9]:
+			for beside: float in [-5.0, -3.0, 0.0]:
+				var car := _at_the_line(lane, chance)
+				if car == null:
+					continue
+				car._asks = {}
+				car.shift = beside
+				car.shift_to = 0.0
+				car._place()
+				cars += 1
+				for i in 300:
+					car.drive(0.1, [])
+					if not car.has_junction():
+						if i > 20:
+							break
+						continue
+					var nearest := INF
+					for place: Vector2 in car._has.places:
+						nearest = minf(nearest, place.distance_to(car.pos))
+					farthest = maxf(farthest, nearest)
+	gut.p("%d cars: in a junction, at most %.2f m from the way that they took" % [cars, farthest])
+	assert_gt(cars, 10)
+	assert_lt(farthest, 0.8)
+
+
 ## I left my scooter in the lane, and a wide vehicle came so near behind it that it could not begin to pass. It went back to the middle of
 ## its lane, came again, and stood there for more than 200 s (test_standing, 2026-12-29: a xích lô on Ba Cu).
 func test_a_wide_vehicle_near_my_scooter_goes_around_it() -> void:

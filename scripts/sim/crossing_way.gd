@@ -48,6 +48,12 @@ const STOP_M := 0.6
 const GO_ON_S := 1.6
 const GO_ON_GAP := 0.35
 const GO_ON_MOST_S := 6.0
+## The riders of the traffic turn out for a person who steps before them. I need more time on my scooter: from 6 m/s, I need about 9 m
+## to stop. So a person who stands, at the curb or in the road, does not start when my scooter is there in ME_S (s), nearer than ME_GAP to
+## its body (m). PT-106, CI run 52621383948 (2026-12-29): I rode into a person at 13 km/h.
+const ME_S := 3.0
+const ME_GAP := 1.2
+const ME_STEP_S := 0.25
 ## A step to the side keeps this gap to a vehicle (m).
 const SIDE_GAP := 0.12
 ## A person does not go to the side into the way of a vehicle that is here in COMES_S (s), nearer than COMES_GAP to its body (m). It
@@ -172,6 +178,23 @@ static func may_go_on(at: Vector2, way: Vector2, speed: float, movers: Array) ->
 		if absf((there - (v[0] as Vector2)).cross(vel)) / fast < (v[3] as Vector3).x / 2.0 + Crossing.HALF + GO_ON_GAP:
 			return false
 	return true
+
+
+## True when a person who starts to walk now comes before my scooter ([the place, the velocity, the heading, the size], or [] when I do
+## not ride).
+static func comes_before_me(at: Vector2, way: Vector2, speed: float, me: Array) -> bool:
+	if me.is_empty() or (me[1] as Vector2).length() < MOVES:
+		return false
+	var vel: Vector2 = me[1]
+	var fast := vel.length()
+	var size: Vector3 = me[3]
+	var time := 0.0
+	while time <= ME_S:
+		var rel := at + way * speed * time - (me[0] as Vector2) - vel * time
+		if absf(rel.dot(vel)) / fast < size.z / 2.0 + Crossing.HALF + fast * ME_STEP_S / 2.0 and absf(rel.cross(vel)) / fast < size.x / 2.0 + Crossing.HALF + ME_GAP:
+			return true
+		time += ME_STEP_S
+	return false
 
 
 ## The way of a person around the vehicles that stand in the street: [how far to the side of its line it goes (m, positive to the

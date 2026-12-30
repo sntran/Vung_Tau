@@ -189,7 +189,8 @@ func _before_people() -> float:
 			continue
 		var goes := (one.get("way", Vector2.ZERO) as Vector2).dot(right) * float(one.get("now", 0.0))
 		# Also on the line to which I go: PT-106, 2026-12-29 (day 126 of the traffic), 10 km/h into a person beside the vehicle that I passed.
-		for line: float in [out, _goes_to]:
+		# And at the place where I am: between two lines, the scooter is on none of them.
+		for line: float in [out, _goes_to, Vector2(p.x - me.x, p.z - me.z).dot(right)]:
 			var side := to.dot(right) + line
 			# From my line now to where the person is when I come there.
 			var then := side + goes * (gap / now + 0.5)

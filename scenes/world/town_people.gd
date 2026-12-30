@@ -1125,7 +1125,7 @@ func _cross(p: Dictionary, here: Vector2, speed: float, delta: float) -> float:
 		if around[1] or CrossingWay.steps_into(here, p.way, speed * delta, near_it):
 			speed = 0.0
 		elif speed > 0.0 and was_on and float(p.now) == 0.0 and float(p.get("goes_on", 0.0)) < CrossingWay.GO_ON_MOST_S \
-				and not CrossingWay.may_go_on(here, p.way, speed, _vehicles_near(here, CrossingWay.COMES_M)):
+				and (CrossingWay.comes_before_me(here, p.way, speed, _my_ride()) or not CrossingWay.may_go_on(here, p.way, speed, _vehicles_near(here, CrossingWay.COMES_M))):
 			p.goes_on = float(p.get("goes_on", 0.0)) + delta
 			return 0.0
 		p.goes_on = 0.0
@@ -1140,7 +1140,7 @@ func _cross(p: Dictionary, here: Vector2, speed: float, delta: float) -> float:
 		return speed
 	var movers := _vehicles_near(here, VEHICLES_M)
 	var some: Array = wide.call(here, VEHICLES_M) if wide.is_valid() else []
-	if was or CrossingWay.may_start(road, float(p.speed), some, movers):
+	if was or CrossingWay.may_start(road, float(p.speed), some, movers) and not CrossingWay.comes_before_me(road[0], p.way, float(p.speed), _my_ride()):
 		p.on_road = true
 		# At once: lead() looks only while the street is busy (PT-109, 2026-12-27: in 3 of 50 runs a person crossed before me, and the
 		# game went on to wait for one).
@@ -1156,11 +1156,15 @@ func _cross(p: Dictionary, here: Vector2, speed: float, delta: float) -> float:
 	return 0.0
 
 
+func _my_ride() -> Array:
+	return my_ride.call() if my_ride.is_valid() else []
+
+
 ## The vehicles near a place, and me on my scooter (PT-99, 2026-12-27: a person who crossed Ba Cu walked into the side of my
 ## scooter, because it looked at the traffic only).
 func _vehicles_near(here: Vector2, radius: float) -> Array:
 	var out: Array = vehicles.call(here, radius) if vehicles.is_valid() else []
-	var mine: Array = my_ride.call() if my_ride.is_valid() else []
+	var mine := _my_ride()
 	if not mine.is_empty() and (mine[0] as Vector2).distance_to(here) < radius:
 		out.append(mine)
 	return out

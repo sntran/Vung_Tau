@@ -177,6 +177,28 @@ At the junction on High, this computer needed 2.04 ms to 2.10 ms before. Now it 
 
 **The fourth run of CI** (Test 52585719675, `8cbffbfb`, 2026-12-29). The job 162713963113 (part 11) failed: PT-101 (`street_life`) run 1, "at most 1 in 100 looks finds a person in a building: 6 of 511", on Trương Công Định. **The game was wrong, since plan 0036.** The way of a person has one point in each metre, and the game looked for houses at these points only. The corner of a house can be between two points. Then the game makes the line smooth, and this also cut the corner. The person walked up to 0.2 m through it. On nine days with no picture, two days had this fault at the same house. Now the game also looks beside each corner, and the smooth line does not go into a place that is not free. In 18 runs of PT-101 on six days, no person is in a house (more than 600 000 looks). A new unit test makes 147 ways beside seven places and finds no point of them in a house. Before the change it found points 0.19 m deep.
 
+**The fifth run of CI** (Test 52602602783, `64fd3136`, 2026-12-29): green 18 of 18. The second time, the job 162836175167 (part 9) failed: PT-109 (`cross_the_street`) run 3, on Thùy Vân, "the traffic goes on: 0 of the 0 vehicles near me". **A fault of the test.** It looked for a busy street at the start of the run, and then it waited until no truck came. At that moment a gap in the traffic was there, and no vehicle came nearer than 27 m while I crossed. Now the test asks for a busy street again just before I cross. This is a little stricter.
+
+**The junction of Lê Lợi and Ba Cu locked (PT-92).** The test failed in CI on step 2 (Test 52607808675, `ec1dddfc`, job 162789973615, part 10): a small truck stood for 13.1 s by the clock of the computer (limit 10 s), about 8.6 s of the game. I ran the test with no picture on 206 days of the traffic, 270 s of the game each. **My number in the report of plan 0037 was too good.** There I wrote "3 of 30 runs, at most 14.5 s". The larger count:
+
+| Code | Runs | With a stand over 10 s, or with more than 6 vehicles that stand | With a stand over 30 s |
+|---|---|---|---|
+| `main` (`1fea8c0d`, before this plan) | 40 | 10 (25 %), at most 28.8 s | 0 |
+| This plan, before the correction | 206 | 67 (33 %) | 6, from 80 s to 197 s, with 41 to 60 vehicles |
+| This plan, after the correction | 100 | 27 (27 %) | 2: 44 s and 71 s, with 17 and 15 vehicles |
+
+I read the long locks. The causes, each with a unit test that failed before:
+
+- **A car stayed on the other half of the road.** Since step 1, a car stops for a person who crosses. When it waited too long, it went around the person, and the game never told it to come back to its line. It stood up to 7 m beside its line, nose to nose with the vehicles that came. Now it waits for the person on its line. When it must go around, it comes back.
+- **The way in the junction was not the real way.** A vehicle tells the others which way it takes through a junction. When it came from the other half of the road, it told them the way of its line, and it drove up to 5 m beside it. Another car went in too. Now it tells its real way (at most 0.73 m from it).
+- **Three vehicles waited in a ring.** A van waited for a car that asked before it. The car waited for the truck beside it. The truck waited for the van. Now nobody waits for a vehicle that cannot go yet. (12 places in the test: before, nobody went in 7 of them.)
+
+**This is better, and not solved.** Most of the stands that stay are 10 s to 16 s long. A car waits for a xích lô that goes across at 6 km/h, then for a car that turns, and the vehicles behind it wait too. The junction has no traffic light, so I expect such waits there. But two runs of 100 still have a long lock, with 15 and 17 vehicles nose to nose in the middle. A ride through this junction at 17:00 can meet it. I did not change the limits of the test, so it can fail again in CI.
+
+**A person started to walk before my scooter** (Test 52621383948, job 162836515010, part 9): in PT-106 (`wide_vehicles`) run 1, I rode into a person at 13 km/h, on Ba Cu behind a xích lô. I did not see this again in 48 runs on 36 days, so I cannot say for sure what happened. But I found a fault that explains it. A person who stands, at the curb or in the road, looks 1.1 s to 1.6 s ahead for the scooters. This is enough for the riders of the traffic, because they turn out for the person. At 6 m/s, I need about 9 m to stop. Now a person looks 3 s ahead for my scooter, and lets me pass. In a unit test with 342 starts, I touched the person 21 times before, and never now. The rider of the test also looks at the people on the line where it is, and not only at the lines where it wants to be. The record of a bump now says what the nearest person did.
+
+**The first frame with the traffic** (Test 52621383948, `2ce00367`, step 3, job 162836515114, part 6): PT-87 (`start_by_time`) run 4 had a frame of 801 ms, 322 ms longer than the median frame (limit 250 ms). In that frame the first vehicles came, and the computer made six shaders for them. The web build makes them one at a time before the first vehicle comes, since plan 0035. This play test makes the start of the web build on a computer, and it did not do this. Now it does. The game on the web did not change.
+
 **A small change of PT-33 (`geo_views`).** It takes the mean of eight pictures for the brightness of the land. The wind moves the leaves, and one picture has 0.399 to 0.407, with a limit of 0.40. One run on `main` failed so (see the report of plan 0037). The limit did not change.
 
 **A curb that is too high for my step.** In one ride of PT-99, with long frames, I rode into the corner of a sidewalk that is 0.33 m high, on Trương Công Định at (1174, -1221). My step is 0.25 m. It is an old fault of the ground, and the fourth place that I know (see the report of plan 0037).
@@ -235,6 +257,8 @@ The photos show no family on a scooter. The largest difference: in the photos sc
 
 ## To correct later
 
+- The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 44 s and 71 s (step 1, PT-92).
+- In one of 57 runs of PT-106 with no picture, at 3 pictures in a second, a scooter came out of a side street, stopped with its nose in my line, and I touched it at 15 km/h.
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
 - A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
 - When I go back in the middle of the street, a scooter that creeps beside me can move 0.4 m to the side and touch me. A test with no picture found it one time in 264 crossings, with the long frames of a slow computer.
