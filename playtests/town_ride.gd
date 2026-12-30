@@ -67,6 +67,8 @@ const PASS_FREE := 0.35
 ## rounded(): a turn of more than ROUND_RAD starts ROUND_M before the corner.
 const ROUND_M := 3.5
 const ROUND_RAD := 1.0
+## In a turn to the right, the round line comes at most so far to the inner side of the corner (m): there is the sidewalk.
+const ROUND_IN_M := 0.2
 const FOLLOW_S := 1.5
 ## The run writes the first OFF_LINES frames in which I am more than OFF_M m from my line, and the last OFF_LAST of them.
 const OFF_M := 0.9
@@ -406,10 +408,16 @@ static func rounded(route: PackedVector3Array) -> PackedVector3Array:
 			var b := PlaytestDriver.route_point(route, here + ROUND_M)
 			var turn := Vector2(route[i].x - a.x, route[i].z - a.z).angle_to(Vector2(b.x - route[i].x, b.z - route[i].z))
 			if absf(turn) > ROUND_RAD:
+				var middle := route[i]
+				# To the right, the corner of the sidewalk is there. PT-99, CI run 52667404701 (2026-12-30): the round line came 0.9 m to it,
+				# and the scooter rode over the tip of the sidewalk at Đội Cấn.
+				var cut := (a + b) / 2.0 - middle
+				if turn > 0.0 and cut.length() > ROUND_IN_M * 2.0:
+					middle -= cut - cut.normalized() * ROUND_IN_M * 2.0
 				while not out.is_empty() and Vector2(out[-1].x - route[i].x, out[-1].z - route[i].z).length() < ROUND_M:
 					out.remove_at(out.size() - 1)
 				for k in 5:
-					out.append(a.lerp(route[i], k / 4.0).lerp(route[i].lerp(b, k / 4.0), k / 4.0))
+					out.append(a.lerp(middle, k / 4.0).lerp(middle.lerp(b, k / 4.0), k / 4.0))
 				after = here + ROUND_M
 				continue
 		out.append(route[i])

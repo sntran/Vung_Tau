@@ -109,3 +109,31 @@ func _spins_at(place: Vector2, way: Vector2, spins: Array[String], creeps: Array
 				rows = []
 			now[id] = rows
 		before = now
+
+
+## PT-99, CI run 52667404701 (2026-12-30): in a turn to the right, the round line of the ride came 0.9 m to the inner side, to the tip of
+## the sidewalk.
+func test_the_line_of_the_long_ride_keeps_off_the_corner_of_the_sidewalk() -> void:
+	var town_ride: GDScript = load("res://playtests/town_ride.gd")
+	for degrees: float in [60.0, 80.0, 100.0, -60.0, -100.0]:
+		var way := Vector2(0.0, 1.0)
+		var route := PackedVector3Array()
+		for k in 6:
+			route.append(Vector3(0.0, 0.0, -20.0 + 4.0 * k))
+		var after := way.rotated(deg_to_rad(degrees))
+		for k in range(1, 6):
+			route.append(Vector3(after.x, 0.0, after.y) * 4.0 * k)
+		var line: PackedVector3Array = town_ride.rounded(route)
+		# From the corner to the nearest point of the line, to the inner side.
+		var least := INF
+		for k in line.size() - 1:
+			least = minf(least, Vector2.ZERO.distance_to(Geometry2D.get_closest_point_to_segment(Vector2.ZERO,
+					Vector2(line[k].x, line[k].z), Vector2(line[k + 1].x, line[k + 1].z))))
+		if degrees > 0.0:
+			assert_lt(least, 0.35, "a turn of %.0f degrees to the right: the line goes near the corner of the route" % degrees)
+		else:
+			assert_gt(least, 0.7, "a turn of %.0f degrees to the left is round" % -degrees)
+		for k in range(1, line.size() - 1):
+			var a := Vector2(line[k].x - line[k - 1].x, line[k].z - line[k - 1].z)
+			var b := Vector2(line[k + 1].x - line[k].x, line[k + 1].z - line[k].z)
+			assert_lt(absf(a.angle_to(b)), deg_to_rad(70.0), "%.0f degrees: the line has no sharp turn at %s" % [degrees, line[k]])

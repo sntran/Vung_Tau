@@ -16,6 +16,7 @@ extends RefCounted
 
 const Ride := preload("res://playtests/traffic_ride.gd")
 const TownRide := preload("res://playtests/town_ride.gd")
+const TrafficFlow := preload("res://playtests/traffic_flow.gd")
 const BaiTruocRide := preload("res://playtests/traffic_ride_bai_truoc.gd")
 const Rider := preload("res://scripts/playtest_rider.gd")
 
@@ -328,6 +329,12 @@ func _walk(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 		at = PlaytestDriver.route_point(lane, s)
 		var before := PlaytestDriver.route_point(lane, s - 8.0)
 		along = Vector3(at.x - before.x, 0.0, at.z - before.z).normalized()
+		# No side street beside me: my way to the sidewalk ended before a car that came out of it, and the car stood for me with no end
+		# (on 3 of 66 days of the traffic, 2026-12-30).
+		var walk := PlaytestDriver.route_point(route, s) + Vector3(-along.z, 0.0, along.x) * (width / 2.0 + Ride.CURB_M)
+		if range(-2, 5).any(func(k: int) -> bool: return TrafficFlow._on_road(w.data, walk.x + along.x * k * 1.5, walk.z + along.z * k * 1.5)):
+			s += 5.0
+			continue
 		await d.start_at(at, rad_to_deg(atan2(along.x, along.z)))
 		await d.wait_seconds(3.0)
 		var from := PlaytestDriver.route_point(lane, s - CAR_FROM)
@@ -354,7 +361,7 @@ func _walk(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 	var stops := await d.wait_until(func() -> bool:
 			# A wide vehicle of the usual traffic can come before my car. Then that one stops before me.
 			for one: Traffic._Vehicle in w.traffic._wide:
-				if one.wide.waits_for_me and absf(one.wide.speed) < 0.2 and one.at.distance_to(Vector2(player.global_position.x, player.global_position.z)) < 9.0:
+				if one.wide.waits_for_me and one.wide.heading.dot(Vector2(along.x, along.z)) > 0.9 and absf(one.wide.speed) < 0.2 and one.at.distance_to(Vector2(player.global_position.x, player.global_position.z)) < 9.0:
 					number[0] = one.id
 			var v := _of(w, number[0])
 			return not v.is_empty() and (v.vel as Vector2).length() < 0.2 and (v.pos as Vector3).distance_to(player.global_position) < 9.0,
