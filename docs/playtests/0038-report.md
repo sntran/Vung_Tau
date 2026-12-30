@@ -245,10 +245,33 @@ The photos show no family on a scooter. The largest difference: in the photos sc
   - **The gain is small in the play test:** 1.51 ms to 1.80 ms in seven runs on my computer, and 1.56 ms to 1.70 ms before. With the caches of the processor empty before each frame, as on a slow computer, it is 1.50 ms to 1.54 ms, and 1.69 ms to 1.91 ms before (14 % less). So the test can still fail on a slow computer of CI.
 - **One frame of 583 ms at the start** (Test 52682443561, `50e90c86`, step 5, job 163039516926, part 2, PT-87 `start_by_time` run 4, limit 567 ms). **I did not find the cause. This stays open.** The frame drew the first light of a vehicle. In two other runs of CI, the same frame is 30 ms to 40 ms longer than the median, and here it was 266 ms longer. On my computer it is about 20 ms. I tried two changes with two processors, as on a slow computer: a rest of one frame after each new shader, and the first draw of a part one frame after its build. Both made the longest frame longer, so I took them out. The record of a long frame now tells how much processor time the game had, and how much the host took. So the next one can tell if the game or the computer was slow.
 
+**The second round of corrections** (2026-12-30). I pushed the four heads again. Step 3 (`fd27cc0b`, Test 52725303122) was green two times. The three others had five failed jobs. Three of them show a fault of the game.
+
+- **A knot of scooters on Thùy Vân: I stood in it for 90 s** (Test 52749528261, `918b9bba`, step 5, job 163262698678, part 5, PT-108 `ride_home` run 4, at (2481.1, -238.0), limit 100 s for the ride). **A fault of the game**, since step 4 of plan 0037. The street has 8 m between its curbs, and a car stood at the curb. Scooters from the two sides went out around it one after the other. They stood nose to nose in the one gap, and more came behind them. A scooter looked only for vehicles that came, and not for one that stood there. Now it does not go out while one with its front to it stands in the gap. A unit test fails without this. The numbers, with no picture and with all five steps of the plan:
+
+| | Before | Now |
+|---|---|---|
+| PT-108 run 4: rides over 100 s | 2 of 132 | 0 of 72 |
+| PT-108 run 4: the mean ride | 27.9 s | 26.4 s |
+| PT-92, 100 runs of 270 s: a stand over 10 s, or more than 6 that stand | 33 | 19 |
+| PT-92: the longest stand | 55 s | 28 s |
+
+- **A walker turned back in a meeting** (Test 52749523387, `87c68773`, step 4, job 163262683631, part 12, PT-93 `walkers_boids` run 6). **A fault of the game.** A walker that does not come 0.5 m farther in 3 s turns back. One walker went on slowly past another one, and one went to the other side of its way to go around me. The rule saw the two as walkers that stand. I found it in 2 of about 130 runs with no picture. Now each of them has 3 s more. After it, 64 runs have no such turn.
+- **I touched a scooter that stopped across my way at 4.2 km/h** (Test 52749528261, job 163262698658, part 11, PT-91 `traffic_ride` run 1, at (279.7, -664.6)). **A fault of the test.** The rider of the tests braked one frame too late. In CI, a frame is 0.25 s long. In about 200 more rides with no picture I found four things, and corrected them:
+  - It counts the frame in which it does not brake yet.
+  - Against the stream, it brakes for a scooter that comes toward it, and it leaves that scooter room to stop.
+  - Near a scooter that stands nose to nose with it, it goes at the speed of a walk.
+  - Against the stream, it also brakes for a person who crosses.
+- **A scooter showed 0.7 m from its place, 5 cm in my scooter** (found on day 1143 of the traffic, against the stream). **A fault of the game.** I stood 1 m from the curb, and the scooter came past me on that side. The simulation had it on the edge of the sidewalk, and the picture had it back on the road. Now it shows at its place. A unit test fails without this.
+- **PT-91 now:** 43 rides along Ba Cu with a stop, and 65 rides against the stream, have no touch. Before, 5 of 60 rides against the stream had one.
+- **PT-91 counts the vehicles that wait behind me in a new way.** It counted each one that was slow at one moment. A group that had just come from the junction made 6 to 8 of them (limit 5), and went around me 3 s later. Now a vehicle counts when it is slow for 5 s. The limit stays 5.
+- **PT-90 looks at the speed in a new way** (Test 52725299233, `aed95845`, step 2, attempt 2, job 163241674982, part 1, run 1: one of 42 scooters went at 5 km/h, limit 6). A group had waited for a person who crossed, and the last scooters had not their full speed yet. **The test is a little less strict:** a scooter of a group that waited has 10 s to come to 15 km/h, and a scooter on the sidewalk does not count. The limit stays 6 km/h. In 143 runs, one still fails: a scooter at 4 km/h beside a parked car, with nobody near it. It did not come again, so I do not know the cause.
+
 ## To correct later
 
-- The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 44 s and 71 s (step 1, PT-92). In the lock of 44 s, a car stood although no vehicle was before it. I did not find out which rule held it.
+- At the junction of Lê Lợi and Ba Cu at 17:00, a vehicle stands for more than 10 s, or more than 6 stand at one time, in 19 of 100 runs of 270 s (PT-92). The longest stand is 28 s. With no traffic light, the two-wheelers from two sides close the way of a car that turns.
 - In one of 39 runs of PT-91 (run 1, no picture, day 240), a scooter before me stopped at once, 5.9 m before my front wheel. A person crossed there. I braked, and I touched it at 12 km/h. A real scooter needs some metres to stop.
+- In one of about 100 long rides with no picture (PT-99 `town_ride` run 1, day 1301), the rider of the tests took the turn at Bãi Trước 3.7 m too wide, with frames of 0.5 s, and stopped at the edge of the road at (99.8, 204.7).
 - In one of 57 runs of PT-106 with no picture, at 3 pictures in a second, a scooter came out of a side street, stopped with its nose in my line, and I touched it at 15 km/h.
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
 - A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
