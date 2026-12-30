@@ -40,6 +40,8 @@ const BODY_HEIGHT := 1.7
 ## (D10). With waits of 6 s, a walker stood for 4.2 s in PT-93 (run 2), and a
 ## walker could wait again at once after a wait.
 const HOLD_S := 3.0
+## At most this far from my body for my next step (m; _player_step): a jump of my body to another place is no step.
+const STEP_MOST_M := 0.2
 ## A walker with this speed along its way goes on (m/s). PT-93 run 6 (2026-12-28): a walker went a little back, across its way, and past me.
 ## After HOLD_S it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back.
 const GOES_ON_SPEED := 0.3
@@ -220,6 +222,8 @@ var _player_in := false
 ## My place on the ground for the steps of this frame (Vector2.INF: not there).
 var _player_pos := Vector2.INF
 var _player_last := Vector2.INF
+## How far I can go in one step of the physics (m; _out_of_me()).
+var _player_step := 0.0
 ## The walkers whose front turned in this frame: [walker, the basis before,
 ## its place on the line of its steps, its place in the simulation]
 ## (turn_round_feet()).
@@ -708,6 +712,7 @@ func _set_player(player: Vector3, delta: float) -> void:
 		return
 	var pos := Vector2(player.x, player.z)
 	var vel := (pos - _player_last) / delta if _player_last != Vector2.INF else Vector2.ZERO
+	_player_step = minf(maxf(vel.length(), Player.WALK_SPEED) * Engine.time_scale / Engine.physics_ticks_per_second, STEP_MOST_M)
 	_player_last = pos
 	var body := {"radius": player_radius, "blocked": true}
 	if not _player_in:
@@ -1215,6 +1220,7 @@ static func _tangent(walk: _Walk, at: float) -> Vector2:
 ## is never shown in my body (report 0032, D-0032-03): see _out_of_me().
 func _show_walkers(delta: float) -> void:
 	_turned.clear()
+	keep_bodies()
 	_sim.packed_snapshot(_ids, _values)
 	_find_beside()
 	var beside: Array = []
@@ -1316,6 +1322,14 @@ func _show_walkers(delta: float) -> void:
 		_show_at(b[0], b[1], b[2], b[0].foot_shift, b[3], touch)
 
 
+## The place that the physics has for the body of each walker in its next step: the place before this frame.
+func keep_bodies() -> void:
+	for w in walkers:
+		var model: Node3D = w.model
+		if is_instance_valid(model):
+			w.body_at = Vector2(model.position.x, model.position.z)
+
+
 ## A walker at the place "p" on the line of its steps, with the shift "shift"
 ## (m, on the ground), and out of my body (_out_of_me(); "pos": its place in
 ## the simulation, "touch": the two radii).
@@ -1324,7 +1338,11 @@ func _show_at(w: Dictionary, basis: Basis, p: Vector2, shift: Vector2, pos: Vect
 	if shift != Vector2.ZERO:
 		at = _off_others(w, at, p)
 	if _player_pos != Vector2.INF:
-		at = _out_of_me(at, pos, touch)
+		# PT-74 run 2 (CI run 52703685478, 2026-12-30): the physics has the new place of a walker only after its next step. In that step I
+		# went up to 5 cm into a walker that had just come to my body. So a walker that moves stays that far from me. A walker that
+		# stands does not move, and I cannot push it along.
+		var body_at: Vector2 = w.get("body_at", at)
+		at = _out_of_me(at, pos, touch + minf(_player_step, at.distance_to(body_at)))
 	w.foot_shift = at - p
 	var y := (_world.ground_height(at.x, at.y) if _world != null else 0.0) + 0.03
 	(w.model as Node3D).transform = Transform3D(basis, Vector3(at.x, y, at.y))
