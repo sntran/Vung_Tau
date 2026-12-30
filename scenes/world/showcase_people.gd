@@ -42,9 +42,11 @@ const BODY_HEIGHT := 1.7
 const HOLD_S := 3.0
 ## At most this far from my body for my next step (m; _player_step): a jump of my body to another place is no step.
 const STEP_MOST_M := 0.2
-## A walker with this speed along its way goes on (m/s). PT-93 run 6 (2026-12-28): a walker went a little back, across its way, and past me.
-## After HOLD_S it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back.
-const GOES_ON_SPEED := 0.3
+## A walker with this speed along its way, or across it to its lane, goes on (m/s, _goes_on()). PT-93 run 6 (2026-12-28): a walker went a
+## little back, across its way, and past me. After HOLD_S it walked on at 0.8 m/s, 0.01 m before its next mark, and it turned back. Two more
+## on 2026-12-30: one went on at 0.22 m/s past a walker that came, and one went to the other side of its way at 1 m/s to go around me. A
+## walker that is slower than this stands, as PT-93 counts it.
+const GOES_ON_SPEED := 0.15
 const YIELD_M := 3.0
 const COMING_M := 4.0
 const WAIT_MAX_S := 2.5
@@ -958,7 +960,7 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 	if not end and _sim.time - walk.mark_time > HOLD_S:
 		walk.mark_time = maxf(walk.mark_time, _near_mark(b))
 	# A walker that goes on again now does not turn back, for one more HOLD_S.
-	var limit := HOLD_S * (2.0 if b.vel.dot(t) * walk.sign > GOES_ON_SPEED else 1.0)
+	var limit := HOLD_S * (2.0 if _goes_on(b.vel.dot(t) * walk.sign, b.vel.dot(Vector2(-t.y, t.x)) * walk.sign, walk.lane - walk.now) else 1.0)
 	if end or _sim.time - walk.mark_time > limit:
 		if end:
 			walk.ends += 1
@@ -970,6 +972,11 @@ func _after_step(_id: Variant, b: BoidsBoid) -> void:
 		walk.wait_row = 0.0
 		b.vel = t * walk.sign * minf(b.vel.length(), 0.3)
 		b.set_option("rules", _rules(walk))
+
+
+## True for a walker that goes along its way, or to its lane ("to_lane" m to its right). The speeds are along its way and to its right (m/s).
+static func _goes_on(along: float, right: float, to_lane: float) -> bool:
+	return along > GOES_ON_SPEED or (absf(to_lane) > 0.1 and right * signf(to_lane) > GOES_ON_SPEED)
 
 
 ## What the walker b (in the direction "dir", on the segment k of its way,

@@ -368,7 +368,9 @@ static func _before_a_box(route: PackedVector3Array, here: float, player: Player
 		if gap < (BOX_GAP if far < 1.5 else FAR_GAP) and gap < now - 0.01:
 			# The stick works one frame later: two frames of the way must be free.
 			free = maxf(free - STOP_M, 0.0)
-			return minf(free / (2.0 * clampf(player.get_process_delta_time(), 0.05, 0.5)), sqrt(2.0 * SLOW * free))
+			var frame := clampf(player.get_process_delta_time(), 0.05, 0.5)
+			# And it brakes only from the next frame (PT-91, CI run 52749528261, 2026-12-30: 4 km/h into one that stopped across my way).
+			return minf(free / (2.0 * frame), sqrt(2.0 * SLOW * maxf(free - player.ride_speed_kmh() / 3.6 * frame, 0.0)))
 		free = far
 	return INF
 

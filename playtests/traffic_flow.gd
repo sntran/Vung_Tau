@@ -49,6 +49,10 @@ const PERSON_AHEAD_M := 7.0
 const WAITS_BEHIND_M := 5.0
 ## Such a vehicle gets its speed again in this time (s).
 const GOES_AGAIN_S := 4.0
+## In a group that waited, the last ones need more time, up to this (s): until one was faster than GROUP_KMH, it still counts as one that
+## waited. CI run 52725299233 (2026-12-30): two scooters went past me at 5 and 9 km/h, and the person who had crossed was 8.7 m away.
+const GROUP_GOES_S := 10.0
+const GROUP_KMH := 15.0
 ## I stand on the sidewalk this far from the edge of the road (m).
 const CURB_M := 0.8
 ## No trunk of a tree is nearer than this to my place (m).
@@ -195,6 +199,8 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	var last_along := {}
 	var near_since := {}
 	var waited := {}
+	# The clock when a vehicle was faster than GROUP_KMH the last time.
+	var went := {}
 	c["frames_from"] = Engine.get_process_frames()
 	c["ms_from"] = Time.get_ticks_msec()
 	c["clock_from"] = w.traffic.clock
@@ -280,11 +286,16 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 			# A vehicle passes me when it crosses the line across the street at my place.
 			var rel := pos - at
 			var a := rel.dot(along)
+			if (v.vel as Vector2).length() * 3.6 > GROUP_KMH:
+				went[v.id] = w.traffic.clock
 			if absf(rel.dot(right)) < width / 2.0 + 1.0 and absf(a) < 15.0:
-				if (v.vel as Vector2).length() * 3.6 < SLOW_KMH and _waits(w, w.traffic._cars[v.id]):
+				# A rider on the sidewalk goes past at a walking speed (plan 0038, R11).
+				if over or (v.vel as Vector2).length() * 3.6 < SLOW_KMH and _waits(w, w.traffic._cars[v.id]):
 					waited[v.id] = w.traffic.clock
 				if last_along.has(v.id) and signf(last_along[v.id]) != signf(a) and not c.passed.has(v.id):
-					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide, w.traffic.clock - float(waited.get(v.id, -INF)) < GOES_AGAIN_S]
+					var last_wait := float(waited.get(v.id, -INF))
+					var in_group: bool = float(went.get(v.id, -INF)) < last_wait and w.traffic.clock - last_wait < GROUP_GOES_S
+					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide, w.traffic.clock - last_wait < GOES_AGAIN_S or in_group]
 					if c.passed[v.id][0] < SPEED_KMH.x and c.slow_where.size() < 6:
 						c.slow_where.append("%d (%s) %.0f km/h%s" % [v.id, v.kind, c.passed[v.id][0], _beside(w, pos)])
 					c.along += 1 if a > 0.0 else 0
