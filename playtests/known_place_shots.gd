@@ -6,7 +6,8 @@ extends RefCounted
 # --places=ben_xe,nga_nam takes only some places.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=09:30 --quality=low --traffic=off --places=cho_vung_tau,ben_xe,nga_nam,vong_xoay_lon
-# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --traffic=off --places=cho_phuong_1,cho_xom_luoi,nha_tho_vung_tau,tuong_tran_hung_dao,chua_tam_bao
+# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --traffic=off --places=cho_phuong_1,cho_xom_luoi,nha_tho_vung_tau
+# phase: --world=vung_tau --start=bai_truoc --start-time=09:30 --quality=low --traffic=off --places=tuong_tran_hung_dao,chua_tam_bao
 
 const LIMITS := {"draw_calls": 600, "triangles": 300000}
 ## The boxes of the town in this range are there before the picture (m); the others come with the tasks.
