@@ -4,7 +4,7 @@ extends RefCounted
 # start ba_cu): I ride with the joystick (real input) RIDE m along Ba Cu from
 # Lê Lợi, on the line of the right lane, at RIDE_KMH: no bump. Then I stop on
 # that line for STOP_S s: the vehicles go around me, at most WAIT_MOST wait
-# behind me at the end, and a horn sounds at the vehicle (R9) with its
+# behind me for WAIT_LONG_S s at the end, and a horn sounds at the vehicle (R9) with its
 # caption. Run 3 (a run of its own from plan 0037, step 4: CI needed more than 300 s for
 # the two together, with four pictures of 5 s to 8 s): I ride WRONG
 # m in the other lane, at the side of the curb, against the stream (from the time when a
@@ -31,8 +31,10 @@ const RIDE := 300.0
 const RIDE_KMH := 25.0
 const STOP_S := 20.0
 const WAIT_MOST := 5
-## A vehicle slower than this waits (m/s).
+## A vehicle slower than this for WAIT_LONG_S (s) waits (m/s). A group that comes behind me from the junction is slow for some seconds,
+## and then goes around me: at one moment, 6 to 8 of them were slow (5 of 80 rides with no picture, 2026-12-30).
 const WAIT_SPEED := 1.0
+const WAIT_LONG_S := 5.0
 const WRONG := 50.0
 ## Against the stream I ride so far to the curb from the middle of the lane (m), as a person does. On the middle, a car stopped
 ## before me on 5 of 23 days of the traffic, and the two stood nose to nose for the time of the ride (2026-12-28).
@@ -169,6 +171,8 @@ func _stop(d: PlaytestDriver, w: VungTau, player: Player, touch: Dictionary) -> 
 	var captions := {}
 	var passed := {}
 	var behind := {}
+	# id -> the clock from which it is slow behind me.
+	var slow_from := {}
 	var touch_stop := {"least": INF, "where": [], "count": 0}
 	var hook := func() -> void:
 		_touch(w, player, touch_stop)
@@ -178,6 +182,10 @@ func _stop(d: PlaytestDriver, w: VungTau, player: Player, touch: Dictionary) -> 
 		for v: Dictionary in w.traffic.vehicles():
 			var rel := (v.pos as Vector3) - me
 			var a := rel.dot(along)
+			if a < 0.0 and a > -Traffic.LOOK and absf(rel.dot(right)) < 8.0 and (v.vel as Vector2).length() < WAIT_SPEED:
+				slow_from.get_or_add(v.id, w.traffic.clock)
+			else:
+				slow_from.erase(v.id)
 			if absf(rel.dot(right)) > 8.0 or absf(a) > 25.0:
 				continue
 			if a < -1.0:
@@ -190,14 +198,14 @@ func _stop(d: PlaytestDriver, w: VungTau, player: Player, touch: Dictionary) -> 
 	tree.process_frame.disconnect(hook)
 	w.traffic.honked.disconnect(on_horn)
 	var waiting := 0
+	var slow := 0
 	for v: Dictionary in w.traffic.vehicles():
-		var rel := (v.pos as Vector3) - me
-		var a := rel.dot(along)
-		if a < 0.0 and a > -Traffic.LOOK and absf(rel.dot(right)) < 8.0 and (v.vel as Vector2).length() < WAIT_SPEED:
-			waiting += 1
+		if slow_from.has(v.id):
+			slow += 1
+			waiting += 1 if w.traffic.clock - float(slow_from[v.id]) >= WAIT_LONG_S else 0
 	await d.screenshot("stop_behind")
-	d.step("the stop of %.0f s at %s: %d vehicles went around me, %d wait behind me at the end, horns %d %s, captions %s; the least gap %.2f m, %d frames with a touch %s" % [
-			STOP_S, me, passed.size(), waiting, horns.size(), horns, captions.keys(), touch_stop.least, touch_stop.count, touch_stop.where])
+	d.step("the stop of %.0f s at %s: %d vehicles went around me, %d wait behind me at the end (%d are slow), horns %d %s, captions %s; the least gap %.2f m, %d frames with a touch %s" % [
+			STOP_S, me, passed.size(), waiting, slow, horns.size(), horns, captions.keys(), touch_stop.least, touch_stop.count, touch_stop.where])
 	d.expect(passed.size() >= 1, "the vehicles go around me when I stop in my lane: %d" % passed.size())
 	d.expect(waiting <= WAIT_MOST, "at most %d vehicles wait behind me at the end of the stop: %d" % [WAIT_MOST, waiting])
 	d.expect(not horns.is_empty(), "a vehicle sounds its horn when I stop in its lane (D9)")

@@ -496,3 +496,35 @@ func test_a_rider_waits_before_a_knot() -> void:
 	assert_eq(rider.knot_speed, INF, "a queue that goes its way is no knot")
 	t._cars.clear()
 	t.close()
+
+
+## CI run 52749528261, 2026-12-30: at a parked car on Thùy Vân, riders from the two sides went out to the other half one after the other, and
+## stood nose to nose in the one gap: I stood behind them for 90 s. A rider does not go out while one that faces it stands there.
+func test_the_other_half_is_not_free_when_a_rider_stands_there() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	t.setup(routes, _table(0.0), {"seed": 1, "view": false, "ways": ways})
+	var up := Vector2(0.0, 1.0)
+	var rider := Traffic._Vehicle.new()
+	rider.id = 1
+	rider.at = Vector2.ZERO
+	rider.h_now = up
+	t._cars[1] = rider
+	var other := Traffic._Vehicle.new()
+	other.id = 2
+	# On the line 2 m to the left of the rider, 8 m ahead.
+	other.at = Vector2(2.0, 8.0)
+	t._cars[2] = other
+	var free := func() -> bool: return t._other_half_free(rider, rider.at, up, 14.0, -2.0)
+	other.h_now = -up
+	other.vel = -up * 5.0
+	assert_false(free.call(), "one that comes closes the line")
+	other.vel = Vector2.ZERO
+	assert_false(free.call(), "one that stands there and faces the rider closes it too")
+	other.h_now = up
+	assert_true(free.call(), "one that stands there in the direction of the rider does not")
+	other.h_now = -up
+	other.at = Vector2(4.0, 8.0)
+	assert_true(free.call(), "one that stands farther to its curb does not")
+	t._cars.clear()
+	t.close()

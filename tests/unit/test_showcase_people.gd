@@ -768,6 +768,26 @@ func test_a_walker_close_behind_me_goes_across_its_way_and_past_me() -> void:
 	assert_eq(turned, PackedStringArray(), "no walker of %d turns back" % cases)
 
 
+func test_a_walker_that_goes_on_slowly_or_across_its_way_does_not_turn_back() -> void:
+	# PT-93 run 6 (CI run 52749523387, and two of my records of 2026-12-30): more than HOLD_S after its last mark, a walker went on at
+	# 0.22 m/s past one that came, and another one went to the other side of its way at 1 m/s to go around me. The two turned back.
+	# [the velocity along its way and to its right (m/s), the place to the right of its lane (m), the times that it turns back]
+	for case: Array in [[Vector2(0.22, 0.0), 0.0, 0], [Vector2(0.05, -1.0), 0.6, 0], [Vector2(0.05, 1.0), -0.6, 0],
+			[Vector2(0.05, 0.0), 0.0, 1], [Vector2(0.05, 1.0), 0.6, 1], [Vector2(-0.3, 0.0), 0.0, 1]]:
+		for way: float in [1.0, -1.0]:
+			var people := _people()
+			var w := _walker(people, 20.0, way, 0.0, 1.0)
+			people.step_walkers(Vector3.INF, DT)
+			var b: BoidsBoid = people._sim.boid(int(w.id))
+			b.pos = Vector2(20.0, float(case[1]) * way)
+			b.vel = (case[0] as Vector2) * way
+			w.walk.mark = 20.0 * way
+			w.walk.mark_time = people._sim.time - ShowcasePeople.HOLD_S - 0.1
+			people._after_step(w.id, b)
+			assert_eq(int(w.walk.holds), int(case[2]), "the velocity %s, %.1f m to the right of its lane, the way %.0f" % [case[0], case[1], way])
+			people.close()
+
+
 ## The place "along" m along a way from the origin along x to "corner" and then in the direction "on", "side" m to the right of it.
 func _of_line(corner: Vector2, on: Vector2, along: float, side: float) -> Vector2:
 	var past := along - corner.x

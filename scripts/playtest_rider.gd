@@ -34,6 +34,8 @@ const PEOPLE_GAP := 1.1
 const STAND_GAP_M := 2.0
 ## I slow down for it so (m/s²).
 const STAND_BRAKE := 3.0
+## A scooter that comes toward me brakes with this (m/s²): 5.6 in the record of PT-91, 2026-12-30.
+const ITS_BRAKE := 6.0
 const STANDS_LONG_S := 1.5
 ## I push my scooter back after WAITS_S behind a scooter that cannot turn out, for BACK_S (s; _goes_back()).
 const WAITS_S := 8.0
@@ -322,8 +324,10 @@ func aside() -> float:
 			# and I came to its rear corner at 19 km/h before I was beside its line.
 			var out_of_it := -_line_past(body) - mine
 			if body.id == _id and out_of_it > 0.15:
-				# When it brakes to a stand, I also come to a stand behind it.
-				_before_still = minf(_before_still, sqrt(pow(maxf(body.speed, 0.0), 2.0) + 2.0 * STAND_BRAKE * maxf(gap - 0.6, 0.0)))
+				# When it brakes to a stand, I also come to a stand behind it. The stick works one frame later: I go on for so long (PT-91,
+				# 2026-12-30: 2 of 100 rides came into it at 8 to 10 km/h).
+				var late := player.ride_speed_kmh() / 3.6 * minf(player.get_process_delta_time(), 0.5)
+				_before_still = minf(_before_still, sqrt(pow(maxf(body.speed, 0.0), 2.0) + 2.0 * STAND_BRAKE * maxf(gap - 0.6 - late, 0.0)))
 			continue
 		if body.id != _id:
 			if _is_in_my_way(body, out if _id >= 0 else 0.0):
@@ -388,7 +392,7 @@ func _write(here: float, way: Vector2, mine: float, goal: float, one: Dictionary
 func speed_against() -> float:
 	if _goes_back():
 		return -ScooterMotion.PUSH_BACK
-	return minf(minf(_before_still, _before_crossing()), _before_standing())
+	return minf(minf(_before_still, _before_crossing()), minf(_before_standing(), _before_people()))
 
 
 ## True for a scooter that stands less than 5 m before me for STANDS_LONG_S or more: I go past it, as past a car.
@@ -402,17 +406,32 @@ func _stands_long(body: Dictionary) -> bool:
 
 
 ## The most speed before a scooter that stands in my way, nose to nose: I stop before I touch it (PT-91, 2026-12-28, day 72 of the
-## traffic: four vehicles at a corner, and the rider went on into the nearest one at 3.6 km/h).
+## traffic: four vehicles at a corner, and the rider went on into the nearest one at 3.6 km/h). One that comes on my line needs room to
+## stop, and I stop behind that room: PT-91, 2026-12-30 (4 of 60 days of the traffic): a scooter between a cyclo and the curb braked to
+## a stand before me, and the rider went on into it at 20 km/h.
 func _before_standing() -> float:
 	var me := player.ride_middle()
 	var forward := Vector2(player.ride.forward().x, player.ride.forward().z)
+	# The stick works one frame later: I go on for so long.
+	var late := player.ride_speed_kmh() / 3.6 * minf(player.get_process_delta_time(), 0.5)
 	var most := INF
 	for body: Dictionary in _bodies(w, me, forward, true):
 		var gap: float = body.ahead - body.reach - Player.RIDE_LENGTH / 2.0
-		if not body.wide and not body.moves and gap > -0.5 and gap < LOOK_M and absf(body.side) < body.half + HALF + 0.1:
+		if body.wide or gap <= -0.5 or gap >= LOOK_M or absf(body.side) >= body.half + HALF + 0.1:
+			continue
+		var stands_long := _stands_long(body)
+		if body.moves and body.speed < 0.0:
+			var its := pow(body.speed, 2.0) / (2.0 * ITS_BRAKE)
+			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - STAND_GAP_M - its - late, 0.0)))
+		elif stands_long or body.moves:
 			# I turn out before one that stands longer, but I do not push into it: PT-91, 2026-12-29 (day 73 of the traffic): a cyclo was
-			# beside it, and the rider went straight on into the scooter at 3.7 km/h.
-			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - (STAND_GAP_M if not _stands_long(body) else CREEP_GAP * 2.0), 0.0)))
+			# beside it, and the rider went straight on into the scooter at 3.7 km/h. Near it, I go at the speed of a walk, with one frame
+			# of the way free. The same when it goes back from me to turn out: it stops again (2026-12-30: 5 of 65 rides came into one of
+			# the two at 6 to 8 km/h).
+			var walk := (gap - CREEP_GAP * 2.0) / clampf(player.get_process_delta_time(), 0.05, 0.5) / 2.0
+			most = minf(most, clampf(walk, 0.0, maxf(CREEP, body.speed)))
+		else:
+			most = minf(most, sqrt(2.0 * STAND_BRAKE * maxf(gap - STAND_GAP_M - late, 0.0)))
 	return most
 
 
@@ -495,6 +514,7 @@ func aside_against() -> float:
 			if not body.wide and body.ahead > 0.0 and body.ahead < MAKE_ROOM_M and need > 0.0:
 				goal = clampf(mine + need * (signf(off) if absf(off) > 0.1 else -1.0), -0.5, most)
 				break
+	_goes_to = goal
 	out = move_toward(out, goal, SIDE_SPEED * minf(w.get_process_delta_time(), 0.2))
 	return out
 
