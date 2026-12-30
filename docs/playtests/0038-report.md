@@ -197,7 +197,7 @@ I read the long locks. The causes, each with a unit test that failed before:
 
 **A person started to walk before my scooter** (Test 52621383948, job 162836515010, part 9): in PT-106 (`wide_vehicles`) run 1, I rode into a person at 13 km/h, on Ba Cu behind a xích lô. I did not see this again in 48 runs on 36 days, so I cannot say for sure what happened. But I found a fault that explains it. A person who stands, at the curb or in the road, looks 1.1 s to 1.6 s ahead for the scooters. This is enough for the riders of the traffic, because they turn out for the person. At 6 m/s, I need about 9 m to stop. Now a person looks 3 s ahead for my scooter, and lets me pass. In a unit test with 342 starts, I touched the person 21 times before, and never now. The rider of the test also looks at the people on the line where it is, and not only at the lines where it wants to be. The record of a bump now says what the nearest person did.
 
-**The first frame with the traffic** (Test 52621383948, `2ce00367`, step 3, job 162836515114, part 6): PT-87 (`start_by_time`) run 4 had a frame of 801 ms, 322 ms longer than the median frame (limit 250 ms). In that frame the first vehicles came, and the computer made six shaders for them. The web build makes them one at a time before the first vehicle comes, since plan 0035. This play test makes the start of the web build on a computer, and it did not do this. Now it does. The game on the web did not change.
+**The first frame with the traffic** (Test 52621383948, `2ce00367`, step 3, job 162836515114, part 6): PT-87 (`start_by_time`) run 4 had a frame of 801 ms, 322 ms longer than the median frame (limit 250 ms). In that frame the first vehicles came, and the computer made six shaders for them. The web build makes them one at a time before the first vehicle comes, since plan 0035. This play test makes the start of the web build on a computer, and it did not do this. Now it does. The game on the web did not change. On my computer, with nothing else on it, the change shows no gain: the longest frame was 457, 373, and 398 ms in three runs with it, and 367, 398, and 395 ms without it. So only the runs of CI can show that it helps.
 
 **A small change of PT-33 (`geo_views`).** It takes the mean of eight pictures for the brightness of the land. The wind moves the leaves, and one picture has 0.399 to 0.407, with a limit of 0.40. One run on `main` failed so (see the report of plan 0037). The limit did not change.
 
@@ -205,7 +205,7 @@ I read the long locks. The causes, each with a unit test that failed before:
 
 ## To correct later
 
-- The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 44 s and 71 s (step 1, PT-92).
+- The junction of Lê Lợi and Ba Cu at 17:00 still locks in 2 of 100 runs of 270 s, for 44 s and 71 s (step 1, PT-92). In the lock of 44 s, a car stood although no vehicle was before it. I did not find out which rule held it.
 - In one of 57 runs of PT-106 with no picture, at 3 pictures in a second, a scooter came out of a side street, stopped with its nose in my line, and I touched it at 15 km/h.
 - Two two-wheelers can come 0.1 m to 0.7 m into each other for a moment, when some of them wait behind a taxi. This is an old weakness of the rules of the boids (plan 0032).
 - A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
