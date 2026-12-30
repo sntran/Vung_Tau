@@ -1,7 +1,8 @@
 extends RefCounted
 # PT-113 sights. Plan 0038, R12 and R13: the rare sights of the streets go past me.
-# The clock goes SPEED times as fast as the streets until a sight comes, and then as fast as the streets: a xích lô goes 60 m
-# past me in 25 s, and that was 2.5 minutes of a fast clock. In each of the runs 1 to 4, 7 minutes of the clock pass on another
+# The clock goes SPEED times as fast as the streets until it is time for a sight, and then as fast as the streets: a xích lô goes
+# 60 m past me in 25 s, and that was 2.5 minutes of a fast clock. And a sight looks for its way each 1.5 s: with the fast clock it
+# had only five tries before the end (2026-12-30). In each of the runs 1 to 4, 7 minutes of the clock pass on another
 # street, and two sights go past me (one at the minute 1, and one 3 to 5 minutes later; a third one can come in the last moment):
 # that is 6 to 10 in 30 minutes. None appears where I see it. I look at each one when it is near, and the Lens app shows its card.
 # Runs 5 and 6: each sight of the list one time on Ba Cu, with a picture from near.
@@ -119,7 +120,7 @@ func _follow(d: PlaytestDriver, w: VungTau) -> void:
 
 
 func _run_clock() -> void:
-	_seconds += d_delta() * (SPEED if _sights.now.is_empty() else 1.0)
+	_seconds += d_delta() * (SPEED if _sights.now.is_empty() and _sights._minutes < _sights._next else 1.0)
 	if _seconds >= 60.0:
 		_seconds -= 60.0
 		GameState.set_minutes(GameState.minutes + 1)

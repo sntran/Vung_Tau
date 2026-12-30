@@ -308,6 +308,7 @@ The photos of Ba Cu show the car that goes slowly in the middle, and the scooter
 - In 7 minutes of the clock, two sights went past me on each of four streets: Ba Cu, Trương Công Định, Thùy Vân, and Lê Lợi. That is eight in 28 minutes (R12: 6 to 10 in 30 minutes), on three days of the traffic. None appeared where I saw it. Most of them went past me at 3 m to 6 m, and the farthest at 16.5 m.
 - Before 2026-12-29 the test had three runs of 10 minutes. One of them needed 312 s on this computer, and a run must end in 300 s. So the test has four shorter runs now, with one more street.
 - Runs 5 and 6 have a picture of each sight. I looked at each one.
+- On 2026-12-30, run 2 (Trương Công Định) had only one sight in its 7 minutes. This was a fault of the test: a sight looks for its way each 1.5 s, and with the fast clock of the test it had only five tries. Now the clock goes slowly from the moment when it is time for a sight. In the game a sight has 40 tries in each minute.
 - A family of six on a scooter near me has at most 6 500 triangles on Low, and the xe lam that is full also (its limit in the test is my choice: the plan has no value for it).
 
 ![The rare sights](0038/step5_sights.jpg)
@@ -318,12 +319,12 @@ The photos of Ba Cu show the car that goes slowly in the middle, and the scooter
 
 **The time of the traffic (PT-94), with all five steps,** with nothing else on this computer, at 17:00. The limit is 2 ms:
 
-| Place | Before the cheaper traffic | After it |
-|---|---|---|
-| Ba Cu, Low | 1.42 ms, 1.41 ms, 1.54 ms | 1.54 ms |
-| The junction, Low | 1.45 ms, 1.68 ms, 1.54 ms | 1.62 ms |
-| Ba Cu, High | 1.74 ms, 1.90 ms, 1.87 ms | 1.73 ms |
-| The junction, High | **2.10 ms, 2.07 ms, 2.04 ms** | 1.71 ms, 1.95 ms, 1.83 ms |
+| Place | Before the cheaper traffic | After it | With the corrections of 2026-12-30 |
+|---|---|---|---|
+| Ba Cu, Low | 1.42 ms, 1.41 ms, 1.54 ms | 1.54 ms | 1.30 ms |
+| The junction, Low | 1.45 ms, 1.68 ms, 1.54 ms | 1.62 ms | 1.48 ms |
+| Ba Cu, High | 1.74 ms, 1.90 ms, 1.87 ms | 1.73 ms | 1.72 ms |
+| The junction, High | **2.10 ms, 2.07 ms, 2.04 ms** | 1.71 ms, 1.95 ms, 1.83 ms | 1.68 ms |
 
 **This computer was slower on the day of the second column:** the code of the first column had 2.33 ms and 2.20 ms at the junction on High on that day. So the values of Low look the same, but they are not. With no pictures, in three runs of each, the traffic at the junction on High needs 1.58 ms to 1.68 ms, and before 2.13 ms to 2.31 ms (26 % less). Most computers of CI are faster than this one. The limit is near, and each thing that a later plan adds to the traffic must be cheap.
 
