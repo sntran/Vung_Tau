@@ -81,6 +81,8 @@ const LET_BESIDE_M := 1.3
 const LET_BEHIND_M := 3.0
 ## With no free side, it turns back after this time (s), and it goes in front of the scooter with this part of its speed.
 const LET_BACK_S := 2.0
+## A person who turned back at the curb goes over the line of the scooter in this time (s).
+const LET_LEAVES_S := 4.0
 ## It looks for a free place around it each LET_LOOK_S (s).
 const LET_LOOK_S := 0.5
 ## In a corner, it leaves this gap to the scooter, which goes slowly past it then (m).
@@ -1070,7 +1072,7 @@ func step(delta: float, eye: Vector3) -> void:
 			if p.has("pass"):
 				aside = around.x
 			elif not _rides.is_empty():
-				var past := _let_past(p, here, _rides, delta)
+				var past := _let_past(p, here, _rides, speed, delta)
 				speed *= past
 				aside = float(p.aside) if past != 1.0 else aside
 			elif p.has("off"):
@@ -1282,8 +1284,11 @@ func _around_me(p: Dictionary, here: Vector2, me: Vector2, high: float, delta: f
 ## Plan 0038, R11: a walker lets a scooter on the sidewalk go past. It steps away from the line of the scooter ("off", a move on
 ## the ground, because its way can also go across this line), to the side that is free. Near the scooter it does not go into its
 ## line. With no free side, it goes away on its own way, or turns back first. The result: the part of its speed (1: no scooter).
-func _let_past(p: Dictionary, here: Vector2, rides: Array, delta: float) -> float:
+## "speed" is its speed with no scooter: 0 at the curb while the street is full. There it does not go away on its own way. PT-112, 2026-12-31:
+## such a person and a scooter waited for each other for 23 s. Now it goes back over the sidewalk, in front of the scooter.
+func _let_past(p: Dictionary, here: Vector2, rides: Array, speed: float, delta: float) -> float:
 	var step := 0.5 * delta
+	p.leaves = maxf(float(p.get("leaves", 0.0)) - delta, 0.0)
 	for ride: Array in rides:
 		# Its pose beside the walker, and the least gap on its way: it has curves, up to the sidewalk and down.
 		var near := 0
@@ -1322,13 +1327,17 @@ func _let_past(p: Dictionary, here: Vector2, rides: Array, delta: float) -> floa
 				p.off = off + ((goal[0] as Vector2) - here).limit_length(step)
 				return 0.15 if ahead > LET_STOP_M else 0.0
 			p.erase("goal")
-			if way.dot(heading) > 0.3 and ahead > 0.0 or way.dot(right) * side > 0.3 * absf(side):
+			if speed > 0.0 and (way.dot(heading) > 0.3 and ahead > 0.0 or way.dot(right) * side > 0.3 * absf(side) or float(p.leaves) > 0.0):
 				p.no_side = 0.0
 				return LET_AHEAD
 			p.no_side = float(p.get("no_side", 0.0)) + delta
 			if float(p.no_side) > LET_BACK_S:
 				p.no_side = 0.0
 				_turn_round(p)
+				if speed == 0.0:
+					p.leaves = LET_LEAVES_S
+					p.wait = 0.0
+					p.leads = false
 			return 0.0
 		for move: float in [mine * need, -mine * (absf(side) + LET_PAST_SIDE)]:
 			if (off + right * move).length() <= AROUND_MOST + 0.3 and _is_free_ground(here + right * move, p):
@@ -1385,10 +1394,18 @@ func _goal_beside(p: Dictionary, here: Vector2, ride: Array, moves: Array, delta
 	return []
 
 
+## The height of the sidewalk on which a person walks (m over the ground). A way has the height of the street at its points of the street. A
+## person at the far curb is between the last one of them and the first one of the sidewalk: the sidewalk counts.
+static func _height_of(p: Dictionary) -> float:
+	var i := clampi(int(p.at), 0, p.lifts.size() - 1)
+	var roads: PackedByteArray = p.get("roads", PackedByteArray())
+	return float(p.lifts[i + 1 if i + 1 < roads.size() and roads[i] == 2 and roads[i + 1] != 2 else i])
+
+
 ## True when a person can stand at a point: on the same sidewalk, with no house, tree, pole, motorbike, or other person. "room" is the
 ## least distance to a thing (m).
 func _is_free_ground(at: Vector2, p: Dictionary, room := 0.2) -> bool:
-	if data != null and absf(_lift(at) - float(p.lifts[clampi(int(p.at), 0, p.lifts.size() - 1)])) > 0.03:
+	if data != null and absf(_lift(at) - _height_of(p)) > 0.03:
 		return false
 	for outline: PackedVector2Array in _outlines(at, 0.4):
 		if Geometry2D.is_point_in_polygon(at, outline):
