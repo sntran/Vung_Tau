@@ -1173,11 +1173,18 @@ func test_a_vehicle_that_goes_around_me_slows_down() -> void:
 
 
 func test_i_cross_the_street_on_foot_and_no_vehicle_touches_me() -> void:
+	# 2026-12-31, seeds 216 and 224 of my probe of 1 680 crossings: a rider who was nearly past me stopped on my line, and I walked 0.5 m
+	# into it. Now it goes on, as a rider does who cannot stop before a person.
+	for seed_value: int in [7, 216, 224]:
+		_i_cross_on_foot(seed_value)
+
+
+func _i_cross_on_foot(seed_value: int) -> void:
 	# PT-91: I cross the street on foot at 1.3 m/s, in slow frames (0.3 s),
 	# from a sidewalk (1 m past the curb) to the other one. I wait there 5 s,
 	# and I step into the street again when no vehicle is within 3 m of me.
 	# The box of a vehicle (Traffic.BODY_SIZE) does not touch my body.
-	var t := _traffic(600.0, "town", _road(), _busy_table())
+	var t := _traffic(600.0, "town", _road(), _busy_table(), seed_value)
 	var me := Vector2(0.0, 5.0)
 	var to := -5.0
 	var waited := 0.0
@@ -1204,7 +1211,7 @@ func test_i_cross_the_street_on_foot_and_no_vehicle_touches_me() -> void:
 				least = minf(least, _box_gap(me, at, v.vel))
 	assert_gt(crossings, 5, "I cross the street")
 	assert_gt(near.size(), 10, "the vehicles come near me")
-	assert_gte(least, 0.0, "no vehicle touches me: the least gap between its box and my body")
+	assert_gte(least, 0.0, "no vehicle touches me: the least gap between its box and my body (seed %d)" % seed_value)
 	t.close()
 
 

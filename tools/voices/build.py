@@ -237,7 +237,9 @@ def audition(folder: Path) -> None:
             files.append((file, line["vi"]))
         rows[region].append((name, info, files))
         log(f"audition: {name}")
-    used = {v: k for k, v in voices["speakers"].items()}
+    used = {}
+    for person, voice in voices["speakers"].items():
+        used.setdefault(voice, []).append(person)
     parts = ["<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\">",
              "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
              "<title>Voice audition</title><style>body{font-family:sans-serif;margin:16px;max-width:760px}"
@@ -249,7 +251,8 @@ def audition(folder: Path) -> None:
     for region, label in AUDITION_REGIONS.items():
         parts.append(f"<h2>{label} voices ({html.escape(region)})</h2>")
         for name, info, files in rows[region]:
-            now = f" · now the voice of <b>{html.escape(used[name])}</b>" if name in used else ""
+            people = html.escape(", ".join(used.get(name, [])))
+            now = f" · now the voice of <b>{people}</b>" if people else ""
             parts.append(f"<div class=\"voice\"><h3>{html.escape(name)}</h3>"
                          f"<small>{html.escape(info.get('description', ''))}{now}</small>")
             for file, text in files:
