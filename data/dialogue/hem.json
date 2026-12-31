@@ -39,6 +39,21 @@
 			"name": "Chú Chín",
 			"color": "#6B4A8A",
 			"address": "chú"
+		},
+		"taxi_father": {
+			"name": "The father",
+			"color": "#5A6B3A",
+			"address": "anh"
+		},
+		"taxi_mother": {
+			"name": "The mother",
+			"color": "#8A4A5A",
+			"address": "chị"
+		},
+		"taxi_driver": {
+			"name": "The taxi driver",
+			"color": "#4A5A7A",
+			"address": "chú"
 		}
 	},
 	"say_again": {
@@ -307,6 +322,47 @@
 			"vi": "Đi cẩn thận nghen con!",
 			"en": "Take care out there, dear!",
 			"status": "check"
+		},
+		"taxi.talk.1": {
+			"speaker": "taxi_father",
+			"vi": "Chú ơi, sáu người đi một xe được hông chú?",
+			"en": "Excuse me, can six of us go in one car?",
+			"status": "confirmed",
+			"then": "taxi.talk.2"
+		},
+		"taxi.talk.2": {
+			"speaker": "taxi_driver",
+			"vi": "Sáu người lận hả? Xe bốn chỗ mà anh.",
+			"en": "Six? This car has four seats.",
+			"status": "confirmed",
+			"then": "taxi.talk.3"
+		},
+		"taxi.talk.3": {
+			"speaker": "taxi_mother",
+			"vi": "Có hai đứa nhỏ hà, ngồi trong lòng được mà.",
+			"en": "Two of them are small. They can sit on our laps.",
+			"status": "confirmed",
+			"then": "taxi.talk.4"
+		},
+		"taxi.talk.4": {
+			"speaker": "taxi_driver",
+			"vi": "Công an thấy là phạt tui đó chị.",
+			"en": "If the police see it, they fine me.",
+			"status": "confirmed",
+			"then": "taxi.talk.5"
+		},
+		"taxi.talk.5": {
+			"speaker": "taxi_father",
+			"vi": "Gần xịt hà chú, ra Bãi Sau thôi.",
+			"en": "It is very near, only to Bãi Sau.",
+			"status": "confirmed",
+			"then": "taxi.talk.6"
+		},
+		"taxi.talk.6": {
+			"speaker": "taxi_driver",
+			"vi": "Thôi, lên đi. Mấy đứa nhỏ ngồi thấp thấp giùm tui nghen.",
+			"en": "All right, get in. Kids, sit low for me, please.",
+			"status": "confirmed"
 		},
 		"coc.talk.1": {
 			"speaker": "chubay",

@@ -1,0 +1,21 @@
+{
+	"note": "The groups that wait for a taxi (plan 0038, step 3, R8 to R10; scenes/world/taxi_groups.gd). A group stands at a place of data/geo/build/taxi_places.json (tools/city/taxi_places.py). \"hours\" gives the share of the places of a kind that have a group: [hour, share]. \"people\" is the number of people of a group on each preset, and \"most\" the most groups near me. \"near_m\" is the distance from me where a group comes. \"call_s\" is the time until the taxi comes near, and \"rest_s\" the time with no group at a place after a taxi. \"guests\" is the share of the first taxis that have guests and do not stop, and \"two\" the share of the groups with another group beside it. The family of six (R9) comes only as a rare sight (data/street_sights.json). The models are people of World, and \"size\" makes a child smaller. All the numbers have the status check until I confirm them.",
+	"status": "check",
+	"hours": {
+		"bus": [[0.0, 0.0], [3.5, 0.0], [4.5, 0.6], [6.0, 1.0], [19.0, 1.0], [21.0, 0.4], [22.5, 0.0], [24.0, 0.0]],
+		"hotel": [[0.0, 0.0], [4.5, 0.0], [5.5, 0.2], [7.0, 0.6], [12.0, 0.6], [14.0, 0.4], [17.0, 0.7], [21.0, 0.5], [23.0, 0.1], [24.0, 0.0]],
+		"beach": [[0.0, 0.0], [4.5, 0.0], [5.5, 0.3], [7.0, 0.7], [10.0, 0.7], [13.0, 0.4], [17.0, 1.0], [20.0, 0.7], [22.0, 0.1], [24.0, 0.0]],
+		"restaurant": [[0.0, 0.0], [10.0, 0.0], [10.5, 0.1], [12.0, 0.8], [14.0, 0.2], [17.0, 0.5], [19.0, 1.0], [21.0, 0.7], [22.5, 0.0], [24.0, 0.0]]
+	},
+	"most": {"low": 1, "medium": 1, "high": 2, "ultra": 2},
+	"people": {"low": [2, 3], "medium": [2, 3], "high": [2, 4], "ultra": [2, 4]},
+	"near_m": [26.0, 95.0],
+	"call_s": [5.0, 14.0],
+	"rest_s": 150.0,
+	"guests": 0.3,
+	"two": 0.2,
+	"adults": ["walker_1", "walker_2", "walker_3", "walker_4", "walker_6"],
+	"child": "walker_5",
+	"family_of_six": [["walker_1", 1.0], ["walker_2", 1.0], ["walker_4", 1.0], ["walker_6", 1.0], ["walker_5", 1.0], ["walker_5", 0.78]],
+	"family_low_m": 0.07
+}

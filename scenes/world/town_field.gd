@@ -92,6 +92,8 @@ var ground: TownGround
 var scooters: TownScooters
 ## Plan 0036, R12: the people who walk on the streets. Null with --look=old, as the motorbikes.
 var people: TownPeople
+## Plan 0038, step 3: the groups that wait for a taxi.
+var taxi_groups: TaxiGroups
 ## The stand-ins of the known places with no model (plan 0036, step 5).
 var stand_ins: StandIns
 ## True until the first frame of the game shows: then the known places build.
@@ -201,6 +203,12 @@ func setup(w: VungTau) -> bool:
 		add_child(people)
 		people.places = stand_ins
 		people.setup(w, fronts, scooters)
+		taxi_groups = TaxiGroups.new()
+		taxi_groups.name = "TaxiGroups"
+		add_child(taxi_groups)
+		if not taxi_groups.setup(w, people):
+			taxi_groups.queue_free()
+			taxi_groups = null
 	_set_ground()
 	return true
 

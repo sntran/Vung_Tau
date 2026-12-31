@@ -1,7 +1,7 @@
 {
 	"note": "Made by tools/voices/build.py. Do not change by hand.",
 	"model": "VieNeu-TTS-v3-Turbo vieneu==3.8.3",
-	"model_revision": "61b85e3d937fbbacb387714180e8182823512523",
+	"model_revision": "b5daee790bf7f94da74232259b4d8388dd2b80a7",
 	"sample_rate": 48000,
 	"loudness_lufs": -16.0,
 	"clips": {
@@ -354,6 +354,69 @@
 			"hash": "a56bae273c4e0c6688584433ee374b9841e07b259305b27459ee1952b4ce57df",
 			"voice": "Mai Anh",
 			"text": "Dạ, cô nói lại được không ạ?"
+		},
+		"say_again.taxi_driver": {
+			"file": "say_again.taxi_driver.ogg",
+			"duration_s": 1.69,
+			"hash": "c47edebd389a346ba7e7465ddfd92245a5be065ef6d8c1453ee691636ad2b850",
+			"voice": "Mai Anh",
+			"text": "Dạ, chú nói lại được không ạ?"
+		},
+		"say_again.taxi_father": {
+			"file": "say_again.taxi_father.ogg",
+			"duration_s": 1.61,
+			"hash": "ea412ef62703c4ac6e6ef27c5ff9025a626de20350bf435e6d4d5c1a29ce39d5",
+			"voice": "Mai Anh",
+			"text": "Dạ, anh nói lại được không ạ?"
+		},
+		"say_again.taxi_mother": {
+			"file": "say_again.taxi_mother.ogg",
+			"duration_s": 1.66,
+			"hash": "6aacb809c5c9440aed5ff5de272ee4a2e23c35a4e4de170bcbb9cf328f15c0e2",
+			"voice": "Mai Anh",
+			"text": "Dạ, chị nói lại được không ạ?"
+		},
+		"taxi.talk.1": {
+			"file": "taxi.talk.1.ogg",
+			"duration_s": 2.14,
+			"hash": "8ca5c74732ebccd7ff01479fd6021fa7fb9cb601e19aa8ceadaf883803c4b8c8",
+			"voice": "Adam",
+			"text": "Chú ơi, sáu người đi một xe được hông chú?"
+		},
+		"taxi.talk.2": {
+			"file": "taxi.talk.2.ogg",
+			"duration_s": 1.88,
+			"hash": "c39d37bfda8911166bc8faadbd4414c9a26bba02a5a2d6a9f387a11616843c2c",
+			"voice": "Minh Triết",
+			"text": "Sáu người lận hả? Xe bốn chỗ mà anh."
+		},
+		"taxi.talk.3": {
+			"file": "taxi.talk.3.ogg",
+			"duration_s": 3.11,
+			"hash": "ef62705f44c2757f64497f265c1ad80d3cdf38f14ea0731e4ea34b098a77d6fe",
+			"voice": "Mỹ Duyên",
+			"text": "Có hai đứa nhỏ hà, ngồi trong lòng được mà."
+		},
+		"taxi.talk.4": {
+			"file": "taxi.talk.4.ogg",
+			"duration_s": 1.72,
+			"hash": "7660a53337b252f9d7d1b6bdfcb35d9569f634431c44ee60507fa96ed7753a57",
+			"voice": "Minh Triết",
+			"text": "Công an thấy là phạt tui đó chị."
+		},
+		"taxi.talk.5": {
+			"file": "taxi.talk.5.ogg",
+			"duration_s": 1.89,
+			"hash": "ad706d459f28c4ca435d071bcc464beab17781a2671e7661c6364b233c1f931d",
+			"voice": "Adam",
+			"text": "Gần xịt hà chú, ra Bãi Sau thôi."
+		},
+		"taxi.talk.6": {
+			"file": "taxi.talk.6.ogg",
+			"duration_s": 2.81,
+			"hash": "88be0b28193b8d636c535a1b3a562eb2d594713e0fc7cf2ed22c4e7290f56b20",
+			"voice": "Minh Triết",
+			"text": "Thôi, lên đi. Mấy đứa nhỏ ngồi thấp thấp giùm tui nghen."
 		}
 	}
 }
