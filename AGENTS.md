@@ -151,7 +151,7 @@ xvfb-run -a -s "-screen 0 2560x2560x24" godot --path . --rendering-driver vulkan
 # The project scripts (they do the commands above)
 tools/setup.sh               # Godot 4.8 in .tools/godot/, GUT in addons/gut/
 tools/setup.sh --templates   # also the export templates
-tools/test.sh                # all unit tests
+tools/test.sh                # all unit tests (--part=traffic or --part=others: one of the two parts of CI)
 tools/playtest.sh fp_walk    # one play test at 1280x720 with the Mobile renderer
 tools/playtest.sh fp_walk --size=2400x1080
 tools/playtest.sh fp_layout --renderer=compatibility   # the renderer of the web build
