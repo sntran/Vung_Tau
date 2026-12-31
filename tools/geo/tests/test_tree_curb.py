@@ -6,6 +6,7 @@ from shapely.geometry import LineString
 
 from geodata import trees
 from geodata.config import BUILD, ROOT
+from geodata.road_ground import NOT_ASPHALT
 
 # A street of 12 m from west to east, with a sidewalk of 2 m on each side: the curbs are at y = 4 and y = -4 on the map.
 STREET = [(LineString([(0, 0), (100, 0)]), 12.0, "both")]
@@ -53,3 +54,38 @@ def test_the_trees_of_the_town_leave_room_on_the_sidewalks():
     streets = [(LineString([(p[0], -p[2]) for p in r["points"]]), r["width"], r.get("sidewalk", "")) for r in roads if len(r["points"]) > 1]
     trunks = {name: kind.get("trunk_radius", 0.0) for name, kind in kinds.items()}
     assert trees.to_curb(record, streets, trunks) == 0
+
+
+def test_a_tree_on_the_asphalt_goes_over_the_edge():
+    # The sidewalk is on the left side (north) only: the curb is at y = 4 there, and the edge at y = -6 on the other side.
+    street = [(STREET[0][0], 12.0, "left")]
+    record = _record([50.0, 1.0, 5.2, 0.9], [20.0, 1.0, -5.2], [70.0, 1.0, 9.0])
+    assert trees.off_asphalt(record, street, 1.5, lambda x, y: 2.0) == (1, 0)
+    assert record["types"]["shade"] == [[50.0, 2.0, 7.5, 0.9], [20.0, 1.0, -5.2], [70.0, 1.0, 9.0]]
+    assert trees.off_asphalt(record, street, 1.5, lambda x, y: 2.0) == (0, 0)
+
+
+def test_a_tree_stands_in_the_middle_of_a_narrow_median():
+    # The edges of the two streets are at y = -6 and y = -6.8.
+    street = [(STREET[0][0], 12.0, ""), (LineString([(0, -9.8), (100, -9.8)]), 6.0, "")]
+    record = _record([50.0, 1.0, 5.2])
+    assert trees.off_asphalt(record, street, 1.5, lambda x, y: 1.0) == (1, 0)
+    assert record["types"]["shade"] == [[50.0, 1.0, 6.4]]
+
+
+def test_a_tree_with_no_free_place_goes_away():
+    street = [(STREET[0][0], 12.0, "")]
+    record = _record([50.0, 1.0, 5.2])
+    assert trees.off_asphalt(record, street + [(LineString([(0, -9), (100, -9)]), 6.0, "")], 1.5, lambda x, y: 1.0) == (0, 1)
+    record = _record([50.0, 1.0, 5.2], [50.0, 1.0, -5.2])
+    assert trees.off_asphalt(record, street, 1.5, lambda x, y: 1.0, lambda x, y: y > 0.0) == (1, 1)
+    assert record["types"]["shade"] == [[50.0, 1.0, -7.5]]
+
+
+def test_no_tree_of_the_town_stands_on_the_asphalt():
+    record = json.loads((BUILD / "trees.json").read_text(encoding="utf-8"))
+    roads = json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))
+    roads = roads.get("roads", roads)
+    streets = [(LineString([(p[0], -p[2]) for p in r["points"]]), r["width"], r.get("sidewalk", "")) for r in roads
+               if len(r["points"]) > 1 and not r.get("tunnel") and r["type"] not in NOT_ASPHALT]
+    assert trees.off_asphalt(record, streets, 1.5, lambda x, y: 0.0) == (0, 0)

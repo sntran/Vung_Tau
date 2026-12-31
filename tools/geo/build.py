@@ -416,6 +416,12 @@ def build(raw: Path, out: Path, geo: Path) -> int:
                                      {k: v.get("trunk_radius", 0.0) for k, v in kinds.get("types", kinds).items()
                                       if isinstance(v, dict)})
         log(f"{moved} trees moved from the middle of a sidewalk to the curb")
+        moved, gone = trees_module.off_asphalt(
+            tree_record, [(shapely.LineString(r.points), r.width, r.sidewalk) for r in roads
+                          if len(r.points) > 1 and not r.tunnel and r.type not in road_ground.NOT_ASPHALT],
+            float(config.trees["street"]["out_from_edge_m"]), lambda x, y: float(grid.sample(x, -y)),
+            lambda x, y: not keep_out(x, y))
+        log(f"{moved} trees moved off the asphalt, and {gone} went away")
 
     # Write the files. Keep the files of tide.py and footprints.py.
     # (A map keeps its import file, report 0009, D-0009-10.)

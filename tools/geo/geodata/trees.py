@@ -55,6 +55,11 @@ SEAM_M = 4.0
 MIDDLE_M = (0.75, 1.65)
 CURB_IN_M = 0.45
 TRUNK_IN_M = 0.15
+# off_asphalt(): the least width of a median with a tree, how far a tree goes along its street, and its least distance from another
+# tree (m).
+MEDIAN_M = 0.7
+ALONG_M = 20.0
+TREE_GAP_M = 2.0
 
 
 class _Place:
@@ -408,6 +413,78 @@ def to_curb(record: dict, streets: list, trunks: dict) -> int:
                 moved += 1
                 break
     return moved
+
+
+def off_asphalt(record: dict, streets: list, out_m: float, ground, free=lambda x, y: True) -> tuple[int, int]:
+    """Moves each tree that stands on the asphalt of a street over the edge, to the side where it stands. A rule puts the trees of a
+    street with a sidewalk 0.8 m in from the edge on both sides, but some streets have a sidewalk on one side only: 33 trees stood on
+    the asphalt there, 32 of them on Thùy Vân, and my scooter hit one of them (PT-99 in CI, 2026-12-31).
+    record: the trees (_make()). streets: (line on the map, width, sidewalk) of each street with vehicles. out_m: how far from the edge
+    the tree stands then. Where another street is there, it stands in the middle of the median, or up to ALONG_M along the street.
+    ground(x, y): the height. free(x, y): False where no tree can stand. A tree with no free place goes away.
+    Returns the numbers of the trees that moved and that went away. A second call changes nothing."""
+    tree = STRtree([s[0] for s in streets])
+    others = cKDTree(np.array([(row[0], -row[2]) for rows in record["types"].values() for row in rows]).reshape(-1, 2))
+    moved = gone = 0
+
+    def edges_at(p: Point, reach: float) -> list:
+        """The streets with their asphalt under the point or nearer than reach: (the distance to the edge, the street, the place on its
+        line, the way out from the line, the distance from the line to the edge)."""
+        found = []
+        for i in tree.query(p, predicate="dwithin", distance=20.0):
+            line, width, sidewalk = streets[i]
+            s = line.project(p)
+            if s <= 0.0 or s >= line.length:
+                continue
+            on = np.array(line.interpolate(s).coords[0])
+            ahead = np.array(line.interpolate(s + 0.5).coords[0]) - np.array(line.interpolate(max(s - 0.5, 0.0)).coords[0])
+            out = np.array([p.x, p.y]) - on
+            side = "left" if ahead[0] * out[1] - ahead[1] * out[0] > 0 else "right"
+            walk = width >= MIN_SIDEWALK_ROAD_M and sidewalk in ("both", side)
+            edge = width / 2.0 - (SIDEWALK_WIDTH_M if walk else 0.0)
+            if line.distance(p) < edge + reach:
+                # A tree on the line itself goes to the right side.
+                way = out if np.hypot(*out) > 0.01 else np.array([ahead[1], -ahead[0]])
+                found.append((line.distance(p) - edge, i, s, way / np.hypot(*way), edge))
+        return sorted(found, key=lambda e: e[0])
+
+    def is_free(to, at) -> bool:
+        near = [k for k in others.query_ball_point(to, TREE_GAP_M) if np.hypot(*(others.data[k] - at)) > 0.05]
+        return not near and not edges_at(Point(*to), MEDIAN_M / 2.0) and free(float(to[0]), float(to[1]))
+
+    def place_of(at):
+        _, i, s, way, edge = edges_at(Point(*at), -0.05)[0]
+        line = streets[i][0]
+        left = np.array([-way[1], way[0]])
+        for along in sorted(np.arange(-ALONG_M, ALONG_M + 0.5, 1.0), key=abs):
+            on = np.array(line.interpolate(s).coords[0]) + left * along
+            on = np.array(line.interpolate(line.project(Point(*on))).coords[0])
+            to = on + way * (edge + out_m)
+            if is_free(to, at):
+                return to
+            there = [e for e in edges_at(Point(*to), 0.0) if e[1] != i]
+            if there:
+                # The middle between the edge of this street and the edge of the other one.
+                to = on + way * (edge + (out_m + there[0][0]) / 2.0)
+                if is_free(to, at):
+                    return to
+        return None
+
+    for kind, rows in record["types"].items():
+        kept = []
+        for row in rows:
+            at = np.array([row[0], -row[2]])
+            if not edges_at(Point(*at), -0.05):
+                kept.append(row)
+                continue
+            to = place_of(at)
+            if to is None:
+                gone += 1
+                continue
+            kept.append([round(float(to[0]), 2), round(float(ground(to[0], to[1])), 2), round(-float(to[1]), 2), *row[3:]])
+            moved += 1
+        record["types"][kind] = kept
+    return moved, gone
 
 
 def _grove(grove: dict, place, found: dict, leans: dict, counts: dict, groups: dict) -> None:
