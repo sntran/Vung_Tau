@@ -361,7 +361,7 @@ func test_no_walker_is_shown_in_my_body_while_i_walk_among_walkers() -> void:
 				if to.length() < 0.3:
 					goal = (goal + 1) % goals.size()
 					to = goals[goal] - me
-				me = _move_and_stop(me, to.limit_length(Player.WALK_SPEED * frame), list, touch)
+				me = _move_and_stop(me, to.limit_length(Player.WALK_SPEED * frame), list.map(_xz), touch)
 				people.step_walkers(Vector3(me.x, 0.0, me.y), frame)
 				t += frame
 				for w in list:
@@ -372,12 +372,55 @@ func test_no_walker_is_shown_in_my_body_while_i_walk_among_walkers() -> void:
 					frame, seed_value, nearest])
 
 
+## PT-74 run 2 (CI run 52703685478, 2026-12-30): a walker was 0.50 m from me for one physics step (the bodies touch at 0.53 m). A walker moves
+## in a frame of the picture, and the physics has its new place only after the next step. In that step my body goes on, and only the old
+## place of the walker stops it.
+func test_a_walker_that_comes_to_me_is_not_in_my_body_after_my_next_step() -> void:
+	var touch := Player.RADIUS + ShowcasePeople.BODY_RADIUS
+	var step := Player.WALK_SPEED / Engine.physics_ticks_per_second
+	var people := _people()
+	var w := _walker(people, 10.0, 1.0, 0.0)
+	var model := w.model as Node3D
+	var nearest := INF
+	# I walk to +x. The walker was 1 m to 1.4 m from me, and it comes to my body from each side in one long frame.
+	for degrees in range(-180, 180, 15):
+		for from_m: float in [1.0, 1.4]:
+			var me := Vector2(10.0, 0.0)
+			var side := Vector2.RIGHT.rotated(deg_to_rad(degrees))
+			var before := me + side * from_m
+			model.position = Vector3(before.x, 0.0, before.y)
+			people.keep_bodies()
+			people._player_pos = me
+			people._player_step = step
+			var to := me + side.rotated(0.3) * 0.4
+			people._show_at(w, model.transform.basis, to, Vector2.ZERO, to, touch)
+			me = _move_and_stop(me, Vector2(step, 0.0), [before], touch)
+			nearest = minf(nearest, _xz(w).distance_to(me))
+	assert_gt(nearest, touch - 0.001, "no walker is in my body after my next step: the nearest %.3f m" % nearest)
+
+
+## A walker that stands stays where it is when I walk against it: I cannot push it along.
+func test_i_do_not_push_a_walker_that_stands() -> void:
+	var touch := Player.RADIUS + ShowcasePeople.BODY_RADIUS
+	var people := _people()
+	var w := _walker(people, 10.0, 1.0, 0.0)
+	people.step_walkers(Vector3.INF, DT)
+	var p := _xz(w)
+	var me := p - Vector2(touch, 0.0)
+	people._player_step = Player.WALK_SPEED / 60.0
+	for f in 60:
+		people.keep_bodies()
+		people._player_pos = me
+		people._show_at(w, (w.model as Node3D).transform.basis, p, Vector2.ZERO, p, touch)
+		me = _move_and_stop(me, Vector2(Player.WALK_SPEED / 60.0, 0.0), [_xz(w)], touch)
+	assert_lt(_xz(w).distance_to(p), 0.001, "it stays at its place")
+
+
 ## My body (a circle) moves by "motion" from "me" and stops where it touches a
-## walker where the walker is shown ("touch": the two radii). From a place in
+## walker ("places": where the walkers are shown; "touch": the two radii). From a place in
 ## a walker, it first goes out of it (the physics does that).
-func _move_and_stop(me: Vector2, motion: Vector2, list: Array[Dictionary], touch: float) -> Vector2:
-	for w in list:
-		var s := _xz(w)
+func _move_and_stop(me: Vector2, motion: Vector2, places: Array, touch: float) -> Vector2:
+	for s: Vector2 in places:
 		var gap := me.distance_to(s)
 		if gap < touch:
 			me = s + (me - s).normalized() * touch if gap > 0.0 else s + Vector2(touch, 0.0)
@@ -386,8 +429,8 @@ func _move_and_stop(me: Vector2, motion: Vector2, list: Array[Dictionary], touch
 	if length <= 0.0:
 		return me
 	var dir := motion / length
-	for w in list:
-		var rel := _xz(w) - me
+	for s: Vector2 in places:
+		var rel := s - me
 		var along := rel.dot(dir)
 		if along <= 0.0:
 			continue
@@ -725,6 +768,26 @@ func test_a_walker_close_behind_me_goes_across_its_way_and_past_me() -> void:
 	assert_eq(turned, PackedStringArray(), "no walker of %d turns back" % cases)
 
 
+func test_a_walker_that_goes_on_slowly_or_across_its_way_does_not_turn_back() -> void:
+	# PT-93 run 6 (CI run 52749523387, and two of my records of 2026-12-30): more than HOLD_S after its last mark, a walker went on at
+	# 0.22 m/s past one that came, and another one went to the other side of its way at 1 m/s to go around me. The two turned back.
+	# [the velocity along its way and to its right (m/s), the place to the right of its lane (m), the times that it turns back]
+	for case: Array in [[Vector2(0.22, 0.0), 0.0, 0], [Vector2(0.05, -1.0), 0.6, 0], [Vector2(0.05, 1.0), -0.6, 0],
+			[Vector2(0.05, 0.0), 0.0, 1], [Vector2(0.05, 1.0), 0.6, 1], [Vector2(-0.3, 0.0), 0.0, 1]]:
+		for way: float in [1.0, -1.0]:
+			var people := _people()
+			var w := _walker(people, 20.0, way, 0.0, 1.0)
+			people.step_walkers(Vector3.INF, DT)
+			var b: BoidsBoid = people._sim.boid(int(w.id))
+			b.pos = Vector2(20.0, float(case[1]) * way)
+			b.vel = (case[0] as Vector2) * way
+			w.walk.mark = 20.0 * way
+			w.walk.mark_time = people._sim.time - ShowcasePeople.HOLD_S - 0.1
+			people._after_step(w.id, b)
+			assert_eq(int(w.walk.holds), int(case[2]), "the velocity %s, %.1f m to the right of its lane, the way %.0f" % [case[0], case[1], way])
+			people.close()
+
+
 ## The place "along" m along a way from the origin along x to "corner" and then in the direction "on", "side" m to the right of it.
 func _of_line(corner: Vector2, on: Vector2, along: float, side: float) -> Vector2:
 	var past := along - corner.x
@@ -923,7 +986,7 @@ func test_a_walker_that_comes_nearer_than_me_comes_first() -> void:
 			var a := _walker(people, 37.5, 1.0, 0.84, 1.0, 1.003)
 			var list: Array[Dictionary] = [a, b]
 			var walk_me := func(me: Vector3, dt: float) -> Vector3:
-				var at := _move_and_stop(Vector2(me.x, me.z), Vector2(-1.4 * dt, 0.0), list, touch)
+				var at := _move_and_stop(Vector2(me.x, me.z), Vector2(-1.4 * dt, 0.0), list.map(_xz), touch)
 				return Vector3(at.x, 0.0, at.y)
 			var result := _meetings(people, list, frame, 40.0, Vector3(40.5 + 0.4 * shift, 0.0, 0.0), walk_me)
 			people.close()

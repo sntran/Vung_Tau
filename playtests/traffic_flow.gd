@@ -49,6 +49,14 @@ const PERSON_AHEAD_M := 7.0
 const WAITS_BEHIND_M := 5.0
 ## Such a vehicle gets its speed again in this time (s).
 const GOES_AGAIN_S := 4.0
+## In a group that waited, the last ones need more time, up to this (s): until one was faster than GROUP_KMH, it still counts as one that
+## waited. CI run 52725299233 (2026-12-30): two scooters went past me at 5 and 9 km/h, and the person who had crossed was 8.7 m away.
+const GROUP_GOES_S := 10.0
+const GROUP_KMH := 15.0
+## One that brakes for a moment is not slow: the way of a vehicle in the last seconds of the game counts too (s). 2026-12-30: in 8 of 210
+## runs, one vehicle was slower than SLOW_KMH at my place. In the two that I have a trace of, a scooter swung to the curb behind a
+## parked car while another one passed it, braked from 14 to 2 km/h before me for one second, and went on.
+const SLOW_FOR_S := 4.0
 ## I stand on the sidewalk this far from the edge of the road (m).
 const CURB_M := 0.8
 ## No trunk of a tree is nearer than this to my place (m).
@@ -176,7 +184,7 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	var sight := _sight(w)
 	var camera: Camera3D = sight.camera
 	c["hour_in_view"] = _hour_in_view(w, sight)
-	var last := [null]
+	var last := [null, w.traffic.clock]
 	var track := func() -> void:
 		var now := {}
 		for v: Dictionary in w.traffic.vehicles():
@@ -187,14 +195,26 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 					c.came_in_view += 1
 					_note_view(c, "came", now[id], camera)
 			for id: int in last[0]:
-				if not now.has(id) and _view_of(w, sight, last[0][id]) == 0:
+				if now.has(id):
+					continue
+				# The place where it is now: with 4 frames in a second, it can go past the end of the cards in the frame in which it goes
+				# (4 of 493 runs, 2026-12-30: "went, 250 m from my eye").
+				var gone: Dictionary = (last[0][id] as Dictionary).duplicate()
+				var step: Vector2 = gone.vel * maxf(w.traffic.clock - float(last[1]), 0.0)
+				gone.pos += Vector3(step.x, 0.0, step.y)
+				if _view_of(w, sight, gone) == 0:
 					c.went_in_view += 1
-					_note_view(c, "went", last[0][id], camera)
+					_note_view(c, "went", gone, camera)
 		last[0] = now
+		last[1] = w.traffic.clock
 	w.get_tree().process_frame.connect(track)
 	var last_along := {}
 	var near_since := {}
 	var waited := {}
+	# The clock when a vehicle was faster than GROUP_KMH the last time.
+	var went := {}
+	# The clock and the place of each vehicle in the last SLOW_FOR_S seconds.
+	var trail := {}
 	c["frames_from"] = Engine.get_process_frames()
 	c["ms_from"] = Time.get_ticks_msec()
 	c["clock_from"] = w.traffic.clock
@@ -280,11 +300,20 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 			# A vehicle passes me when it crosses the line across the street at my place.
 			var rel := pos - at
 			var a := rel.dot(along)
+			if (v.vel as Vector2).length() * 3.6 > GROUP_KMH:
+				went[v.id] = w.traffic.clock
+			var its_way: Array = trail.get_or_add(v.id, [])
+			its_way.append([w.traffic.clock, pos])
+			while its_way.size() > 2 and w.traffic.clock - float(its_way[1][0]) >= SLOW_FOR_S:
+				its_way.pop_front()
 			if absf(rel.dot(right)) < width / 2.0 + 1.0 and absf(a) < 15.0:
-				if (v.vel as Vector2).length() * 3.6 < SLOW_KMH and _waits(w, w.traffic._cars[v.id]):
+				# A rider on the sidewalk goes past at a walking speed (plan 0038, R11).
+				if over or (v.vel as Vector2).length() * 3.6 < SLOW_KMH and _waits(w, w.traffic._cars[v.id]):
 					waited[v.id] = w.traffic.clock
 				if last_along.has(v.id) and signf(last_along[v.id]) != signf(a) and not c.passed.has(v.id):
-					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide, w.traffic.clock - float(waited.get(v.id, -INF)) < GOES_AGAIN_S]
+					var last_wait := float(waited.get(v.id, -INF))
+					var in_group: bool = float(went.get(v.id, -INF)) < last_wait and w.traffic.clock - last_wait < GROUP_GOES_S
+					c.passed[v.id] = [(v.vel as Vector2).length() * 3.6, v.wide, w.traffic.clock - last_wait < GOES_AGAIN_S or in_group, _mean_kmh(its_way)]
 					if c.passed[v.id][0] < SPEED_KMH.x and c.slow_where.size() < 6:
 						c.slow_where.append("%d (%s) %.0f km/h%s" % [v.id, v.kind, c.passed[v.id][0], _beside(w, pos)])
 					c.along += 1 if a > 0.0 else 0
@@ -298,6 +327,14 @@ func _watch(d: PlaytestDriver, w: VungTau, at: Vector3, along: Vector3, right: V
 	c["came"] = w.traffic._next_id - int(c.id_from)
 	c["reach"] = w.traffic.reach()
 	return c
+
+
+## The speed over the points [the clock, the place] of a vehicle (km/h).
+static func _mean_kmh(its_way: Array) -> float:
+	var length := 0.0
+	for k in range(1, its_way.size()):
+		length += (its_way[k][1] as Vector3).distance_to(its_way[k - 1][1])
+	return length / maxf(float(its_way[-1][0]) - float(its_way[0][0]), 0.001) * 3.6
 
 
 ## True when a vehicle waits for a person on the road in front of it, or behind a vehicle that stands.
@@ -359,7 +396,7 @@ func _check(d: PlaytestDriver, c: Dictionary, night: bool) -> void:
 	d.expect(c.in_box == 0, "D-0035-05: no vehicle and no rider is in a box of the town (%d boxes show within %.0f m): %d positions of %d vehicles%s" % [
 			c.town_boxes, TOWN_RADIUS, c.in_box, c.box_ids.size(), (": " + "; ".join(c.box_where)) if not c.box_where.is_empty() else ""])
 	d.expect(c.no_rider == 0, "each vehicle in the view has a rider (%d of %d samples with one without)" % [c.no_rider, c.samples])
-	var out: Array = c.passed.values().filter(func(one: Array) -> bool: return one[0] < SLOW_KMH and not one[2] or one[0] > SPEED_KMH.y)
+	var out: Array = c.passed.values().filter(func(one: Array) -> bool: return one[0] < SLOW_KMH and one[3] < SLOW_KMH and not one[2] or one[0] > SPEED_KMH.y)
 	d.expect(out.is_empty(), "the speeds are %.0f to %.0f km/h: %d of %d out" % [SLOW_KMH, SPEED_KMH.y, out.size(), speeds.size()])
 	var stop: Array = c.passed.values().filter(func(one: Array) -> bool: return one[0] < SLOW_KMH and one[2])
 	d.expect(stop.size() <= maxi(2, floori(speeds.size() * WAITS_PART)), "most vehicles do not stop for the people who cross: %d of %d go slower than %.0f km/h for them" % [

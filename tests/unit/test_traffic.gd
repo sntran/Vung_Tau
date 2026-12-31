@@ -44,6 +44,41 @@ func _run(t: Traffic, eye: Vector3, seconds: float, each: Callable = Callable())
 			each.call(f)
 
 
+## PT-91 against the stream, 2026-12-30: with less than 1 m between my scooter and the curb, the simulation has a scooter that comes past
+## me 0.7 m on the sidewalk. It showed at the edge of the road, 0.05 m in my scooter.
+func test_a_scooter_near_me_shows_where_the_simulation_has_it() -> void:
+	var t := _traffic(17.0 * 60.0)
+	var eye := _ba_cu()
+	_run(t, eye, 2.0)
+	t.sim.finish()
+	t._show(eye)
+	var k_there := 0
+	while t._there[k_there].wide != null:
+		k_there += 1
+	var v := t._there[k_there]
+	var i := t._there_at[k_there]
+	# 0.7 m past the right edge of its road.
+	var d := routes.tangent_at(v.edge, v.s)
+	var out := Vector2(-d.y, d.x)
+	var off := Vector2(t._values[i], t._values[i + 1])
+	while off.distance_to(routes.road_point(off)) < 0.7:
+		off += out * 0.05
+	for k in [0, 4]:
+		t._values[i + k] = off.x
+		t._values[i + k + 1] = off.y
+	v.slid = true
+	v.curb = false
+	v.near_wide = false
+	t.keep_out = Callable()
+	t._player = Vector3(off.x, 0.0, off.y) - Vector3(out.x, 0.0, out.y) * 1.4
+	t._show(eye)
+	assert_lt(Vector2(v.render.x, v.render.z).distance_to(off), 0.01, "near me it shows at its place")
+	t._player = Vector3.INF
+	t._show(eye)
+	assert_gt(Vector2(v.render.x, v.render.z).distance_to(off), 0.6, "far from me it shows on the road")
+	t.close()
+
+
 ## PT-94, 2026-12-29: _show() takes the vehicles that _upkeep() found. One can go out between the two.
 func test_a_vehicle_that_went_out_in_this_frame_does_not_show() -> void:
 	var t := _traffic(17.0 * 60.0)
@@ -787,7 +822,7 @@ func test_the_vehicles_near_me_have_bodies() -> void:
 ## eye is not in the view (I cannot see it, nor its shadow). Each other vehicle
 ## is in the view, and each vehicle has its place (vehicles()) for the play
 ## tests and the sounds.
-## PT-94 (D11): a vehicle past BODY_RANGE and out of VIEW_HALF_DEG to each
+## PT-94 (D11): a vehicle past BODY_RANGE and out of SHOW_HALF_DEG to each
 ## side of the eye is not in the view. The camera sees at most 45 degrees to
 ## each side (the Settings app: 90 degrees at most), and its shadow is not in
 ## the view either.
@@ -809,7 +844,7 @@ func test_the_view_has_no_far_vehicle_out_of_the_sight_of_the_eye() -> void:
 		var expected := 0
 		var behind := 0
 		var side := 0
-		var cos_half := cos(deg_to_rad(Traffic.VIEW_HALF_DEG))
+		var cos_half := cos(deg_to_rad(Traffic.SHOW_HALF_DEG))
 		for v: Dictionary in t.vehicles():
 			var at: Vector3 = v.pos
 			var to := Vector2(at.x - eye.x, at.z - eye.z)
