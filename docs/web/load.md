@@ -1275,3 +1275,16 @@ The frames each second are 3.1 with the traffic and 3.4 without it (91 %, limit 
 - **D11, the frames each second**, in four pairs of the page `ba_cu`: **82 %**, 112 %, 94 %, and 97 % of those without the traffic (limit 90 %). The mean is 96 %. One pair fails.
 - **D11, the time of the scripts**: the traffic takes 4.6 % to 5.8 % of the time of a frame (at most 10 %).
 - **R16** passes, and **R18** fails as before. The console has no script error.
+
+**The live build of step 2** (`dcfdf91c63ce`, 2026-12-31), a new browser, Ba Cu at 17:00, four starts: the first frame at 28.4, 21.0, 22.3, and 24.0 s, and "can move" at 32.3, 23.6, 25.8, and 27.0 s. The slow one is the first start after the deploy. At most 385 draw calls and 170 579 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 44.5 s | 50.2 s | 303 m | 262 ms / 1 024 ms | 259, 59.7 s, 1 878 ms, 26 | – | **992 ms** / **789 ms** (512 ms) | 855 MB (2 271 MB) | 461, 215 507 | FAIL (R18) |
+| `hem` | 41.6 s | 47.5 s | – | 256 ms / 1 124 ms | 37, 9.3 s, 844 ms, 19 | – | **1 096 ms** / 505 ms (506 ms) | 948 MB (2 271 MB) | 443, 162 038 | FAIL (R18) |
+| `ba_cu_traffic` | 41.1 s | 47.4 s | 303 m | 300 ms / 1 347 ms | 235, 59.7 s, 2 848 ms, 60 | 4.8 % | **1 352 ms** / 437 ms (550 ms) | 858 MB (2 265 MB) | 445, 210 242 | FAIL (R18) |
+| `ba_cu_no_traffic` | 41.2 s | 46.5 s | 300 m | 217 ms / 946 ms | 261, 58.8 s, 14 ms, 0 | – | **945 ms** / 403 ms (467 ms) | 854 MB (2 096 MB) | 414, 200 265 | FAIL (R18) |
+
+- **D11, the frames each second**, in five pairs of the page `ba_cu`: **72 %**, 98 %, **90 %**, 90 %, and 95 % of those without the traffic. The mean is **89 %**, just under the limit of 90 %, and it was 96 % with step 1. Two pairs fail (the second pair of 90 % is a little less than 90 %).
+- **D11, the time of the scripts**: the traffic takes 4.5 % to 5.2 % of the time of a frame (at most 10 %).
+- **R16** passes, and **R18** fails as before. The console has no script error.
