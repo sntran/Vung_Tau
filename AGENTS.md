@@ -307,7 +307,7 @@ tools/playtest.sh solid_town       # PT-100: into the fronts of 20 buildings, on
 tools/playtest.sh street_life      # PT-101: the traffic, the people, the motorbikes, the poles, and the lamps of six streets at 17:00
 tools/playtest.sh known_place_shots   # PT-102: the stand-ins of the nine known places, from the eye of a person and from higher
 tools/playtest.sh hidden_parts     # PT-103: the picture with the table of the hidden parts is the same as the picture with all the parts (12 points in 6 runs)
-tools/playtest.sh wide_vehicles   # PT-106: I pass a mini truck, a xích lô, and a xe ba gác with pipes, I meet a van, I stand before a car, and the pictures of each vehicle, of the goods, and of two people on a motorbike
+tools/playtest.sh wide_vehicles   # PT-106 (4 runs): I pass a mini truck, a xích lô, and a xe ba gác with pipes, I meet a van, I stand before a car, and the pictures of each vehicle, of the goods, and of two people on a motorbike
 tools/playtest.sh parked_and_waiting   # PT-107: past the parked cars and the xích lô of Bãi Sau, to a quán cóc, and the shade of six places at 09:00 and 15:00
 tools/playtest.sh street_look      # PT-104: eight places at 14:00 with the shade of the sun and without it, and three places at the other hours
 python tools/look/street_look.py DIR --out SHEET.jpg   # the pictures of PT-104 beside the real photos, and their colors (plan 0037, R5)
