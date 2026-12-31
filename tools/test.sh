@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
-# Import the project and run all unit tests in tests/unit/.
+# Import the project and run all unit tests in tests/unit/, or one of the two parts of CI:
+#   tools/test.sh [--part=traffic | --part=others]
+# "traffic" has the files of the traffic (TRAFFIC below), and "others" has each other file. Each part takes about half of the time: all
+# the tests in one job needed 28 to 30 minutes, and the job has a limit of 30 minutes (Test 52897926969, 2026-12-31).
 # The exit code is 0 only when all tests pass.
 set -euo pipefail
+
+TRAFFIC='/test_(traffic|wide|sidewalk)[a-z_0-9]*\.gd$'
+PART=""
+for arg in "$@"; do
+  case "$arg" in
+    --part=traffic | --part=others) PART="${arg#--part=}" ;;
+    *) echo "test.sh: unknown argument $arg" >&2; exit 2 ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:-$ROOT/.tools/godot/godot}"
@@ -39,10 +51,16 @@ if $in_git && [[ "$(imports_state)" != "$before" ]]; then
   exit 1
 fi
 
-echo "Run the unit tests."
+echo "Run the unit tests${PART:+ (part "$PART")}."
+WHICH=(-gdir=res://tests/unit -ginclude_subdirs)
+if [[ -n "$PART" ]]; then
+  MATCH=-E
+  [[ "$PART" == others ]] && MATCH=-vE
+  WHICH=("-gtest=$(cd "$ROOT" && find tests/unit -name "test_*.gd" | sort | grep $MATCH "$TRAFFIC" | sed "s|^|res://|" | paste -sd, -)")
+fi
 set +e
 "$GODOT" --headless --path "$ROOT" --audio-driver Dummy \
-  -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit 2>&1 | tee "$LOG"
+  -s addons/gut/gut_cmdln.gd "${WHICH[@]}" -gexit 2>&1 | tee "$LOG"
 status=${PIPESTATUS[0]}
 set -e
 

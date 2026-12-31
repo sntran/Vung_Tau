@@ -23,6 +23,9 @@ const BESIDE := 0.8
 ## A rider with a person in its way goes at this part of its speed ("slow a little"), and not slower than SLOW_LEAST (m/s).
 const SLOW := 0.72
 const SLOW_LEAST := 2.6
+## A rider who is nearly past does not brake for the person: with this gap at the least (m), from this speed on (m/s).
+const PAST_GAP := 0.3
+const PAST_LEAST_MS := 2.0
 
 ## A crossing for the card (R4): a street of this width or more (m), and this part of the time at an even speed.
 const STREET_M := 5.0
@@ -109,6 +112,15 @@ func text() -> String:
 func forget() -> void:
 	_from = Vector2.INF
 	_last.clear()
+
+
+## True when a vehicle that goes straight on at its speed is past before the person comes to its line, with PAST_GAP between the two. "aside"
+## is how far the person is to the right of the vehicle (m); the others are those of band().
+static func is_past_before(aside: float, across: float, gap: float, closing: float, long: float, half: float) -> bool:
+	if closing < PAST_LEAST_MS or aside * across > 0.0 or absf(across) < 0.2:
+		return false
+	var time := maxf(gap + long + 2.0 * HALF, 0.0) / closing
+	return absf(aside) - absf(across) * time > HALF + half + PAST_GAP
 
 
 ## The part of the road that a person closes for a vehicle, from side to side (m, to the right of the line of the lane):

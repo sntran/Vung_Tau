@@ -96,7 +96,9 @@ func run(d: PlaytestDriver) -> void:
 	if part == "family":
 		d.expect(taxi.low > 0.04, "it stands %.2f m lower" % taxi.low)
 	if part != "two":
-		await d.look_at_point(_ground(w, taxi.pos) + Vector3.UP, 3.0, 5.0)
+		# At once: it drives away while a drag of the finger turns the view (CI run 52883275585, 2026-12-31: more than 5 s).
+		d.turn_now(_ground(w, taxi.pos) + Vector3.UP)
+		await d.wait_frames(2)
 	await d.screenshot("%s_away" % part)
 	d.step("%s: the least gap to me %.2f m, %d frames with a touch %s" % [part, _touch.least, _touch.count, _touch.where])
 	d.expect(_touch.count == 0, "nothing touches me")

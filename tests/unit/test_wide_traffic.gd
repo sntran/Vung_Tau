@@ -541,10 +541,14 @@ func test_a_rider_waits_before_a_knot() -> void:
 	t.sim.time += 0.1
 	t._waits_before_a_knot(rider, rider.at)
 	assert_almost_eq(rider.knot_speed, 0.0, 0.5, "it stands before the knot")
-	for i in 100:
+	var waits := 0.0
+	while rider.knot_speed != INF and waits < 60.0:
+		waits += 0.1
 		t.sim.time += 0.1
 		t._waits_before_a_knot(rider, rider.at)
-	assert_eq(rider.knot_speed, INF, "it does not wait for ever")
+		# Its turn does not end here (test_traffic_knot.gd looks at the turn).
+		rider.round_s = 0.0 if waits > Traffic.FULL_MOST_S - 1.0 else rider.round_s
+	assert_almost_eq(waits, Traffic.FULL_WAIT_S if routes.back_of(rider.edge) < 0 else Traffic.FULL_MOST_S, 1.0, "it does not wait for ever")
 	rider.knot_s = 0.0
 	rider.at = Vector2(0.0, 8.5)
 	t.sim.time += 0.1
@@ -589,4 +593,85 @@ func test_the_other_half_is_not_free_when_a_rider_stands_there() -> void:
 	other.at = Vector2(4.0, 8.0)
 	assert_true(free.call(), "one that stands farther to its curb does not")
 	t._cars.clear()
+	t.close()
+
+
+## PT-108, 2026-12-31 (day 878): the riders of the two directions stood on the half of the others, face to face. A rider stays on its own
+## half while one that faces it is on the other half, also when that one stands.
+func test_a_rider_stays_on_its_half_while_one_is_there() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	t.setup(routes, _table(0.0), {"seed": 1, "view": false, "ways": ways})
+	var up := Vector2(0.0, 1.0)
+	var rider := Traffic._Vehicle.new()
+	rider.id = 1
+	rider.at = Vector2.ZERO
+	t._cars[1] = rider
+	var other := Traffic._Vehicle.new()
+	other.id = 2
+	t._cars[2] = other
+	# The half of the lane is 2 m. The rider is in its middle, so the other half is 2 m to 6 m to the left (+x).
+	var free := func(at: Vector2, heading: Vector2) -> bool:
+		other.at = at
+		other.h_now = heading
+		return t._half_is_free(rider, rider.at, up, 0.0, 2.0)
+	assert_false(free.call(Vector2(3.5, 8.0), -up), "one stands there and faces the rider")
+	assert_true(free.call(Vector2(3.5, 8.0), up), "one there goes the way of the rider")
+	assert_true(free.call(Vector2(0.5, 8.0), -up), "one that faces the rider is on the half of the rider")
+	assert_true(free.call(Vector2(3.5, 20.0), -up), "one is far away")
+	assert_true(free.call(Vector2(3.5, -3.0), -up), "one is past the rider")
+	# On a long lane of the town: the rule is for the street, and not for the junction at its end.
+	var lane := -1
+	for edge in routes.lanes_near(Vector2(300.0, -690.0)):
+		if routes.ends_at_junction(edge) and not routes.is_oneway(edge) and not routes.is_hem(edge) and routes.length(edge) > 80.0:
+			lane = edge
+	assert_true(lane >= 0, "a long lane of Ba Cu that ends at a junction")
+	rider.edge = lane
+	rider.place = 0.0
+	var keeps := func(before_end: float) -> bool:
+		rider.s = routes.length(lane) - before_end
+		var frame := routes.frame_at(lane, routes.point_at(lane, rider.s), rider.s)
+		var way: Vector2 = frame[1]
+		rider.at = routes.point_at(lane, rider.s)
+		other.at = rider.at + way * 8.0 - Vector2(-way.y, way.x) * (routes.half_of(lane) + 1.0)
+		other.h_now = -way
+		return t._keeps_its_half(rider, rider.at, way, 0.0, routes.half_of(lane))
+	assert_true(keeps.call(40.0), "40 m before the junction, the rider stays on its half")
+	assert_false(keeps.call(20.0), "20 m before the junction, it can go round one that stands")
+	t._cars.clear()
+	t.close()
+
+
+## PT-108, 2026-12-31 (day 1004): a scooter came 0.2 m into a truck in a long frame, with others before and behind it. The two held each
+## other for 46 s. The rider lifts the scooter to the side, and not into another one.
+func test_a_rider_comes_out_of_a_truck() -> void:
+	var t := Traffic.new()
+	add_child_autofree(t)
+	t.setup(routes, _table(0.0), {"seed": 1, "view": false, "ways": ways})
+	t.sim.step_dt = 0.1
+	var box := Vector2(Traffic.BODY_SIZE.x, Traffic.BODY_SIZE.z)
+	var up := Vector2(0.0, 1.0)
+	var truck := Traffic._Vehicle.new()
+	truck.at = Vector2.ZERO
+	truck.h_now = up
+	truck.size = Vector3(1.83, 1.8, 4.7)
+	var rider := Traffic._Vehicle.new()
+	rider.at = Vector2(1.83 / 2.0 + box.x / 2.0 - 0.2, 0.5)
+	rider.h_now = -up
+	var road := func(_p: Vector2) -> bool: return true
+	var some: Array[Traffic._Vehicle] = [truck]
+	var boxes := [[truck.at, truck.h_now, truck.size.x / 2.0, truck.size.z / 2.0, Vector2.ZERO]]
+	var stay := [rider.at, rider.h_now, 0.0]
+	var steps := 0
+	while steps < 30:
+		var to: Array = t._out_of_wide(rider, some, boxes, road, [rider.at, rider.h_now, 0.0])
+		if (to[0] as Vector2) == rider.at:
+			break
+		rider.at = to[0]
+		steps += 1
+	assert_between(steps, 3, 8, "it is out after less than 1 s")
+	assert_gt(WideVehicle.box_gap(rider.at, rider.h_now, box, truck.at, truck.h_now, Vector2(1.83, 4.7)), Traffic.IN_WIDE_M)
+	rider.at = stay[0]
+	boxes.append([rider.at + Vector2(box.x + 0.02, 0.0), up, box.x / 2.0, box.y / 2.0, Vector2.ZERO])
+	assert_eq(t._out_of_wide(rider, some, boxes, road, stay), stay, "another scooter stands beside it")
 	t.close()

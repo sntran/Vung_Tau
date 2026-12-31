@@ -123,9 +123,14 @@ jobs:
         run: python tools/world/impostors.py --check
 
   unit:
-    name: Unit tests
+    name: Unit tests (${{ matrix.part }})
     runs-on: ubuntu-latest
+    # Each part takes about 15 minutes.
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [traffic, others]
     steps:
       - uses: actions/checkout@v4
 
@@ -139,7 +144,7 @@ jobs:
         run: tools/setup.sh
 
       - name: Unit tests
-        run: tools/test.sh
+        run: tools/test.sh --part=${{ matrix.part }}
 
   playtest:
     name: Play tests (part ${{ matrix.shard }} of 12)
