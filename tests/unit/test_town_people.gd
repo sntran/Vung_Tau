@@ -625,6 +625,86 @@ func test_a_scooter_on_the_sidewalk_gets_past_a_walker() -> void:
 			_people.people.clear()
 
 
+## Plan 0038, R11: a person waits at the curb for a gap in the traffic, and a scooter comes on the sidewalk on the line of its feet. The
+## street stays full. PT-112, 2026-12-31 (2 frames per second, days 1934 and 1946): the two waited for each other for 23 s.
+func test_a_person_who_waits_at_the_curb_lets_a_scooter_past() -> void:
+	for side: float in [-0.35, 0.0, 0.3]:
+		var line := PackedVector2Array()
+		var lifts := PackedFloat32Array()
+		var roads := PackedByteArray()
+		for i in 40:
+			line.append(Vector2(10.0, 15.0 - i))
+			# With another height the ground beside the line is no sidewalk.
+			lifts.append(0.5)
+			roads.append(2 if i > 15 and i < 30 else 0)
+		var p := _people._person()
+		while p.is_empty():
+			await wait_physics_frames(2)
+			p = _people._person()
+		p.merge({"line": line, "lifts": lifts, "roads": roads, "at": 15.0, "sign": 1.0, "speed": 1.0, "now": 0.0, "aside": 0.0, "stand": false,
+				"face": Vector2.UP, "y": 0.0, "step": 1.0}, true)
+		_people.people.append(p)
+		_people._place(p, 0.0)
+		# A truck stands in its way over the street all the time.
+		_people.vehicles = func(_at: Vector2, _radius: float) -> Array: return [[Vector2(10.0, -2.5), Vector2.ZERO, Vector2.RIGHT, Vector3(2.0, 2.5, 6.0)]]
+		_people.wide = func(_at: Vector2, _radius: float) -> Array: return []
+		_people.step(0.25, Vector3(0.0, 1.6, 50.0))
+		assert_false(bool(p.get("on_road", false)), "it waits at the curb")
+		var ride := SidewalkRide.new()
+		for i in int(20.0 / SidewalkRide.STEP) + 1:
+			ride._p.append(Vector2(i * SidewalkRide.STEP, _people._place_of(p).y + side))
+			ride._y.append(0.0)
+		ride.down = ride.length()
+		_people.riders = func() -> Array: return [] if ride.is_done() else [ride.poses_ahead()]
+		var least := INF
+		var most_wait := 0.0
+		var time := 0.0
+		while not ride.is_done() and time < 60.0:
+			time += 0.25
+			_people.step(0.25, Vector3(0.0, 1.6, 50.0))
+			var here: Array = ride.pose(ride.at)
+			var others := _people.near(here[0], 8.0).map(func(one: Array) -> Array:
+				return SidewalkRide.person(one[0], one[1]))
+			var pose := ride.step(0.25, others)
+			most_wait = maxf(most_wait, ride.waits)
+			for one: Array in others:
+				least = minf(least, SidewalkRide.circle_gap(pose[0], pose[1], one[0], 0.2))
+		gut.p("the line %.2f m beside its feet: %.1f s for 20 m, the longest wait %.1f s, the least gap %.2f m" % [side, time, most_wait, least])
+		assert_true(ride.is_done(), "the scooter gets past")
+		assert_lt(most_wait, 8.0, "it does not wait for a long time")
+		assert_gt(least, 0.05, "it does not touch the person")
+		_people.riders = Callable()
+		_people.vehicles = Callable()
+		_people.wide = Callable()
+		_people.people.clear()
+
+
+## A person who waits at the curb on the far side of its way over the street finds the free sidewalk beside. PT-112, 2026-12-31 (day 2114):
+## the last point of the street counted for the height of its place, and the sidewalk is higher. Such a person found no free place, and
+## stood in the way of a scooter for 76 s.
+func test_a_person_at_the_far_curb_finds_the_sidewalk() -> void:
+	var looked := 0
+	var free := 0
+	for way: Dictionary in _ways:
+		var over: Dictionary = await _people.make_crossing(way)
+		if over.is_empty():
+			continue
+		var line: PackedVector2Array = over.line
+		var last := (over.roads as PackedByteArray).rfind(2)
+		if last < 0 or last + 3 >= line.size() or _people._lift(line[last + 2]) < RoadBuilder.CURB:
+			continue
+		looked += 1
+		var p: Dictionary = await _walker(over)
+		p.merge({"at": last + 0.2, "sign": -1.0}, true)
+		_people._place(p, 0.0)
+		if _people._is_free_ground(line[last + 2], p):
+			free += 1
+		_people.people.clear()
+	gut.p("%d of %d people at the far curb find the sidewalk behind them" % [free, looked])
+	assert_gt(looked, 2)
+	assert_eq(free, looked, "the sidewalk of its own way is free ground")
+
+
 ## Plan 0038, R11: a walker stepped aside for a scooter, and then the scooter turns to the street. The walker makes room again, and
 ## does not walk into its side. PT-112, 2026-12-27: in 3 of 14 runs, a walker went slowly through a scooter that waited for it.
 func test_a_walker_makes_room_again_when_the_scooter_turns() -> void:

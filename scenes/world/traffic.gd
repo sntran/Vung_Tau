@@ -411,6 +411,10 @@ const SIDE_FOLLOW := 0.7
 ## is nearer to the side than SIDE_ROW_WIDE. With no such place, two of them stood in each other (PT-90, 2026-12-26).
 const SIDE_NEXT_M := 2.3
 const SIDE_ROW_WIDE := 0.95
+## One that goes up to the sidewalk stands across the lane: it needs more room (m). PT-112, 2026-12-31 (day 2114): one that came from
+## behind rode 0.5 m into it.
+const SIDE_UP_WIDE := 1.6
+const SIDE_UP_M := 3.0
 ## A wide vehicle knows the bodies within this distance (m).
 const WIDE_SEES := 80.0
 ## Plan 0037, step 5: the vehicles that stand still show to this distance (m), at most this many. They are looked for again
@@ -2206,7 +2210,7 @@ func _round_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float, half: float,
 	var some: Array = []
 	var row: Array = []
 	var nearest := INF
-	for w in _wide_near(v):
+	for w in _wide_near(v) + _across_near(v):
 		var to := w.at - pos
 		var reach_most := far + w.reach
 		if w.at == Vector2.INF or to.length_squared() > reach_most * reach_most:
@@ -2746,21 +2750,41 @@ func _stays_behind(v: _Vehicle, w: _Vehicle) -> bool:
 	if bool(beside.get("ready", false)) and (beside.way as Dictionary).is_empty():
 		return false
 	var part := SIDE_FOLLOW if int(beside.get("went", 0)) > 0 else float(rules.waits)
-	# The golden part of its number: the riders one after the other are not all of the same kind.
-	return fposmod(v.id * 0.618034, 1.0) < part and TrafficTable.level_at(table, routes.name_of(v.edge), minute) == str(rules.level)
+	return is_of_part(v.id, part) and TrafficTable.level_at(table, routes.name_of(v.edge), minute) == str(rules.level)
+
+
+## True for this part of the vehicles. The golden part of the number: the riders one after the other are not all of the same kind.
+static func is_of_part(id: int, part: float) -> bool:
+	return fposmod(id * 0.618034, 1.0) < part
+
+
+## Plan 0038, R11: the other scooters that go up to the sidewalk or come down from it: they stand across a part of the lane, as a car does.
+func _across_near(v: _Vehicle) -> Array[_Vehicle]:
+	var out: Array[_Vehicle] = []
+	for other: _Vehicle in _on_sidewalk:
+		if other != v and other.ride != null and other.at != Vector2.INF and _is_across(other.ride):
+			out.append(other)
+	return out
+
+
+static func _is_across(ride: SidewalkRide) -> bool:
+	return ride.at < ride.up + SIDE_ROW_M or ride.at > ride.down - SidewalkRide.AXLE
 
 
 ## Plan 0038, R11: how far a rider can go before it comes to the last one who waits behind the same taxi (m; INF: nobody there).
 func _row_behind(v: _Vehicle, w: _Vehicle, way: Vector2) -> float:
 	var free := INF
 	for other: _Vehicle in _cars.values():
-		if other == v or other.stays_id != w.id or other.ride != null or other.at == Vector2.INF or other.vel.length_squared() > BEHIND_SPEED * BEHIND_SPEED:
+		# One that goes up to the sidewalk stands across the lane until it is there.
+		var goes_up := other.ride != null and _is_across(other.ride)
+		if other == v or other.stays_id != w.id or other.ride != null and not goes_up or other.at == Vector2.INF \
+				or not goes_up and other.vel.length_squared() > BEHIND_SPEED * BEHIND_SPEED:
 			continue
 		var to := other.at - v.at
 		var ahead := to.dot(way)
 		# Two at the same place: the one with the higher number waits for the other one.
-		if absf(to.cross(way)) < SIDE_ROW_WIDE and ahead < WIDE_ROW_M and (ahead > 0.3 or ahead > -0.3 and other.id < v.id):
-			free = minf(free, ahead - SIDE_NEXT_M)
+		if absf(to.cross(way)) < (SIDE_UP_WIDE if goes_up else SIDE_ROW_WIDE) and ahead < WIDE_ROW_M and (ahead > 0.3 or ahead > -0.3 and other.id < v.id):
+			free = minf(free, ahead - (SIDE_UP_M if goes_up else SIDE_NEXT_M))
 	return free
 
 
@@ -2819,7 +2843,8 @@ func _ride_past(v: _Vehicle, b: BoidsBoid) -> void:
 	v.slid = false
 	v.s = routes.along_near(v.edge, v.at, v.s, STEP_REACH)
 	v.place = routes.side_at(v.edge, v.at, v.s)
-	var gives_up := ride.waits > SIDE_GIVE_UP_S and not ride.is_on_walk() and ride.at < ride.up
+	# PT-112, 2026-12-31 (day 2114): one with only its front wheel at the curb did not give up, and stood in the way of the others for 70 s.
+	var gives_up := ride.waits > SIDE_GIVE_UP_S and ride.at <= ride.up
 	# Back on the asphalt with a vehicle in its way: the rules of the road go on, or the two wait for each other.
 	var is_back := ride.waits > SIDE_BACK_S and not ride.is_on_walk() and ride.at > ride.down
 	if ride.is_done() or is_back or gives_up:
@@ -3804,11 +3829,12 @@ func _class_with(its_class: String, length: float, with_goods: float) -> String:
 
 
 ## Puts one vehicle of a kind on a lane, for a play test (PT-106): its number, or -1 when it has no room there.
-## goods: the number of its goods, -1 for none, or -2 for the shares of data/traffic.json.
-func put(vehicle: String, edge: int, s: float, goods := -2) -> int:
+## goods: the number of its goods, -1 for none, or -2 for the shares of data/traffic.json. spread: its place from the middle of the
+## lane (0) to the curb (1).
+func put(vehicle: String, edge: int, s: float, goods := -2, spread := 0.0) -> int:
 	_forced = TrafficView.VEHICLES.find(vehicle)
 	_forced_goods = goods
-	var ok := _forced >= 0 and _add(edge, s, true, -1, 0.0)
+	var ok := _forced >= 0 and _add(edge, s, true, -1, spread)
 	_forced = -1
 	_forced_goods = -2
 	return _next_id - 1 if ok else -1

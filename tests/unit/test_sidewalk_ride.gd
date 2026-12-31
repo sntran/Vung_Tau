@@ -293,3 +293,96 @@ func test_the_riders_wait_one_behind_the_other() -> void:
 	gut.p("riders who stood behind the taxi: %d s in all; the longest pair nearer than 0.5 m: %.1f s (%s)" % [stood, longest[0], longest[1]])
 	assert_gt(stood, 10, "some riders wait behind it")
 	assert_lt(float(longest[0]), 0.5, "no two scooters stand in each other: %s" % longest[1])
+
+
+## Many scooters come behind a taxi, and each of them wants to go past on the sidewalk (in the game, 35 % of them). They see the one that goes
+## up there and stands across the lane. PT-112, 2026-12-31 (day 2114): a scooter came at 4 m/s to the place behind the taxi, and the one before
+## it was still on its way up. Before the correction, this crowd had 42 touches for 41 rides over the sidewalk.
+func test_they_see_the_one_that_goes_up() -> void:
+	var edge := _lane()
+	var s := minf(routes.length(edge) - 32.0, 60.0)
+	var rides := 0
+	var touches := 0
+	var most := [0.0, ""]
+	for seed_now in 12:
+		var t := Traffic.new()
+		add_child_autofree(t)
+		assert_true(t.setup(routes, Content.traffic.duplicate(true), {"seed": 41 + seed_now, "view": false, "ways": ways}))
+		t.minute = 1020.0
+		t.preset = "low"
+		t.level = "town"
+		t.table.sidewalk.waits = 1.0
+		t.sidewalk = func(_curb: Vector2, _out: Vector2) -> Dictionary: return _way(edge, 1.0, routes.length(edge) - 3.0)
+		var ahead := routes.tangent_at(edge, s)
+		var look := Vector3(ahead.x, 0.0, ahead.y)
+		var at := routes.point_at(edge, s)
+		var eye := Vector3(at.x, routes.height_at(edge, s) + 1.6, at.y) + Vector3(-ahead.y, 0.0, ahead.x) * 7.0
+		var id := -1
+		var halted := 0.0
+		var brought := 0.0
+		var seen := {}
+		for f in int(110.0 / DT):
+			if f * DT > 10.0 and id < 0:
+				id = t.call_taxi(edge, s, true, look)
+			t.update(eye, look, DT)
+			t.sim.finish()
+			var taxi := t.wide_of(id) if id >= 0 else null
+			if taxi == null or not taxi.halted:
+				continue
+			halted += DT
+			if halted > 45.0:
+				break
+			if halted - brought > 3.0 and t.put("cub_50", edge, s - 32.0, -2, 0.5) >= 0:
+				brought = halted
+			for v: Traffic._Vehicle in t._on_sidewalk:
+				if v.ride == null:
+					continue
+				for other: Traffic._Vehicle in t._cars.values():
+					if other == v or other.wide != null or other.at.distance_squared_to(v.at) > 9.0:
+						continue
+					var gap := WideVehicle.box_gap(v.at, v.h_now, SidewalkRide.BOX, other.at, other.h_now, SidewalkRide.BOX)
+					if gap < -0.02 and not seen.has(Vector2i(v.id, other.id)):
+						seen[Vector2i(v.id, other.id)] = true
+						touches += 1
+					if gap < float(most[0]):
+						most = [gap, "%d at %.1f m of its way (up at %.1f m) and %d, %.1f m/s, stays %d, seed %d" % [v.id, v.ride.at, v.ride.up, other.id, other.vel.length(), other.stays_id, 41 + seed_now]]
+		rides += t.sidewalk_rides
+		t.close()
+	gut.p("%d scooters went past on the sidewalk; %d touches, the hardest %.2f m: %s" % [rides, touches, most[0], most[1]])
+	assert_gt(rides, 20)
+	assert_lt(touches, rides / 5, "they do not ride into the one that goes up")
+
+
+## Each way that SidewalkRide.make() gives goes past the vehicles that stand there, to its end. PT-112, 2026-12-31 (day 2114): a scooter
+## waited for the taxi beside its own way for 70 s, because its rear came nearer to it in the turn than the line did.
+func test_a_way_never_waits_for_the_row() -> void:
+	var edge := _lane()
+	var made := 0
+	var stuck := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 600:
+		var s := rng.randf_range(18.0, routes.length(edge) - 40.0)
+		var tangent := routes.tangent_at(edge, s)
+		var right := Vector2(-tangent.y, tangent.x)
+		var place := rng.randf_range(-0.4, routes.half_of(edge) - 0.4)
+		var here := routes.point_at(edge, s) + right * place
+		var heading := tangent.rotated(rng.randf_range(-0.3, 0.5))
+		var car := _box(edge, s + rng.randf_range(3.6, 6.5), rng.randf_range(0.8, 2.0))
+		car[1] = (car[1] as Vector2).rotated(rng.randf_range(-0.15, 0.15))
+		if WideVehicle.box_gap(here, heading, SidewalkRide.BOX, car[0], car[1], car[2]) < SidewalkRide.VEHICLE_GAP:
+			continue
+		var ride := SidewalkRide.make(routes, edge, s, here, heading, _way(edge, 1.0, routes.length(edge) - 3.0), [car])
+		if ride == null:
+			continue
+		made += 1
+		var body := [car[0], car[1], car[2], Vector2.ZERO, SidewalkRide.VEHICLE_GAP]
+		for f in 400:
+			ride.step(0.1, [body])
+			if ride.is_done() or ride.waits > 3.0:
+				break
+		if not ride.is_done():
+			stuck.append("%d: at %.1f m (up at %.1f m)" % [i, ride.at, ride.up])
+	gut.p("%d ways, %d of them wait for the car for ever: %s" % [made, stuck.size(), stuck.slice(0, 5)])
+	assert_gt(made, 100)
+	assert_eq(stuck.size(), 0, "no way waits for the car beside it")

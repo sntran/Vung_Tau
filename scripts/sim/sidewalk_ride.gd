@@ -114,7 +114,7 @@ static func make(routes: TrafficRoutes, lane: int, s: float, here: Vector2, head
 		var ride := SidewalkRide.new()
 		ride.edge = lane
 		ride._join(first, points.slice(i + 1, k), last)
-		if ride._turn_most() > TURN_MOST:
+		if ride._turn_most() > TURN_MOST or not ride._goes_past(row):
 			continue
 		ride._set_heights(routes, s, ground)
 		return ride
@@ -219,6 +219,20 @@ func _join(first: PackedVector2Array, middle: PackedVector2Array, last: PackedVe
 		var before := _p.duplicate()
 		for i in range(2, _p.size() - 2):
 			_p[i] = (before[i - 1] + before[i] * 2.0 + before[i + 1]) / 4.0
+
+
+## True when no pose on this way waits for a vehicle of the row, with the rule of step(): in a turn, the rear of the scooter comes nearer to it
+## than the line does.
+func _goes_past(row: Array) -> bool:
+	for one: Array in row:
+		var before := INF
+		for i in _p.size():
+			var now := pose(i * STEP)
+			var gap := WideVehicle.box_gap(now[0], now[1], BOX, one[0], one[1], one[2])
+			if gap < VEHICLE_GAP and gap < before - 0.01 and i > 0:
+				return false
+			before = minf(before, gap) if gap < VEHICLE_GAP else gap
+	return true
 
 
 func _turn_most() -> float:

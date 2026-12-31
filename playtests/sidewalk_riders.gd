@@ -17,8 +17,14 @@ const STOP_S := 45.0
 const NOBODY_S := 25.0
 ## When nobody came to the taxi for BRING_S (s), I put a scooter on its lane, one of BRING_M (m) behind it: the traffic comes in groups,
 ## and two taxis stood with no scooter behind them until the time of the run was over (2026-12-29).
-const BRING_S := 8.0
+const BRING_S := 5.0
 const BRING_M: Array[float] = [40.0, 32.0, 26.0]
+## It rides this part of the half width of the lane from the middle to the curb. In the middle of the lane there is room beside the
+## taxi: CI run 52851422216 (2026-12-31): none of the nine scooters that I brought waited behind it, and the run took more than 300 s.
+const BRING_AT := 0.5
+## A vehicle goes on for at most this time (s) in one frame (TownSim: max_dt). This test counts the time in which the vehicles go: on a
+## slow computer the clock goes faster than they do.
+const FRAME_MOST_S := 0.4
 ## The game goes this much faster while I wait for the taxi and for the first scooter behind it: a run needed up to 169 s of the game,
 ## and a slow computer needs two seconds for each of them (a run stops after 300 s).
 const WAIT_SCALE := 2.0
@@ -37,6 +43,9 @@ var _longest := 0.0
 var _waited := 0.0
 var _stood := false
 var _brought := 0
+## The time in which the vehicles went (s), see FRAME_MOST_S.
+var _time := 0.0
+var _clock := 0.0
 var _touch := {"least": INF, "where": [], "count": 0}
 
 
@@ -66,15 +75,13 @@ func run(d: PlaytestDriver) -> void:
 	var player: Player = d.main().player
 	var ride: Object = Ride.new()
 	d.main().get_tree().process_frame.connect(func() -> void:
+		_time += minf(w.traffic.clock - _clock, FRAME_MOST_S)
+		_clock = w.traffic.clock
 		ride._touch(w, player, _touch)
 		_look(w, player))
 	var taxis := 0
 	while taxis < TAXIS and (w.traffic.sidewalk_rides == 0 or part == "stand" and not _stood):
 		taxis += 1
-		# With the shares of the data, 35 % of the riders wait: for the first taxi of run 1 only. Then each rider waits, so that the
-		# run comes to its end in 180 s (test_sidewalk_ride counts the riders with the share of the data).
-		if part == "stand" or taxis > 1:
-			w.traffic.table.sidewalk.waits = 1.0
 		d.set_time_scale(WAIT_SCALE)
 		var id: int = w.traffic.call_taxi(_place.edge, _place.s, true, -player.head.global_basis.z)
 		if id < 0:
@@ -83,26 +90,26 @@ func run(d: PlaytestDriver) -> void:
 		var taxi: WideVehicle = w.traffic.wide_of(id)
 		if taxi == null:
 			continue
-		var called := w.traffic.clock
-		while not taxi.halted and w.traffic.clock - called < 60.0 and w.traffic.wide_of(id) == taxi:
+		var called := _time
+		while not taxi.halted and _time - called < 60.0 and w.traffic.wide_of(id) == taxi:
 			await d.wait_seconds(1.0)
 			if OS.get_environment("TRACE") != "":
-				d.step("%.0f s: the taxi is %.0f m away: %s" % [w.traffic.clock - called, taxi.pos.distance_to(at), _why(w, id)])
+				d.step("%.0f s: the taxi is %.0f m away: %s" % [_time - called, taxi.pos.distance_to(at), _why(w, id)])
 		if not taxi.halted:
-			d.step("taxi %d did not stop at its place in %.0f s" % [taxis, w.traffic.clock - called])
+			d.step("taxi %d did not stop at its place in %.0f s" % [taxis, _time - called])
 			# Or it comes later, stands there, and each next one waits behind it (day 72 of the traffic).
 			TaxiGroups.let_go(w.traffic, id)
 			continue
 		if part == "look" and taxis == 1:
 			await d.screenshot("the_taxi_stops")
-		var stopped := w.traffic.clock
+		var stopped := _time
 		_waited = stopped
 		var brought: Array[float] = [stopped]
 		await d.wait_until_game(func() -> bool:
-			if w.traffic.clock - maxf(_waited, brought[0]) > BRING_S and _bring(w):
-				brought[0] = w.traffic.clock
+			if _time - maxf(_waited, brought[0]) > BRING_S and _bring(w):
+				brought[0] = _time
 				_brought += 1
-			return w.traffic.clock - stopped > STOP_S or w.traffic.clock - _waited > NOBODY_S or _one_up(w) != null, STOP_S + 5.0, "a scooter goes up")
+			return _time - stopped > STOP_S or _time - _waited > NOBODY_S or _one_up(w) != null, STOP_S * 3.0, "a scooter goes up")
 		d.set_time_scale(1.0)
 		if _one_up(w) != null:
 			if part == "stand":
@@ -118,7 +125,7 @@ func run(d: PlaytestDriver) -> void:
 		taxi.go_on()
 		if not _whys.is_empty():
 			d.step("who waited and did not go up: %s" % "; ".join(_whys.values()))
-		d.step("taxi %d stood %.0f s: %d scooters went past on the sidewalk, the longest wait behind it %.1f s, I brought %d" % [taxis, w.traffic.clock - stopped, w.traffic.sidewalk_rides, _longest, _brought])
+		d.step("taxi %d stood %.0f s: %d scooters went past on the sidewalk, the longest wait behind it %.1f s, I brought %d" % [taxis, _time - stopped, w.traffic.sidewalk_rides, _longest, _brought])
 		await d.wait_seconds(4.0)
 	d.set_time_scale(1.0)
 	d.step("the least gap of a rider on the sidewalk: to a vehicle %.2f m, to a person %.2f m, to a thing %.2f m, to me %.2f m %s; the most speed %.1f km/h, %.2f m over the road" % [
@@ -162,18 +169,21 @@ func _find(d: PlaytestDriver, w: VungTau) -> Dictionary:
 	return found
 
 
-## Puts a scooter behind the taxi, on its lane or on the lane before it. False: there is no room now.
+## Puts a scooter behind the taxi, on its lane or on the lane before it: one of those that wait there (35 % of the riders, data/traffic.json).
+## False: there is no room now.
 func _bring(w: VungTau) -> bool:
 	var routes: TrafficRoutes = w.traffic.routes
+	while not Traffic.is_of_part(w.traffic._next_id, float(w.traffic.table.sidewalk.waits)):
+		w.traffic._next_id += 1
 	for back in BRING_M:
 		var s := float(_place.s) - back
 		if s > 2.0:
-			if w.traffic.put("cub_50", _place.edge, s) >= 0:
+			if w.traffic.put("cub_50", _place.edge, s, -2, BRING_AT) >= 0:
 				return true
 			continue
 		for sample: Array in routes.samples_in(routes.point_at(_place.edge, 0.0), 0.0, 8.0):
 			var lane := int(sample[0])
-			if routes.next_of(lane).has(_place.edge) and routes.name_of(lane) == STREET and w.traffic.put("cub_50", lane, routes.length(lane) + s) >= 0:
+			if routes.next_of(lane).has(_place.edge) and routes.name_of(lane) == STREET and w.traffic.put("cub_50", lane, routes.length(lane) + s, -2, BRING_AT) >= 0:
 				return true
 	return false
 
@@ -198,7 +208,7 @@ func _look(w: VungTau, player: Player) -> void:
 	for v: Traffic._Vehicle in w.traffic._cars.values():
 		if v.behind > 0.0 and _place.at.distance_to(v.at) < 25.0:
 			_longest = maxf(_longest, v.behind)
-			_waited = w.traffic.clock
+			_waited = _time
 			if v.behind > 4.0 and v.ride == null and not _whys.has(v.id):
 				var beside: Dictionary = w.traffic._ways_beside.get(v.behind_id, {})
 				_whys[v.id] = "%d at %.1f m, %.1f m to the side, %s: %s" % [v.id, v.s - float(_place.s), v.place, beside.get("way", {}).get("line", []).size(),
@@ -226,11 +236,11 @@ func _note(what: String, gap: float, v: Traffic._Vehicle) -> void:
 			_where[what] = "%d at %s" % [v.id, v.at]
 
 
-## The first rider with a wheel on the curb or on the sidewalk, or null. One that is still on the road can give up its way when somebody
-## stands in it. CI run 52725311410 (2026-12-30): the first rider did so, and the test waited 30 s for it to come back.
+## The first rider on the sidewalk, or null. One that is still on the road, or has only its front wheel at the curb, can give up its way when
+## somebody stands in it. CI run 52725311410 (2026-12-30): the first rider did so, and the test waited 30 s for it to come back.
 func _one_up(w: VungTau) -> Traffic._Vehicle:
 	for v: Traffic._Vehicle in w.traffic._on_sidewalk:
-		if v.ride != null and v.ride.is_on_walk():
+		if v.ride != null and v.ride.at > v.ride.up:
 			return v
 	return null
 
@@ -252,10 +262,10 @@ func _pictures(d: PlaytestDriver, w: VungTau) -> void:
 ## in front of it, can give up its way (2026-12-28, day 54 of the traffic): I wait for one that is on the sidewalk.
 func _stand(d: PlaytestDriver, w: VungTau) -> void:
 	var v: Traffic._Vehicle = null
-	var from := w.traffic.clock
-	while v == null and w.traffic.clock - from < UP_S:
+	var from := _time
+	while v == null and _time - from < UP_S:
 		for one: Traffic._Vehicle in w.traffic._on_sidewalk:
-			if one.ride != null and one.ride.is_on_walk() and one.ride.at < one.ride.down - 3.0:
+			if one.ride != null and one.ride.at > one.ride.up and one.ride.at < one.ride.down - 3.0:
 				v = one
 		if v == null:
 			await d.wait_frames(1)
