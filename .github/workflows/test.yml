@@ -175,9 +175,17 @@ jobs:
       # 8 %): run 496, attempt 2. Low did not change. Only the Vulkan driver changes: the OpenGL packages (the
       # compatibility renderer of frame_walk and touch_controls) stay at the
       # version of Ubuntu, and those play tests pass with it.
+      # Launchpad is the only place with this version. On 2026-12-31 it answered five times with an error 503, and part 10 stopped before
+      # its first test (run 52982717166, attempt 2). So the cache keeps the file, and a job with no cache tries for about 15 minutes.
+      - name: Keep the Vulkan driver of Mesa 26.0.8
+        uses: actions/cache@v4
+        with:
+          path: /tmp/mesa-vulkan-drivers.deb
+          key: mesa-vulkan-drivers-26.0.8-1ubuntu0.3
+
       - name: Install the Vulkan driver of Mesa 26.0.8
         run: |
-          curl -fsSL --retry 4 -o /tmp/mesa-vulkan-drivers.deb \
+          test -s /tmp/mesa-vulkan-drivers.deb || curl -fsSL --retry 10 --retry-delay 60 --retry-all-errors -o /tmp/mesa-vulkan-drivers.deb \
             https://launchpad.net/ubuntu/+archive/primary/+files/mesa-vulkan-drivers_26.0.8-1ubuntu0.3_amd64.deb
           echo "27db5fa34d50d208b58cc94317b573065329740bb98d0e12b7947b06a9d02a4e  /tmp/mesa-vulkan-drivers.deb" | sha256sum -c -
           sudo apt-get install -y --no-install-recommends --allow-downgrades /tmp/mesa-vulkan-drivers.deb
