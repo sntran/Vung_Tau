@@ -2,17 +2,20 @@ extends RefCounted
 # PT-106 wide_vehicles. Plan 0037, R12, R15, and R16: the cars, the trucks, and the three-wheelers
 # among the scooters. The test puts the vehicle that it needs on a lane (Traffic.put()); the usual
 # traffic of the hour goes on round it.
-# Run 1 (I ride, with the joystick): behind a mini truck on Ba Cu, and past it; past a xích lô; past
-# a xe ba gác; and I meet a van on a street of about 7 m. No box touches me, and I have no bump.
+# Run 1 (I ride, with the joystick): behind a mini truck on Ba Cu, and past it. No box touches me, and
+# I have no bump.
 # Run 2 (I walk): I stand on the line of a car, and it stops before me and sounds its horn. Then I
 # go on over the street, and the car goes on too.
 # Run 3: one picture of each vehicle near the eye, from the back and from the front, and one of the
 # far pictures.
+# Run 4: as run 1, past a xích lô and past a xe ba gác, and I meet a van on a street of about 7 m. These
+# were in run 1 until 2026-12-31: when I needed two tries for the truck, that run took more than 180 s.
 # The 10 minutes of the clock at three junctions are in tests/unit/test_wide_traffic.gd.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=13:30 --quality=low --traffic=some --ride
 # phase: --world=vung_tau --start=ba_cu --start-time=13:30 --quality=low --traffic=some
 # phase: --world=vung_tau --start=ba_cu --start-time=14:00 --quality=low --traffic=off
+# phase: --world=vung_tau --start=ba_cu --start-time=13:30 --quality=low --traffic=some --ride
 
 const Ride := preload("res://playtests/traffic_ride.gd")
 const TownRide := preload("res://playtests/town_ride.gd")
@@ -41,7 +44,9 @@ const LANE_LOOK_M := 12.0
 const LANE_FAR_M := 8.0
 ## I am past it when it is this far behind me (m).
 const PAST_M := 7.0
-const PASS := ["xe_tai_nho", "xich_lo", "xe_ba_gac"]
+## The vehicles that I pass in run 1, and those of run 4.
+const PASS := ["xe_tai_nho"]
+const PASS_SLOW := ["xich_lo", "xe_ba_gac"]
 ## The street where I meet the van: its width (m), and its length (m).
 const VAN_STREET := Vector2(6.4, 8.0)
 const VAN_LENGTH := 90.0
@@ -85,24 +90,27 @@ func run(d: PlaytestDriver) -> void:
 	if not await d.wait_until(func() -> bool: return w.traffic != null and w.traffic.view.built, 60.0, "the models of the traffic"):
 		return
 	if d.phase == 1:
-		await _ride(d, w, route)
+		await _ride(d, w, route, PASS)
+	elif d.phase == 4:
+		await _ride(d, w, route, PASS_SLOW)
 	else:
 		await _walk(d, w, route)
 
 
-## Run 1: I ride behind each vehicle and pass it, then I meet the van.
-func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
+## Runs 1 and 4: I ride behind each vehicle and pass it. In run 4, I meet the van too.
+func _ride(d: PlaytestDriver, w: VungTau, route: PackedVector3Array, pass_these: Array) -> void:
 	var player: Player = d.main().player
 	var width := GeoData.asphalt_of(w.road_at(PlaytestDriver.route_point(route, 40.0)), 12.0)
 	var lane := Ride._offset(route, width / 4.0)
 	var bumps: Array = []
 	var on_bump := func() -> void: bumps.append("%s: %s" % [_what, Ride._nearest(w, player)])
 	player.bumped.connect(on_bump)
-	for id: String in PASS:
+	for id: String in pass_these:
 		for k in TRIES:
 			if not await _pass(d, w, player, route, lane, id, k == TRIES - 1):
 				break
-	await _meet_van(d, w, player)
+	if d.phase == 4:
+		await _meet_van(d, w, player)
 	player.bumped.disconnect(on_bump)
 	d.expect(bumps.is_empty(), "no bump beside the wide vehicles: %s" % [bumps])
 
@@ -195,14 +203,15 @@ func _pass(d: PlaytestDriver, w: VungTau, player: Player, route: PackedVector3Ar
 	var touch := {"least": INF, "where": [], "count": 0}
 	var ride: Object = Ride.new()
 	var watch := func() -> void: ride._touch(w, player, touch)
-	# Behind it, as fast as it lets me.
-	var time := [0.0]
-	var behind := func() -> bool:
-		time[0] += w.get_process_delta_time()
-		return time[0] > BEHIND_S
 	# Also for the people who cross (plan 0038, R1). Without them, I began to pass at 34 km/h with a person 6 m before me (CI run
 	# 52476922298, 2026-12-29: 29 km/h into a person).
 	var looks: Object = Rider.new(w, player, lane, my_kmh)
+	# Behind it, as fast as it lets me. I do not begin to pass while I brake for a person: between the two rides, no hand is on the brake
+	# for one picture, and in 3 of 122 rides I touched the person at 6 km/h (2026-12-31).
+	var time := [0.0]
+	var behind := func() -> bool:
+		time[0] += w.get_process_delta_time()
+		return time[0] > BEHIND_S and looks._before_people() == INF
 	var most := func() -> float:
 		return minf(minf(TownRide._follow_speed(w, player), BaiTruocRide._most_speed(w, player, lane)), looks._before_people())
 	_what = "behind the %s" % id
@@ -437,6 +446,6 @@ func _show(d: PlaytestDriver, w: VungTau, route: PackedVector3Array) -> void:
 			var name := "%s_%s" % [("far" if i == shows.size() else "far_goods") if far else str((rows[0] as Array)[0]) + ("_goods" if (rows[0] as Array).size() > 5 else ""), "back" if turned == 0 else "front"]
 			await d.screenshot(name)
 			d.expect_not_flat(name)
-	for id: String in PASS + ["xe_16_cho", "xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_lam", "xe_dap", "xe_dien_du_lich"]:
+	for id: String in PASS + PASS_SLOW + ["xe_16_cho", "xe_con_sedan", "xe_con_nho", "xe_7_cho", "xe_lam", "xe_dap", "xe_dien_du_lich"]:
 		d.expect(WideModel.has(id), "%s has its light file" % id)
 	view.queue_free()

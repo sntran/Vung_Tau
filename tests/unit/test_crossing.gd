@@ -672,3 +672,12 @@ func test_the_card_comes_also_over_a_street_with_two_halves() -> void:
 			cards += 1 if way.is_done(asphalt.call(x), Vector2(x, 0.0), true, frame) else 0
 			x += 1.4 * frame
 		assert_eq(cards, 1, "one card for one way over, at %.0f frames in a second" % (1.0 / frame))
+
+
+func test_a_rider_who_is_nearly_past_does_not_brake() -> void:
+	# The person is 2 m to the right of the rider and walks to its line at 1.3 m/s.
+	assert_true(Crossing.is_past_before(2.0, -1.3, 1.0, 6.0, 2.0, 0.35), "6 m/s, 1 m before the person: past in 0.6 s")
+	assert_false(Crossing.is_past_before(2.0, -1.3, 8.0, 6.0, 2.0, 0.35), "8 m before the person: too late")
+	assert_false(Crossing.is_past_before(0.5, -1.3, 1.0, 6.0, 2.0, 0.35), "the person is on its line")
+	assert_false(Crossing.is_past_before(2.0, 1.3, 1.0, 6.0, 2.0, 0.35), "the person goes away: the band is for that")
+	assert_false(Crossing.is_past_before(2.0, -1.3, 1.0, 1.0, 2.0, 0.35), "a rider who stands or creeps waits")
