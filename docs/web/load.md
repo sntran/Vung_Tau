@@ -1288,3 +1288,16 @@ The frames each second are 3.1 with the traffic and 3.4 without it (91 %, limit 
 - **D11, the frames each second**, in five pairs of the page `ba_cu`: **72 %**, 98 %, **90 %**, 90 %, and 95 % of those without the traffic. The mean is **89 %**, just under the limit of 90 %, and it was 96 % with step 1. Two pairs fail (the second pair of 90 % is a little less than 90 %).
 - **D11, the time of the scripts**: the traffic takes 4.5 % to 5.2 % of the time of a frame (at most 10 %).
 - **R16** passes, and **R18** fails as before. The console has no script error.
+
+**The live build of step 3** (`73b08e9a95b7`, 2027-01-01), a new browser, Ba Cu at 17:00, four starts: the first frame at 22.3, 22.5, 21.7, and 21.4 s, and "can move" at 24.8, 25.7, 25.2, and 24.7 s. At most 385 draw calls and 170 579 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 42.8 s | 47.5 s | 301 m | 224 ms / 995 ms | 275, 59.2 s, 1 684 ms, 26 | – | **1 000 ms** / **519 ms** (474 ms) | 857 MB (2 234 MB) | 460, 213 530 | FAIL (R18) |
+| `hem` | 39.1 s | 44.7 s | – | 258 ms / 1 093 ms | 37, 9.1 s, 796 ms, 19 | – | **1 072 ms** / 443 ms (508 ms) | 931 MB (2 254 MB) | 443, 162 038 | FAIL (R18) |
+| `ba_cu_traffic` | 37.9 s | 43.6 s | 303 m | 235 ms / 1 062 ms | 253, 60.0 s, 2 615 ms, 61 | 4.4 % | **1 034 ms** / 395 ms (485 ms) | 857 MB (2 260 MB) | 434, 209 290 | FAIL (R18) |
+| `ba_cu_no_traffic` | 38.7 s | 43.5 s | 305 m | 217 ms / 1 388 ms | 276, 62.9 s, 16 ms, 0 | – | **930 ms** / 421 ms (467 ms) | 853 MB (2 149 MB) | 415, 202 407 | FAIL (R18) |
+
+- **D11, the frames each second**, in nine pairs of the page `ba_cu`: 92 %, 91 %, 95 %, **79 %**, **71 %**, **90 %** (just under the limit), 92 %, 94 %, and **84 %** of those without the traffic. The mean is **87 %**, under the limit of 90 %. The middle value is 91 %. It was 96 % with step 1 and 89 % with step 2. In the pair with 71 %, the page with the traffic was also slower in the download, so the computer was slower at that time. Nevertheless, the traffic is at the limit now.
+- **D11, the time of the scripts**: the traffic takes 4.3 % to 5.3 % of the time of a frame (at most 10 %).
+- **R16** passes, and **R18** fails as before. The console has no script error.

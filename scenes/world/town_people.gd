@@ -98,6 +98,9 @@ const AROUND_STOP_M := 0.85
 const STREET_FROM_M := 5.0
 ## After this time in front of me it looks for free ground again (s).
 const AROUND_S := 1.5
+## It stands in front of me with no free side for this time, then it goes back (s). PT-105, 2027-01-01: a walker stood in front of me
+## for more than 38 s, and a high curb was on my other side.
+const FACES_S := 3.0
 ## Nobody walks into my scooter: a person stops this far from it (m), and turns back after RIDE_WAIT_S (s) (PT-100, 2026-12-27: I
 ## stood before a wall, and a person who walked along the wall pushed my scooter with them, 1.2 m in each second).
 const RIDE_GAP := 0.1
@@ -1069,6 +1072,11 @@ func step(delta: float, eye: Vector3) -> void:
 		else:
 			var around := _around_me(p, here, me, eye.y - place.y, delta)
 			speed *= around.y
+			p.faces = float(p.get("faces", 0.0)) + delta if around.y == 0.0 else 0.0
+			if float(p.faces) > FACES_S:
+				p.faces = 0.0
+				p.erase("pass")
+				_turn_round(p)
 			if p.has("pass"):
 				aside = around.x
 			elif not _rides.is_empty():
