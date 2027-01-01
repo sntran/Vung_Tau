@@ -1301,3 +1301,17 @@ The frames each second are 3.1 with the traffic and 3.4 without it (91 %, limit 
 - **D11, the frames each second**, in nine pairs of the page `ba_cu`: 92 %, 91 %, 95 %, **79 %**, **71 %**, **90 %** (just under the limit), 92 %, 94 %, and **84 %** of those without the traffic. The mean is **87 %**, under the limit of 90 %. The middle value is 91 %. It was 96 % with step 1 and 89 % with step 2. In the pair with 71 %, the page with the traffic was also slower in the download, so the computer was slower at that time. Nevertheless, the traffic is at the limit now.
 - **D11, the time of the scripts**: the traffic takes 4.3 % to 5.3 % of the time of a frame (at most 10 %).
 - **R16** passes, and **R18** fails as before. The console has no script error.
+
+**The live build of step 4** (`4491aaef1f39`, 2027-01-01), a new browser, Ba Cu at 17:00, four starts: the first frame at 25.5, 22.2, 23.6, and 22.7 s, and "can move" at 29.2, 25.0, 27.9, and 26.2 s. At most 385 draw calls and 169 055 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 43.8 s | 49.1 s | 302 m | 272 ms / 1 029 ms | 252, 59.7 s, 1 933 ms, 26 | – | **1 025 ms** / **859 ms** (522 ms) | 857 MB (2 285 MB) | 461, 212 020 | FAIL (R18) |
+| `hem` | 43.2 s | 50.1 s | – | 337 ms / 1 245 ms | 37, 9.7 s, 990 ms, 19 | – | **1 210 ms** / **674 ms** (587 ms) | 948 MB (2 275 MB) | 443, 161 733 | FAIL (R18) |
+| `ba_cu_traffic` | 42.2 s | 49.5 s | 304 m | 324 ms / 1 394 ms | 229, 60.2 s, 3 235 ms, 61 | 5.4 % | **1 111 ms** / 468 ms (574 ms) | 858 MB (2 263 MB) | 441, 210 513 | FAIL (R18) |
+| `ba_cu_no_traffic` | 42.6 s | 48.6 s | 303 m | 254 ms / 1 086 ms | 247, 59.7 s, 17 ms, 0 | – | **1 087 ms** / 450 ms (504 ms) | 854 MB (2 103 MB) | 412, 199 897 | FAIL (R18) |
+
+- **The frames are longer than with step 3, and the cause is the computer.** In three turns, one after the other, the local build of 2026-12-29 (all five steps) had 306 ms, 339 ms, and 342 ms with the traffic, and the live build 322 ms, 356 ms, and 362 ms. On the day of step 3, the live build had 215 ms to 310 ms.
+- **D11, the frames each second**, in eight pairs of the page `ba_cu`: **78 %**, 96 %, **72 %**, 95 %, 90 %, 99 %, **86 %**, and 96 % of those without the traffic. The mean is **89 %**, just under the limit of 90 %. The middle value is 93 %. In the same three turns, the local build had 93 %, 95 %, and 95 %.
+- **D11, the time of the scripts**: the traffic takes 4.8 % to 6.1 % of the time of a frame (at most 10 %).
+- **R16** passes, and **R18** fails as before. The console has no script error.
