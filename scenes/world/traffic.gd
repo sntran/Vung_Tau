@@ -351,6 +351,11 @@ const AT_ME_S := 1.0
 const AT_ME_MS := 0.35
 ## A rider near a wide vehicle looks for others that wait within this distance (m).
 const WAITS_M := 3.5
+## It looks at its way to them in parts of this length (m).
+const SWEEP_M := 1.0
+## Plan 0038, R11: a scooter that goes up to the sidewalk turns, and its rear wheel goes out to the left, the most after this part of its
+## way (m). The riders behind it look at this place of its box too.
+const TAIL_M := 0.9
 ## Two riders nearer than this (m) are in one place: the one behind goes at this part of the speed of the other, when that one goes
 ## faster than APART_FROM (m/s).
 const IN_ONE_M := 0.7
@@ -2579,16 +2584,26 @@ func _keep_beside(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 
 
 ## Two riders in one place also go to their sides, as people who push a scooter with the feet: where both waited behind a parked car,
-## none of them was the one behind that goes slower. Not off the road, and not nearer to a wide vehicle or to me.
+## none of them was the one behind that goes slower. Not off the road, and not nearer to a wide vehicle or to me. Behind a taxi, riders wait
+## for a long time: there, no box stays in another one.
 func _out_of_a_pair(v: _Vehicle, b: BoidsBoid, pos: Vector2, s: float) -> Vector2:
-	for id in sim.near_in_step(IN_ONE_M):
+	var waits := v.stays > 0.0
+	for id in sim.near_in_step(2.0 * VEHICLE_REACH if waits else IN_ONE_M):
 		var other: _Vehicle = _cars.get(id)
-		if other == null or other == v or other.wide != null or other.at.distance_squared_to(pos) > IN_ONE_M * IN_ONE_M:
+		if other == null or other == v or other.wide != null or other.ride != null:
+			continue
+		var in_one := other.at.distance_squared_to(pos) <= IN_ONE_M * IN_ONE_M
+		if not in_one and not (waits and WideVehicle.box_gap(pos, v.h_now, SidewalkRide.BOX, other.at, other.h_now, SidewalkRide.BOX) < 0.0):
 			continue
 		var right := Vector2(-v.h_now.y, v.h_now.x)
 		var side := (pos - other.at).dot(right)
-		var way := signf(side) if absf(side) > 0.02 else (1.0 if v.id > id else -1.0)
-		var to := pos + right * way * APART_SIDE_MS * sim.step_dt
+		var along := (pos - other.at).dot(v.h_now)
+		var to := pos + right * (signf(side) if absf(side) > 0.02 else (1.0 if v.id > id else -1.0)) * APART_SIDE_MS * sim.step_dt
+		# One with its front wheel in the one before it goes back.
+		if not in_one and SidewalkRide.BOX.y - absf(along) < SidewalkRide.BOX.x - absf(side):
+			if along > 0.0:
+				continue
+			to = pos - v.h_now * APART_SIDE_MS * sim.step_dt
 		if not routes.in_band(v.edge, to, s) or _step_player != Vector2.INF and to.distance_to(_step_player) < minf(pos.distance_to(_step_player), 3.0):
 			continue
 		var box := Vector2(BODY_SIZE.x, BODY_SIZE.z)
@@ -2620,6 +2635,13 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			if w.wide.blocker == v.id and w.wide.stands > WIDE_ASIDE_S:
 				waits = w
 	v.near_wide = not some.is_empty()
+	# Plan 0038, R11: those that go up to the sidewalk, or come down from it. They can be farther behind the taxi than its near riders:
+	# with the look at the taxi alone, a rider came into one of them (PT-112, CI run 53045107201, 2027-01-01: 0.24 m).
+	var turning: Array[_Vehicle] = []
+	for other in _across_near(v):
+		var near := WIDE_STEER_M + 2.0 * VEHICLE_REACH + v.vel.length() * WIDE_AHEAD_S
+		if other.at.distance_squared_to(v.at) < near * near:
+			turning.append(other)
 	# Plan 0038, R2: the people who cross are small boxes for the same steering.
 	var people: Array = []
 	for person: Array in _step_people:
@@ -2627,7 +2649,7 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 			people.append(person)
 	# Nose to nose with me: it goes back and finds a way past me, as past a car (PT-91 against the stream, 2026-12-28).
 	var at_me := v.at_me > AT_ME_S
-	if some.is_empty() and people.is_empty() and not at_me:
+	if some.is_empty() and turning.is_empty() and people.is_empty() and not at_me:
 		v.close = false
 		v.fro = 0.0
 		return pos
@@ -2662,11 +2684,19 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	# Riders who wait there: the rules of boids let two boxes come into each other when both are slow.
 	if easy and fast > 0.2:
 		var heading := v.h_now.rotated(turn)
+		var far := pos + want * WIDE_AHEAD_S - v.at
+		for other in turning:
+			var next := other.ride.pose(other.ride.at + TAIL_M)
+			if _sweeps_into(v.at, far, heading, other.at, other.h_now) or _sweeps_into(v.at, far, heading, next[0], next[1]):
+				easy = false
+				break
+		# Behind a taxi, in a long frame, one step is longer than a scooter: the places between its two ends count too.
+		var from := v.at if v.stays_id >= 0 else pos + want * 0.3
+		var on := pos + want * 0.3 - from
 		for other: _Vehicle in _cars.values():
 			if other == v or other.wide != null or other.vel.length_squared() > 1.0 or other.at.distance_squared_to(pos) > WAITS_M * WAITS_M:
 				continue
-			if WideVehicle.box_gap(pos + want * 0.3, heading, box, other.at, other.h_now, box) < CloseSteering.LEAST \
-					and WideVehicle.box_gap(v.at, v.h_now, box, other.at, other.h_now, box) > 0.0:
+			if WideVehicle.box_gap(v.at, v.h_now, box, other.at, other.h_now, box) > 0.0 and _sweeps_into(from, on, heading, other.at, other.h_now):
 				easy = false
 				break
 	if easy:
@@ -2757,6 +2787,16 @@ func _steer_near_wide(v: _Vehicle, b: BoidsBoid, pos: Vector2) -> Vector2:
 	b.pos = to[0]
 	v.held = to[1]
 	return to[0]
+
+
+## True when a scooter that goes from a place by "on" comes too near to another one ("place", and "its" heading).
+static func _sweeps_into(from: Vector2, on: Vector2, heading: Vector2, place: Vector2, its: Vector2) -> bool:
+	var box := Vector2(BODY_SIZE.x, BODY_SIZE.z)
+	var parts := maxi(ceili(on.length() / SWEEP_M), 1)
+	for i in parts:
+		if WideVehicle.box_gap(from + on * float(i + 1) / parts, heading, box, place, its, box) < CloseSteering.LEAST:
+			return true
+	return false
 
 
 ## The rider lifts the scooter to the side, out of the box of a wide vehicle that it came into in a long frame. PT-108, 2026-12-31 (day 1004,
@@ -3224,7 +3264,9 @@ func _turns_as_a_rider(v: _Vehicle, b: BoidsBoid, way: Vector2) -> void:
 		if goal == v.h_now and absf(turn) <= most:
 			return
 		# In a narrow turn, its rear would go over the curb, or into a house: a slow one turns less then, and a faster one turns faster.
-		var curb := maxf(_off_road(v, v.h_now), OVER_CURB_M)
+		# When it is farther out now, it comes back at the slow speed too: in a mouth on Thùy Vân, one turned 360 degrees in a second there
+		# (test_rider_steps.gd, 2027-01-01).
+		var curb := maxf(maxf(_off_road(v, v.h_now), _off_road(v, v.h_last)), OVER_CURB_M)
 		for part: float in ([1.0, 0.5, 0.0] if speed < TURN_SLOW_MS else [1.0]):
 			var to := v.h_last.rotated(clampf(turn, -most, most) * part)
 			if not _in_wall(v.at, to) and _is_off_me(v.at, to, v.h_now, ROLL_GAP) and _off_road(v, to) <= curb and _is_off_wide(v, to):

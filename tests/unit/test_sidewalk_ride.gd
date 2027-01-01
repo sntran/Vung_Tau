@@ -297,14 +297,24 @@ func test_the_riders_wait_one_behind_the_other() -> void:
 
 ## Many scooters come behind a taxi, and each of them wants to go past on the sidewalk (in the game, 35 % of them). They see the one that goes
 ## up there and stands across the lane. PT-112, 2026-12-31 (day 2114): a scooter came at 4 m/s to the place behind the taxi, and the one before
-## it was still on its way up. Before the correction, this crowd had 42 touches for 41 rides over the sidewalk.
+## it was still on its way up. CI run 53045107201, 2027-01-01: a rider 8 m behind the taxi did not see the one that goes up, and came 0.24 m
+## into it. Before the correction, the two crowds had 25 touches for 155 rides over the sidewalk.
 func test_they_see_the_one_that_goes_up() -> void:
+	_look_at_a_crowd(DT, 12)
+
+
+## The same with two or three pictures in a second, as on a slow computer: one step of a scooter is longer than the scooter.
+func test_they_see_it_in_long_frames() -> void:
+	_look_at_a_crowd(0.4, 24)
+
+
+func _look_at_a_crowd(dt: float, seeds: int) -> void:
 	var edge := _lane()
 	var s := minf(routes.length(edge) - 32.0, 60.0)
 	var rides := 0
 	var touches := 0
 	var most := [0.0, ""]
-	for seed_now in 12:
+	for seed_now in seeds:
 		var t := Traffic.new()
 		add_child_autofree(t)
 		assert_true(t.setup(routes, Content.traffic.duplicate(true), {"seed": 41 + seed_now, "view": false, "ways": ways}))
@@ -321,15 +331,15 @@ func test_they_see_the_one_that_goes_up() -> void:
 		var halted := 0.0
 		var brought := 0.0
 		var seen := {}
-		for f in int(110.0 / DT):
-			if f * DT > 10.0 and id < 0:
+		for f in int(110.0 / dt):
+			if f * dt > 10.0 and id < 0:
 				id = t.call_taxi(edge, s, true, look)
-			t.update(eye, look, DT)
+			t.update(eye, look, dt)
 			t.sim.finish()
 			var taxi := t.wide_of(id) if id >= 0 else null
 			if taxi == null or not taxi.halted:
 				continue
-			halted += DT
+			halted += dt
 			if halted > 45.0:
 				break
 			if halted - brought > 3.0 and t.put("cub_50", edge, s - 32.0, -2, 0.5) >= 0:
@@ -348,9 +358,9 @@ func test_they_see_the_one_that_goes_up() -> void:
 						most = [gap, "%d at %.1f m of its way (up at %.1f m) and %d, %.1f m/s, stays %d, seed %d" % [v.id, v.ride.at, v.ride.up, other.id, other.vel.length(), other.stays_id, 41 + seed_now]]
 		rides += t.sidewalk_rides
 		t.close()
-	gut.p("%d scooters went past on the sidewalk; %d touches, the hardest %.2f m: %s" % [rides, touches, most[0], most[1]])
+	gut.p("%.2f s in a frame: %d scooters went past on the sidewalk; %d touches, the hardest %.2f m: %s" % [dt, rides, touches, most[0], most[1]])
 	assert_gt(rides, 20)
-	assert_lt(touches, rides / 5, "they do not ride into the one that goes up")
+	assert_lt(touches, 3, "they do not ride into the one that goes up")
 
 
 ## Each way that SidewalkRide.make() gives goes past the vehicles that stand there, to its end. PT-112, 2026-12-31 (day 2114): a scooter
