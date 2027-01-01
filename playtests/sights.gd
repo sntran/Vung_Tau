@@ -23,6 +23,11 @@ const MINUTES := 7.0
 ## I turn to a sight when it is nearer than this (m), and take its picture when it is nearer than PICTURE_M, or goes away.
 const LOOK_M := 40.0
 const PICTURE_M := 14.0
+## I wait this long for a sight to go past me (s). This counts the time in which the vehicles go: in one frame, a vehicle goes on for at
+## most FRAME_MOST_S (TownSim: max_dt). CI, 2027-01-01: with frames of more than 0.4 s, a xích lô was still 19 m from me when 70 s of the
+## clock had passed. The slowest one needs about 66 s for 115 m, and the farthest start that I saw is 126 m.
+const FOLLOW_S := 100.0
+const FRAME_MOST_S := 0.4
 
 var _sights: StreetSights
 var _count := 0
@@ -96,9 +101,13 @@ func _follow(d: PlaytestDriver, w: VungTau) -> void:
 			_in_view += 1
 			d.step("%s came at %s, where I see it" % [id, from])
 	var taken := false
-	var limit := w.traffic.clock + 70.0
-	while not _sights.now.is_empty() and _sights.now.id == id and w.traffic.clock < limit:
+	var start := w.traffic.clock
+	var clock := start
+	var went := 0.0
+	while not _sights.now.is_empty() and _sights.now.id == id and went < FOLLOW_S:
 		await d.wait_frames(1)
+		went += minf(w.traffic.clock - clock, FRAME_MOST_S)
+		clock = w.traffic.clock
 		var at := _sights.place()
 		if at == Vector3.INF:
 			break
@@ -116,7 +125,8 @@ func _follow(d: PlaytestDriver, w: VungTau) -> void:
 			await d.screenshot("%s_%s" % [GameState.arg_value("part"), id])
 			var card := d.main().lens_card() as Dictionary
 			d.expect(card.get("id", "") == "sight." + id and str(card.get("text", "")) != "", "the Lens app has the card of %s" % id)
-	d.step("%s: from %.0f m, the nearest %.1f m" % [id, from.distance_to(camera.global_position) if from != Vector3.INF else -1.0, float(_sights.came[-1][3])])
+	d.step("%s: from %.0f m, the nearest %.1f m, in %.0f s (%.0f s of its way)" % [id, from.distance_to(camera.global_position) if from != Vector3.INF else -1.0,
+			float(_sights.came[-1][3]), w.traffic.clock - start, went])
 
 
 func _run_clock() -> void:
