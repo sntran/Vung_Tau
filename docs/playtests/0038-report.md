@@ -16,6 +16,7 @@ All the numbers are from this computer (a software renderer), on Low, if a line 
 | 2 | `3eee43d0`: 52834216846, 52834216801 | `dcfdf91c`: 52866867974, 52866867996 | `dcfdf91c63ce` | 21.0 s to 28.4 s, 23.6 s to 32.3 s | 854 MB to 948 MB, 461, 215 507 |
 | 3 | `c7f778a1`: 53045107129, 53045107155 | `73b08e9a`: 53068004559, 53068004604 | `73b08e9a95b7` | 21.4 s to 22.5 s, 24.7 s to 25.7 s | 853 MB to 931 MB, 460, 213 530 |
 | 4 | `90392fad`: 53093526623, 53093526614 | `4491aaef`: 53114998814 (one job two times), 53114998928 | `4491aaef1f39` | 22.2 s to 25.5 s, 25.0 s to 29.2 s | 854 MB to 948 MB, 461, 212 020 |
+| 5 | `b46fc1ba`: 53093526538, 53093526609. With two corrected tests, `ab079669`: 53139739409, 53139739418 | `711b4c1a`: 53115429808 (run 2 of PT-113 failed), 53115429819. `55aaff84`: 53163092464, 53163092522 | `55aaff8472df` | 21.7 s to 26.8 s, 24.5 s to 30.1 s | 853 MB to 948 MB, 461, 217 229 |
 
 ## 1. Step 1: people cross the street (R1 to R4)
 
