@@ -458,3 +458,7 @@ The places where I chose alive in place of exact:
 - The nine stand-ins: the height of the roof edge, the tower, the statue, the stalls, and all the colors are estimates. The statue has the shape of a person from far away, with no face.
 - The trees in front of the monument of vòng xoay lớn and of the sign of chợ phường 1 hide them from the street.
 - 49 places at the hills, beside flights of stairs, or far from the houses, still have a small heap in the concrete.
+
+## Audit
+
+The audit of 2027-01-01 is in [report 0038, section 6](0038-report.md#6-audit-1-2027-01-01). It looks at step 5.

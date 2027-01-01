@@ -462,3 +462,64 @@ The photos of Ba Cu show the car that goes slowly in the middle, and the scooter
 - A person who crosses waits up to 33 s before a car that waits behind a taxi. A real person walks round the car.
 - When I go back in the middle of the street, a scooter that creeps beside me can move 0.4 m to the side and touch me. A test with no picture found it one time in 264 crossings, with the long frames of a slow computer.
 - At 0.5 m to 1 m from a taxi that stands, a scooter can stand between the taxi and the curb, where the guests get in.
+
+## 6. Audit 1 (2027-01-01)
+
+This audit is for step 5 of plan 0036, for plan 0037, and for plan 0038.
+
+### 6.1 What I audited
+
+- The three reports of the builder, and the code of steps 4 and 5 of plan 0038 (the sidewalk, the people who let a scooter pass, the slanted curb, the rare sights, and the checks of the data). I read the code of plan 0037 only in part.
+- CI: `main` is green in attempt 1 on `55aaff84` (Test 53163092464) and on `84bce437` (Test 53179848257, Export 53179848255). Each of the 643 commits of `main` has my identity as author and committer.
+- My runs on `84bce437`, on a computer with 2 processors and no graphics card: PT-113 (all 6 runs), PT-111 (all 4), PT-112 (both), PT-109 (all 7), PT-92, PT-108 (runs 1, 2, and 4), and PT-94 (runs 1 and 2, on Low). All pass. At the junction of Lê Lợi and Ba Cu, the longest stand was 0.9 s, and the traffic took 1.42 ms of the main thread (limit 2 ms). I did not run the unit tests again: they are green in CI.
+- The pictures of these runs, and the sheets of the builder beside the photos.
+- I did not open the web build: my workspace cannot reach its address. The values of the web are those of the builder.
+
+### 6.2 What is good
+
+- **The street lives.** People cross in the traffic, a scooter goes over the sidewalk past a taxi, two groups want the same taxi, and a family of six rides past. I know these scenes.
+- **The reports say first what got worse.** They name each failed run of CI, its cause, and its correction. Many of them showed a real fault of the game, and not only of the test.
+- **The limits of the game did not change.** The time of the traffic, the draw calls, and the triangles have the same limits as before.
+- **The data has checks.** `ContentChecker` finds a sight with no vehicle, no load, or no card.
+
+### 6.3 The limits that the builder made less strict
+
+| Test | Change | My answer |
+|---|---|---|
+| PT-98 | A ride can take 110 s, before 90 s | Yes. A ride waits for the people who cross now. |
+| PT-108 | A ride can take 100 s, before 60 s | Only for Thùy Vân (D-0038-05) |
+| PT-113 | It follows a sight for 100 s of driving, before 70 s of the clock | Yes. It counts the right time now. |
+| PT-99 | It counts the touches of people, and it does not fail on them | No (D-0038-06) |
+| PT-57, PT-74, PT-102 | The traffic is hidden or off in a part | Yes. These tests look at other things, and PT-91, PT-92, and PT-109 look at the traffic near a person. |
+
+### 6.4 Findings
+
+**D-0038-01: the photo of Thùy Vân is from 2025, and the game is in 2019 (medium).** The report says that the street in the game is "too narrow and closed". The photo in the sheet is of 2025-05-19. The town started to rebuild Thùy Vân on 2024-10-28 ([cafeland.vn](https://cafeland.vn/tin-tuc/he-lo-thoi-diem-khanh-thanh-tuyen-duong-ven-bien-hon-1000-ty-dong-tai-vung-tau-138732.html)). So this photo does not show the street of the game, and nobody must make the street wider because of it.
+
+- The photos of Ba Cu, Trương Công Định, and Lê Hồng Phong in the sheets are of 2025 too. Only those of Hạ Long and Quang Trung are of 2018.
+- Better photos are in the index: `data/city/commons_photos.json` has 34 photos of 2014 and 2015 with Thùy Vân in the title (29 by trungydang, CC BY 3.0, and 5 by Lam Tr Th, CC BY-SA 3.0). Some can show the beach and not the street. It also has two photos of Lê Lợi of 2014-04-06 (one on the street, one at Ba Cu), and the corner of Ba Cu and Lý Thường Kiệt of 2015-11-08. The sheet of PT-104 has no photo of Lê Lợi now. I did not see these photos: my workspace cannot reach them.
+- Correction: the workflow "Reference photos" gets these photos. Each photo in a sheet has its date under it. The sheet and the colors of PT-104 use the photo that is nearest to January 2019. After that, compare the width, the trees, and the houses of Thùy Vân again, and write what is different. Change the street only when a photo of before October 2024 shows it.
+
+**D-0038-02: a Lens card speaks as me (low).** The card of the six people says "When I was a child, one motorbike was the car of the family." The phone belongs to the traveler from the United States, and no other card of the Lens app says "I". Write: "For many families, one motorbike was the family car." The words of the seven cards keep the status Check until I read them (Q3 of plan 0040).
+
+**D-0038-03: PT-92 counts the clock of the computer (low).** One run on `main` failed with a stand of 10.5 s, which was about 7.5 s of the game. I accept the proposal: PT-92 counts the time of the game, and the limit stays 10 s.
+
+**D-0038-04: curbs that are too high for my step (medium).** The reports name four places. I can walk around them, but PT-105 failed at one of them, because a walker stood on the free side. Nobody counted the other places. Correction: a tool finds each place in the town where the edge of a sidewalk is more than 0.25 m over the ground next to it, and the edge gets a slope there. A test of the map counts them, and the count is 0.
+
+**D-0038-05: PT-108 has the long limit on each street (low).** `RIDE_S` is 100 s for all the rides of `ride_home.gd`. The reason was the junction of Thùy Vân only. The other streets go back to 60 s.
+
+**D-0038-06: PT-99 does not fail when I ride into a person (low).** It writes the number, and it passes. A touch of a person must fail the test. The touches of vehicles stay a number for now (2 of 48 rides).
+
+**D-0038-07: the last picture of PT-111, run 3, shows a tree trunk (low).** The test turns the view to the taxi in the runs 1, 2, and 4 only (`if part != "two"`). A picture that shows nothing tests nothing.
+
+### 6.5 What I see in the pictures
+
+These are not defects of the plan. They are the reason for plan 0040.
+
+- The behavior of the street is now better than its things. The taxi is a smooth white body with no gaps, no handles, and no wipers. The xe lam looks like a small camper van. The refrigerator looks like a wardrobe with black lines.
+- 29 of the 61 drawings of this game have no photo in `sources`. All the vehicles that are not motorbikes, and all the goods, are in this list.
+- The tall houses at Thùy Vân are plain walls with small windows. Plan 0039 does not have them. They wait for a later plan.
+
+### 6.6 The old branch
+
+The four commits of `feat/0037-look-and-vehicles` that are not in `main` have the same changes as `b6430f57`, `c8b5553d`, `aa540138`, and `e4ed1fcf` of `main` (`git cherry` shows it). So the branch can go.

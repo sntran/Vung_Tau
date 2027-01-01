@@ -1116,3 +1116,7 @@ The colors of R5: dark part and median L are 7.4 % and 55.9 on Trương Công Đ
 - **Against the stream over a junction:** a scooter that waited starts to go again just before me, and touches me by 0.1 m to 0.2 m. This is 2 of 240 rides at 25 km/h with no brake.
 - **D-0036-01** stays open: one frame of 2.28 s to 2.55 s on the web ride of plan 0036. I did not see it in 24 starts on 2026-12-24 and 2026-12-25. Probably the browser compiles a shader when a new thing comes into the view (see step 3). A correction can draw each kind of thing one time behind the loading picture.
 - **Each parked car has a driver in it.** The driver behind the dark window is a part of the body in the drawings of World. A model with no driver is one more drawing for each car.
+
+## Audit
+
+The audit of 2027-01-01 is in [report 0038, section 6](0038-report.md#6-audit-1-2027-01-01).

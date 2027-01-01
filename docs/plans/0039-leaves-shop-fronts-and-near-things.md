@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Draft (2026-12-27). It is approved when I send it to the builder. |
-| Depends on | Plans 0037 and 0038. The two go into `main` first. |
+| Depends on | Plans 0037, 0038, and 0040. They go into `main` first. |
 | Branch | `feat/0039-leaves-and-shops`, one step after the other |
 | Changes | Plan 0036, R3 and R4 (the parts and the signs). Plan 0020, R4 (the leaf cards). Plan 0004, D3 (the quality of the web). |
 
@@ -119,6 +119,8 @@ Do them in this order. Each step is one merge.
 - **R11.** The pictures of the cards of all the types of the town together are at most 2 MB larger.
 
 **Step 3: the things near me**
+
+Plan 0040, step 4, has R12 and R13 now. Only R14 stays in this plan.
 
 - **R12.** Nothing within 5 m of my way is a plain box that is larger than 30 cm. The food cart, the tables, the stools, the crates, and the counters have the shape of the real thing. Use the goods of plan 0037 (`hang_*`) and models of World where they exist, and parts where I need many.
 - **R13.** The carts are of four kinds: hủ tiếu, bánh mì, nước mía, and fruit. Each one has its seller at its hours.
