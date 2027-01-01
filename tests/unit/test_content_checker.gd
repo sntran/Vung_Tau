@@ -10,6 +10,7 @@ var messages: Dictionary
 var voices: Dictionary
 var manifest: Dictionary
 var traffic: Dictionary
+var sights: Dictionary
 
 
 func before_each() -> void:
@@ -22,12 +23,13 @@ func before_each() -> void:
 	voices = Content.voices.duplicate(true)
 	manifest = Content.manifest.duplicate(true)
 	traffic = Content.traffic.duplicate(true)
+	sights = Content.sights.duplicate(true)
 
 
 func _check(audio_exists := Callable()) -> PackedStringArray:
 	return ContentChecker.check_all({"cards": cards, "spots": spots, "dialogue": dialogue, "layout": layout,
 			"ui": ui, "messages": messages, "voices": voices, "sounds": Content.sounds, "manifest": manifest,
-			"traffic": traffic},
+			"traffic": traffic, "sights": sights},
 			audio_exists)
 
 
@@ -310,3 +312,20 @@ func test_traffic_speeds_are_a_range() -> void:
 func test_traffic_has_a_status() -> void:
 	traffic.erase("status")
 	_assert_error(_check(), "required field \"status\" is missing")
+
+
+func test_each_rare_sight_has_its_load_and_its_card() -> void:
+	sights.sights[0]["with"] = "family of nine"
+	_assert_error(_check(), "\"family of nine\"")
+	sights = Content.sights.duplicate(true)
+	sights.sights[2].goods = "piano"
+	_assert_error(_check(), "\"piano\"")
+	sights = Content.sights.duplicate(true)
+	sights.sights[2].vehicle = "spaceship"
+	_assert_error(_check(), "is not a vehicle of the traffic")
+	sights = Content.sights.duplicate(true)
+	sights.sights[1].lens.erase("phrase_vi")
+	_assert_error(_check(), "the Lens card has no \"phrase_vi\"")
+	sights = Content.sights.duplicate(true)
+	sights.sights.resize(2)
+	_assert_error(_check(), "too few sights")

@@ -24,7 +24,7 @@ var errors: PackedStringArray = []
 
 ## Checks all content. "files" has the parsed JSON of each file: cards,
 ## spots, dialogue, layout, ui, messages, voices, sounds, manifest (the
-## voice manifest), and traffic. "audio_exists" tells if an audio file or a
+## voice manifest), traffic, and sights. "audio_exists" tells if an audio file or a
 ## model exists (the tests replace it).
 static func check_all(files: Dictionary, audio_exists := Callable()) -> PackedStringArray:
 	var checker := ContentChecker.new()
@@ -36,7 +36,7 @@ func _check_all(files: Dictionary, audio_exists: Callable) -> void:
 	var names := {"cards": "cards.json", "spots": "spots.json", "dialogue": "dialogue/hem.json",
 			"layout": "world/hem_layout.json", "ui": "ui.json", "messages": "messages.json",
 			"voices": "voices.json", "sounds": "sounds.json", "manifest": "assets/voices/manifest.json",
-			"traffic": "traffic.json"}
+			"traffic": "traffic.json", "sights": "street_sights.json"}
 	for key: String in names:
 		if not _is_dict(files.get(key), names[key], "file"):
 			return
@@ -49,6 +49,7 @@ func _check_all(files: Dictionary, audio_exists: Callable) -> void:
 	_check_voices(files.voices, files.dialogue)
 	_check_sounds(files.sounds)
 	_check_traffic(files.traffic, audio_exists)
+	_check_sights(files.sights, files.traffic)
 	_check_audio(files.dialogue, files.voices, files.manifest, audio_exists)
 	for key: String in names:
 		if key != "manifest":
@@ -586,6 +587,49 @@ func _check_traffic_mix(traffic: Dictionary, exists: Callable, file: String) -> 
 		if absf(paints - 1.0) > 0.001:
 			_error(file, where, "the shares of \"paints\" must make 1")
 
+
+## Checks data/street_sights.json (plan 0038, R12 and R13): the times, a vehicle of the traffic with a load or with persons that
+## exist (or a group at a taxi), and a card for the Lens app.
+func _check_sights(sights: Dictionary, traffic: Dictionary) -> void:
+	var file := "street_sights.json"
+	_check_status(sights, file, "file")
+	var every: Variant = sights.get("every_min")
+	if typeof(every) != TYPE_ARRAY or every.size() != 2 or float(every[0]) <= 0.0 or float(every[0]) > float(every[1]):
+		_error(file, "file", "\"every_min\" must be a list of 2 times in minutes, the shortest first")
+		return
+	for key: String in ["again_min", "near_m"]:
+		_require(sights, key, TYPE_FLOAT, file, "file")
+	if not _require(sights, "sights", TYPE_ARRAY, file, "file"):
+		return
+	# So many sights must exist that one can come each time with none two times in "again_min".
+	if (sights.sights as Array).size() * float(every[0]) + float(every[1]) < float(sights.get("again_min", 0.0)) * 0.7:
+		_error(file, "file", "has too few sights for \"again_min\"")
+	var ids := {}
+	for i in (sights.sights as Array).size():
+		if not _is_dict(sights.sights[i], file, "sights[%d]" % i):
+			continue
+		var one: Dictionary = sights.sights[i]
+		var where := "sight \"%s\"" % one.get("id", i)
+		if ids.has(one.get("id", "")) or not _require(one, "id", TYPE_STRING, file, where):
+			_error(file, where, "each sight must have its own \"id\"")
+		ids[one.get("id", "")] = true
+		if one.has("group"):
+			if one.group != "family":
+				_error(file, where, "the group must be \"family\"")
+		else:
+			var vehicle: String = str(one.get("vehicle", ""))
+			var is_wide: bool = traffic.get("vehicles", {}).has(vehicle)
+			if not is_wide and not traffic.get("mix", {}).get("two_wheelers", {}).has(vehicle):
+				_error(file, where, "\"%s\" is not a vehicle of the traffic" % vehicle)
+				continue
+			var rows: Array = WideModel.goods_of(vehicle) if is_wide else WideModel.people_of(TrafficView.WITH)
+			var row: String = str(one.get("goods" if is_wide else "with", ""))
+			if not rows.any(func(a: Dictionary) -> bool: return a.name == row):
+				_error(file, where, "has no load and no persons with the name \"%s\"" % row)
+		if _require(one, "lens", TYPE_DICTIONARY, file, where):
+			for key: String in ["name", "name_en", "phrase_vi", "phrase_en", "text"]:
+				if str(one.lens.get(key, "")).strip_edges() == "":
+					_error(file, where, "the Lens card has no \"%s\"" % key)
 
 
 func _check_traffic_hours(hours: Array, levels: Dictionary, file: String, field: String, whole_day: bool) -> void:

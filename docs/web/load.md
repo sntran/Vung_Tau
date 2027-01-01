@@ -1245,3 +1245,59 @@ The frames each second are 4.7 with the traffic and 5.0 without it (94 %, limit 
 | `ba_cu_no_traffic` | 42.8 s | 50.3 s | 303 m | 298 ms / 1 320 ms | 234, 60.5 s, 15 ms, 0 | – | **1 322 ms** / **587 ms** (548 ms) | 854 MB (2 110 MB) | 412, 199 085 | FAIL (R18) |
 
 The frames each second are 3.1 with the traffic and 3.4 without it (91 %, limit 90 %). **R16** passes, and **R18** fails as before. The console has no script error.
+
+## Plan 0038, all five steps: how people use the street (2026-12-29)
+
+**PT-85** on the local build of the whole plan (`feat/0038-sights`), one time all pages. The start pack has 107 821 040 bytes (the limit of plan 0037 is 109 626 844).
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 48.4 s | 54.2 s | 305 m | 279 ms / 1 236 ms | 251, 60.0 s, 2 080 ms, 26 | – | **949 ms** / **690 ms** (529 ms) | 860 MB (2 297 MB) | 462, 215 186 | FAIL (R18) |
+| `hem` | 47.3 s | 54.8 s | – | 379 ms / 1 315 ms | 38, 10.1 s, 1 077 ms, 19 | – | **1 273 ms** / **685 ms** (629 ms) | 931 MB (2 261 MB) | 444, 161 733 | FAIL (R18) |
+| `ba_cu_traffic` | 45.3 s | 53.5 s | 303 m | 338 ms / 1 525 ms | 237, 62.6 s, 3 631 ms, 61 | 5.8 % | **1 532 ms** / 476 ms (588 ms) | 859 MB (2 268 MB) | 443, 208 626 | FAIL (R18) |
+| `ba_cu_no_traffic` | 44.9 s | 50.6 s | 303 m | 297 ms / 1 504 ms | 234, 60.0 s, 15 ms, 0 | – | **1 221 ms** / **783 ms** (547 ms) | 860 MB (2 154 MB) | 415, 197 784 | FAIL (R18) |
+
+- **D11, the time of the scripts**: the traffic takes 5.2 % to 5.9 % of the time of a frame (at most 10 %).
+- **D11, the frames each second**: at least 90 % of those without the traffic. Five pairs of the page `ba_cu` have **88 %**, 95.5 %, 95.3 %, **89.8 %**, and 94.1 %. The mean is **92.5 %**. Two of the five pairs fail. One pair has a noise of about 20 % on this computer.
+- **The console** has no script error. **R16** passes. **R18** fails as before: the pack `models` has one frame of 0.9 s to 1.5 s on this computer.
+- **The start** (`ba_cu`, 14:00, three starts of each page): "can move" at 24.6 s, 26.7 s, and 26.8 s, and at 24.8 s, 25.9 s, and 24.2 s on `main` before plan 0037 (+4 %, limit +10 %). At most 375 draw calls and 163 751 triangles.
+- **The shade** (limit +35 %): in twelve pairs, the middle frame time of the first seconds is 687 ms with the shade and 520 ms without it (**+32 %**, single pairs from +16 % to +49 %; the medians give +37 %). Step 6 of plan 0037 has +25 % in nine pairs at the same time (+28 % in its three pairs before). So the shade is near its limit, and the next thing with a shade needs room first.
+
+**The live build of step 1** (`24e3dbad0031`, 2026-12-30), a new browser, Ba Cu at 17:00: the first frame at 24.7 s and "can move" at 27.8 s. At most 383 draw calls and 170 579 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 43.8 s | 48.9 s | 306 m | 260 ms / 1 054 ms | 266, 59.8 s, 1 680 ms, 26 | – | **1 048 ms** / **769 ms** (510 ms) | 852 MB (2 240 MB) | 464, 213 266 | FAIL (R18) |
+| `hem` | 41.7 s | 47.8 s | – | 260 ms / 1 184 ms | 39, 9.9 s, 732 ms, 19 | – | **1 165 ms** / **696 ms** (510 ms) | 930 MB (2 221 MB) | 442, 162 165 | FAIL (R18) |
+| `ba_cu_traffic` | 41.5 s | 48.7 s | 305 m | 325 ms / 1 325 ms | 227, 60.0 s, 3 041 ms, 60 | 5.1 % | **1 320 ms** / **780 ms** (575 ms) | 856 MB (2 228 MB) | 441, 211 067 | FAIL (R18) |
+| `ba_cu_no_traffic` | 43.8 s | 50.9 s | 303 m | 263 ms / 1 230 ms | 244, 60.1 s, 16 ms, 0 | – | **1 227 ms** / 498 ms (513 ms) | 852 MB (2 109 MB) | 428, 198 644 | FAIL (R18) |
+
+- **D11, the frames each second**, in four pairs of the page `ba_cu`: **82 %**, 112 %, 94 %, and 97 % of those without the traffic (limit 90 %). The mean is 96 %. One pair fails.
+- **D11, the time of the scripts**: the traffic takes 4.6 % to 5.8 % of the time of a frame (at most 10 %).
+- **R16** passes, and **R18** fails as before. The console has no script error.
+
+**The live build of step 2** (`dcfdf91c63ce`, 2026-12-31), a new browser, Ba Cu at 17:00, four starts: the first frame at 28.4, 21.0, 22.3, and 24.0 s, and "can move" at 32.3, 23.6, 25.8, and 27.0 s. The slow one is the first start after the deploy. At most 385 draw calls and 170 579 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 44.5 s | 50.2 s | 303 m | 262 ms / 1 024 ms | 259, 59.7 s, 1 878 ms, 26 | – | **992 ms** / **789 ms** (512 ms) | 855 MB (2 271 MB) | 461, 215 507 | FAIL (R18) |
+| `hem` | 41.6 s | 47.5 s | – | 256 ms / 1 124 ms | 37, 9.3 s, 844 ms, 19 | – | **1 096 ms** / 505 ms (506 ms) | 948 MB (2 271 MB) | 443, 162 038 | FAIL (R18) |
+| `ba_cu_traffic` | 41.1 s | 47.4 s | 303 m | 300 ms / 1 347 ms | 235, 59.7 s, 2 848 ms, 60 | 4.8 % | **1 352 ms** / 437 ms (550 ms) | 858 MB (2 265 MB) | 445, 210 242 | FAIL (R18) |
+| `ba_cu_no_traffic` | 41.2 s | 46.5 s | 300 m | 217 ms / 946 ms | 261, 58.8 s, 14 ms, 0 | – | **945 ms** / 403 ms (467 ms) | 854 MB (2 096 MB) | 414, 200 265 | FAIL (R18) |
+
+- **D11, the frames each second**, in five pairs of the page `ba_cu`: **72 %**, 98 %, **90 %**, 90 %, and 95 % of those without the traffic. The mean is **89 %**, just under the limit of 90 %, and it was 96 % with step 1. Two pairs fail (the second pair of 90 % is a little less than 90 %).
+- **D11, the time of the scripts**: the traffic takes 4.5 % to 5.2 % of the time of a frame (at most 10 %).
+- **R16** passes, and **R18** fails as before. The console has no script error.
+
+**The live build of step 3** (`73b08e9a95b7`, 2027-01-01), a new browser, Ba Cu at 17:00, four starts: the first frame at 22.3, 22.5, 21.7, and 21.4 s, and "can move" at 24.8, 25.7, 25.2, and 24.7 s. At most 385 draw calls and 170 579 triangles. PT-85 on this build, one time all pages:
+
+| Page | First frame | Can move | Ride | Frames after "can move": median / longest | The traffic: frames, seconds, ms, most vehicles | D11: at most 10 % | The longest frame of the pack models / people (R18 limit) | R16: heaps at the end (page) | The most draw calls, triangles | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bai_truoc_ride` | 42.8 s | 47.5 s | 301 m | 224 ms / 995 ms | 275, 59.2 s, 1 684 ms, 26 | – | **1 000 ms** / **519 ms** (474 ms) | 857 MB (2 234 MB) | 460, 213 530 | FAIL (R18) |
+| `hem` | 39.1 s | 44.7 s | – | 258 ms / 1 093 ms | 37, 9.1 s, 796 ms, 19 | – | **1 072 ms** / 443 ms (508 ms) | 931 MB (2 254 MB) | 443, 162 038 | FAIL (R18) |
+| `ba_cu_traffic` | 37.9 s | 43.6 s | 303 m | 235 ms / 1 062 ms | 253, 60.0 s, 2 615 ms, 61 | 4.4 % | **1 034 ms** / 395 ms (485 ms) | 857 MB (2 260 MB) | 434, 209 290 | FAIL (R18) |
+| `ba_cu_no_traffic` | 38.7 s | 43.5 s | 305 m | 217 ms / 1 388 ms | 276, 62.9 s, 16 ms, 0 | – | **930 ms** / 421 ms (467 ms) | 853 MB (2 149 MB) | 415, 202 407 | FAIL (R18) |
+
+- **D11, the frames each second**, in nine pairs of the page `ba_cu`: 92 %, 91 %, 95 %, **79 %**, **71 %**, **90 %** (just under the limit), 92 %, 94 %, and **84 %** of those without the traffic. The mean is **87 %**, under the limit of 90 %. The middle value is 91 %. It was 96 % with step 1 and 89 % with step 2. In the pair with 71 %, the page with the traffic was also slower in the download, so the computer was slower at that time. Nevertheless, the traffic is at the limit now.
+- **D11, the time of the scripts**: the traffic takes 4.3 % to 5.3 % of the time of a frame (at most 10 %).
+- **R16** passes, and **R18** fails as before. The console has no script error.

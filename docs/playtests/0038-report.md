@@ -409,6 +409,40 @@ The photos show no family on a scooter. The largest difference: in the photos sc
 
 The photos of Ba Cu show the car that goes slowly in the middle, and the scooter close to the curb at its right side. The game has the same scene now. The largest difference: the crowns of the trees meet over the real street, and the game shows more sky.
 
+## 5. Step 5: the rare sights (R12, R13)
+
+**What changed.**
+
+- **R12.** `data/street_sights.json` has the list: six people on one scooter, the family at the taxi, a xích lô with a wardrobe that is higher than the driver, a xe ba gác with pipes of 6 m, a scooter with a refrigerator, a scooter with a dog that stands in front, and a xe lam that is full. One of them comes past me each 3 to 5 minutes of the clock, and not the same one two times in 30 minutes. It starts where I cannot see it.
+- **R13.** The Lens app of the phone has a card for each sight, with the Vietnamese words.
+
+**PT-113 (`sights`)** passes.
+
+- In 7 minutes of the clock, two sights went past me on each of four streets: Ba Cu, Trương Công Định, Thùy Vân, and Lê Lợi. That is eight in 28 minutes (R12: 6 to 10 in 30 minutes), on three days of the traffic. None appeared where I saw it. Most of them went past me at 3 m to 6 m, and the farthest at 16.5 m.
+- Before 2026-12-29 the test had three runs of 10 minutes. One of them needed 312 s on this computer, and a run must end in 300 s. So the test has four shorter runs now, with one more street.
+- Runs 5 and 6 have a picture of each sight. I looked at each one.
+- On 2026-12-30, run 2 (Trương Công Định) had only one sight in its 7 minutes. This was a fault of the test: a sight looks for its way each 1.5 s, and with the fast clock of the test it had only five tries. Now the clock goes slowly from the moment when it is time for a sight. In the game a sight has 40 tries in each minute.
+- A family of six on a scooter near me has at most 6 500 triangles on Low, and the xe lam that is full also (its limit in the test is my choice: the plan has no value for it).
+
+![The rare sights](0038/step5_sights.jpg)
+
+![Beside the photos](0038/step5_photos.jpg)
+
+**The rides at the four hours, with all five steps.** I rode Lê Lợi, Ba Cu, Trương Công Định, Quang Trung, Cầu Đá, Hạ Long, Thùy Vân, and one hẻm at 07:00, 14:00, 17:00, and 20:00 (PT-108). All 20 runs pass, and I looked at each picture. The light, the shade, and the lamps are right at each hour. The largest difference: at 14:00, Lê Lợi and Hạ Long are nearly empty in the moment of the picture. In the photos some cars and scooters are there at each moment.
+
+**The time of the traffic (PT-94), with all five steps,** with nothing else on this computer, at 17:00. The limit is 2 ms:
+
+| Place | Before the cheaper traffic | After it | With the corrections of 2026-12-30 |
+|---|---|---|---|
+| Ba Cu, Low | 1.42 ms, 1.41 ms, 1.54 ms | 1.54 ms | 1.30 ms |
+| The junction, Low | 1.45 ms, 1.68 ms, 1.54 ms | 1.62 ms | 1.48 ms |
+| Ba Cu, High | 1.74 ms, 1.90 ms, 1.87 ms | 1.73 ms | 1.72 ms |
+| The junction, High | **2.10 ms, 2.07 ms, 2.04 ms** | 1.71 ms, 1.95 ms, 1.83 ms | 1.68 ms |
+
+**This computer was slower on the day of the second column:** the code of the first column had 2.33 ms and 2.20 ms at the junction on High on that day. So the values of Low look the same, but they are not. With no pictures, in three runs of each, the traffic at the junction on High needs 1.58 ms to 1.68 ms, and before 2.13 ms to 2.31 ms (26 % less). Most computers of CI are faster than this one. The limit is near, and each thing that a later plan adds to the traffic must be cheap.
+
+**The web, with all five steps** (the local build, 2026-12-29). The numbers are in `docs/web/load.md`. "Can move" comes 4 % later than before plan 0037 (limit 10 %). The traffic takes 5.2 % to 5.9 % of a frame, and the pictures in a second are 92.5 % of those without the traffic (limit 90 %, mean of five pairs; two pairs are under it). **The shade makes a frame 32 % longer** (limit 35 %, twelve pairs). With step 6 of plan 0037 it was 25 % to 28 %. This is worse than before, and near the limit.
+
 ## To correct later
 
 - At the junction of Lê Lợi and Ba Cu at 17:00, a vehicle stands for more than 10 s, or more than 6 stand at one time, in 28 of 99 runs of 270 s (PT-92). Two batches of the code before gave 16 and 23 of the same 99 days, and earlier batches of this plan 19 of 100 and 24 of 106. On 99 other days, the code before and the last code gave 22 each. So one batch of 99 runs is not enough to see a small change. The longest stand is 31.5 s (41 s in the batch before). About 9 % fewer vehicles go through than before the rules of the knot (350 and 385 in 270 s). With no traffic light, the two-wheelers from two sides close the way of a car that turns.
