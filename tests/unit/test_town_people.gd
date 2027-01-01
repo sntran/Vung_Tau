@@ -244,6 +244,91 @@ func test_the_walkers_pass_each_other_and_go_around_me() -> void:
 	_people.people.clear()
 
 
+## I stand between a high curb and the things at the side of a narrow way, and a walker comes toward me. It has no room to go past
+## me, so it turns round after some seconds. PT-105, 2027-01-01: a walker stood in front of me for more than 38 s, and I was not
+## able to go away from a curb of 0.26 m.
+func test_a_walker_with_no_room_goes_back() -> void:
+	var people := _Between.new()
+	add_child_autofree(people)
+	people.set_process(false)
+	people.setup(null, _fronts, _scooters)
+	people.update_time(8 * 60)
+	var line := PackedVector2Array()
+	var lifts := PackedFloat32Array()
+	for i in 30:
+		line.append(Vector2(i, 0.0))
+		lifts.append(0.0)
+	for i in 30:
+		people.stuff.append([Vector2(i, 0.9), 0.3])
+		people.stuff.append([Vector2(i, -0.9), 0.3])
+	for steps: float in [0.1, 0.5]:
+		var p := people._person()
+		while p.is_empty():
+			await wait_physics_frames(2)
+			p = people._person()
+		p.merge({"line": line, "lifts": lifts, "at": 5.0, "sign": 1.0, "speed": 1.0, "now": 0.0, "aside": 0.0, "stand": false,
+				"face": Vector2.ZERO, "y": 0.0}, true)
+		people.people.append(p)
+		people._place(p, 0.0)
+		var me := Vector3(12.0, 1.6, 0.0)
+		var stood := 0.0
+		var least := INF
+		for i in roundi(25.0 / steps):
+			people.step(steps, me)
+			var far := Vector2(p.model.position.x - me.x, p.model.position.z - me.z).length()
+			least = minf(least, far)
+			if far < 2.0:
+				stood += steps
+		gut.p("steps of %.1f s: the walker is at %.1f m, %.1f s near me, at least %.2f m from me" % [steps, float(p.at), stood, least])
+		assert_lt(float(p.at), 8.0, "steps of %.1f s: it goes back" % steps)
+		assert_lt(stood, 9.0, "steps of %.1f s: it does not stand in front of me for a long time" % steps)
+		assert_gt(least, 0.5, "it does not touch me")
+		people.people.clear()
+
+
+## I stand at the corner of a side street, and a walker comes, from the street or from the sidewalk. It goes past me or goes back. It does
+## not stand in front of me for ever.
+func test_a_walker_at_a_corner_does_not_hold_me() -> void:
+	var tries := 0
+	var held := 0
+	var longest := 0.0
+	for way: Dictionary in _ways:
+		var roads: PackedByteArray = way.roads
+		var k := -1
+		for i in range(3, roads.size() - 4):
+			if roads[i - 1] == 1 and roads[i] == 0 and roads[i + 1] == 0:
+				k = i
+				break
+		if k < 0 or tries >= 60:
+			continue
+		var line: PackedVector2Array = way.line
+		for from_street: bool in [true, false]:
+			var start := k - 1
+			while from_street and start > 0 and roads[start] == 1:
+				start -= 1
+			var p: Dictionary = await _walker(way, float(start if from_street else k + 3))
+			p.sign = 1.0 if from_street else -1.0
+			_people._place(p, 0.0)
+			var me: Vector2 = line[k] + (line[k] - line[k - 1]).orthogonal().normalized() * (tries % 3 - 1) * 0.3
+			var eye := Vector3(me.x, _people._ground(me) + float(way.lifts[k]) + 1.6, me.y)
+			var stood := 0.0
+			var most := 0.0
+			for i in 400:
+				_people.step(0.1, eye)
+				var near := Vector2(p.model.position.x, p.model.position.z).distance_to(me) < 1.8
+				stood = stood + 0.1 if near and float(p.now) == 0.0 else 0.0
+				most = maxf(most, stood)
+			tries += 1
+			held += 1 if most > 10.0 else 0
+			longest = maxf(longest, most)
+			if most > 10.0:
+				gut.p("at %s, from the street %s: %.1f s" % [me, from_street, most])
+			_people.people.clear()
+	gut.p("%d walkers at a corner, %d hold me for more than 10 s, the longest %.1f s" % [tries, held, longest])
+	assert_gt(tries, 20)
+	assert_eq(held, 0, "a walker goes past me or goes back")
+
+
 ## I stand on my scooter with its front at a wall. A walker who comes along the wall does not go through the front of the scooter.
 func test_a_walker_does_not_push_my_scooter() -> void:
 	var line := PackedVector2Array()
