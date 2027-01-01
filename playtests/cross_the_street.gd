@@ -205,6 +205,7 @@ func _cross(d: PlaytestDriver, w: VungTau) -> void:
 	var last := {}
 	var hardest := [0.0]
 	trail.clear()
+	_was = Vector2.INF
 	watch = func() -> void:
 		_touch(ride, w, player, touch)
 		_write_down(w, player, trail)
@@ -273,12 +274,20 @@ func _people_near_me(d: PlaytestDriver, w: VungTau, player: Player) -> void:
 					at.distance_to(me), p.get("leads", false), p.get("on_road", false), p.stand, float(p.get("wait", 0.0)), p.has("outs")])
 
 
+## My place in the last picture.
+var _was := Vector2.INF
+
+
 ## The record of a touch: my place and the vehicles nearer than 3 m, for each frame, until 3 frames after the first touch.
 func _write_down(w: VungTau, player: Player, trail: Array[String]) -> void:
 	var first := trail.find_custom(func(text: String) -> bool: return text.contains("gap -"))
 	if first >= 0 and trail.size() - first > 3:
 		return
-	var me := Vector2(player.global_position.x, player.global_position.z)
+	# The vehicles are at their places of the last picture (traffic_ride.gd, _least_gap()).
+	var me := _was
+	_was = Vector2(player.global_position.x, player.global_position.z)
+	if me == Vector2.INF:
+		return
 	var near := PackedStringArray()
 	for v: Dictionary in w.traffic.vehicles():
 		var at := Vector2(v.pos.x, v.pos.z)
@@ -308,7 +317,8 @@ var _boxes := {}
 ## place where the vehicle was in the last frame, I walked into it, and it did not come to me. Then less than MY_STEP is no touch.
 func _touch(ride: Object, w: VungTau, player: Player, touch: Dictionary) -> void:
 	var gap: Dictionary = ride._least_gap(w, player)
-	var me := Vector2(player.global_position.x, player.global_position.z)
+	var place: Vector3 = gap.get("me", player.global_position)
+	var me := Vector2(place.x, place.z)
 	var mine := false
 	if not gap.is_empty() and float(gap.gap) < 0.0 and float(gap.gap) > -MY_STEP and player.velocity.length() > 0.1 and _boxes.has(gap.id):
 		var was: Array = _boxes[gap.id]

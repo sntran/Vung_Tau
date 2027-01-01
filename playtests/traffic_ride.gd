@@ -443,7 +443,23 @@ func _touch(w: VungTau, player: Player, touch: Dictionary) -> void:
 					gap.me.x, gap.me.z, f.x, f.z, player.ride_speed_kmh()])
 
 
+## My place in this picture and in the picture before: {"number": the number of the picture, "now", "before"}, see _least_gap().
+var _mine := {}
+
+
+## The least gap in the last picture, or {} when I do not know my place in it. The tests look at the signal process_frame. It comes before
+## the vehicles go to their next place, but I have made my steps already. So the vehicles of this moment belong to my place of the last
+## picture. CI, 2027-01-01 (PT-109): a scooter moved 0.2 m away from me and I followed it. In no picture did we touch, but the test
+## compared my new place with the old place of the scooter: -0.17 m.
 func _least_gap(w: VungTau, player: Player) -> Dictionary:
+	var number := Engine.get_process_frames()
+	if int(_mine.get("number", -1)) != number:
+		_mine = {"number": number, "now": _my_points(player), "before": _mine.now if int(_mine.get("number", -1)) == number - 1 else {}}
+	return _gap_to_all(w, _mine.before) if not _mine.before.is_empty() else {}
+
+
+## The points of my body now: {"points", "middle", "radius"}.
+static func _my_points(player: Player) -> Dictionary:
 	var riding := player.is_riding()
 	var middle := player.ride_middle() if riding else player.global_position
 	var radius := Player.RIDE_RADIUS if riding else Player.RADIUS
@@ -453,6 +469,11 @@ func _least_gap(w: VungTau, player: Player) -> Dictionary:
 		var reach := Player.RIDE_LENGTH / 2.0 - Player.RIDE_RADIUS
 		for k in [-1.0, -0.5, 0.5, 1.0]:
 			points.append(Vector2(middle.x + f.x * reach * k, middle.z + f.z * reach * k))
+	return {"points": points, "middle": middle, "radius": radius}
+
+
+static func _gap_to_all(w: VungTau, mine: Dictionary) -> Dictionary:
+	var middle: Vector3 = mine.middle
 	var best := {}
 	for v: Dictionary in w.traffic.vehicles():
 		var pos: Vector3 = v.pos
@@ -461,11 +482,11 @@ func _least_gap(w: VungTau, player: Player) -> Dictionary:
 		var fwd: Vector2 = v.heading
 		var side := Vector2(-fwd.y, fwd.x)
 		var c := Vector2(pos.x, pos.z)
-		for p in points:
+		for p: Vector2 in mine.points:
 			var rel := p - c
 			var q := Vector2(absf(rel.dot(side)) - (v.size as Vector3).x / 2.0, absf(rel.dot(fwd)) - (v.size as Vector3).z / 2.0)
 			var outside := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
-			var g := outside - radius
+			var g := outside - float(mine.radius)
 			if best.is_empty() or g < float(best.gap):
 				best = {"gap": g, "id": v.id, "at": c, "kind": v.kind, "heading": fwd, "vel": v.vel, "me": middle}
 	return best
