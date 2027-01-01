@@ -31,15 +31,17 @@ static func _offsets(arrays: Array) -> Array:
 	return list
 
 
-func test_a_sidewalk_has_a_gutter_and_a_curb() -> void:
+## Plan 0038, R11: the curb is slanted, as in the photos: a scooter goes up on it.
+func test_a_sidewalk_has_a_slanted_curb() -> void:
 	var walk: Array = _build({}).sidewalk
 	assert_almost_eq(_from_curb(walk), Vector2(-RoadBuilder.GUTTER, RoadBuilder.SIDEWALK_WIDTH), Vector2(0.01, 0.01))
 	var vertices: PackedVector3Array = walk[Mesh.ARRAY_VERTEX]
 	var uvs: PackedVector2Array = walk[Mesh.ARRAY_TEX_UV]
 	for i in vertices.size():
 		if uvs[i].x < 0.0:
-			assert_almost_eq(vertices[i].y, RoadBuilder.LIFT, 0.02, "the gutter is on the road")
-			assert_lt(absf(vertices[i].z), 6.0, "the gutter is on the side of the road")
+			assert_almost_eq(vertices[i].y, RoadBuilder.LIFT, 0.02, "the foot of the curb is on the road")
+			assert_lt(absf(vertices[i].z), 6.0, "the foot of the curb is on the side of the road")
+	assert_lt(rad_to_deg(atan(RoadBuilder.CURB / RoadBuilder.GUTTER)), 25.0, "a person and a scooter go up on it")
 
 
 func test_three_streets_have_red_brick() -> void:

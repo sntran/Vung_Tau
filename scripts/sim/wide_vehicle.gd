@@ -764,6 +764,10 @@ func _speed_for_zones(dt: float) -> float:
 	for other in others:
 		if other == self or other._has.is_empty() or _holds_up(other):
 			continue
+		# One that comes behind it into its lane follows it (PT-92, 2026-12-30: a car after the junction waited for the truck behind it,
+		# the truck let the car in, and the two stood for 87 s).
+		if other._has.to == edge and (other.pos - pos).dot(heading) < 0.0:
+			continue
 		var u := _near(other._has)
 		if u != INF and front < u + 0.5 and _has.is_empty() and not _comes_after(other):
 			stop = minf(stop, u - front - 0.3)

@@ -51,15 +51,15 @@ void fragment() {
 	float pixel = max(length(dFdx(p)), length(dFdy(p)));
 	vec3 c;
 	if (look == LOOK_WALK) {
-		// UV is in meters: x from the curb (below 0 the gutter), y along the street.
+		// UV is in meters: x from the top of the curb (below 0 its slope to the asphalt), y along the street.
 		// The red of the vertex is 1 on a street with brick.
 		float line = texture(noise_smooth, p * 0.11).r;
 		if (abs(facing.y) < 0.5 || UV.x < curb_top) {
 			c = curb * mix(1.0, rough, 0.35) * (0.72 + 0.5 * line);
-			// The joints of the curb stones each meter, and the dirt of the gutter.
+			// The joints of the curb stones each meter, and the dirt at the foot of the curb.
 			float joint = 1.0 - smoothstep(0.008, 0.02, abs(fract(UV.y) - 0.5));
-			c *= 1.0 - 0.45 * joint * step(0.0, UV.x) * shows(0.05, pixel);
-			float dirt = smoothstep(-0.12, 0.0, UV.x) * (1.0 - step(0.002, UV.x)) + (1.0 - smoothstep(-0.42, -0.26, UV.x));
+			c *= 1.0 - 0.45 * joint * shows(0.05, pixel);
+			float dirt = 1.0 - smoothstep(-0.42, -0.26, UV.x);
 			c = mix(c, vec3(0.17, 0.16, 0.14), clamp(dirt, 0.0, 1.0) * (0.25 + 0.6 * fine));
 			if (abs(facing.y) > 0.5 && pixel < LEAF_PIXEL) {
 				vec4 leaf = dry_leaves(UV, 0.03 + 0.22 * smoothstep(0.45, 0.75, line) * (1.0 - step(0.0, UV.x)));

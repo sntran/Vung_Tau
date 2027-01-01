@@ -409,6 +409,68 @@ func test_the_way_that_a_vehicle_takes_is_its_real_way() -> void:
 	assert_lt(farthest, 0.8)
 
 
+## PT-92, 2026-12-30: a car had left the junction, beside its line, and waited for the way of the truck behind it. The truck let the car in
+## before it. The two stood for 87 s, with nine more vehicles behind them.
+func test_a_car_after_the_junction_does_not_wait_for_the_one_behind_it() -> void:
+	var pairs := 0
+	var stands := PackedStringArray()
+	for one in _lanes_into_the_junction():
+		for two in _lanes_into_the_junction():
+			for chance: float in [0.1, 0.5, 0.9]:
+				for beside: float in [-1.6, -2.6]:
+					var car := _at_the_line(one, chance)
+					var truck := _at_the_line(two, 0.5)
+					if one == two or car == null or truck == null:
+						continue
+					# The car goes through the junction, and stands after it.
+					for i in 300:
+						car.drive(0.1, [])
+						if car.edge != one and not car.has_junction():
+							break
+					if car.has_junction() or car.edge == one:
+						continue
+					# The way of the truck to the same lane.
+					for turn: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
+						if truck != null and int(truck._asks.to) == car.edge:
+							break
+						truck = _at_the_line(two, turn)
+					if truck == null or int(truck._asks.to) != car.edge:
+						continue
+					while truck._has.is_empty() or (truck.pos - car.pos).dot(car.heading) < -5.2:
+						truck.drive(0.1, [])
+						if truck.edge == car.edge and not truck.has_junction():
+							break
+					if not truck.has_junction():
+						continue
+					pairs += 1
+					var all: Array[WideVehicle] = [car, truck]
+					for its in all:
+						its.id = all.find(its) + 1
+						its.others = all
+						its._touching.clear()
+						its._near_zone.clear()
+						its.speed = 0.0
+					car.shift = beside
+					car.shift_to = 0.0
+					car._place()
+					car.stands = 3.0
+					var from := car.pos
+					var clock := 0.0
+					while clock < 40.0 and car.pos.distance_to(from) < 8.0:
+						for its in all:
+							var bodies := []
+							for other in all:
+								if other != its:
+									bodies.append([other.pos, other.heading, Vector2(other.size.x, other.size.z), other.heading * other.speed, other.id, true])
+							its.drive(0.1, bodies)
+						clock += 0.1
+					if clock > 15.0:
+						stands.append("from %d and %d to %d, %.1f m beside: %.0f s, %s" % [one, two, car.edge, beside, clock, car.zone_why])
+	gut.p("%d pairs of a car after the junction and a truck behind it: %d stand" % [pairs, stands.size()])
+	assert_gt(pairs, 5)
+	assert_eq(stands.size(), 0, "\n".join(stands.slice(0, 12)))
+
+
 ## I left my scooter in the lane, and a wide vehicle came so near behind it that it could not begin to pass. It went back to the middle of
 ## its lane, came again, and stood there for more than 200 s (test_standing, 2026-12-29: a xích lô on Ba Cu).
 func test_a_wide_vehicle_near_my_scooter_goes_around_it() -> void:
