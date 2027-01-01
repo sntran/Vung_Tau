@@ -315,10 +315,12 @@ func height_and_slope() -> Vector2:
 ## True when the first pose of its way comes too near to a body: the way starts with a turn (my probe of 2026-12-26: the front
 ## wheel of a scooter turned 4 cm into a person who crossed in front of it), or when a body stands on its way up to the sidewalk
 ## (PT-112, 2026-12-28: a scooter started into the scooter that waited beside it at the curb, stood across it for 6 s, and gave
-## up). "here" and "heading": the scooter now.
+## up). Also when it is in the box of another one now: the two go apart first. "here" and "heading": the scooter now.
 func starts_into(here: Vector2, heading: Vector2, others: Array) -> bool:
 	return others.any(func(one: Array) -> bool:
 		var before := _gap(here, heading, one, one[0])
+		if before < 0.0 and one[1] != Vector2.ZERO:
+			return true
 		var m := at
 		while m <= maxf(at, up if (one[3] as Vector2).length() < STANDS else 0.0):
 			var next := pose(m)
