@@ -61,6 +61,29 @@ vec3 brick_ground(vec2 p, float wide, float fine, float pixel) {
 	return mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
 }
 
+// The square tiles of Thùy Vân (photos of 2014-06-22): cream, and in each second column
+// each second tile is black. x is from the curb, y along the street (m).
+vec3 tile_ground(vec2 p, float wide, float fine, float pixel) {
+	vec2 q = p / 0.4;
+	vec2 cell = floor(q);
+	vec2 f = abs(fract(q) - 0.5);
+	float near = shows(0.4, pixel);
+	float black = step(mod(cell.x, 2.0), 0.5) * step(mod(cell.y, 2.0), 0.5);
+	vec3 c = mix(vec3(0.5, 0.45, 0.35), vec3(0.044, 0.046, 0.05), mix(0.25, black, near));
+	c *= mix(1.0, 0.9 + 0.2 * street_hash(cell), near);
+	float joint = smoothstep(0.482, 0.492, max(f.x, f.y));
+	c = mix(c, vec3(0.2, 0.18, 0.15), 0.7 * joint * shows(0.06, pixel));
+	// The sand and the dust of the beach.
+	c = mix(c, vec3(0.38, 0.33, 0.25), 0.1 + 0.3 * smoothstep(0.4, 0.8, wide));
+	c *= 0.84 + 0.3 * wide;
+	c = mix(c, c * 0.72, smoothstep(0.6, 0.8, fine * 0.65 + wide * 0.35));
+	if (pixel > LEAF_PIXEL) {
+		return c;
+	}
+	vec4 leaf = dry_leaves(p, 0.02 + 0.1 * smoothstep(0.5, 0.8, wide));
+	return mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
+}
+
 // Old concrete, poured in slabs, with stains.
 vec3 concrete_ground(vec2 p, float tone, float grain, float wide, float fine, float pixel) {
 	vec3 c = mix(vec3(0.175, 0.173, 0.166), vec3(0.262, 0.258, 0.246), tone) * mix(1.0, grain, 0.3);

@@ -1,0 +1,156 @@
+{
+	"note": "Plan 0038, audit 1 (D-0038-01): open photos of the streets of PT-104 from before the work on the streets started. \"view\" is the view of playtests/street_look.gd. tools/look/street_look.py puts the photo nearest to January 2019 beside the picture of the game. A photo with a date of 2015-06-30 has only the date of its upload.",
+	"status": "Source",
+	"photos": [
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Bai_Thuy_van,Th%E1%BA%AFng_Tam,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2015-06-30",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_thuy_van_2015.jpg",
+			"view": "thuy_van",
+			"shows": "Thùy Vân at the large hotel with the foot bridge: the road has a yellow line along a red and white curb, and a low hedge with round shrubs stands behind it. Blue lamp posts."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Duong_thuy_Van_Bai_sau,_tp_Vung_tau_vietnam_-_panoramio.jpg",
+			"date": "2014-04-06",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_thuy_van_wide_2014.jpg",
+			"view": "thuy_van_south",
+			"shows": "The south part of Thùy Vân: a wide road with two directions, a double white line in the middle, white dashes between the lanes, a sidewalk of concrete on both sides, casuarinas behind it, and lamps with two arms."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:B%C3%A3i_Sau_V%C5%A9ng_t%C3%A0u-117_Th%C3%B9y_V%C3%A2n,_Th%E1%BA%AFng_Tam,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-06-22",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_thuy_van_beach_2014.jpg",
+			"view": "thuy_van_beach",
+			"shows": "The beach side of Thùy Vân near number 117: a sidewalk of cream and black tiles with a curb of dark stone, sea almonds and coconut palms with families in their shade, and four people on one motorbike."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:B%C3%A3i_Sau-_%C4%91%C6%B0%E1%BB%9Dng_Th%C3%B9y_V%C3%A2n-tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-06-22",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_thuy_van_tiles_2014.jpg",
+			"view": "thuy_van",
+			"shows": "The beach side of Thùy Vân with no trees: the tiles of the sidewalk from near (square, cream, each second one of each second column is black), the dark curb with a low part for vehicles, white dashes on the road, and the sea."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Duong_Thuy_Van-125_Th%C3%B9y_V%C3%A2n,_Th%E1%BA%AFng_Tam,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-06-22",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_thuy_van_houses_2014.jpg",
+			"view": "thuy_van",
+			"shows": "The town side of Thùy Vân near number 125: narrow guest houses of four and five floors with balconies, high casuarinas on the sidewalk of cream and black tiles, food carts with umbrellas, vans, and a bus."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:%C4%90%C6%B0%E1%BB%9Dng_th%C3%B9y_v%C3%A2n.ph%C6%B0%E1%BB%9Dng_8,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-06-22",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_thuy_van_hotels_2014.jpg",
+			"view": "thuy_van",
+			"shows": "The town side of Thùy Vân in the ward Phường 8: large hotels behind a restaurant with a roof of red tiles, young Norfolk pines, and the sidewalk of cream and black tiles with a dark curb."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Le_loi_street,_Ba_cu_street,Ph%C6%B0%E1%BB%9Dng_1,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-04-06",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_le_loi_2014.jpg",
+			"view": "le_loi",
+			"shows": "The corner of Lê Lợi and Ba Cu: an old house of two floors with a long balcony, old plaster, and awnings, a drink seller with umbrellas before it, high trees at the two sides, a bundle of wires, and a grey road with few vehicles."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Le_loi_street-Ph%C6%B0%E1%BB%9Dng_1,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-04-06",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_le_loi_wide_2014.jpg",
+			"view": "le_loi",
+			"shows": "The same corner of Lê Lợi and Ba Cu from farther away: the old house, a large tree with a wide crown, a market hall with a round front, white crossings, and five riders."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Le_loi_-_Bacu_street-Ph%C6%B0%E1%BB%9Dng_1,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-04-06",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_le_loi_ba_cu_2014.jpg",
+			"view": "le_loi",
+			"shows": "The corner of Lê Lợi and Ba Cu with the row of old low houses beside it: signs, parked scooters before each door, umbrellas, and many wires over the street."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Nga_tu_,_duong_Ba_cu,_va_ly_thuong_kiet,_tp_Vungtau,_vn_-_panoramio.jpg",
+			"date": "2015-11-08",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_ba_cu_2015.jpg",
+			"view": "ba_cu",
+			"shows": "Ba Cu at Lý Thường Kiệt: high dark trees from the two sides close over the street, a grey road with white dashes, a light curb, a low old house with a roof of tiles under a yellow shop, and a strip of flowers."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Bacu_street-Ph%C6%B0%E1%BB%9Dng_1,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio_(1).jpg",
+			"date": "2014-04-06",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_ba_cu_trees_2014.jpg",
+			"view": "ba_cu",
+			"shows": "Ba Cu with casuarinas and low trees on two wide sidewalks of red brick and of concrete, a pale curb, benches, and light traffic."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Duong_le_hong_phong,_phuong_thang_tam,_tp_vungtau,_vn_-_panoramio.jpg",
+			"date": "2015-11-08",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_le_hong_phong_2015.jpg",
+			"view": "le_hong_phong",
+			"shows": "Lê Hồng Phong at the large hotel with the front of green glass: a row of casuarinas on the sidewalk, blue lamp posts, and a wide road."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:%C4%90%C6%B0%E1%BB%9Dng_l%C3%AA_h%E1%BB%93ng_Phong,_ph%C6%B0%E1%BB%9Dng_Th%E1%BA%AFng_Tam,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2015-06-30",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_le_hong_phong_median_2015.jpg",
+			"view": "le_hong_phong",
+			"shows": "Lê Hồng Phong: the hedge in the middle of the road with a red and white curb and shaped trees, riders at the lights, a yellow apartment tower, and the hill at the end."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Duong_Le_Hong_Phong-Th%E1%BA%AFng_Tam,_V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-04-05",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_le_hong_phong_2014.jpg",
+			"view": "le_hong_phong",
+			"shows": "Lê Hồng Phong: a hedge with trees in the middle, low dense trees and blue lamp posts at the two sides, and two towers."
+		},
+		{
+			"url": "https://commons.wikimedia.org/wiki/File:Truong_cong_dinh_va_hoang_hoa_tham_street-Ph%C6%B0%E1%BB%9Dng_2,_tp._V%C5%A9ng_T%C3%A0u,_B%C3%A0_R%E1%BB%8Ba_-_V%C5%A9ng_T%C3%A0u,_Vi%E1%BB%87t_Nam_-_panoramio.jpg",
+			"date": "2014-04-05",
+			"license": "CC BY 3.0",
+			"author": "trungydang",
+			"open": true,
+			"file": "street_truong_cong_dinh_2014.jpg",
+			"view": "tcd",
+			"shows": "The corner of Trương Công Định and Hoàng Hoa Thám: old houses of two floors with dark stains and awnings, a pink hotel of six floors behind them, low trees, and a wide grey junction."
+		}
+	]
+}

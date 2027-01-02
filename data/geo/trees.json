@@ -51,6 +51,34 @@
 			"coconut": 0.15
 		}
 	},
+	"behind_walk": {
+		"comment": "Plan 0038, audit 1 (D-0038-01): the open photos of 2014 show no tree at the curb of the beach side of Thùy Vân. Sea almonds and coconut palms stand behind the sidewalk. On the wide south part, casuarinas stand behind the two sidewalks, and only lamps are at the curb. On the other parts of the town side, casuarinas stand on the sidewalk. The distances and the shares are estimates: status Check.",
+		"photos": [
+			"docs/reference/photos/street_thuy_van_wide_2014.jpg",
+			"docs/reference/photos/street_thuy_van_beach_2014.jpg",
+			"docs/reference/photos/street_thuy_van_tiles_2014.jpg",
+			"docs/reference/photos/street_thuy_van_houses_2014.jpg"
+		],
+		"rules": [
+			{
+				"name": "Thùy Vân",
+				"least_width_m": 20.0,
+				"toward": null,
+				"behind_m": [0.8, 5.0],
+				"mix": null
+			},
+			{
+				"name": "Thùy Vân",
+				"toward": [4200.0, 1900.0],
+				"behind_m": [0.8, 6.0],
+				"mix": {
+					"bang": 0.55,
+					"coconut": 0.35,
+					"casuarina": 0.1
+				}
+			}
+		]
+	},
 	"bai_truoc_road": {
 		"comment": "Quang Trung, the road along Bãi Trước (the coast road that the homestay search finds). Large old bàng trees stand between the road and the park, with coconut palms behind them (culture notes, Confirmed). The trees stand between the road and the sea.",
 		"spacing_m": 8.0,

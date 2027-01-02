@@ -24,6 +24,7 @@ uniform float grain_mean = 0.105;
 uniform vec3 asphalt = vec3(0.096, 0.099, 0.101);
 // The pale concrete of the curb and the gutter.
 uniform vec3 curb = vec3(0.36, 0.35, 0.32);
+uniform vec3 dark_curb = vec3(0.075, 0.078, 0.084);
 // The ground of the houses (scenes/world/town_ground.gd): red is the look of the
 // house, green the direction of its front.
 uniform sampler2D yard_mask : filter_linear, repeat_enable, hint_default_black;
@@ -52,21 +53,29 @@ void fragment() {
 	vec3 c;
 	if (look == LOOK_WALK) {
 		// UV is in meters: x from the top of the curb (below 0 its slope to the asphalt), y along the street.
-		// The red of the vertex is 1 on a street with brick.
+		// The red of the vertex is 1 on a street with brick, and the green on a street with tiles and a curb of dark stone.
+		// The blue is 1 on a high slope beside a sidewalk.
 		float line = texture(noise_smooth, p * 0.11).r;
 		if (abs(facing.y) < 0.5 || UV.x < curb_top) {
-			c = curb * mix(1.0, rough, 0.35) * (0.72 + 0.5 * line);
+			c = (COLOR.g > 0.5 ? dark_curb : curb) * mix(1.0, rough, 0.35) * (0.72 + 0.5 * line);
 			// The joints of the curb stones each meter, and the dirt at the foot of the curb.
 			float joint = 1.0 - smoothstep(0.008, 0.02, abs(fract(UV.y) - 0.5));
 			c *= 1.0 - 0.45 * joint * shows(0.05, pixel);
 			float dirt = 1.0 - smoothstep(-0.42, -0.26, UV.x);
 			c = mix(c, vec3(0.17, 0.16, 0.14), clamp(dirt, 0.0, 1.0) * (0.25 + 0.6 * fine));
+			if (COLOR.b > 0.0) {
+				// A high slope (RoadBuilder._Strip.slopes): old concrete with the earth of the hill on it.
+				vec3 old = mix(vec3(0.2, 0.19, 0.165), vec3(0.15, 0.125, 0.09), smoothstep(0.35, 0.7, fine * 0.5 + line * 0.5));
+				c = mix(c, old * mix(1.0, rough, 0.4), COLOR.b);
+			}
 			if (abs(facing.y) > 0.5 && pixel < LEAF_PIXEL) {
 				vec4 leaf = dry_leaves(UV, 0.03 + 0.22 * smoothstep(0.45, 0.75, line) * (1.0 - step(0.0, UV.x)));
 				c = mix(c, leaf.rgb, leaf.a * shows(0.12, pixel));
 			}
 		} else if (COLOR.r > 0.5 && UV.x < brick_wide) {
 			c = brick_ground(UV, line, fine, pixel);
+		} else if (COLOR.g > 0.5) {
+			c = tile_ground(UV - vec2(curb_top, 0.0), line, fine, pixel);
 		} else {
 			float house = texture(yard_mask, p / paved_side).r;
 			c = house_ground(UV, house > 0.0 && UV.x > 2.0 ? house : 0.28, rough, line, fine, pixel);

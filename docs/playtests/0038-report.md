@@ -523,3 +523,54 @@ These are not defects of the plan. They are the reason for plan 0040.
 ### 6.6 The old branch
 
 The four commits of `feat/0037-look-and-vehicles` that are not in `main` have the same changes as `b6430f57`, `c8b5553d`, `aa540138`, and `e4ed1fcf` of `main` (`git cherry` shows it). So the branch can go.
+
+## 7. The corrections of audit 1 (2027-01-02)
+
+Branch `fix/0038-audit-1`. The traffic has the same rules as before.
+
+### 7.1 What is worse, or still open
+
+- **The dark part of the picture is too small at all ten places of PT-104** (R5 of plan 0037: 7 % to 25 % darker than L 20). Before this audit it was in the limits at one place only (Trương Công Định, 7.4 %). Its view moved, and it has 2.6 % now. Most photos have 12 % to 44 %. Two photos have a small dark part too: Hạ Long (0.6 %) and the south of Thùy Vân (2.9 %). The reason is in the photos: real leaves have dark holes, and the floor under real shop roofs is black. Plan 0039 has the leaves and the shop fronts. I did not change the limits.
+- **PT-92 sees less on a slow computer.** It watches the junction for 90 s of the clock, as before, but a stand now counts in the time of the game. On this computer 90 s of the clock are 49 s of the game.
+- **PT-99 can fail more often.** A touch of a person fails it now, and that is the purpose.
+- Thùy Vân still has differences from its photos (7.3).
+
+### 7.2 The findings
+
+| Finding | What I did | Check |
+|---|---|---|
+| D-0038-01 | The workflow "Reference photos" got the photos of 2014 and 2015. Ten places have a picture, nine of them beside a photo, and each photo has its date under it. The tool takes the photo that is nearest to January 2019. No photo of 2025 is in a sheet | PT-104, `test_street_look` |
+| D-0038-02 | The card says "For many families, one motorbike was the family car." Its status is still Check | `ContentChecker` |
+| D-0038-03 | PT-92 counts the time of the game. The limit stays 10 s | PT-92 |
+| D-0038-04 | `tools/geo/walk_slopes.gd` finds each edge of a sidewalk that is more than 0.25 m over the ground beside it: **8 117 places, 3 871 m, in 255 parts of the map.** Each of them has a slope now, and the count is 0 | `test_walk_slopes` |
+| D-0038-05 | A ride of PT-108 can take 60 s again. Thùy Vân keeps 100 s | PT-108 |
+| D-0038-06 | A touch of a person fails PT-99. The touches of vehicles stay a number | PT-99 |
+| D-0038-07 | The test turns the view to the taxi in run 3 too | PT-111 |
+
+### 7.3 Thùy Vân beside the photos of 2014 and 2015
+
+I did not make the street wider. The photo of 2014-04-06 shows two directions with a double line and lanes, and the game has 22 m of road in the same part.
+
+These things were different, and I corrected them:
+
+- **The trees.** In the photos, no tree stands at the curb on the side of the beach: the bàng trees and the coconut trees stand behind the sidewalk. On the wide part in the south, casuarinas stand behind both sidewalks, and only lamps with two arms stand at the curb. In the game, trees stood at the curb on both sides. I moved 461 trees behind the sidewalk, and 12 trees with no room went away. **This was the real cause of the closed look:** the street is open now.
+- **The sidewalk** has the cream and black tiles and the dark stone curb of the photos.
+- **The road** has lines for its lanes.
+
+These things are still different:
+
+- The large hotel has walls of beige-grey stone in the photo of 2015. The game has a blue-grey wall with red-brown shutters.
+- A curb in red and white and a low hedge stand before the hotel in the photo. The game does not have them.
+- The lines in the middle are white in the photo of 2014. The game has yellow lines, as the rule of 2016 says (QCVN 41:2016).
+
+### 7.4 What I see in the other pictures
+
+- At the corner of Trương Công Định and Hoàng Hoa Thám, a house is a large plain white wall. It is a house of the data with no front there.
+- The houses of the game are brighter and cleaner than those of the photos. The photos have dark mold, old roofs, and many signs.
+- I have no open photo of the hẻm.
+
+![The ten places of PT-104 at 14:00, part 1: on the left the photo with its date, on the right the game](0038/audit1_streets_1.jpg)
+
+![The ten places of PT-104 at 14:00, part 2](0038/audit1_streets_2.jpg)
+
+![Five high edges of a sidewalk: on the left with the slope, on the right as before](0038/audit1_slopes.jpg)

@@ -16,6 +16,8 @@ const CURB := 0.15
 const SIDEWALK_WIDTH := 2.0
 ## A piece of a sidewalk between two other roads that is shorter than this is no sidewalk (m).
 const LEAST_WALK_M := 4.0
+## _sidewalk_runs() looks for the roads near this many points of its line at one time.
+const NEAR_POINTS := 16
 ## A road with a sidewalk must be at least this wide.
 const MIN_SIDEWALK_ROAD := 7.0
 const LINE_WIDTH := 0.12
@@ -47,11 +49,11 @@ const LEAST_PIECE := 0.01
 static var _looks := {}
 
 
-## The streets of data/look/streets.json: {"brick": {name: true}, "edge_lines": {name: true}}.
+## The streets of data/look/streets.json: {"brick": {name: true}, "tiles": ..., "edge_lines": ..., "lane_lines": ...}.
 static func looks() -> Dictionary:
 	if _looks.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOOKS))
-		var made := {"brick": {}, "edge_lines": {}}
+		var made := {"brick": {}, "tiles": {}, "edge_lines": {}, "lane_lines": {}}
 		if parsed is Dictionary:
 			for key: String in made:
 				for name: String in parsed.get(key, {}).get("streets", []):
@@ -92,7 +94,8 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 			var left_edge := -curb(road, -1.0)
 			var right_edge := curb(road, 1.0)
 			parts[surface].ribbon(line, left_edge, right_edge, LIFT, LIFT)
-			parts.sidewalk.color = Color(1.0 if looks().brick.has(str(road.get("name", ""))) else 0.0, 0.0, 0.0)
+			var street := str(road.get("name", ""))
+			parts.sidewalk.color = Color(1.0 if looks().brick.has(street) else 0.0, 1.0 if looks().tiles.has(street) else 0.0, 0.0)
 			if others.is_empty():
 				others = _carriageways(data, key)
 			var dense := _dense(line, 0.5)
@@ -151,6 +154,11 @@ static func build(data: GeoData, key: Vector2i, origin: Vector3) -> Dictionary:
 			parts[surface].ribbon_outside(line, -half, half, LIFT, asphalt)
 			if kind in LINE_TYPES:
 				_lines(parts.lines, line, half, road)
+	# Plan 0038, audit 1 (D-0038-04): where the ground beside a sidewalk is too low, its edge goes down to it on a slope.
+	parts.sidewalk.color = Color(0.0, 0.0, 0.0)
+	var from_slopes := parts.sidewalk.vertices.size() as int
+	parts.sidewalk.slopes(data.walk_slopes.get(key, []), origin)
+	collision.append_array(parts.sidewalk.vertices.slice(from_slopes))
 	var result := {"collision": collision}
 	for name: String in parts:
 		result[name] = parts[name].arrays()
@@ -301,14 +309,32 @@ static func _sidewalk_runs(line: PackedVector3Array, curb_at: float, side: float
 	var sides := _Strip._sides(line)
 	var runs: Array = []
 	var before := 0.0
+	# The straight parts of the other roads: [one end, the other end, half the width, box]. Each NEAR_POINTS points of the line
+	# look only at the parts that are near them: with all the parts, a chunk took up to 380 ms.
+	var reach := absf(curb_at) + SIDEWALK_WIDTH
+	var whole := _box_of(line, 0, line.size(), origin).grow(reach)
+	var parts: Array = []
+	for other: Array in others:
+		if other[0] == road or not whole.intersects(other[3]):
+			continue
+		var points: PackedVector2Array = other[1]
+		for j in points.size() - 1:
+			var box := Rect2(points[j], Vector2.ZERO).expand(points[j + 1]).grow(float(other[2]))
+			if whole.intersects(box):
+				parts.append([points[j], points[j + 1], float(other[2]), box])
+	var near: Array = []
 	for i in line.size():
+		if i % NEAR_POINTS == 0:
+			var box := _box_of(line, i, mini(i + NEAR_POINTS, line.size()), origin).grow(reach)
+			near = parts.filter(func(part: Array) -> bool: return box.intersects(part[3]))
 		var width := widths[i] if not widths.is_empty() else SIDEWALK_WIDTH
 		# The surface of the road goes to its full width at a junction.
-		for offset: float in [0.1, SIDEWALK_WIDTH / 2.0, SIDEWALK_WIDTH - 0.1]:
-			var p := line[i] + sides[i] * (curb_at + offset * side) + origin
-			if _on_another(Vector2(p.x, p.z), others, road):
-				width = -SIDEWALK_WIDTH
-				break
+		if not near.is_empty():
+			for offset: float in [0.1, SIDEWALK_WIDTH / 2.0, SIDEWALK_WIDTH - 0.1]:
+				var p := line[i] + sides[i] * (curb_at + offset * side) + origin
+				if _on_a_part(Vector2(p.x, p.z), near):
+					width = -SIDEWALK_WIDTH
+					break
 		if i > 0:
 			var segment := minf(before, width)
 			if runs.is_empty() or float(runs[runs.size() - 1][0]) != segment:
@@ -327,6 +353,22 @@ static func _sidewalk_runs(line: PackedVector3Array, curb_at: float, side: float
 	for run: Array in runs:
 		run[1] = _corners(run[1])
 	return runs
+
+
+## The box of some points of a line (game x, z).
+static func _box_of(line: PackedVector3Array, from: int, to: int, origin: Vector3) -> Rect2:
+	var box := Rect2(line[from].x + origin.x, line[from].z + origin.z, 0.0, 0.0)
+	for i in range(from + 1, to):
+		box = box.expand(Vector2(line[i].x + origin.x, line[i].z + origin.z))
+	return box
+
+
+## True when the point (x, z) is on one of these parts of the carriageways.
+static func _on_a_part(q: Vector2, parts: Array) -> bool:
+	for part: Array in parts:
+		if (part[3] as Rect2).has_point(q) and q.distance_to(Geometry2D.get_closest_point_to_segment(q, part[0], part[1])) < float(part[2]):
+			return true
+	return false
 
 
 ## True when the point (x, z) is on the carriageway of a road that is not "road".
@@ -428,7 +470,18 @@ static func _lines(strip: _Strip, line: PackedVector3Array, half: float, road: D
 		var edge := half - GUTTER - 0.2
 		strip.ribbon(line, -edge - LINE_WIDTH / 2.0, -edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
 		strip.ribbon(line, edge - LINE_WIDTH / 2.0, edge + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
-	if not oneway or half >= LANES_HALF:
+	var lanes := int(road.get("lanes", 0))
+	if not oneway and lanes >= 4 and looks().lane_lines.has(str(road.get("name", ""))):
+		# Two full lines in the middle, and white dashes between the lanes of each direction.
+		strip.color = YELLOW
+		for side: float in [-1.0, 1.0]:
+			strip.ribbon(line, side * LINE_WIDTH - LINE_WIDTH / 2.0, side * LINE_WIDTH + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006)
+		strip.color = WHITE
+		for side: float in [-1.0, 1.0]:
+			for k in range(1, lanes / 2):
+				var at := side * k * 2.0 * half / lanes
+				strip.ribbon(line, at - LINE_WIDTH / 2.0, at + LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006, DASH)
+	elif not oneway or half >= LANES_HALF:
 		strip.color = WHITE if oneway else YELLOW
 		strip.ribbon(line, -LINE_WIDTH / 2.0, LINE_WIDTH / 2.0, LIFT + 0.006, LIFT + 0.006, DASH)
 
@@ -606,6 +659,36 @@ class _Strip:
 			normals.append(normal)
 			if color != null:
 				colors.append(color)
+
+	## The strips of GeoData.walk_slopes ("rows"), with the look of the slanted curb. The blue of the vertex is 1 for a
+	## high one: old concrete with earth on it.
+	func slopes(rows: Array, origin: Vector3) -> void:
+		var along := 0.0
+		for k in range(1, rows.size()):
+			var a: Array = rows[k - 1]
+			var b: Array = rows[k]
+			if a.is_empty() or b.is_empty():
+				along = 0.0
+				continue
+			var a0 := Vector3(a[0], a[1], a[2]) - origin
+			var a1 := Vector3(a[3], a[4], a[5]) - origin
+			var b0 := Vector3(b[0], b[1], b[2]) - origin
+			var b1 := Vector3(b[3], b[4], b[5]) - origin
+			var next := along + a0.distance_to(b0)
+			var wide_a := -Vector2(a1.x - a0.x, a1.z - a0.z).length()
+			var wide_b := -Vector2(b1.x - b0.x, b1.z - b0.z).length()
+			# _quad() is clockwise from above when its second point is to the right of the way.
+			var right := Vector2(b0.x - a0.x, b0.z - a0.z).cross(Vector2(a1.x - a0.x, a1.z - a0.z)) > 0.0
+			if right:
+				_quad(a0, a1, b0, b1, Vector2(0.0, along), Vector2(wide_a, along), Vector2(0.0, next), Vector2(wide_b, next))
+			else:
+				_quad(b0, b1, a0, a1, Vector2(0.0, next), Vector2(wide_b, next), Vector2(0.0, along), Vector2(wide_a, along))
+			if color != null:
+				for i in 6:
+					# The order of _quad(): first, second, first, first, second, second.
+					var high: float = (a0.y - a1.y) if (i in [0, 2, 3]) == right else (b0.y - b1.y)
+					colors[i - 6].b = smoothstep(0.35, 0.8, high)
+			along = next
 
 	func _quad(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3, ua0: Vector2, ua1: Vector2, ub0: Vector2,
 			ub1: Vector2, given_normal := Vector3.ZERO) -> void:

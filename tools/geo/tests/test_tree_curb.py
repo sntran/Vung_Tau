@@ -89,3 +89,37 @@ def test_no_tree_of_the_town_stands_on_the_asphalt():
     streets = [(LineString([(p[0], -p[2]) for p in r["points"]]), r["width"], r.get("sidewalk", "")) for r in roads
                if len(r["points"]) > 1 and not r.get("tunnel") and r["type"] not in NOT_ASPHALT]
     assert trees.off_asphalt(record, streets, 1.5, lambda x, y: 0.0) == (0, 0)
+
+
+BEHIND = [{"name": "Beach", "toward": [50.0, 100.0], "behind_m": [0.8, 3.0], "mix": {"bang": 1.0}}]
+
+
+def test_a_tree_of_the_sidewalk_goes_behind_it_on_the_side_of_the_rule():
+    # The point [50, 100] of the game is south of the street: y = -100 on the map.
+    record = _record([50.0, 1.0, 4.45], [50.0, 1.0, -4.45], [20.0, 1.0, 9.0])
+    street = [("Beach", STREET[0][0], 12.0)]
+    assert trees.behind_walk(record, street, BEHIND, lambda x, y: 2.0) == (1, 0)
+    assert record["types"]["shade"] == [[50.0, 1.0, -4.45], [20.0, 1.0, 9.0]], "the other side and the tree behind stay"
+    (x, height, z), = record["types"]["bang"]
+    assert abs(x - 50.0) < 4.1 and 6.8 <= z <= 9.0 and height == 2.0
+    # A second call moves none.
+    assert trees.behind_walk(record, street, BEHIND, lambda x, y: 2.0) == (0, 0)
+
+
+def test_a_tree_with_no_free_place_behind_the_sidewalk_goes_away():
+    record = _record([50.0, 1.0, 4.45])
+    assert trees.behind_walk(record, [("Beach", STREET[0][0], 12.0)], BEHIND, lambda x, y: 2.0, lambda x, y: False) == (0, 1)
+    assert record["types"]["shade"] == []
+
+
+def test_the_beach_side_of_thuy_van_has_no_tree_at_the_curb():
+    """Plan 0038, audit 1 (D-0038-01): the photos of 2014 show the trees behind the sidewalk."""
+    record = json.loads((BUILD / "trees.json").read_text(encoding="utf-8"))
+    roads = json.loads((BUILD / "roads.json").read_text(encoding="utf-8"))
+    spec = json.loads((ROOT / "data/geo/trees.json").read_text(encoding="utf-8"))["behind_walk"]
+    for photo in spec["photos"]:
+        assert (ROOT / photo).exists(), photo
+    names = {rule["name"] for rule in spec["rules"]}
+    streets = [(r["name"], LineString([(p[0], -p[2]) for p in r["points"]]), r["width"]) for r in roads["roads"]
+               if r["name"] in names and len(r["points"]) > 1 and r["type"] not in NOT_ASPHALT]
+    assert trees.behind_walk(record, streets, spec["rules"], lambda x, y: 0.0) == (0, 0)

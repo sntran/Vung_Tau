@@ -422,6 +422,11 @@ def build(raw: Path, out: Path, geo: Path) -> int:
             float(config.trees["street"]["out_from_edge_m"]), lambda x, y: float(grid.sample(x, -y)),
             lambda x, y: not keep_out(x, y))
         log(f"{moved} trees moved off the asphalt, and {gone} went away")
+        moved, gone = trees_module.behind_walk(
+            tree_record, [(r.name, shapely.LineString(r.points), r.width) for r in roads
+                          if len(r.points) > 1 and not r.tunnel and r.type not in road_ground.NOT_ASPHALT],
+            config.trees.get("behind_walk", {}).get("rules", []), lambda x, y: float(grid.sample(x, -y)), lambda x, y: not keep_out(x, y))
+        log(f"{moved} trees moved behind a sidewalk, and {gone} went away")
 
     # Write the files. Keep the files of tide.py and footprints.py.
     # (A map keeps its import file, report 0009, D-0009-10.)

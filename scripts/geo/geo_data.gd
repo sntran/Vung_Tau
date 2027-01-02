@@ -23,6 +23,8 @@ var chunks: Dictionary = {}
 var roads: Array = []
 var landmarks: Array = []
 var homestay: Dictionary = {}
+## The strips from the high edges of the sidewalks to the ground: chunk -> rows (read_walk_slopes()).
+var walk_slopes: Dictionary = {}
 ## The overview grid for the far ground.
 var overview: Dictionary = {}
 var surface: Dictionary = {}
@@ -60,6 +62,7 @@ static func open(folder := ROOT) -> GeoData:
 	data.roads = _read_json(folder.path_join("roads.json")).get("roads", [])
 	data.landmarks = _read_json(folder.path_join("landmarks.json")).get("landmarks", [])
 	data.homestay = _read_json(folder.path_join("homestay.json"))
+	data.walk_slopes = read_walk_slopes(folder)
 	data._index_roads()
 	data._read_coarse()
 	var info: Dictionary = data.world.get("overview", {})
@@ -69,6 +72,16 @@ static func open(folder := ROOT) -> GeoData:
 				"step": float(info.get("step", 16.0)), "width": read.width, "height": read.height,
 				"heights": read.heights}
 	return data
+
+
+## The strips from the high edges of the sidewalks to the ground (tools/geo/walk_slopes.gd): chunk -> rows.
+static func read_walk_slopes(folder: String) -> Dictionary:
+	var out := {}
+	var chunks: Dictionary = _read_json(folder.path_join("walk_slopes.json")).get("chunks", {})
+	for name: String in chunks:
+		var key := name.split("_")
+		out[Vector2i(int(key[0]), int(key[1]))] = chunks[name]
+	return out
 
 
 static func _read_json(path: String) -> Dictionary:

@@ -7,11 +7,21 @@ name: Reference photos
 # workspace cannot reach upload.wikimedia.org; CI can. The photos that are not
 # open go into the artifact "other-photos", which GitHub deletes after one
 # day: the builder looks at them there, and they never go into the
-# repository. A push with the workflow token does not start the test workflow.
+# repository. By hand, with "find" or "search", it only looks for open photos:
+# small copies go into the artifact "look", and it commits nothing. A push with the workflow token does not start the test workflow.
 on:
   workflow_dispatch:
+    inputs:
+      find:
+        description: "Words in the titles of data/city/commons_photos.json, until 2019 (a regular expression)"
+        required: false
+        default: ""
+      search:
+        description: "Words for a search on Wikimedia Commons, with ; between two searches"
+        required: false
+        default: ""
   push:
-    paths: ["data/world/drawings/**", "data/showcase/shots.json", "tools/photos/**"]
+    paths: ["data/world/drawings/**", "data/showcase/shots.json", "data/look/street_photos.json", "tools/photos/**"]
 
 permissions:
   contents: write
@@ -24,8 +34,33 @@ env:
   LANG: C.UTF-8
 
 jobs:
+  look:
+    name: Look for open photos
+    if: inputs.find != '' || inputs.search != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Get small copies
+        env:
+          FIND: ${{ inputs.find }}
+          SEARCH: ${{ inputs.search }}
+        run: python tools/photos/photos.py --find "$FIND" --search "$SEARCH" --other look
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: look/
+          retention-days: 1
+
   photos:
     name: Copy the open photos
+    if: inputs.find == '' && inputs.search == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
