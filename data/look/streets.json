@@ -4,9 +4,17 @@
 		"streets": ["Ba Cu", "Trương Công Định", "Lê Lợi"],
 		"source": "The photos of Ba Cu (2025-06-22) and Trương Công Định (2025-01-05) in docs/reference/mapillary/. Lê Lợi: my decision (plan 0037, Q1). The other streets have old concrete: no photo of 2017 to 2021 shows their sidewalk."
 	},
+	"tiles": {
+		"streets": ["Thùy Vân"],
+		"source": "Six photos of Thùy Vân of 2014-06-22 (data/look/street_photos.json and data/city/commons_photos.json), at the beach side and the town side: square cream tiles, in each second column each second tile is black, and the curb is of dark stone. The photo of the south part of 2014-04-06 shows concrete there, but the name of the street does not tell the part."
+	},
 	"edge_lines": {
 		"streets": ["Hạ Long", "Quang Trung", "Thùy Vân", "Trần Phú"],
 		"source": "The photo of Hạ Long of 2018-07-29 has a white line along the curb. The photos of Trương Công Định and Ba Cu have none. A wide road with one direction has one too."
+	},
+	"lane_lines": {
+		"streets": ["Thùy Vân"],
+		"source": "The photo of the wide south part of 2014-04-06 (street_thuy_van_wide_2014.jpg): two full lines in the middle, and white dashes between the lanes. The lines in the middle were white in 2014. In the game they are yellow, as on the other streets (the traffic rules QCVN 41:2016)."
 	},
 	"center": {
 		"note": "The line between two directions is yellow in the photos of Ba Cu and Trương Công Định. The lanes of one direction have white dashes (the photos of Quang Trung and Hạ Long of 2018)."

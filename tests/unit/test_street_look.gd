@@ -50,6 +50,28 @@ func test_three_streets_have_red_brick() -> void:
 	assert_eq((_build({"name": "Lê Hồng Phong"}).sidewalk[Mesh.ARRAY_COLOR] as PackedColorArray)[0].r, 0.0)
 
 
+## The photos of Thùy Vân of 2014 (plan 0038, audit 1).
+func test_thuy_van_has_tiles_and_lines_between_its_lanes() -> void:
+	var color := (_build({"name": "Thùy Vân"}).sidewalk[Mesh.ARRAY_COLOR] as PackedColorArray)[0]
+	assert_eq([color.r, color.g, color.b], [0.0, 1.0, 0.0], "tiles and a curb of dark stone")
+	var narrow := _build({"name": "Thùy Vân"}).lines[Mesh.ARRAY_COLOR] as PackedColorArray
+	var wide: Array = _build({"name": "Thùy Vân", "lanes": 6}).lines
+	var white := _offsets(wide).filter(func(at: float) -> bool: return at < 5.0)
+	assert_true(narrow.has(RoadBuilder.YELLOW))
+	assert_gt(white.size(), 2, "a line between two lanes of one direction: %s" % [white])
+	assert_eq(_offsets(_build({"name": "Ba Cu", "lanes": 6}).lines), [0.1], "no photo shows such lines on Ba Cu")
+
+
+func test_a_high_slope_beside_a_sidewalk_has_the_look_of_old_concrete() -> void:
+	var strip := RoadBuilder._Strip.new()
+	strip.color = Color(0.0, 0.0, 0.0)
+	strip.slopes([[0.0, 2.0, 0.0, 0.0, 1.8, 0.4], [1.0, 2.0, 0.0, 1.0, 0.5, 1.5], [], [5.0, 2.0, 0.0, 5.0, 1.8, 0.4]], Vector3.ZERO)
+	assert_eq(strip.vertices.size(), 6, "one part: an empty row ends a strip")
+	for i in strip.vertices.size():
+		assert_eq(strip.colors[i].b, 1.0 if strip.vertices[i].x > 0.5 else 0.0)
+		assert_gt(strip.normals[i].y, 0.0, "the slope looks up")
+
+
 func test_a_small_road_has_no_lines_along_its_edges() -> void:
 	assert_eq(_offsets(_build({"name": "Ba Cu"}).lines), [0.1], "only the line in the middle")
 	assert_gt(_offsets(_build({"name": "Hạ Long"}).lines).back(), 5.0, "the photo of Hạ Long has a line along the curb")
