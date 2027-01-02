@@ -1,7 +1,8 @@
 extends RefCounted
-# PT-104 street_look. Plan 0037, R3 and R5: how the streets look on Low. Eight places, each
-# with a real photo of the same street (docs/reference/mapillary/), at 14:00 with the shade of
-# the sun and without it, and a street, the beach, and a hill at the other hours.
+# PT-104 street_look. Plan 0037, R3 and R5: how the streets look on Low. Ten places, each
+# with a real photo of the same street, at 14:00 with the shade of the sun and without it, and
+# a street, the beach, and a hill at the other hours. The photos are of 2014 to 2018
+# (data/look/street_photos.json and docs/reference/mapillary/; plan 0038, audit 1).
 # --looks=tcd,hem takes only some places. tools/look/street_look.py puts the photo and the
 # picture side by side and measures the colors. The runs 4 and 5 use the renderer of the web:
 # its colors were wrong before (plan 0037, step 1), so the test also compares the two pictures.
@@ -11,6 +12,7 @@ extends RefCounted
 # phase: --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,beach,hill --hours=360,540,1030,1200
 # phase: --renderer=compatibility --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=some --shade=on --looks=tcd,le_loi,ba_cu,hem
 # phase: --renderer=compatibility --world=vung_tau --start=bai_truoc --start-time=14:00 --quality=low --traffic=some --shade=on --looks=ba_cu,beach --hours=420,1020,1200
+# phase: --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=some --shade=on --looks=thuy_van_south,thuy_van_beach
 
 ## The most that the picture with the shade can be lighter than the one without it (0 to 1). On the web, the low sun
 ## of 17:00 makes the beach 0.035 lighter. With the error of the web, Trương Công Định was 0.09 lighter.
@@ -18,11 +20,14 @@ const MORE_LIGHT := 0.05
 const LIMITS := {"draw_calls": 600, "triangles": 300000}
 ## id -> the eye (x, z), its height over the ground, the target (x, z), and its height.
 const VIEWS := {
-	"tcd": [Vector2(1218.4, -1309.3), 1.45, Vector2(1234.7, -1334.5), 2.6],
-	"le_loi": [Vector2(52, -1200), 1.6, Vector2(62, -1185), 2.4],
-	# (The map calls the street of this photo Bình Giã.)
-	"le_hong_phong": [Vector2(1793, -1160.8), 1.7, Vector2(1763.3, -1147.6), 2.6],
-	"thuy_van": [Vector2(2294.6, 29.2), 1.6, Vector2(2310.5, 3.8), 3.0],
+	# The corner with Hoàng Hoa Thám.
+	"tcd": [Vector2(308, 145), 1.7, Vector2(284, 137), 2.0],
+	# The corner with Ba Cu.
+	"le_loi": [Vector2(4, -493), 1.7, Vector2(34, -494), 2.0],
+	"le_hong_phong": [Vector2(2189, -478), 1.7, Vector2(2218, -523), 7.0],
+	"thuy_van": [Vector2(2298, 26), 1.7, Vector2(2296, -30), 3.0],
+	"thuy_van_south": [Vector2(1735, 1080), 1.6, Vector2(1744, 1052), 2.0],
+	"thuy_van_beach": [Vector2(1885, 684), 1.6, Vector2(1896, 704), 1.6],
 	"ba_cu": [Vector2(246.4, -650.3), 1.6, Vector2(272.4, -665.3), 2.6],
 	"ha_long": [Vector2(-46, 285.9), 1.6, Vector2(-21.4, 268.7), 2.6],
 	"hem": [Vector2(1467.8, -1427), 1.6, Vector2(1441.6, -1441.5), 2.6],
