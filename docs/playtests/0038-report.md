@@ -528,6 +528,14 @@ The four commits of `feat/0037-look-and-vehicles` that are not in `main` have th
 
 Branch `fix/0038-audit-1`. The traffic has the same rules as before.
 
+**The runs, the merge, and the deploy.**
+
+- Branch `fix/0038-audit-1`, commit `3fdb4c89`: Test [53233533546](https://github.com/sntran/Vung_Tau/actions/runs/53233533546) is green two times, and Export 53233542435 is green.
+- `main`, commit `cab5f38d` (the merge, with the same files): Export 53254432036 and Reference photos 53254432052 are green. Test 53254432077 had one failure in 19 jobs: `soak`, run 6 at 2400×1080, in job 164918935818 ("wait timed out after 5.0 s: the player and the view stop"). Frames of 1.2 s to 3.4 s on that computer used the time of the wait. I ran this one job again, and it is green.
+- I deployed `cab5f38d` to the Worker `vung-tau` on 2027-01-02. The live game has the build `cab5f38de9fd`.
+- The live check on Ba Cu at 17:00: the first frame at 23 s to 25 s, and I can move at 25 s to 27 s. The most draw calls are 385, with 169 499 triangles. The heaps have 857 MB to 932 MB. The traffic takes 4.5 % to 5.7 % of a frame.
+- **Five lines of this live check do not pass.** Four are the long frames while the packs `models` and `people` load (628 ms to 1 352 ms). They are the same as in the live checks before. The fifth comes and goes: with the traffic, the game drew 3.3 frames each second, and 3.8 without it. That is 87 %, and the limit is 90 %. So I measured four more pairs: 3.8 and 3.7, 3.3 and 3.4, 3.1 and 4.7, 4.7 and 4.0. One of the four does not pass. Together they give 94 %. This computer draws the web game with no graphics card, and its frame rate changes by 30 % from one page to the next one.
+
 ### 7.1 What is worse, or still open
 
 - **The dark part of the picture is too small at all ten places of PT-104** (R5 of plan 0037: 7 % to 25 % darker than L 20). Before this audit it was in the limits at one place only (Trương Công Định, 7.4 %). Its view moved, and it has 2.6 % now. Most photos have 12 % to 44 %. Two photos have a small dark part too: Hạ Long (0.6 %) and the south of Thùy Vân (2.9 %). The reason is in the photos: real leaves have dark holes, and the floor under real shop roofs is black. Plan 0039 has the leaves and the shop fronts. I did not change the limits.

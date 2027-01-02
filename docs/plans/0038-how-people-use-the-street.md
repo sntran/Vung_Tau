@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Built (2027-01-01): steps 1 to 5 (report 0038). Approved (2026-12-24) |
+| Status | Done (2027-01-02): steps 1 to 5 (report 0038), with audit 1 and its corrections D-0038-01 to D-0038-07. Approved (2026-12-24) |
 | Depends on | Plan 0037 (the new vehicles, their sizes, and the loads) |
 | Branch | `feat/0038-how-people-use-the-street`, one step after the other |
 | Changes | Plan 0032, D5 and D9 (the traffic and me). Plan 0036, R12 (the people of the town). |
