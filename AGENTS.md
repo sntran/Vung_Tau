@@ -169,6 +169,7 @@ python -m pip install -r tools/geo/requirements.txt
 python tools/geo/fronts.py         # the fronts of the town (plan 0036): the lots and their choices, after build.py, tools/city/lots.py, or a change of the signs or the shares
 python tools/geo/build.py          # data/geo/raw/ to data/geo/build/ (about 5 minutes, no download; the town step gets buildings_2019 from the release)
 python tools/city/street_trees.py  # the trees of the tree map of 2019 on the streets with a name (plan 0037, R10), after tools/city/poles.py (about 1 minute)
+.tools/godot/godot --headless --path . -s tools/geo/walk_slopes.gd   # the edges of a sidewalk that are too high and get a slope (plan 0038, D-0038-04), after build.py or a change of road_builder.gd
 python tools/geo/hidden.py         # what an eye in a street does not see (plan 0037, R1): the last tool, after build.py, lots.py, fronts.py, or poles.py (about 15 minutes with 4 processors)
 python tools/geo/fetch.py --only bare_earth   # plan 0009, R5b: the windows of GEDTM30 and DeltaDTM (workspace and CI)
 python -m pytest -q tools/geo/tests
@@ -310,8 +311,8 @@ tools/playtest.sh known_place_shots   # PT-102: the stand-ins of the nine known 
 tools/playtest.sh hidden_parts     # PT-103: the picture with the table of the hidden parts is the same as the picture with all the parts (12 points in 6 runs)
 tools/playtest.sh wide_vehicles   # PT-106 (4 runs): I pass a mini truck, a xích lô, and a xe ba gác with pipes, I meet a van, I stand before a car, and the pictures of each vehicle, of the goods, and of two people on a motorbike
 tools/playtest.sh parked_and_waiting   # PT-107: past the parked cars and the xích lô of Bãi Sau, to a quán cóc, and the shade of six places at 09:00 and 15:00
-tools/playtest.sh street_look      # PT-104: eight places at 14:00 with the shade of the sun and without it, and three places at the other hours
-python tools/look/street_look.py DIR --out SHEET.jpg   # the pictures of PT-104 beside the real photos, and their colors (plan 0037, R5)
+tools/playtest.sh street_look      # PT-104: ten places at 14:00 with the shade of the sun and without it, and three places at the other hours
+python tools/look/street_look.py DIR --out SHEET.jpg   # the pictures of PT-104 beside the photos nearest to January 2019, with their dates, and their colors (plan 0037, R5; plan 0038, audit 1)
 tools/playtest.sh street_trees     # PT-105: I walk 200 m on the sidewalk of six streets of the tree map, and no trunk is in my way (plan 0037, step 3)
 tools/playtest.sh cross_the_street # PT-109: I cross three streets on foot in the traffic (plan 0038, step 1)
 tools/playtest.sh families         # PT-110: how many people ride on one scooter, and a picture of each kind (step 2)
