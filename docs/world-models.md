@@ -57,7 +57,8 @@ World has no motorbike with gears. Until it has one, this game makes two such mo
 
 - Their orders in `data/world/orders.json` have `"maker": "tools/bikes/build.py"`. `tools/world/fetch.py` does not get these models from World, but `fetch.py --check` checks their files with the lock.
 - The shape of each model is in a file of `tools/bikes/` (`cub_50.py`, `dream_100.py`). The joints come from the scooter of World, so the game poses them as it poses that scooter.
-- After a change, run `python tools/bikes/build.py`, then `python tools/world/impostors.py --only cub_50 dream_100`. `python tools/bikes/build.py --check` makes them again and compares them with the lock.
+- `cub_50` has a finished surface (plan 0040): the game draws the files of `assets/finished/`, which `python tools/finish/finish.py cub_50` makes from this model.
+- After a change, run `python tools/bikes/build.py`, then `python tools/finish/finish.py cub_50`, then `python tools/world/impostors.py --only cub_50 dream_100`. `python tools/bikes/build.py --check` makes them again and compares them with the lock.
 - When World has a blueprint for these motorbikes, I ask World for the tool (section 5) and remove `tools/bikes/`.
 
 ### The vehicles and their loads (plan 0037, R12 to R21)

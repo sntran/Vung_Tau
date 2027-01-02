@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2027-01-01). It is approved when I send it to the builder. |
+| Status | In progress (2027-01-02): steps 1 and 2 (report 0040). Approved (2027-01-02) |
 | Depends on | Plans 0036, 0037, and 0038, with the corrections of audit 1 in report 0038 |
 | Branch | `feat/0040-finished-models`, one step after the other |
 | Changes | Plan 0026, D5 (who makes the models). Plan 0037, R16 and R20 (the forms of the vehicles and the goods). Plan 0039, step 3 (R12 and R13) moves to step 4 of this plan. |
