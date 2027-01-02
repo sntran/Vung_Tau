@@ -95,11 +95,11 @@
 			}
 		},
 		"xich_lo": {
-			"key": "51357537b8665186745270de7d85684ff138f38bed7bc8b9215395d5c0274b75",
+			"key": "dbb8997a3ad5b58ae8df45850575911f23e5dd5e851ae82385c4b31368c6162f",
 			"files": {
 				"xich_lo.low.glb": "a78372e63f7cc76892f7f46196c2259a44850877b149cb3559506bcf7a2ec591",
-				"xich_lo_card.png": "5f4f9d75bcae86b00e7867eddc28bb6bdf6677eb177046fa9002a27fb8dd4754",
-				"xich_lo_card_normal.png": "fb0b117b165f0e88ee31647e4389da188f5503ee2e92f49521b1a25dca8867bc"
+				"xich_lo_card.png": "87c15f2c6a322eb09c21789f7116c11e8f21d7b37993aaa2e86e7a6e21146cf0",
+				"xich_lo_card_normal.png": "c310c28a0d3f1de95c149ebb8bddfc72c33040d280b62d606a7b67a60154b6a1"
 			},
 			"body": 1800,
 			"wheels": 0,

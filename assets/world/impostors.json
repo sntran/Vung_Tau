@@ -27,7 +27,7 @@
 			}
 		},
 		"cub_50": {
-			"glb": "0d90811a2297612db8307d46f681e0aaa12ea8d1d15d1d6b7bb1d66d18b7420c",
+			"glb": "f4b2428fe01c07e657feba89e3b27a8b5f43291a3af41514a4b264d5955ec92f",
 			"materials": "26e82d90700767e9274f69d2363397209eae1ed0af42a01a327007a4c623b424",
 			"script": "c785bf1ff56b4d408f03516df46c2ebe61ed87732ab4f192267a89aa0e317509",
 			"version": 1,
@@ -35,8 +35,8 @@
 			"views": 8,
 			"cell_px": 128,
 			"files": {
-				"cub_50_impostor.png": "dceb3ea56f2899a74c673cc22d687193a26f119502b5bea50acbe61fa3de472a",
-				"cub_50_impostor_normal.png": "f44719d89267a7047dd8330e6c00217891c50eee0cd82b222a8ccdb8aa9f13bf"
+				"cub_50_impostor.png": "39d9bc180b15e4a08d90090b23edc8ce681f3a7689a30a4ccb6a51320fad1ea8",
+				"cub_50_impostor_normal.png": "7870d11de9a5068fc4b4fe4c65d17b2484ede63a0c9b94163d333a04855c15f9"
 			}
 		},
 		"dream_100": {

@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ms3sq6ujw320"
+uid="uid://5owkg886jxqo"
 path="res://.godot/imported/xich_lo.near.shine.png-8ceb4f1f30466af7b544fd518a755226.ctex"
 metadata={
 "vram_texture": false
@@ -20,7 +20,7 @@ compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=6.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0

@@ -183,13 +183,13 @@
 			},
 			"files": {
 				"cub_50.near.glb": "940f479bcf754e5b7b092b2b695486dfe41f2beaac75a1413399a76a352e203f",
-				"cub_50.near.color.png": "f8906477f4be322c467fea97c67d744f7906e41c75d6c2365a516160a7defadd",
-				"cub_50.near.shine.png": "fd1a5ed77c63baa9aba8e902c0694332e5adf38cf9c611ffc33b5f3c6752467a",
-				"cub_50.near.normal.png": "b3a6c6d721c4efaa628d7a5cd5a0b4f5a7ebd3beabdd1977d4298cc4771e2b60",
+				"cub_50.near.color.png": "30d697272ddee6039df4f82c44fda5c2c0df8b2a0a9c99cbc9a3b455b27ef47c",
+				"cub_50.near.shine.png": "10020e708f0b1a13781d873cc6ff57af0cd6554852f90ce35900ed58d2789a45",
+				"cub_50.near.normal.png": "f41f5034388d71ed3766ab6837ced582f2c7ab3693136c32cdcd6202369bda36",
 				"cub_50.low.glb": "6d090fbe1f87078513919c0587f0acb1b1c216fb54219eee8118c5379e8c4306",
 				"cub_50.low.png": "11a358c2cdd3e4abbe1f792538a4e086f48f4687dbe33a3223629cf9cb600b29"
 			},
-			"key": "52e64864e1447755d81a1539f2099c0e2b55e6eb9f5baf02525e345f8e6a92a6"
+			"key": "b7f36f1f963597ec18d1aae518ef0b11ecc0e1d69cb18d9e01f4faa43f2a3587"
 		},
 		"xich_lo": {
 			"parts": [
@@ -291,13 +291,13 @@
 			},
 			"files": {
 				"xich_lo.near.glb": "bca3fb601058374038dafd1dce00dca053f75a8570b5c9fb0ca4f373d8ac7994",
-				"xich_lo.near.color.png": "85bf13d091490e56b3f0cda64fb8f1ec0cecbf8566755a56e3e9029faa9dbab7",
-				"xich_lo.near.shine.png": "c7f60d34684e0b82fd038c32ef4d86f47861908dfd718d009068987a32a053a4",
-				"xich_lo.near.normal.png": "c1de9290f5c5e894ae9d1df8a22a25925732b52b180ca154cc18a1052013612c",
+				"xich_lo.near.color.png": "70b9db89bc1ba72c605c906a1f2f2d5e949b9d77d52556777f7f14df591e39c2",
+				"xich_lo.near.shine.png": "927ea2e39f453c460f8556347500be592c25ceff98ab0f9d29e1a52697bff379",
+				"xich_lo.near.normal.png": "826babd83f5445975e12d8f15a9f7de27e0c70d8d59471f21880e5f186cc1b5b",
 				"xich_lo.low.glb": "56edfba5ef6989c5eb87f721fc61ab87b6279ed28e5d350fd48583a1ab0d70cb",
 				"xich_lo.low.png": "76d711fb04553528f17549f71257db7c62b112076c34dabe0ef6a54ec2e25782"
 			},
-			"key": "a507426046866acfcfb98855bb82e63db30631c746b5a9304f6859035dfe52d1"
+			"key": "dc1bab2e527e05da2d4e7804ec1b5409822e32b67e8e27cd41e58581c824eac2"
 		}
 	}
 }

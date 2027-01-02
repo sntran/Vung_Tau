@@ -59,6 +59,12 @@ def save(path: Path, picture: np.ndarray) -> None:
     Image.fromarray(np.round(np.clip(picture, 0.0, 1.0) * 255.0).astype(np.uint8)).save(path, "PNG", optimize=True)
 
 
+def smaller(picture: np.ndarray, times: int) -> np.ndarray:
+    """The mean of each square of "times" pixels."""
+    n = len(picture) // times
+    return picture.reshape(n, times, n, times, -1).mean((1, 3))
+
+
 # --- the files ---------------------------------------------------------------------------------
 
 def parts_table(rules: dict, frames: dict, document_axes: dict) -> tuple[list[dict], dict[str, int]]:
@@ -242,9 +248,15 @@ def make(model_id: str, config: dict, out: Path, keep: Path | None = None, only:
         color = np.concatenate([srgb(picture["color"]), picture["paint"][..., None]], axis=2)
         if form == "near":
             facts["seat_top"] = seat_top(some, frames)
+            # A picture with losses has no color where its alpha is 0, and a surface with no paint has that alpha.
+            color[..., 3] = np.maximum(color[..., 3], 2.0 / 255.0)
             save(out / f"{model_id}.near.color.png", color)
-            save(out / f"{model_id}.near.shine.png", np.stack([picture["shade"], picture["rough"], picture["metal"]], axis=2))
-            save(out / f"{model_id}.near.normal.png", picture["relief"] * 0.5 + 0.5)
+            # Plan 0040, section 6: at most 1.5 MB for each model. The shape and the shine are softer than the color.
+            times = size // int(config["picture"]["near_shape"])
+            relief = smaller(picture["relief"], times)
+            relief /= np.maximum(np.linalg.norm(relief, axis=2), 1e-9)[..., None]
+            save(out / f"{model_id}.near.shine.png", smaller(np.stack([picture["shade"], picture["rough"], picture["metal"]], axis=2), times))
+            save(out / f"{model_id}.near.normal.png", relief * 0.5 + 0.5)
             files |= {f"{model_id}.near.{name}.png": name for name in ("color", "shine", "normal")}
         else:
             # The small picture has the shade of the corners in its color: the far form has no other picture.
@@ -253,7 +265,7 @@ def make(model_id: str, config: dict, out: Path, keep: Path | None = None, only:
             files[f"{model_id}.low.png"] = "color"
         facts[form] = {"triangles": max(sum(len(p["corners"]) for p in m) for m in meshes.values()), "picture": size}
     for name, kind in files.items():
-        write_import(out / name, kind)
+        write_import(out / name, kind, ".near." in name)
     facts["files"] = {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in files}
     facts["key"] = key_of(model_id, config)
     note("done: " + ", ".join(f"{name} {(out / name).stat().st_size // 1024} KB" for name in files))
@@ -264,12 +276,17 @@ def make(model_id: str, config: dict, out: Path, keep: Path | None = None, only:
 LOW_SHADE = 0.55
 
 
-def write_import(path: Path, kind: str) -> None:
+def write_import(path: Path, kind: str, near: bool = False) -> None:
     import fetch
     if kind == "glb":
         fetch.write_import(path)
         return
     params = {**fetch.PICTURE_PARAMS, "compress/normal_map": "1" if kind == "normal" else "2", "process/fix_alpha_border": "false", "process/premult_alpha": "false"}
+    if near and kind == "color":
+        # The color has the fine marks of the surface. A picture of 1 MB in the pack would be too large (plan 0040, section 6).
+        params |= {"compress/mode": "1", "compress/lossy_quality": "0.8"}
+    elif near:
+        params |= {"compress/rdo_quality_loss": "6.0"}
     fetch._write_import(path, params, ['importer="texture"', 'type="CompressedTexture2D"'])
 
 

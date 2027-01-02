@@ -577,7 +577,7 @@ def finished_body(model_id: str, thing: int = 1) -> tuple[Surface, np.ndarray, b
     out.add(ll.accessor(document, blob, a["POSITION"])[corners].astype(float), ll.accessor(document, blob, a["NORMAL"])[corners].astype(float),
             [1.0, 1.0, 1.0, 1.0], ll.accessor(document, blob, a["TEXCOORD_0"])[corners].astype(float))
     color = np.asarray(Image.open(color_path).convert("RGBA"), dtype=float) / 255.0
-    shade = np.asarray(Image.open(shine_path).convert("RGB"), dtype=float)[:, :, :1] / 255.0
+    shade = np.asarray(Image.open(shine_path).convert("RGB").resize(color.shape[1::-1], Image.BILINEAR), dtype=float)[:, :, :1] / 255.0
     color[:, :, :3] = srgb(linear(color[:, :, :3]) * (1.0 - CORNERS * (1.0 - shade)))
     data = io.BytesIO()
     Image.fromarray(np.round(color * 255.0).astype(np.uint8), "RGBA").save(data, "PNG")
@@ -738,7 +738,7 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
     files = {f"{model_id}.low.glb": file.bytes()}
     if picture is not None and not rules.get("finished"):
         files[f"{model_id}_body.png"] = picture
-    files[f"{model_id}_card.png"], files[f"{model_id}_card_normal.png"], facts["card"] = card(rows or [still], picture, float(rules["card_px_per_m"]))
+    files[f"{model_id}_card.png"], files[f"{model_id}_card_normal.png"], facts["card"] = card(rows or [still], picture, float(rules["card_px_per_m"]), bool(rules.get("finished")))
     return files, facts
 
 
@@ -848,7 +848,15 @@ def smaller(image: np.ndarray, cover: np.ndarray, last: np.ndarray | None, finer
     return out
 
 
-def card(pieces: list[list[tuple[Surface, np.ndarray]]], picture: bytes | None, per_m: float) -> tuple[bytes, bytes, dict]:
+def in_steps(picture: np.ndarray) -> np.ndarray:
+    """Plan 0040: the colors of a card in steps of 8 of 255. The marks of a finished surface do not show 40 m away, and the card is
+    in the start pack of the web."""
+    out = picture.copy()
+    out[..., :3] = np.round(picture[..., :3] * 255.0 / 8.0) * 8.0 / 255.0
+    return out
+
+
+def card(pieces: list[list[tuple[Surface, np.ndarray]]], picture: bytes | None, per_m: float, steps: bool = False) -> tuple[bytes, bytes, dict]:
     """The two pictures of a vehicle: the surfaces of each row (a driver) with their places."""
     image = np.asarray(Image.open(io.BytesIO(picture)).convert("RGBA"), dtype=float) / 255.0 if picture else None
     every = np.concatenate([np.concatenate(s.points) + at for row in pieces for s, at in row])
@@ -869,6 +877,7 @@ def card(pieces: list[list[tuple[Surface, np.ndarray]]], picture: bytes | None, 
             normals[r * h:(r + 1) * h, j * w:(j + 1) * w] = smaller(normal, cover, None, FINER * NORMALS)
     out = []
     for data in (colors, normals):
+        data = in_steps(data) if steps else data
         file = io.BytesIO()
         Image.fromarray(np.round(np.clip(data, 0.0, 1.0) * 255.0).astype(np.uint8), "RGBA").save(file, "PNG", optimize=True)
         out.append(file.getvalue())
