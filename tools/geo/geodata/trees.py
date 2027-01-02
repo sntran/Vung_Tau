@@ -487,6 +487,62 @@ def off_asphalt(record: dict, streets: list, out_m: float, ground, free=lambda x
     return moved, gone
 
 
+def behind_walk(record: dict, roads: list, rules: list, ground, free=lambda x, y: True) -> tuple[int, int]:
+    """Plan 0038, audit 1 (D-0038-01): moves the trees of a sidewalk to the ground behind it, where photos show them there.
+    roads: (name, line on the map, width) of each street. rules: {"name", "toward": a point [x, z] on the side of the rule or
+    null for the two sides, "least_width_m", "behind_m": [from, to] from the edge of the sidewalk, "mix": the kinds, or null}.
+    A tree with no free place goes away. Returns the numbers of the trees that moved and that went away."""
+    others = cKDTree(np.array([(row[0], -row[2]) for rows in record["types"].values() for row in rows]).reshape(-1, 2))
+    taken: list = []
+    moved = gone = 0
+
+    def place_of(at, kind: str):
+        for rule in rules:
+            found = [(line.distance(Point(*at)), line, width) for name, line, width in roads
+                     if name == rule["name"] and width >= rule.get("least_width_m", 0.0)]
+            if not found:
+                continue
+            gap, line, width = min(found, key=lambda f: f[0])
+            s = line.project(Point(*at))
+            if gap < 0.5 or gap > width / 2.0 + 0.3 or s <= 0.0 or s >= line.length:
+                continue
+            on = np.array(line.interpolate(s).coords[0])
+            out = (at - on) / np.hypot(*(at - on))
+            toward = rule.get("toward")
+            if toward and np.dot(out, np.array([toward[0], -toward[1]]) - on) < 0.0:
+                continue
+            # The same tree gets the same place each time.
+            rng = np.random.default_rng([int(abs(at[0]) * 100), int(abs(at[1]) * 100)])
+            least, most = rule["behind_m"]
+            new = _pick(rule["mix"], rng) if rule.get("mix") else kind
+            for along in (0.0, 1.5, -1.5, 3.0, -3.0):
+                for _ in range(4):
+                    to = on + out * (width / 2.0 + rng.uniform(least, most)) + np.array([-out[1], out[0]]) * (along + rng.uniform(-1.0, 1.0))
+                    near = [k for k in others.query_ball_point(to, TREE_GAP_M) if np.hypot(*(others.data[k] - at)) > 0.05]
+                    if near or any(np.hypot(*(to - t)) < TREE_GAP_M for t in taken) or not free(float(to[0]), float(to[1])):
+                        continue
+                    # Not on the sidewalk or the asphalt of another part of the street.
+                    if min(line.distance(Point(*to)) - width / 2.0 for _, line, width in roads) >= 0.3:
+                        return True, to, new
+            return True, None, new
+        return False, None, kind
+
+    result: dict = {kind: [] for kind in record["types"]}
+    for kind, rows in record["types"].items():
+        for row in rows:
+            is_one, to, new = place_of(np.array([row[0], -row[2]]), kind)
+            if not is_one:
+                result[kind].append(row)
+            elif to is None:
+                gone += 1
+            else:
+                taken.append(to)
+                result.setdefault(new, []).append([round(float(to[0]), 2), round(float(ground(to[0], to[1])), 2), round(-float(to[1]), 2)])
+                moved += 1
+    record["types"] = result
+    return moved, gone
+
+
 def _grove(grove: dict, place, found: dict, leans: dict, counts: dict, groups: dict) -> None:
     """Report 0026, D-0026-17: a grove of the photo of a shot (S2: the leaning
     coconut palms). The trees of the other rules in its outline give their place
