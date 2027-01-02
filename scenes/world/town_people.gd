@@ -603,6 +603,11 @@ func _lift(p: Vector2) -> float:
 	return ParkedRows.lift_at(_world, p, scooters._roads_near(p)) if data != null else 0.0
 
 
+## The level of a point: the street, or the sidewalk over it, as if each street was flat.
+func _level(p: Vector2) -> float:
+	return RoadBuilder.walk_lift(p, scooters._roads_near(p))
+
+
 ## The outlines of the buildings near a point: another building can stand in front of a shop.
 func _outlines(p: Vector2, radius: float) -> Array:
 	if _world == null or _world.town == null:
@@ -1402,18 +1407,19 @@ func _goal_beside(p: Dictionary, here: Vector2, ride: Array, moves: Array, delta
 	return []
 
 
-## The height of the sidewalk on which a person walks (m over the ground). A way has the height of the street at its points of the street. A
-## person at the far curb is between the last one of them and the first one of the sidewalk: the sidewalk counts.
-static func _height_of(p: Dictionary) -> float:
-	var i := clampi(int(p.at), 0, p.lifts.size() - 1)
+## The point of its way that gives the sidewalk on which a person walks. A person at the far curb is between the last point in the street and the
+## first one on the sidewalk: the sidewalk counts.
+static func _walks_at(p: Dictionary) -> Vector2:
+	var i := clampi(int(p.at), 0, p.line.size() - 1)
 	var roads: PackedByteArray = p.get("roads", PackedByteArray())
-	return float(p.lifts[i + 1 if i + 1 < roads.size() and roads[i] == 2 and roads[i + 1] != 2 else i])
+	return p.line[i + 1 if i + 1 < roads.size() and roads[i] == 2 and roads[i + 1] != 2 else i]
 
 
 ## True when a person can stand at a point: on the same sidewalk, with no house, tree, pole, motorbike, or other person. "room" is the
 ## least distance to a thing (m).
 func _is_free_ground(at: Vector2, p: Dictionary, room := 0.2) -> bool:
-	if data != null and absf(_lift(at) - _height_of(p)) > 0.03:
+	# Not the height that the game draws (_lift()): it changes along a sidewalk, and it takes 50 microseconds (PT-109 in CI, 2027-01-02).
+	if data != null and absf(_level(at) - _level(_walks_at(p))) > 0.03:
 		return false
 	for outline: PackedVector2Array in _outlines(at, 0.4):
 		if Geometry2D.is_point_in_polygon(at, outline):

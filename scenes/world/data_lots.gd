@@ -68,7 +68,7 @@ var _drawn := false
 ## from the last look}.
 var _walk_tiles: Dictionary = {}
 ## The sidewalks for walk_top(): [the line, 1.0 on its left side or -1.0, the curb ([s, m], ...), the front (m), the box,
-## the number of bands across].
+## the number of bands across, the lines across that walk_top() made: m along the street -> _line_at()].
 var _walks: Array = []
 
 
@@ -288,7 +288,7 @@ static func _walk_of(line: PackedVector2Array, sidewalk: Dictionary) -> Array:
 	var widest := 0.0
 	for p in curb:
 		widest = maxf(widest, front - p.y)
-	return [line, 1.0 if str(sidewalk.side) == "left" else -1.0, curb, front, box.grow(front), maxi(ceili(widest / WALK_BAND), 1)]
+	return [line, 1.0 if str(sidewalk.side) == "left" else -1.0, curb, front, box.grow(front), maxi(ceili(widest / WALK_BAND), 1), {}]
 
 
 ## Plan 0040: the height of the top of a sidewalk at a point (x, z of the game), as sidewalk_tops() draws it, or -INF where
@@ -317,7 +317,11 @@ func walk_top(p: Vector2) -> float:
 		# The two lines across of the step with the point (sidewalk_steps()).
 		var from := curb[0].x + floorf((at - curb[0].x) / SIDEWALK_STEP) * SIDEWALK_STEP
 		var to := minf(from + SIDEWALK_STEP, curb[-1].x)
-		var lines: Array = [_line_at(walk, from), _line_at(walk, to)]
+		var lines: Array = []
+		for s_m: float in [from, to]:
+			if not (walk[6] as Dictionary).has(s_m):
+				walk[6][s_m] = _line_at(walk, s_m)
+			lines.append(walk[6][s_m])
 		if float(walk[1]) > 0.0:
 			lines.reverse()
 		var a: Array = lines[0][0]

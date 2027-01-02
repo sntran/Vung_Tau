@@ -135,3 +135,36 @@ func test_the_stalls_stand_on_the_sidewalk() -> void:
 		worst = maxf(worst, absf(ParkedRows.floor_at(_world, at, parts) - top))
 	assert_gt(count, 5, "some stalls are on the drawn sidewalks")
 	assert_lt(worst, 0.03, "each of the %d stalls stands on the sidewalk" % count)
+
+
+## A person steps aside only on the same sidewalk. The height that the game draws changes along a sidewalk: it must not
+## make one sidewalk two (PT-109 in CI, 2027-01-02: 4 people crossed in 225 s, and 19 before).
+func test_a_sidewalk_is_one_sidewalk_for_a_person() -> void:
+	var people := TownPeople.new()
+	autofree(people)
+	people.scooters = autofree(TownScooters.new())
+	people.scooters.data = _world.data
+	people.data = _world.data
+	people._world = _world
+	var asked := 0
+	var wrong := 0
+	for walk: Array in _world.data_lots._walks:
+		var line: PackedVector2Array = walk[0]
+		var curb: PackedVector2Array = walk[2]
+		var d := (line[1] - line[0]).normalized()
+		var out := Vector2(d.y, -d.x) * float(walk[1])
+		for s: float in range(ceili(curb[0].x) + 1, floori(minf(curb[-1].x, line[0].distance_to(line[1]))) - 1, 5):
+			var edge := DataLots._edge_at(curb, s)
+			for part: float in [0.15, 0.5, 0.8]:
+				var at := line[0] + d * s + out * lerpf(edge, float(walk[3]), part)
+				var beside := at + d * 0.5 + out * 0.3
+				var roads: Array = people.scooters._roads_near(at)
+				if RoadBuilder.walk_lift(at, roads) != RoadBuilder.walk_lift(beside, roads):
+					continue
+				asked += 1
+				var person := {"line": PackedVector2Array([at, at + d]), "lifts": PackedFloat32Array([people._lift(at), people._lift(at + d)]), "at": 0.0}
+				if not people._is_free_ground(beside, person):
+					wrong += 1
+	gut.p("%d of %d places beside a person are not free" % [wrong, asked])
+	assert_gt(asked, 50)
+	assert_eq(wrong, 0)

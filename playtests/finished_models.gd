@@ -19,6 +19,8 @@ const AT_M := {"sun": 62.0, "shade": 129.0}
 const DISTANCES: Array[float] = [2.0, 5.0, 15.0, 40.0]
 ## The front of a vehicle looks this far to the side of the eye (degrees).
 const TURN := 38.0
+## The least number of frames before a picture.
+const LEAST_FRAMES := 10
 const MIDDLE := {"cub_50": 0.55, "xich_lo": 0.72}
 ## At 2 m from a model, the eye is farther from a long one.
 const MORE := {"cub_50": 0.1, "xich_lo": 0.6}
@@ -83,7 +85,11 @@ func run(d: PlaytestDriver) -> void:
 			await d.fly_to(eye, middle)
 			var show := func() -> void:
 				view.show_vehicles([{"at": turned, "kind": 2, "paint": PAINT.xich_lo, "still": -1}] if model == "xich_lo" else [], eye, GameState.arg_value("quality"))
+			# 40 frames, or on a slow computer 2 s: a frame of Medium in CI is 0.8 s (2027-01-02: run 3 was longer than 300 s).
+			var start := Time.get_ticks_msec()
 			for frame in 40:
+				if frame >= LEAST_FRAMES and Time.get_ticks_msec() - start > 2000:
+					break
 				show.call()
 				await d.wait_frames(1)
 			var name := "%s_%s_%02d" % [model, id, int(far)]
