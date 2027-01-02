@@ -20,7 +20,7 @@ If a line does not say another place, the numbers are from this computer (a soft
 - **The feet of the xích lô driver** are up to 13 cm from the pedals (14 cm before).
 - **Ba Cu with the traffic is 2.6 % slower on the web** (304 ms to 312 ms for a frame, limit 5 %). This computer draws the web with no graphics card. Section 4 has the other values.
 - **The pages of the web are larger:** the start pack by 0.45 MB (limit 1 MB), and the pack `models` by 2.6 MB (limit 1.5 MB for each model).
-- **The traffic costs a little more.** Section 4 has the values.
+- **The traffic can cost a little more:** 0.05 ms to 0.19 ms for each frame in one run of CI, and less than `main` in another run. Section 4 has the values.
 - **The traffic is off in `finished_models` (PT-114),** in the change of the form in `near_forms` (PT-115, run 3), and in the row on Lê Lợi (run 4). It is off in PT-106, run 3, too. The other two runs of PT-115 have the traffic on.
 
 ## 2. The sheets (R9)
@@ -102,7 +102,14 @@ What I see:
 
 The web values are from eight pages for each build, on this computer, in the order before, after, after, before. My first measure compared the preview with the live game, always in the same order, and it gave 7.6 % more on Ba Cu. That was not a fair measure: the live game was older, and this computer got slower from one page to the next one. So I measured again with two builds on the same server.
 
-One ride of PT-99 (Nguyễn An Ninh to Bình Giã) has 210 096 triangles at most, and it had 168 608 before. That is 41 488 more, and the limit is 36 000 more. I think that the other vehicles in the view are the cause: the traffic is not the same in two rides. The near forms cannot add so much. There are at most 3, each has at most 11 898 triangles, so they add at most 35 694. The low form of the Cub has the same number as before (1 900, and 1 899 before). I did not do this ride again with the same vehicles.
+The last head with a change of the game (`414f67ab`, Test 53281589559) has these values: the time of the traffic 0.89 ms to 1.13 ms, and for the 12 rides of PT-99 at most 433 draw calls, 243 943 triangles, and 818 MB of video memory (`main`: 235 270 triangles and 804 MB). So the time of the traffic changes more from one CI computer to the next one than from `main` to this branch.
+
+One ride of PT-99 (Nguyễn An Ninh to Bình Giã) had 168 608 triangles at most on `main`, and 210 096 and 210 986 in two runs of this branch, at the same place. That is 42 000 more, and the limit is 36 000 more. So I did this ride again on this computer with the two builds, and I counted the triangles of each part. At this place:
+
+- The three near forms have 34 797. Their low forms and the ones beside them have 1 972 less than before. So this plan adds 32 825, and that is in the limit.
+- The other 10 900 are not vehicles of this plan: one near tree (5 958), one more piece of the ground (2 304), and the traffic of that moment. I stood 1 m from the place of the other ride.
+
+At the place with the same things in the view, the difference was 33 073.
 
 The pictures of the near forms were 3.3 MB and 3.7 MB for each model at first. Now the color has 1 024 pixels with a small loss, and the relief and the shine have 512 pixels. I compared the two at 2 m and I see no difference.
 
@@ -117,7 +124,8 @@ The pictures of the near forms were 3.3 MB and 3.7 MB for each model at first. N
 | All unit tests | Pass |
 | CI on `4e58d919`, the first head of this branch | Test 53252372222: 18 jobs pass. The job "Tree build check" (164912390875) failed: its computer had no scipy, and the card of a finished model needs it. I put scipy in `tools/trees/requirements.txt`. Export 53252372197 and Models of World 53252372216 pass |
 | CI on `13112206`, the second head | Test 53263555432: 16 jobs pass, and 3 fail (below). Export 53263555434 passes |
-| PT-85 on the preview | The page starts in 21 s to 22 s, and I can move at 23 s to 24 s. Four lines fail: a long frame while the packs `models` and `people` load. The live game has the same four |
+| CI on `414f67ab`, the last head with a change of the game | Test 53281589559 is green: 19 of 19 jobs. Export 53281589619 is green. In PT-109, 5, 12, 7, and 12 people crossed. In the 12 rides of PT-99 I touched no person |
+| PT-85 on the preview | The page starts in 21 s to 24 s, and I can move at 23 s to 26 s. Four lines fail: a long frame while the packs `models` and `people` load. The live game has the same four |
 
 **The three failures of Test 53263555432:**
 
