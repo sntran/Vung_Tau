@@ -34,6 +34,8 @@ const UMBRELLA := Vector2(0.25, 0.0)
 
 var standing: Standing
 var minute := 600.0
+## The height of the floor at a point (Vector3 -> float): the sidewalk that the game draws. Not set: the height of the data (the ground).
+var floor_of := Callable()
 var _meshes: Dictionary = {}  # Vector2i(look, level) -> ArrayMesh
 var _shown: Dictionary = {}  # stall -> MeshInstance3D
 var _bodies: Dictionary = {}  # stall -> StaticBody3D
@@ -119,7 +121,10 @@ func _free_stall(i: int) -> void:
 ## The place of a stall: +Z to the street.
 func place_of(i: int) -> Transform3D:
 	var out: Vector2 = standing.stalls[i][1]
-	return Transform3D(Basis(Vector3(out.y, 0.0, -out.x), Vector3.UP, Vector3(out.x, 0.0, out.y)), standing.stalls[i][0])
+	var at: Vector3 = standing.stalls[i][0]
+	if floor_of.is_valid():
+		at.y = floor_of.call(at)
+	return Transform3D(Basis(Vector3(out.y, 0.0, -out.x), Vector3.UP, Vector3(out.x, 0.0, out.y)), at)
 
 
 ## The seller and the guests of a stall at a minute: [the number of the mesh, its place in the stall] each.

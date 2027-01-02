@@ -1023,6 +1023,8 @@ func _make_quan_coc() -> void:
 		quan_coc = null
 		return
 	quan_coc.minute = GameState.minutes
+	quan_coc.floor_of = func(at: Vector3) -> float:
+		return ParkedRows.floor_at(self, at, RoadBuilder.carriageway_parts(data, data.chunk_of(at.x, at.z)))
 
 
 ## D-0032-04: true when no lot, no box of the town, and no ground is on the line

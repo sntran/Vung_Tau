@@ -407,11 +407,11 @@ func _items_of_lot(lot: Dictionary, rng: RandomNumberGenerator, count: int, thin
 				break
 		if blocked:
 			continue
-		var ground := (_world.ground_height(at.x, at.y) if _world != null else 0.0) + RoadBuilder.walk_lift(at, roads)
 		var model_id := Parked.pick_model(rng)
 		if not _models.has(model_id):
 			continue
-		var xform := Parked.transform(Vector3(foot.x, ground, foot.y), Vector3(along.x, 0.0, along.y), Vector3(normal.x, 0.0, normal.y), its)
+		var xform := Parked.transform(Vector3(foot.x, 0.0, foot.y), Vector3(along.x, 0.0, along.y), Vector3(normal.x, 0.0, normal.y), its)
+		xform = ParkedRows.on_the_floor(_world, xform, roads)
 		out.append({"model": model_id, "at": xform, "paint": Parked.pick_color(rng, model_id), "lot": int(lot.lot)})
 	return out
 

@@ -10,6 +10,8 @@ const PATH := "res://data/world/parked_rows.json"
 const HOUSE_SHARE := 0.6
 ## A parked scooter needs a sidewalk of this width (m): with less, it stands on the asphalt.
 const LEAST_WALK := 1.5
+## From the middle of a parked vehicle to each axle (m).
+const AXLE := 0.6
 ## The step along a road in the search for a place with room (m).
 const SEARCH_M := 0.5
 ## The other roads count this far from the middle of a row (m): a row has at most
@@ -74,10 +76,12 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(entry.get("seed", 1))
 	var middle: Vector3 = _frame(line, float(road.at)).point
+	var parts := RoadBuilder.carriageway_parts(world.data, world.data.chunk_of(middle.x, middle.z))
 	var others := RoadBuilder.carriageways_near(world.data, Vector2(middle.x, middle.z), OTHERS_M, road.road)
 	var sides: Array = entry.get("sides", [1])
 	var per_side := ceili(float(entry.count) / sides.size())
 	var points: Array[Vector3] = []
+	var places: Array[Transform3D] = []
 	var placed := 0
 	for side_value: Variant in sides:
 		var side := float(side_value)
@@ -116,13 +120,35 @@ func _add_row(world: VungTau, entry: Dictionary) -> void:
 			wall.y = world.ground_height(wall.x, wall.z)
 			var forward := along if side > 0.0 else -along
 			var xform := Parked.transform(wall, forward, -right, angle)
-			xform.origin.y = world.ground_height(xform.origin.x, xform.origin.z)
+			xform = on_the_floor(world, xform, parts)
 			var model_id := Parked.pick_model(rng)
 			row.add(model_id, xform, Parked.pick_color(rng, model_id), Parked.pose(rng, model_id))
 			points.append(xform.origin)
+			places.append(xform)
 			placed += 1
 	row.build()
-	rows[entry.id] = {"node": row, "from": float(entry.get("from", 0)), "to": float(entry.get("to", 24)), "points": points}
+	rows[entry.id] = {"node": row, "from": float(entry.get("from", 0)), "to": float(entry.get("to", 24)), "points": points, "places": places}
+
+
+## The height of the sidewalk that the game draws over the ground at a point: 0 where no sidewalk is. "parts": the roads near the
+## point (RoadBuilder.carriageway_parts()). The parked vehicles and the persons of the town stand on it.
+static func lift_at(world: VungTau, p: Vector2, parts: Array) -> float:
+	var lift := world.data_lots.walk_lift(p) if world != null and world.data_lots != null else -INF
+	return lift if lift > -INF else RoadBuilder.walk_lift(p, parts)
+
+
+## The height of the floor at a point: the ground, or the sidewalk on it.
+static func floor_at(world: VungTau, p: Vector3, parts: Array) -> float:
+	return (world.ground_height(p.x, p.z) if world != null else 0.0) + lift_at(world, Vector2(p.x, p.z), parts)
+
+
+## Plan 0040: a vehicle with its two wheels on the floor. With one wheel on the curb, it leans back or forward.
+static func on_the_floor(world: VungTau, at: Transform3D, parts: Array) -> Transform3D:
+	var front := at * Vector3(0.0, 0.0, AXLE)
+	var back := at * Vector3(0.0, 0.0, -AXLE)
+	front.y = floor_at(world, front, parts)
+	back.y = floor_at(world, back, parts)
+	return Transform3D(Basis.looking_at(back - front, Vector3.UP), (front + back) / 2.0)
 
 
 ## The distance of the shop fronts from the line of a road at "s" meters (m).
@@ -157,6 +183,7 @@ func add_houses(world: VungTau, street_houses: StreetHouses) -> void:
 	var row := new_row("Parked_houses")
 	add_child(row)
 	var points: Array[Vector3] = []
+	var places: Array[Transform3D] = []
 	for house: Dictionary in street_houses.houses:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(str(house.id) + "motorbikes")
@@ -171,12 +198,13 @@ func add_houses(world: VungTau, street_houses: StreetHouses) -> void:
 			var wall := front + along * (offset - 0.35)
 			wall.y = world.ground_height(wall.x, wall.z)
 			var xform := Parked.transform(wall, along, out, Parked.pick_angle(rng))
-			xform.origin.y = world.ground_height(xform.origin.x, xform.origin.z)
+			xform = on_the_floor(world, xform, RoadBuilder.carriageway_parts(world.data, world.data.chunk_of(front.x, front.z)))
 			var model_id := Parked.pick_model(rng)
 			row.add(model_id, xform, Parked.pick_color(rng, model_id), Parked.pose(rng, model_id))
 			points.append(xform.origin)
+			places.append(xform)
 	row.build()
-	rows["houses"] = {"node": row, "from": 0.0, "to": 24.0, "points": points}
+	rows["houses"] = {"node": row, "from": 0.0, "to": 24.0, "points": points, "places": places}
 
 
 ## The length of a parked scooter along the curb, for an angle.

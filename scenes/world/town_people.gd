@@ -600,7 +600,7 @@ func _near_a_person(p: Vector2, radius: float) -> bool:
 # --- The ways ----------------------------------------------------------------
 
 func _lift(p: Vector2) -> float:
-	return RoadBuilder.walk_lift(p, scooters._roads_near(p)) if data != null else 0.0
+	return ParkedRows.lift_at(_world, p, scooters._roads_near(p)) if data != null else 0.0
 
 
 ## The outlines of the buildings near a point: another building can stand in front of a shop.

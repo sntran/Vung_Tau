@@ -67,6 +67,9 @@ var _drawn := false
 ## [[piece, sidewalk]], box: of their lines, tool: SurfaceTool or null, distance:
 ## from the last look}.
 var _walk_tiles: Dictionary = {}
+## The sidewalks for walk_top(): [the line, 1.0 on its left side or -1.0, the curb ([s, m], ...), the front (m), the box,
+## the number of bands across].
+var _walks: Array = []
 
 
 ## True when the world shows the houses of the data: always, but not with --look=old.
@@ -95,6 +98,7 @@ func setup(w: VungTau) -> bool:
 			if not _walk_tiles.has(key):
 				_walk_tiles[key] = {"entries": [], "box": Rect2(line[0], Vector2.ZERO), "tool": null, "distance": INF}
 			_walk_tiles[key].entries.append([piece, sidewalk])
+			_walks.append(_walk_of(line, sidewalk))
 			for p in line:
 				_walk_tiles[key].box = (_walk_tiles[key].box as Rect2).expand(p)
 	RenderingServer.frame_post_draw.connect(_after_first_draw, CONNECT_ONE_SHOT)
@@ -271,6 +275,101 @@ func _add_sidewalk(tool: SurfaceTool, center: Vector3, sidewalk: Dictionary, lin
 				tool.set_uv(corner[1])
 				var foot: bool = (corner[1] as Vector2).x < 0.0
 				tool.add_vertex((_on_ground(corner[0], GUTTER_HEIGHT) if foot else _on_quads(corner[0], quads)) - center)
+
+
+static func _walk_of(line: PackedVector2Array, sidewalk: Dictionary) -> Array:
+	var curb := PackedVector2Array()
+	for p: Array in sidewalk.curb:
+		curb.append(Vector2(p[0], p[1]))
+	var box := Rect2(line[0], Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	var front := float(sidewalk.front_m)
+	var widest := 0.0
+	for p in curb:
+		widest = maxf(widest, front - p.y)
+	return [line, 1.0 if str(sidewalk.side) == "left" else -1.0, curb, front, box.grow(front), maxi(ceili(widest / WALK_BAND), 1)]
+
+
+## Plan 0040: the height of the top of a sidewalk at a point (x, z of the game), as sidewalk_tops() draws it, or -INF where
+## no sidewalk of these streets is. A thing that stands on the sidewalk uses this height.
+func walk_top(p: Vector2) -> float:
+	var best := -INF
+	for walk: Array in _walks:
+		if not (walk[4] as Rect2).has_point(p):
+			continue
+		var line: PackedVector2Array = walk[0]
+		var curb: PackedVector2Array = walk[2]
+		var near := INF
+		var out := 0.0
+		var at := 0.0
+		var s := 0.0
+		for i in line.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+			if q.distance_to(p) < near:
+				var d := (line[i + 1] - line[i]).normalized()
+				near = q.distance_to(p)
+				out = (p - q).dot(Vector2(d.y, -d.x)) * float(walk[1])
+				at = s + line[i].distance_to(q)
+			s += line[i].distance_to(line[i + 1])
+		if at < curb[0].x or at > curb[-1].x or out < _edge_at(curb, at) or out > float(walk[3]):
+			continue
+		# The two lines across of the step with the point (sidewalk_steps()).
+		var from := curb[0].x + floorf((at - curb[0].x) / SIDEWALK_STEP) * SIDEWALK_STEP
+		var to := minf(from + SIDEWALK_STEP, curb[-1].x)
+		var lines: Array = [_line_at(walk, from), _line_at(walk, to)]
+		if float(walk[1]) > 0.0:
+			lines.reverse()
+		var a: Array = lines[0][0]
+		var b: Array = lines[1][0]
+		var n := mini(a.size(), b.size()) - 1
+		if lines[0][1] or lines[1][1]:
+			for k in n:
+				best = maxf(best, height_on([a[k], b[k], b[k + 1], a[k + 1]], p))
+		else:
+			best = maxf(best, height_on([a[0], b[0], b[-1], a[-1]], p))
+	return best
+
+
+## The height of a quad of a sidewalk at a point, with the two triangles of its mesh, or -INF outside it.
+static func height_on(quad: Array, p: Vector2) -> float:
+	for three: Array in [[0, 1, 2], [0, 2, 3]]:
+		var a: Vector3 = quad[three[0]]
+		var b: Vector3 = quad[three[1]]
+		var c: Vector3 = quad[three[2]]
+		if Geometry2D.point_is_inside_triangle(p, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+			var plane := Plane(a, b, c)
+			return (plane.d - plane.normal.x * p.x - plane.normal.z * p.y) / plane.normal.y
+	return -INF
+
+
+static func _edge_at(curb: PackedVector2Array, at: float) -> float:
+	var entry := 0
+	while entry < curb.size() - 2 and curb[entry + 1].x < at:
+		entry += 1
+	return remap(clampf(at, curb[entry].x, curb[entry + 1].x), curb[entry].x, curb[entry + 1].x, curb[entry].y, curb[entry + 1].y)
+
+
+## The line across a sidewalk at "at" m along the street, as sidewalk_tops() has it (_line_across()).
+func _line_at(walk: Array, at: float) -> Array:
+	var line: PackedVector2Array = walk[0]
+	var i := 0
+	var s := at
+	while i < line.size() - 2 and s > line[i].distance_to(line[i + 1]):
+		s -= line[i].distance_to(line[i + 1])
+		i += 1
+	var d := (line[i + 1] - line[i]).normalized()
+	var foot := line[i] + d * s
+	var normal := Vector2(d.y, -d.x) * float(walk[1])
+	var edge := _edge_at(walk[2], at)
+	var front := maxf(float(walk[3]), edge)
+	return _line_across(foot + normal * edge, foot + normal * front, int(walk[5]), _world.ground_height, {})
+
+
+## The height of the sidewalk over the ground at a point, or -INF where no sidewalk of these streets is.
+func walk_lift(p: Vector2) -> float:
+	var top := walk_top(p)
+	return top - _world.ground_height(p.x, p.y) if top > -INF else top
 
 
 func _on_ground(p: Vector2, over: float) -> Vector3:
