@@ -4,6 +4,8 @@
     python tools/photos/photos.py            # get the open photos that are not there, and write the credits
     python tools/photos/photos.py --check    # no network: each open photo has its copy and its credit
     python tools/photos/photos.py --other DIR  # get the photos that are not open into DIR (not the repository)
+    python tools/photos/photos.py --find "thuy van" --until 2019 --other DIR    # look for photos of a place
+    python tools/photos/photos.py --search "xich lo" --other DIR    # look for photos on Wikimedia Commons
 
 A photo is an entry of "sources" in data/world/drawings/*.json (the models
 that this game makes with the tools of World, docs/world-models.md) and of
@@ -15,6 +17,14 @@ author, its license, its link, and its date. A photo that is not open stays a
 link: with --other, CI puts it in an artifact that it does not keep, so that
 the builder can look at it. Its "file" (if it has one) is only its name in that
 folder (tools/world/drawings.py look --other), never a file of the repository.
+
+--find and --search get small copies of photos that I did not choose yet, with
+index.tsv, so that the builder can look at them first. --find reads the titles of
+data/city/commons_photos.json (small letters, with no marks). --search asks
+Wikimedia Commons. The two take only open photos.
+
+The photos of the streets (data/look/street_photos.json, plan 0038, audit 1)
+have the same form as the photos of a drawing.
 
 The workspace cannot reach upload.wikimedia.org, but it can reach the
 thumbnails of Commons through Special:FilePath; CI can reach both. A photo of
@@ -29,6 +39,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,15 +50,24 @@ DRAWINGS = ROOT / "data" / "world" / "drawings"
 SHOTS = ROOT / "data" / "showcase" / "shots.json"
 # Plan 0009, PT-68: the photos of the views of the town.
 TOWN_VIEWS = ROOT / "data" / "geo" / "town_views.json"
+# Plan 0038, audit 1 (D-0038-01): the photos of the streets beside the pictures of PT-104.
+STREET_PHOTOS = ROOT / "data" / "look" / "street_photos.json"
+COMMONS_INDEX = ROOT / "data" / "city" / "commons_photos.json"
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 OUT = ROOT / "docs" / "reference" / "photos"
 OPEN_LICENSES = re.compile(r"^(CC0|CC BY(-SA)? [0-9.]+|CC BY(-SA)?|public domain|PD)", re.IGNORECASE)
 NOT_OPEN = re.compile(r"\b(NC|ND)\b|all rights reserved", re.IGNORECASE)
 AGENT = "vung-tau-photos/1"
+# The API of Commons wants a way to contact the user of the tool (as tools/city/commons.py).
+API_AGENT = "vung-tau-photos/1 (https://github.com/sntran/Vung_Tau)"
 WIDTH = 1920  # a standard size of the thumbnails of Commons (other sizes get HTTP 429)
 # On 2026-11-17 Commons answered HTTP 429 for 1920 px, and for a width at or
 # over the width of the original (it sends the original); 1280 px and 960 px
 # came. The tool tries these standard sizes in turn.
 WIDTHS = (WIDTH, 1280, 960, 500)
+# The size of a photo that the builder only looks at, and the time between two of them.
+LOOK_WIDTH = 960
+LOOK_PAUSE_S = 1.0
 
 
 def photos() -> list[dict]:
@@ -58,6 +78,8 @@ def photos() -> list[dict]:
         files.append(SHOTS)
     if TOWN_VIEWS.exists():
         files.append(TOWN_VIEWS)
+    if STREET_PHOTOS.exists():
+        files.append(STREET_PHOTOS)
     for path in files:
         data = json.loads(path.read_text(encoding="utf-8"))
         entries = list(data.get("photos", [])) + [s for s in data.get("sources", []) if isinstance(s, dict)]
@@ -76,7 +98,7 @@ def problems(photo: dict) -> list[str]:
         if key not in photo or photo[key] in ("", None):
             found.append(f"{where}: no \"{key}\"")
     license_text = str(photo.get("license", ""))
-    is_open = bool(OPEN_LICENSES.match(license_text)) and not NOT_OPEN.search(license_text)
+    is_open = is_open_license(license_text)
     if photo.get("open") and not is_open:
         found.append(f"{where}: \"open\" is true, but the license \"{license_text}\" is not open")
     if photo.get("open") and not photo.get("file"):
@@ -146,6 +168,65 @@ def get(url: str, tries: int = 4) -> bytes:
     raise RuntimeError("not reached")
 
 
+def plain(text: str) -> str:
+    """Small letters with no marks: "Thùy Vân" is "thuy van"."""
+    parts = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in parts if not unicodedata.combining(c))
+
+
+def is_open_license(text: str) -> bool:
+    return bool(OPEN_LICENSES.match(text)) and not NOT_OPEN.search(text)
+
+
+def find_photos(words: str, until: int) -> list[dict]:
+    """The open photos of data/city/commons_photos.json with a title that has the words (a regular expression)."""
+    rows = json.loads(COMMONS_INDEX.read_text(encoding="utf-8"))["photos"]
+    return [{"url": r["page"], "date": r["date"], "license": r["license"], "author": r["author"], "title": r["title"]}
+            for r in rows if re.search(plain(words), plain(r["title"])) and (r.get("year") or 9999) <= until
+            and is_open_license(r["license"] or "")]
+
+
+def search_photos(words: str, most: int = 50) -> list[dict]:
+    """The open photos that Wikimedia Commons finds for the words (each search is a part of "words" between ";")."""
+    found: dict[str, dict] = {}
+    for text in [t.strip() for t in words.split(";") if t.strip()]:
+        query = urllib.parse.urlencode({
+            "action": "query", "format": "json", "formatversion": 2, "generator": "search", "gsrsearch": text,
+            "gsrnamespace": 6, "gsrlimit": most, "prop": "imageinfo", "iiprop": "extmetadata|url|size|mime",
+            "iiextmetadatafilter": "LicenseShortName|DateTimeOriginal|Artist|ImageDescription"})
+        request = urllib.request.Request(f"{COMMONS_API}?{query}", headers={"User-Agent": API_AGENT})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            pages = json.loads(response.read()).get("query", {}).get("pages", [])
+        for page in sorted(pages, key=lambda p: p.get("index", 0)):
+            info = (page.get("imageinfo") or [{}])[0]
+            meta = {k: " ".join(re.sub(r"<[^>]+>", " ", str(v.get("value", ""))).split())
+                    for k, v in info.get("extmetadata", {}).items()}
+            if info.get("mime") != "image/jpeg" or not is_open_license(meta.get("LicenseShortName", "")):
+                continue
+            found.setdefault(page["title"], {
+                "url": info["descriptionurl"], "date": meta.get("DateTimeOriginal", "?"), "license": meta["LicenseShortName"],
+                "author": meta.get("Artist", "?"), "title": page["title"], "about": meta.get("ImageDescription", "")[:200]})
+        time.sleep(LOOK_PAUSE_S)
+    return list(found.values())
+
+
+def look(rows: list[dict], folder: Path) -> int:
+    """Small copies of photos for the builder, with their index. They do not go into the repository."""
+    folder.mkdir(parents=True, exist_ok=True)
+    index = []
+    for number, photo in enumerate(rows):
+        name = f"{number:03d}.jpg"
+        try:
+            (folder / name).write_bytes(get(image_url(photo, LOOK_WIDTH)))
+        except Exception as error:  # noqa: BLE001 - keep the others
+            name = f"NOT GOT ({error})"
+        index.append("\t".join([name] + [str(photo.get(k, "")).replace("\t", " ") for k in ("date", "license", "author", "title", "url", "about")]))
+        print(index[-1])
+        time.sleep(LOOK_PAUSE_S)
+    (folder / "index.tsv").write_text("\n".join(index) + "\n", encoding="utf-8")
+    return 0
+
+
 def credits(open_photos: list[dict]) -> str:
     lines = [
         "# Reference photos",
@@ -170,7 +251,14 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="no network: check the records and the copies")
     parser.add_argument("--other", type=Path, help="get the photos that are not open into this folder")
+    parser.add_argument("--find", default="", help="words in the titles of data/city/commons_photos.json")
+    parser.add_argument("--until", type=int, default=2019, help="with --find: the last year")
+    parser.add_argument("--search", default="", help="words for a search on Wikimedia Commons, with ; between two searches")
     args = parser.parse_args()
+    if args.find or args.search:
+        if not args.other:
+            parser.error("--find and --search need --other DIR")
+        return look((find_photos(args.find, args.until) if args.find else []) + (search_photos(args.search) if args.search else []), args.other)
     all_photos = photos()
     found = [p for photo in all_photos for p in problems(photo)]
     open_photos = [p for p in all_photos if p.get("open") and p.get("file")]
