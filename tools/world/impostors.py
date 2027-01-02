@@ -383,6 +383,38 @@ CHECK_PIXELS = 0.01
 CHECK_STEP = 24
 
 
+def make_finished(model_id: str, out_dir: Path) -> dict:
+    """Plan 0040, D5: the impostor of a model with a finished surface, from its near form and its pictures."""
+    import numpy as np  # noqa: PLC0415
+    from PIL import Image  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    import wide_level as wl  # noqa: PLC0415
+
+    body, _, picture = wl.finished_body(model_id)
+    points, normals, colors, uvs = body.points[0].copy(), body.normals[0], np.ones((len(body.points[0]), 4)), body.uvs[0]
+    points[:, 1] -= points[:, 1].min()
+    size = max(2.0 * float(np.hypot(points[:, 0], points[:, 2]).max()), float(points[:, 1].max())) * 1.02
+    image = np.asarray(Image.open(io.BytesIO(picture)).convert("RGBA"), dtype=float) / 255.0
+    rows = [[], []]
+    for j in range(VIEWS):
+        color, normal = wl.draw(points, normals, colors, uvs, image, 2.0 * math.pi * j / VIEWS, CELL_PX * wl.FINER, CELL_PX * wl.FINER, CELL_PX * wl.FINER / size)
+        cover = color[..., 3]
+        rows[0].append(wl.smaller(color, cover, cover))
+        rows[1].append(wl.smaller(normal, cover, None))
+    for some, name in zip(rows, ("_impostor.png", "_impostor_normal.png")):
+        Image.fromarray(np.round(np.clip(np.concatenate(some, axis=1), 0.0, 1.0) * 255.0).astype(np.uint8), "RGBA").save(out_dir / (model_id + name), optimize=False)
+    return {"size": round(size, 4), "views": VIEWS, "cell_px": CELL_PX}
+
+
+def source_hash(model_id: str) -> str:
+    """The hash of the level that the impostor shows, or of the files of its near form (plan 0040)."""
+    import wide_level as wl  # noqa: PLC0415
+
+    if not wl.finished_facts(model_id):
+        return file_hash(source_glb(model_id))
+    return hashlib.sha256("".join(file_hash(p) for p in wl.finished_sources(model_id)).encode("utf-8")).hexdigest()
+
+
 def compare_picture(made: Path, kept: Path) -> str:
     """The problem of a kept picture against the made one, or ""."""
     import numpy as np  # noqa: PLC0415
@@ -451,6 +483,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     # The vehicles of the traffic with their drivers have the cards of wide_level.py (plan 0037, R16).
+    import wide_level as wl  # noqa: PLC0415
+
     wide = json.loads((ROOT / "data" / "world" / "wide_level.json").read_text(encoding="utf-8"))["vehicles"]
     models = [m for m in wf.load_orders() if m.get("impostor") and m["id"] not in wide]
     if args.only:
@@ -464,7 +498,7 @@ def main(argv=None) -> int:
     changed = False
     for model in models:
         mid = model["id"]
-        source = file_hash(source_glb(mid))
+        source = source_hash(mid)
         key = {"glb": source, "materials": materials_hash, "script": script, "version": VERSION}
         entry = manifest["models"].get(mid, {})
         fresh = all(entry.get(k) == v for k, v in key.items()) and all(
@@ -474,7 +508,7 @@ def main(argv=None) -> int:
             continue
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            values = make_impostor(mid, color_of, out)
+            values = make_finished(mid, out) if wl.finished_facts(mid) else make_impostor(mid, color_of, out)
             files = {}
             for suffix in ("_impostor.png", "_impostor_normal.png"):
                 files[mid + suffix] = file_hash(out / (mid + suffix))

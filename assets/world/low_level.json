@@ -6,11 +6,6 @@
 			"sha256": "7e3fffb6d039a2889834ef82ff4de227d36883d43467c34d552f522858487083",
 			"triangles": 1900
 		},
-		"cub_50": {
-			"key": "6cc39b5065c50d92b848eccf9e4b64f5f9feb61d005a0a4d2e8e621f107fc9d2",
-			"sha256": "924ef72e5a92a48d8d837ddcdf45cd3c34065917569d04b866c92b8630accb49",
-			"triangles": 1899
-		},
 		"dream_100": {
 			"key": "ae15f62ac4f7d6273c380554e12a7c9cecad1a1408f01343463d2d1ad72b8e87",
 			"sha256": "8fadc28186679f39e5b92000883dd971acad3a8da34ddf4cda21e44d1e4888e9",

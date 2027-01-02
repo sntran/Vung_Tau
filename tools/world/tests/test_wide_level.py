@@ -29,8 +29,8 @@ WITH_RIDER = [800, 800, 950, 1850, 3550, 3550]
 THREE = ("xich_lo", "xe_ba_gac", "xe_lam")
 
 
-def nodes_of(model_id):
-    blob = (wide.ASSETS / f"{model_id}.low.glb").read_bytes()
+def nodes_of(model_id, folder=wide.ASSETS):
+    blob = (folder / f"{model_id}.low.glb").read_bytes()
     size = struct.unpack("<I", blob[12:16])[0]
     return [n.get("name", "") for n in json.loads(blob[20:20 + size])["nodes"]]
 
@@ -57,7 +57,8 @@ def test_the_triangles_are_in_the_limit_of_low():
 @pytest.mark.parametrize("model_id", list(RULES))
 def test_the_wheels_and_the_drivers_are_apart(model_id):
     nodes = nodes_of(model_id)
-    assert "body" in nodes
+    # Plan 0040: the body of a finished model is in assets/finished/, with its wheels and its crank.
+    assert "body" in (nodes_of(model_id, wide.FINISHED) if RULES[model_id].get("finished") else nodes)
     wheels = [n for n in nodes if n.startswith("wheel")]
     assert len(wheels) >= {"xe_dap": 2, "xich_lo": 3, "xe_ba_gac": 3, "xe_lam": 3}.get(model_id, 4), nodes
     drivers = [n for n in nodes if n.startswith("driver")]
@@ -67,7 +68,9 @@ def test_the_wheels_and_the_drivers_are_apart(model_id):
 def test_the_feet_of_the_xich_lo_follow_the_pedals():
     """The two feet are half a turn apart, and each one makes a circle of the size of the crank."""
     assert "crank" in nodes_of("xich_lo") and "crank" in nodes_of("xe_dap")
-    assert FACTS["xich_lo"]["crank"] > 0 and FACTS["xe_dap"]["crank"] > 0
+    assert FACTS["xe_dap"]["crank"] > 0
+    # Plan 0040: the crank of the xích lô is a part (kind 2) of its finished forms.
+    assert [p["kind"] for p in wide.finished_facts("xich_lo")["parts"]].count(2) == 1
 
 
 def test_a_picture_from_far_has_a_row_for_each_driver():

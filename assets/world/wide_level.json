@@ -95,22 +95,21 @@
 			}
 		},
 		"xich_lo": {
-			"key": "91e55c6b9d133627ef468065eaa693278acca77f6371234e7349517d88aa8c70",
+			"key": "51357537b8665186745270de7d85684ff138f38bed7bc8b9215395d5c0274b75",
 			"files": {
-				"xich_lo.low.glb": "0c9f108e17e630096888a286d35b58d8aca1108e5f4b07112fdc8b850b736d86",
-				"xich_lo_card.png": "182547e25f64a270be45d6120ce224895d0605d0e380fba83c4fe2d714578c1f",
-				"xich_lo_card_normal.png": "2b2ca9cc46c27510ca58a07df6db6130bd60925087f21766dfd038a61efeee16"
+				"xich_lo.low.glb": "a78372e63f7cc76892f7f46196c2259a44850877b149cb3559506bcf7a2ec591",
+				"xich_lo_card.png": "5f4f9d75bcae86b00e7867eddc28bb6bdf6677eb177046fa9002a27fb8dd4754",
+				"xich_lo_card_normal.png": "fb0b117b165f0e88ee31647e4389da188f5503ee2e92f49521b1a25dca8867bc"
 			},
-			"body": 796,
-			"wheels": 660,
+			"body": 1800,
+			"wheels": 0,
 			"drivers": [
 				{
 					"model": "nguoi_dap_xich_lo",
 					"triangles": 1199,
-					"away_m": 0.141
+					"away_m": 0.134
 				}
 			],
-			"crank": 80,
 			"wheel_radius": 0.33,
 			"still": [
 				{
@@ -138,9 +137,9 @@
 					"size": [
 						1.166,
 						2.453,
-						2.277
+						2.505
 					],
-					"middle": -0.079
+					"middle": 0.017
 				},
 				{
 					"name": "refrigerator",
@@ -148,11 +147,11 @@
 					"open": true,
 					"part": 1.0,
 					"size": [
-						1.07,
+						1.054,
 						2.113,
-						2.325
+						2.505
 					],
-					"middle": -0.055
+					"middle": 0.017
 				},
 				{
 					"name": "rice",
@@ -160,11 +159,11 @@
 					"open": false,
 					"part": 2.0,
 					"size": [
-						1.07,
-						1.554,
-						2.341
+						1.054,
+						1.572,
+						2.505
 					],
-					"middle": -0.047
+					"middle": 0.017
 				},
 				{
 					"name": "mattress and chairs",
@@ -172,11 +171,11 @@
 					"open": true,
 					"part": 1.0,
 					"size": [
-						1.07,
+						1.054,
 						2.465,
-						3.117
+						3.136
 					],
-					"middle": 0.341
+					"middle": 0.332
 				},
 				{
 					"name": "chickens and vegetables",
@@ -184,11 +183,11 @@
 					"open": false,
 					"part": 2.0,
 					"size": [
-						1.07,
-						1.554,
-						2.437
+						1.054,
+						1.572,
+						2.505
 					],
-					"middle": 0.001
+					"middle": 0.017
 				},
 				{
 					"name": "fish",
@@ -196,11 +195,11 @@
 					"open": true,
 					"part": 2.0,
 					"size": [
-						1.07,
+						1.054,
 						1.718,
-						2.432
+						2.505
 					],
-					"middle": -0.001
+					"middle": 0.017
 				},
 				{
 					"name": "bottles",
@@ -208,19 +207,19 @@
 					"open": false,
 					"part": 2.0,
 					"size": [
-						1.07,
-						1.554,
-						2.325
+						1.054,
+						1.572,
+						2.505
 					],
-					"middle": -0.055
+					"middle": 0.017
 				}
 			],
 			"size": [
-				1.07,
-				1.554,
-				2.277
+				1.054,
+				1.572,
+				2.505
 			],
-			"triangles": 2735,
+			"triangles": 2999,
 			"card": {
 				"size": [
 					4.0714,

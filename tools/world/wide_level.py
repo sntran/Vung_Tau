@@ -545,6 +545,67 @@ def folded(body: Surface, rules: dict) -> Surface:
     return out
 
 
+# --- a finished model (plan 0040) -------------------------------------------------------------
+
+FINISHED = ll.ROOT / "assets" / "finished"
+#: How much of the shade of the corners is in the color of a card (LOW_SHADE of tools/finish/finish.py).
+CORNERS = 0.55
+
+
+def finished_facts(model_id: str) -> dict:
+    """The facts of a model with a finished surface (tools/finish/finish.py), or {}."""
+    path = FINISHED / "finished.json"
+    return json.loads(path.read_text(encoding="utf-8"))["models"].get(model_id, {}) if path.exists() else {}
+
+
+def finished_sources(model_id: str) -> list[Path]:
+    return [FINISHED / f"{model_id}.near.{name}" for name in ("glb", "color.png", "shine.png")]
+
+
+def finished_body(model_id: str, thing: int = 1) -> tuple[Surface, np.ndarray, bytes]:
+    """The near form of a finished model with one of its things: its surface, the number of the part of each triangle, and
+    its color picture with the shade of the corners. The alpha of the picture is the part of the paint."""
+    near, color_path, shine_path = finished_sources(model_id)
+    document, blob = ll.read_glb(near)
+    primitive = document["meshes"][0]["primitives"][0]
+    a = primitive["attributes"]
+    faces = ll.accessor(document, blob, primitive["indices"]).astype(np.int64).reshape(-1, 3)
+    marks = (np.abs(ll.accessor(document, blob, a["TEXCOORD_1"])) + 0.03).astype(int)[faces[:, 0]]
+    shows = (marks[:, 1] == 0) | (marks[:, 1] == thing)
+    corners = faces[shows].reshape(-1)
+    out = Surface()
+    out.add(ll.accessor(document, blob, a["POSITION"])[corners].astype(float), ll.accessor(document, blob, a["NORMAL"])[corners].astype(float),
+            [1.0, 1.0, 1.0, 1.0], ll.accessor(document, blob, a["TEXCOORD_0"])[corners].astype(float))
+    color = np.asarray(Image.open(color_path).convert("RGBA"), dtype=float) / 255.0
+    shade = np.asarray(Image.open(shine_path).convert("RGB"), dtype=float)[:, :, :1] / 255.0
+    color[:, :, :3] = srgb(linear(color[:, :, :3]) * (1.0 - CORNERS * (1.0 - shade)))
+    data = io.BytesIO()
+    Image.fromarray(np.round(color * 255.0).astype(np.uint8), "RGBA").save(data, "PNG")
+    return out, marks[shows, 0], data.getvalue()
+
+
+def make_finished(model_id: str, rules: dict, file: "File") -> tuple[list, list | None, bytes, dict, dict | None]:
+    """For make(): the finished body with its wheels (with its first thing, and with its second one), its picture, the facts,
+    and the crank. The game takes the body from assets/finished/, so that the file has only the places of the wheels."""
+    made = finished_facts(model_id)
+    body, part_of, picture = finished_body(model_id)
+    crank = None
+    number = 0
+    for k, part in enumerate(made["parts"]):
+        pivot = np.array(part["at"], dtype=float)
+        if part["kind"] == 1:
+            file.node(f"wheel_{number}", pivot, None, False)
+            number += 1
+        elif part["kind"] == 2:
+            file.node("crank", pivot, None, False)
+            own = Surface()
+            own.add(body.points[0][np.repeat(part_of == k, 3)] - pivot, body.normals[0][np.repeat(part_of == k, 3)], [1.0, 1.0, 1.0, 1.0])
+            crank = {"at": pivot, "pedals": pedals_of(own)}
+    opened = [(finished_body(model_id, 2)[0], np.zeros(3))] if len(made["things"]) > 1 else None
+    # The triangles of the low form have the wheels and the crank in them.
+    return [(body, np.zeros(3))], opened, picture, {"body": made["low"]["triangles"], "wheels": 0, "drivers": [], "wheel_radius": made["radius"]}, crank
+
+
 # --- a vehicle --------------------------------------------------------------------------------
 
 def pedals_of(surface: Surface) -> list[np.ndarray]:
@@ -570,63 +631,68 @@ def with_wheels(body: Surface, wheels: list[tuple[Surface, np.ndarray]], marks: 
 
 def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
     """The files of a vehicle, and its facts."""
-    document, blob = ll.read_glb(ASSETS / f"{model_id}{rules.get('body', '.mid')}.glb")
-    at = ll.globals_of(document)
-    root = next(i for i, n in enumerate(document["nodes"]) if n.get("name") == model_id)
-    body = surface_of(document, blob, root, at[root])
-    if "body_triangles" in rules:
-        body = fewer(body, int(rules["body_triangles"]))
-    if rules.get("hold_mirrors"):
-        hold_mirrors(body)
-    picture = None
-    for material in document["materials"]:
-        surface = material.get("pbrMetallicRoughness", {})
-        if "baseColorTexture" in surface:
-            rgb = image_of(document, blob, surface["baseColorTexture"]).convert("RGB")
-            metal = image_of(document, blob, surface["metallicRoughnessTexture"]).convert("RGB").split()[2]
-            rgba = Image.merge("RGBA", (*rgb.split(), metal.point(lambda v: 255 if v > 127 else 0)))
-            data = io.BytesIO()
-            rgba.save(data, "PNG", optimize=True)
-            picture = data.getvalue()
-    # The wheels and the crank, from the level of "wheels".
-    document, blob = ll.read_glb(ASSETS / f"{model_id}{rules.get('wheels', '.far')}.glb")
-    at = ll.globals_of(document)
     file = File()
-    still = [(body, np.zeros(3))]
     rows = []
-    facts = {"body": body.triangles(), "wheels": 0, "drivers": []}
-    crank = None
-    marks: list[float] = []
-    small: dict[bytes, Surface] = {}
-    for i, node in enumerate(document["nodes"]):
-        if "mesh" not in node or node.get("name") == model_id:
-            continue
-        pivot = at[i][:3, 3].copy()
-        frame = at[i].copy()
-        frame[:3, 3] = 0.0
-        surface = surface_of(document, blob, i, frame)
-        if node["name"].startswith("crank"):
-            crank = {"at": pivot, "pedals": pedals_of(surface)}
+    bare = None
+    if rules.get("finished"):
+        still, bare, picture, facts, crank = make_finished(model_id, rules, file)
+        body = still[0][0]
+    else:
+        document, blob = ll.read_glb(ASSETS / f"{model_id}{rules.get('body', '.mid')}.glb")
+        at = ll.globals_of(document)
+        root = next(i for i, n in enumerate(document["nodes"]) if n.get("name") == model_id)
+        body = surface_of(document, blob, root, at[root])
+        if "body_triangles" in rules:
+            body = fewer(body, int(rules["body_triangles"]))
+        if rules.get("hold_mirrors"):
+            hold_mirrors(body)
+        picture = None
+        for material in document["materials"]:
+            surface = material.get("pbrMetallicRoughness", {})
+            if "baseColorTexture" in surface:
+                rgb = image_of(document, blob, surface["baseColorTexture"]).convert("RGB")
+                metal = image_of(document, blob, surface["metallicRoughnessTexture"]).convert("RGB").split()[2]
+                rgba = Image.merge("RGBA", (*rgb.split(), metal.point(lambda v: 255 if v > 127 else 0)))
+                data = io.BytesIO()
+                rgba.save(data, "PNG", optimize=True)
+                picture = data.getvalue()
+        # The wheels and the crank, from the level of "wheels".
+        document, blob = ll.read_glb(ASSETS / f"{model_id}{rules.get('wheels', '.far')}.glb")
+        at = ll.globals_of(document)
+        still = [(body, np.zeros(3))]
+        facts = {"body": body.triangles(), "wheels": 0, "drivers": []}
+        crank = None
+        marks: list[float] = []
+        small: dict[bytes, Surface] = {}
+        for i, node in enumerate(document["nodes"]):
+            if "mesh" not in node or node.get("name") == model_id:
+                continue
+            pivot = at[i][:3, 3].copy()
+            frame = at[i].copy()
+            frame[:3, 3] = 0.0
+            surface = surface_of(document, blob, i, frame)
+            if node["name"].startswith("crank"):
+                crank = {"at": pivot, "pedals": pedals_of(surface)}
+                still.append((surface, pivot))
+                marks.append(CRANK)
+                facts["crank"] = surface.triangles()
+                continue
+            key = np.round(np.concatenate(surface.points), 3).tobytes()
+            if key in small:
+                surface = small[key]
+            elif "wheel_triangles" in rules:
+                surface = small[key] = fewer(surface, int(rules["wheel_triangles"]))
             still.append((surface, pivot))
-            marks.append(CRANK)
-            facts["crank"] = surface.triangles()
-            continue
-        key = np.round(np.concatenate(surface.points), 3).tobytes()
-        if key in small:
-            surface = small[key]
-        elif "wheel_triangles" in rules:
-            surface = small[key] = fewer(surface, int(rules["wheel_triangles"]))
-        still.append((surface, pivot))
-        marks.append(WHEEL)
-        facts["wheels"] += surface.triangles()
-        facts["wheel_radius"] = round(max(float(np.ptp(np.concatenate(surface.points)[:, 1])) / 2.0, 0.05), 4)
-    # The wheels and the crank are in the mesh of the body: a vehicle near me is one draw call, not three or four.
-    file.node("body", np.zeros(3), with_wheels(body, still[1:], marks), picture is not None)
-    # Their places: a node with no mesh for each.
-    number = 0
-    for (_, pivot), mark in zip(still[1:], marks):
-        file.node("crank" if mark == CRANK else f"wheel_{number}", pivot, None, False)
-        number += mark == WHEEL
+            marks.append(WHEEL)
+            facts["wheels"] += surface.triangles()
+            facts["wheel_radius"] = round(max(float(np.ptp(np.concatenate(surface.points)[:, 1])) / 2.0, 0.05), 4)
+        # The wheels and the crank are in the mesh of the body: a vehicle near me is one draw call, not three or four.
+        file.node("body", np.zeros(3), with_wheels(body, still[1:], marks), picture is not None)
+        # Their places: a node with no mesh for each.
+        number = 0
+        for (_, pivot), mark in zip(still[1:], marks):
+            file.node("crank" if mark == CRANK else f"wheel_{number}", pivot, None, False)
+            number += mark == WHEEL
     most = 0
     for k, one in enumerate(rules.get("drivers", [])):
         surface, more = driver(one, crank if one.get("pedals") else None)
@@ -641,7 +707,7 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
         facts.setdefault("still", []).append({"model": one["model"], "triangles": surface.triangles(), **more})
     # Plan 0037, R20: the goods. With some of them the roof of a xích lô is folded.
     fold = rules.get("fold")
-    bare = still
+    bare = bare or still
     if fold:
         document, blob = ll.read_glb(ASSETS / f"{model_id}{rules.get('body', '.mid')}.glb")
         frames = ll.globals_of(document)
@@ -670,7 +736,7 @@ def make(model_id: str, rules: dict) -> tuple[dict[str, bytes], dict]:
     file.node("roof", np.array([0.0, top, (over[:, 2].min() + over[:, 2].max()) / 2.0]), None, False)
     facts["triangles"] = facts["body"] + facts["wheels"] + facts.get("crank", 0) + most
     files = {f"{model_id}.low.glb": file.bytes()}
-    if picture is not None:
+    if picture is not None and not rules.get("finished"):
         files[f"{model_id}_body.png"] = picture
     files[f"{model_id}_card.png"], files[f"{model_id}_card_normal.png"], facts["card"] = card(rows or [still], picture, float(rules["card_px_per_m"]))
     return files, facts
@@ -899,11 +965,11 @@ def sources(model_id: str, rules: dict) -> list[Path]:
         names = {f"{person['model']}.far.glb" for person in persons}
         names |= {f"{item['load']}.far.glb" for one in rules["people"] for item in one.get("items", [])}
         return [ASSETS / n for n in sorted(names)]
-    names = {f"{model_id}{rules.get('body', '.mid')}.glb", f"{model_id}{rules.get('wheels', '.far')}.glb"}
+    names = set() if rules.get("finished") else {f"{model_id}{rules.get('body', '.mid')}.glb", f"{model_id}{rules.get('wheels', '.far')}.glb"}
     names |= {f"{one['model']}.far.glb" for one in rules.get("drivers", []) + rules.get("still", [])}
     names |= {f"{item['load']}.far.glb" for one in rules.get("loads", []) for item in one.get("items", [])}
     names |= {f"{person['model']}.far.glb" for one in rules.get("loads", []) for person in one.get("with", [])}
-    return [ASSETS / n for n in sorted(names)]
+    return [ASSETS / n for n in sorted(names)] + (finished_sources(model_id) + [FINISHED / f"{model_id}.low.glb"] if rules.get("finished") else [])
 
 
 def key_of(model_id: str, rules: dict) -> str:

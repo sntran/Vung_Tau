@@ -66,4 +66,4 @@ def test_the_levels_are_of_the_files_of_now():
 def test_an_old_source_is_a_problem(monkeypatch, capsys):
     monkeypatch.setattr(low_level, "VERSION", "another")
     assert low_level.main(["--check"]) == 1
-    assert "cub_50.low.glb" in capsys.readouterr().err
+    assert "dream_100.low.glb" in capsys.readouterr().err

@@ -18,16 +18,15 @@
 		},
 		"xich_lo": {
 			"card_px_per_m": 56,
-			"wheels": ".mid",
+			"finished": true,
 			"drivers": [
-				{"model": "nguoi_dap_xich_lo", "triangles": 1200, "hips": [0, -0.61, 1.15], "lean": 14, "hands": [0.39, -0.25, 1.08], "colors": {"flip_flop": "#4a4038"}, "pedals": true, "hat": ["bucket", "#7d785f"]}
+				{"model": "nguoi_dap_xich_lo", "triangles": 1200, "hips": [0, -0.61, 1.15], "lean": 24, "hands": [0.25, -0.10, 1.11], "colors": {"flip_flop": "#4a4038"}, "pedals": true, "hat": ["bucket", "#7d785f"]}
 			],
 			"still": [
 				{"model": "nguoi_dap_xich_lo", "triangles": 1000, "colors": {"flip_flop": "#4a4038"}, "hat": ["bucket", "#7d785f"], "hips": [0, 0.24, 0.72], "lean": -30, "look": 8, "hands": [0.07, 0.36, 0.92], "feet": [0.13, 0.86, 0.34]},
 				{"model": "nguoi_dap_xich_lo", "triangles": 1000, "colors": {"flip_flop": "#4a4038"}, "hat": ["bucket", "#7d785f"], "hips": [0, 0.2, 0.72], "lean": -4, "aside": 48, "hands": [0.17, 0.56, 0.78], "feet": [0.15, 0.78, 0.34]},
 				{"model": "nguoi_dap_xich_lo", "triangles": 1000, "colors": {"flip_flop": "#4a4038"}, "hat": ["bucket", "#7d785f"], "hips": [0, 0.2, 0.72], "lean": 14, "aside": -40, "hands": [0.12, 0.6, 0.74], "feet": [0.17, 0.74, 0.34]}
 			],
-			"fold": {"material": "cloth", "bars": [[0.38, -0.05, 0.9], [0.5, 0.55, 1.5]], "roll": [[-0.41, -0.08, 1.02], [0.41, 0.06, 1.15]], "color": "#5d6459"},
 			"loads": [
 				{"name": "wardrobe", "part": 1, "open": true, "items": [{"load": "hang_tu_ao", "at": [0, 0.3, 0.62]}], "straps": [[0.3, -0.575, 0.575, 0.45, 2.445]]},
 				{"name": "refrigerator", "part": 1, "open": true, "items": [{"load": "hang_tu_lanh", "at": [0, 0.27, 0.62]}, {"load": "hang_thung_xop", "at": [0, 0.89, 0.3]}, {"load": "hang_thung_xop", "at": [0, 0.89, 0.65]}], "straps": [[0.24, -0.295, 0.295, 0.5, 2.105]]},
