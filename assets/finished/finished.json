@@ -1,0 +1,303 @@
+{
+	"note": "The finished models (plan 0040): tools/finish/finish.py makes this file and the files of this folder.",
+	"models": {
+		"cub_50": {
+			"parts": [
+				{
+					"node": "",
+					"kind": 0,
+					"at": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				},
+				{
+					"node": "front_wheel",
+					"kind": 1,
+					"at": [
+						0.0,
+						0.28,
+						0.63
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 3
+				},
+				{
+					"node": "rear_wheel",
+					"kind": 1,
+					"at": [
+						0.0,
+						0.28,
+						-0.6
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				},
+				{
+					"node": "fork",
+					"kind": 3,
+					"at": [
+						0.0,
+						0.703,
+						0.3925
+					],
+					"axis": [
+						0.0,
+						0.89443,
+						-0.44721
+					],
+					"with": 0
+				},
+				{
+					"node": "stand",
+					"kind": 4,
+					"at": [
+						0.0,
+						0.173,
+						-0.1855
+					],
+					"axis": [
+						-1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				}
+			],
+			"things": [],
+			"radius": 0.28,
+			"size": [
+				0.692,
+				1.244,
+				1.887
+			],
+			"lamps": [
+				{
+					"at": [
+						-0.0,
+						0.932,
+						0.387
+					],
+					"out": [
+						-0.0,
+						-0.09,
+						1.0
+					],
+					"radius": 0.069,
+					"look": "light_front"
+				},
+				{
+					"at": [
+						-0.134,
+						0.956,
+						0.303
+					],
+					"out": [
+						0.0,
+						0.0,
+						1.0
+					],
+					"radius": 0.034,
+					"look": "glass_amber"
+				},
+				{
+					"at": [
+						0.134,
+						0.956,
+						0.303
+					],
+					"out": [
+						-0.0,
+						0.0,
+						1.0
+					],
+					"radius": 0.034,
+					"look": "glass_amber"
+				},
+				{
+					"at": [
+						-0.0,
+						0.63,
+						-0.944
+					],
+					"out": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"radius": 0.053,
+					"look": "light_back"
+				},
+				{
+					"at": [
+						-0.125,
+						0.625,
+						-0.822
+					],
+					"out": [
+						-0.0,
+						0.0,
+						0.0
+					],
+					"radius": 0.035,
+					"look": "glass_amber"
+				},
+				{
+					"at": [
+						0.125,
+						0.625,
+						-0.822
+					],
+					"out": [
+						0.0,
+						-0.0,
+						0.0
+					],
+					"radius": 0.035,
+					"look": "glass_amber"
+				}
+			],
+			"seat_top": 0.7801,
+			"near": {
+				"triangles": 11599,
+				"picture": 1024
+			},
+			"low": {
+				"triangles": 1900,
+				"picture": 256
+			},
+			"files": {
+				"cub_50.near.glb": "940f479bcf754e5b7b092b2b695486dfe41f2beaac75a1413399a76a352e203f",
+				"cub_50.near.color.png": "f8906477f4be322c467fea97c67d744f7906e41c75d6c2365a516160a7defadd",
+				"cub_50.near.shine.png": "fd1a5ed77c63baa9aba8e902c0694332e5adf38cf9c611ffc33b5f3c6752467a",
+				"cub_50.near.normal.png": "b3a6c6d721c4efaa628d7a5cd5a0b4f5a7ebd3beabdd1977d4298cc4771e2b60",
+				"cub_50.low.glb": "6d090fbe1f87078513919c0587f0acb1b1c216fb54219eee8118c5379e8c4306",
+				"cub_50.low.png": "11a358c2cdd3e4abbe1f792538a4e086f48f4687dbe33a3223629cf9cb600b29"
+			},
+			"key": "52e64864e1447755d81a1539f2099c0e2b55e6eb9f5baf02525e345f8e6a92a6"
+		},
+		"xich_lo": {
+			"parts": [
+				{
+					"node": "",
+					"kind": 0,
+					"at": [
+						0.0,
+						0.0,
+						0.0
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				},
+				{
+					"node": "wheel_0",
+					"kind": 1,
+					"at": [
+						0.475,
+						0.33,
+						0.46
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				},
+				{
+					"node": "wheel_1",
+					"kind": 1,
+					"at": [
+						-0.475,
+						0.33,
+						0.46
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				},
+				{
+					"node": "wheel_2",
+					"kind": 1,
+					"at": [
+						-0.0,
+						0.33,
+						-0.86
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				},
+				{
+					"node": "crank",
+					"kind": 2,
+					"at": [
+						-0.0,
+						0.3,
+						-0.42
+					],
+					"axis": [
+						1.0,
+						0.0,
+						0.0
+					],
+					"with": 0
+				}
+			],
+			"things": [
+				"roof_up",
+				"roof_down"
+			],
+			"radius": 0.33,
+			"size": [
+				1.054,
+				1.574,
+				2.506
+			],
+			"lamps": [],
+			"seat_top": 0.0,
+			"near": {
+				"triangles": 11898,
+				"picture": 1024
+			},
+			"low": {
+				"triangles": 1800,
+				"picture": 256
+			},
+			"files": {
+				"xich_lo.near.glb": "bca3fb601058374038dafd1dce00dca053f75a8570b5c9fb0ca4f373d8ac7994",
+				"xich_lo.near.color.png": "85bf13d091490e56b3f0cda64fb8f1ec0cecbf8566755a56e3e9029faa9dbab7",
+				"xich_lo.near.shine.png": "c7f60d34684e0b82fd038c32ef4d86f47861908dfd718d009068987a32a053a4",
+				"xich_lo.near.normal.png": "c1de9290f5c5e894ae9d1df8a22a25925732b52b180ca154cc18a1052013612c",
+				"xich_lo.low.glb": "56edfba5ef6989c5eb87f721fc61ab87b6279ed28e5d350fd48583a1ab0d70cb",
+				"xich_lo.low.png": "76d711fb04553528f17549f71257db7c62b112076c34dabe0ef6a54ec2e25782"
+			},
+			"key": "a507426046866acfcfb98855bb82e63db30631c746b5a9304f6859035dfe52d1"
+		}
+	}
+}
