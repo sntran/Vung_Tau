@@ -57,12 +57,18 @@ func _shown(kind: int, rider: int, distance: float) -> Dictionary:
 			name = "rider"
 			at.origin.y = view.seat_lift(kind)
 			out.rider_colors = _colors(part.multimesh.mesh)
-		# UV2 has the axle of a wheel: its height with 10, and the front one has the larger z.
+		# UV2 has the axle of a wheel: its height with 10, and the front one has the larger z. In a finished form (plan 0040) it has
+		# the number of the part.
 		var arrays: Array = part.multimesh.mesh.surface_get_arrays(0)
 		var axles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if name == "vehicle" else PackedVector2Array()
+		var parts: Array = FinishedModel.facts_of(TrafficView.VEHICLES[kind]).get("parts", []) if name == "vehicle" else []
 		for i: int in arrays[Mesh.ARRAY_INDEX]:
 			var its := name
-			if not axles.is_empty() and axles[i].y > 5.0:
+			if not parts.is_empty():
+				var own: Dictionary = parts[int(absf(axles[i].x) + 0.03)]
+				if int(own.kind) == FinishedModel.WHEEL:
+					its = own.node
+			elif not axles.is_empty() and axles[i].y > 5.0:
 				its = "front_wheel" if axles[i].x > 0.0 else "rear_wheel"
 			(out[its] as Array).append(at * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
 	for its: String in ["vehicle", "front_wheel", "rear_wheel", "rider"]:

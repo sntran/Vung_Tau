@@ -30,8 +30,6 @@ const LOW_RANGES := Vector3(5.0, 21.0, 150.0)
 ## Plan 0037, R1 (PT-85, 2026-12-26): 1 900 to 3 700 for each scooter (a half before): from 6 m I see no difference. The near form ends at 5 m,
 ## not 6 m: I look at the things near the eye from 3 m to 5 m (D-0035-12).
 const LOW_MID_SHARE := 0.22
-## The Cub keeps more: with less, a part of its mirrors goes (D-0035-12).
-const LOW_MID_SHARES := {"cub_50": 0.3}
 
 ## The rows by id: {"node": WorldRow, "from", "to", "points": the ground point of each scooter}.
 var rows: Dictionary = {}
@@ -56,7 +54,6 @@ static func new_row(row_name: String) -> WorldRow:
 	row.merge_mid = true
 	row.custom_ranges = {"low": LOW_RANGES}
 	row.low_mid_share = LOW_MID_SHARE
-	row.low_mid_shares = LOW_MID_SHARES
 	# Plan 0037, R2: their shade comes from simple shapes (SunShade).
 	row.shadow = false
 	return row

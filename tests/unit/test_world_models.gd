@@ -404,11 +404,11 @@ func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
 	var row := WorldRow.new()
 	row.merge_mid = true
 	for i in 4:
-		row.add("cub_50", Transform3D(Basis(), Vector3(i * 1.0, 0, 0)), Color("#B0302A"),
-				{"stand": Parked.stand_angle("cub_50"), "fork": 20.0 if i % 2 == 0 else -18.0})
+		row.add("dream_100", Transform3D(Basis(), Vector3(i * 1.0, 0, 0)), Color("#B0302A"),
+				{"stand": Parked.stand_angle("dream_100"), "fork": 20.0 if i % 2 == 0 else -18.0})
 	row.build()
 	var cell: Dictionary = row.cells[0]
-	var source := WorldModel.scene("cub_50", "mid").instantiate() as Node3D
+	var source := WorldModel.scene("dream_100", "mid").instantiate() as Node3D
 	var mid_triangles := 0
 	var mid_surfaces := 0
 	for node in source.find_children("*", "MeshInstance3D", true, false):
@@ -441,7 +441,7 @@ func test_the_mid_level_of_a_row_of_motorbikes_is_a_few_surfaces() -> void:
 func test_a_parked_row_has_short_ranges_on_low() -> void:
 	var row := ParkedRows.new_row("Parked_test")
 	assert_true(row.merge_mid, "the mid level of each motorbike is merged")
-	row.add("cub_50", Transform3D(), Color("#B0302A"), {"stand": Parked.stand_angle("cub_50"), "fork": 20.0})
+	row.add("dream_100", Transform3D(), Color("#B0302A"), {"stand": Parked.stand_angle("dream_100"), "fork": 20.0})
 	row.build()
 	WorldModel.set_ranges("low")
 	row.apply_ranges()
@@ -473,6 +473,9 @@ func test_a_parked_row_has_short_ranges_on_low() -> void:
 # and almost the same box. The other presets have all of them.
 func test_a_parked_row_has_a_simpler_mid_level_on_low() -> void:
 	for id: String in Parked.MODELS:
+		# A finished model has one low form at each preset (plan 0040; test_low_level.gd and test_near_forms.gd).
+		if FinishedModel.has(id):
+			continue
 		var row := ParkedRows.new_row("Parked_test")
 		row.add(id, Transform3D(), Color("#B0302A"), {"stand": Parked.stand_angle(id), "fork": 20.0})
 		WorldModel.set_ranges("high")
@@ -568,10 +571,10 @@ static func _mid_facts(cell: Dictionary) -> Dictionary:
 func test_the_cells_of_a_row_share_the_merged_mid_level() -> void:
 	var row := WorldRow.new()
 	row.merge_mid = true
-	var stand := Parked.stand_angle("cub_50")
-	row.add("cub_50", Transform3D(Basis(), Vector3(0, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 21.0})
-	row.add("cub_50", Transform3D(Basis(), Vector3(20, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 23.0})
-	row.add("cub_50", Transform3D(Basis(), Vector3(40, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": -17.0})
+	var stand := Parked.stand_angle("dream_100")
+	row.add("dream_100", Transform3D(Basis(), Vector3(0, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 21.0})
+	row.add("dream_100", Transform3D(Basis(), Vector3(20, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": 23.0})
+	row.add("dream_100", Transform3D(Basis(), Vector3(40, 0, 0)), Color("#B0302A"), {"stand": stand, "fork": -17.0})
 	row.build()
 	assert_eq(row.cells.size(), 3)
 	var a: Mesh = (row.cells[0].mid[0] as MultiMeshInstance3D).multimesh.mesh

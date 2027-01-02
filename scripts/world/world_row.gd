@@ -52,12 +52,15 @@ var merge_mid := false
 ## Plan 0037, R1 (PT-85, 2026-12-26): then, on Low, the near level is the merged mid level as it is ("close"). The near level of
 ## a motorbike of World now has 44 000 to 48 000 triangles, and two of them at the curb of Ba Cu made a frame of 300 000 with no shade.
 var low_mid_share := 0.0
-## The share of a model that is not low_mid_share (model -> share).
-var low_mid_shares := {}
 ## For merge_mid: model -> joint -> true when each copy of the model in the
 ## row has the same value of the joint (build()).
 var _shared_joints: Dictionary = {}
 var _items: Array[Dictionary] = []
+## Plan 0040, R2: the vehicles of the row with a finished surface (FinishedModel). Each of them has its low form to ranges.y, and
+## NearForms shows the near form of the nearest ones.
+var finished: Array[Dictionary] = []
+## The entries stay the same (TrafficView has a new number in each frame).
+var finished_stamp := 0
 ## The cells: {"near": [MultiMeshInstance3D], "near_high": [...], "close": [...], "mid": [...], "mid_whole": [...], "impostor": [...]}.
 ## "near_high": the near level of a model that has a "close" one on Low (low_mid_share).
 var cells: Array[Dictionary] = []
@@ -86,6 +89,43 @@ func set_hidden(index: int, hidden: bool) -> void:
 		return
 	var item: Dictionary = _items[index]
 	item.hidden = hidden
+	_show_slots(item, hidden)
+	if not hidden and item.get("near", false):
+		set_near(index, true)
+
+
+func is_hidden(index: int) -> bool:
+	return _items[index].get("hidden", false)
+
+
+## Plan 0040, R2: the vehicles of the row with a finished surface near a point of the world, as entries of NearForms.
+func finished_near(point: Vector3, reach: float) -> Array:
+	var out: Array = []
+	for item in finished:
+		var at: Transform3D = global_transform * (item.at as Transform3D)
+		if not item.get("hidden", false) and at.origin.distance_squared_to(point) < reach * reach:
+			out.append([at.origin, item.id, at, finished_color(item), Color(item.paint.r, item.paint.g, item.paint.b, 0.0), self, int(item.index)])
+	return out
+
+
+## Hides the low form of an entry while NearForms shows its near form.
+func hide_finished(entry: Array, hidden: bool) -> void:
+	set_near(entry[6], hidden)
+
+
+func set_near(index: int, near: bool) -> void:
+	var item: Dictionary = _items[index]
+	item.near = near
+	if item.get("hidden", false):
+		return
+	for slot: Array in item.slots:
+		var multimesh: MultiMesh = slot[0]
+		if multimesh.use_custom_data:
+			var t: Transform3D = slot[2]
+			RenderingServer.multimesh_instance_set_transform(multimesh.get_rid(), slot[1], Transform3D(Basis.from_scale(Vector3.ZERO), t.origin) if near else t)
+
+
+func _show_slots(item: Dictionary, hidden: bool) -> void:
 	for slot: Array in item.slots:
 		var multimesh: MultiMesh = slot[0]
 		var t: Transform3D = slot[2]
@@ -94,7 +134,7 @@ func set_hidden(index: int, hidden: bool) -> void:
 		# The buffer, as _multimesh_node(): the headless renderer does not keep
 		# set_instance_transform() (AGENTS.md, section 5).
 		var buffer := multimesh.buffer
-		var at := 16 * int(slot[1])
+		var at := (20 if multimesh.use_custom_data else 16) * int(slot[1])
 		for row in 3:
 			buffer[at + 4 * row] = t.basis.x[row]
 			buffer[at + 4 * row + 1] = t.basis.y[row]
@@ -174,6 +214,8 @@ func upgrade_cell(index: int) -> bool:
 	for item: Dictionary in old.items:
 		if item.get("hidden", false):
 			set_hidden(int(item.index), true)
+		elif item.get("near", false):
+			set_near(int(item.index), true)
 	(old.node as Node).queue_free()
 	_apply_cell_ranges(entry, custom_ranges.get(WorldModel.preset, WorldModel.ranges))
 	_apply_mid_meshes(entry)
@@ -202,12 +244,16 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 	# "far_whole" (D14): the far level of a model whose mid and near levels are
 	# in a pack that is not there yet, from 0 m (no hole), with no card.
 	# "merged": [node, mesh, share on Low] of each merged mesh of the mid level (merge_mid).
-	var entry := {"near": [], "near_high": [], "close": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "merged": [], "node": cell,
+	var entry := {"finished": [], "near": [], "near_high": [], "close": [], "mid": [], "mid_whole": [], "far_whole": [], "impostor": [], "merged": [], "node": cell,
 			"key": key, "items": items, "built": {}}
 	var far_only := {}
 	# For each level and each mesh node: the transform of each model.
 	var batches := {}  # "level/model/node" -> {"mesh", "transforms", "colors"}
+	for id: String in _finished_ids(items):
+		_add_finished(entry, cell, id, items.filter(func(one: Dictionary) -> bool: return one.id == id), center)
 	for item: Dictionary in items:
+		if merge_mid and FinishedModel.low_is_there(item.id):
+			continue
 		var template := _template(item.id, material_set)
 		if template == null:
 			continue
@@ -274,7 +320,7 @@ func _build_cell(key: Vector2i, items: Array) -> Dictionary:
 			part = "near_high"
 		entry[part].append(node)
 		if batch.get("merged", false):
-			entry.merged.append([node, batch.mesh, float(low_mid_shares.get(batch.id, low_mid_share))])
+			entry.merged.append([node, batch.mesh, low_mid_share])
 			if low_mid_share > 0.0:
 				var close := _multimesh_node(batch.mesh, batch.transforms, batch.colors)
 				close.name = node.name + "_close"
@@ -363,6 +409,46 @@ static func _mid_pose(item: Dictionary, shared: Dictionary) -> Dictionary:
 ## (WorldModel._merged_mesh()), the surfaces with alpha blending in one surface
 ## (the glass and the lights, with the alpha at the points), and each other
 ## transparent surface as it is.
+func _finished_ids(items: Array) -> Array[String]:
+	var out: Array[String] = []
+	for item: Dictionary in items:
+		if merge_mid and not out.has(item.id) and FinishedModel.low_is_there(item.id):
+			out.append(item.id)
+	return out
+
+
+## Plan 0040, R2: the low form of the vehicles of a finished model in a cell: one MultiMesh, with the front wheel and the stand of
+## each vehicle in its color and with its paint in its custom data.
+func _add_finished(entry: Dictionary, cell: Node3D, id: String, items: Array, center: Vector3) -> void:
+	var node := MultiMeshInstance3D.new()
+	node.name = "finished_" + id
+	node.multimesh = FinishedModel.multimesh(FinishedModel.low_mesh(id), items.size())
+	# The copy of the instances on the processor: with it, set_near() does not read them back from the graphics card.
+	RenderingServer.multimesh_instance_set_transform(node.multimesh.get_rid(), 0, Transform3D())
+	var buffer := PackedFloat32Array()
+	for i in items.size():
+		var item: Dictionary = items[i]
+		var t := Transform3D(item.at.basis, item.at.origin - center)
+		var c := finished_color(item)
+		for row in 3:
+			buffer.append_array([t.basis.x[row], t.basis.y[row], t.basis.z[row], t.origin[row]])
+		buffer.append_array([c.r, c.g, c.b, c.a, item.paint.r, item.paint.g, item.paint.b, 0.0])
+		(item.slots as Array).append([node.multimesh, i, t])
+		if not item.get("finished", false):
+			item.finished = true
+			finished.append(item)
+	node.multimesh.buffer = buffer
+	if not shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cell.add_child(node)
+	entry.finished.append(node)
+
+
+## The color of the copy of a finished vehicle: its front wheel and its stand (FinishedModel.copy_color()).
+static func finished_color(item: Dictionary) -> Color:
+	return FinishedModel.copy_color(float(item.pose.get("fork", 0.0)), float(item.pose.get("stand", 0.0)))
+
+
 static func merged_mid(model_id: String, set_name: String, pose: Dictionary) -> Array:
 	var key := "merged_mid/%s/%s/%s" % [model_id, set_name, JSON.stringify(pose)]
 	if _meshes.has(key):
@@ -648,6 +734,7 @@ func _apply_mid_meshes(entry: Dictionary) -> void:
 
 static func _apply_cell_ranges(entry: Dictionary, r: Vector3) -> void:
 	var low := WorldModel.preset == "low"
+	_set_range(entry.finished, 0.0, r.y)
 	_set_range(entry.near, 0.0, r.x)
 	_set_range(entry.near_high, 0.0, 0.0 if low else r.x)
 	_set_range(entry.close, 0.0, r.x if low else 0.0)

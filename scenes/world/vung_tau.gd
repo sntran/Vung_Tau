@@ -182,6 +182,8 @@ var houses: StreetHouses
 var data_lots: DataLots
 ## Plan 0032, R7: the traffic of the streets, or null (--look=old).
 var traffic: Traffic
+## Plan 0040, R2: the near forms of the vehicles round me.
+var near_forms: NearForms
 ## Report 0009, Q14: the land around the play area on the horizon.
 var mainland: MainlandFar
 ## The showcase builds its parts when the view is nearer than this to its area
@@ -412,6 +414,12 @@ func setup(folder := GeoData.ROOT) -> bool:
 			sights.queue_free()
 			sights = null
 	StartProfile.mark("setup(): the town")
+	near_forms = NearForms.new()
+	if traffic != null and traffic.view != null:
+		near_forms.sources.append(traffic.view)
+	if town != null and town.scooters != null:
+		near_forms.sources.append(town.scooters)
+	add_child(near_forms)
 	sun_shade = SunShade.new()
 	sun_shade.name = "SunShade"
 	add_child(sun_shade)

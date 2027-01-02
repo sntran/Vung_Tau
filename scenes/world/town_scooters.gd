@@ -67,6 +67,11 @@ var _models: Array[String] = []
 var _cards: Dictionary = {}  # model -> MultiMeshInstance3D
 var _near: Dictionary = {}  # model -> [MultiMeshInstance3D of the paint, of the rest], when the mid level is there
 var _near_preset := ""
+## Plan 0040, R2: the motorbikes with their finished low form of the last place(), for NearForms (its entries), and a number that
+## changes with each place().
+var finished_here: Array = []
+var finished_stamp := 0
+var _finished: Dictionary = {}  # model -> true, for the models with a finished low form
 ## Cell -> {"count": the chunks of the cell, "open", "items": {model -> PackedFloat32Array of STRIDE numbers each}}.
 var _made: Dictionary = {}
 var _rows := PackedVector2Array()
@@ -142,8 +147,19 @@ func _make_near() -> void:
 			for node: Node in nodes:
 				node.queue_free()
 		_near.clear()
+		_finished.clear()
+		finished_here.clear()
 		_near_preset = preset
 	for model_id in _models:
+		if FinishedModel.has(model_id):
+			if not _near.has(model_id) and FinishedModel.low_is_there(model_id):
+				var node := _node("Near_" + model_id, FinishedModel.low_mesh(model_id), false)
+				node.multimesh.use_custom_data = true
+				_near[model_id] = [node]
+				_finished[model_id] = true
+				_dirty = true
+				return
+			continue
 		var some := TrafficView._with_file(model_id, [level] as Array[String])
 		if _near.has(model_id) or some.is_empty():
 			continue
@@ -215,12 +231,16 @@ func place(eye: Vector3, all := false) -> void:
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var near_lists := {}
 	meshes = 0
+	finished_here.clear()
+	finished_stamp += 1
 	for entry: Array in near:
 		var model_id: String = entry[1]
 		var row := (entry[2] as PackedFloat32Array).slice(entry[3], entry[3] + STRIDE)
 		if meshes < range_m.z and float(entry[0]) < range_m.y and not (_near.get(model_id, []) as Array).is_empty():
 			if not near_lists.has(model_id):
 				near_lists[model_id] = TownFronts.Rows.new()
+			if _finished.has(model_id):
+				row = _finished_row(model_id, row)
 			(near_lists[model_id] as TownFronts.Rows).add(row)
 			meshes += 1
 		else:
@@ -237,6 +257,23 @@ func place(eye: Vector3, all := false) -> void:
 	slowest_us = maxi(slowest_us, last_us)
 
 
+## Plan 0040, R2: the 20 numbers of a motorbike with a finished surface: its front wheel and its stand are in its color, and its
+## paint is in its custom data. The motorbike goes in finished_here too.
+func _finished_row(model_id: String, row: PackedFloat32Array) -> PackedFloat32Array:
+	var at := Transform3D(Vector3(row[0], row[4], row[8]), Vector3(row[1], row[5], row[9]), Vector3(row[2], row[6], row[10]), Vector3(row[3], row[7], row[11]))
+	var color := FinishedModel.copy_color(STEER, Parked.stand_angle(model_id))
+	var number := finished_here.filter(func(one: Array) -> bool: return one[1] == model_id).size()
+	finished_here.append([at.origin, model_id, at, color, Color(row[12], row[13], row[14], 0.0), self, number])
+	return row.slice(0, 12) + PackedFloat32Array([color.r, color.g, color.b, color.a, row[12], row[13], row[14], 0.0])
+
+
+## Hides the low form of an entry of finished_here while NearForms shows its near form.
+func hide_finished(entry: Array, hidden: bool) -> void:
+	var node: MultiMeshInstance3D = _near[entry[1]][0]
+	var at: Transform3D = entry[2]
+	node.multimesh.set_instance_transform(entry[6], Transform3D(Basis.from_scale(Vector3.ZERO), at.origin) if hidden else at)
+
+
 ## D-0035-19, as TrafficView.draw_new(): the browser compiles a shader at its first use. With the
 ## cards and the two materials of the near meshes in one frame, the first frame after "can move"
 ## took 2 s on Nguyễn An Ninh. The motorbikes of the next kind come in the next frame.
@@ -251,14 +288,15 @@ func _show_new(node: MultiMeshInstance3D, rows: PackedFloat32Array, all: bool) -
 
 
 static func _show(node: MultiMeshInstance3D, data: PackedFloat32Array) -> int:
-	var count := data.size() / STRIDE
+	var stride := STRIDE + (4 if node.multimesh.use_custom_data else 0)
+	var count := data.size() / stride
 	node.visible = count > 0
 	if count == 0:
 		return 0
 	var multimesh := node.multimesh
 	if multimesh.instance_count < count:
 		multimesh.instance_count = nearest_po2(maxi(count, 8))
-	data.resize(multimesh.instance_count * STRIDE)
+	data.resize(multimesh.instance_count * stride)
 	multimesh.buffer = data
 	multimesh.visible_instance_count = count
 	return count

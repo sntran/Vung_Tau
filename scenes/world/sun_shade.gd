@@ -87,7 +87,8 @@ func setup(w: VungTau) -> void:
 	_spots = _new_list("Spots", spot_mesh(), false)
 	_tree_spots = _new_list("TreeSpots", spot_mesh(), false)
 	_parked_shapes = _new_list("Parked", scooter_shape(), true)
-	_parked_spots = _new_list("ParkedSpots", spot_mesh(), false)
+	# The patch of the traffic: a road is higher in its middle, and it hides a flat spot.
+	_parked_spots = _new_list("ParkedSpots", TrafficView._patch_mesh(), false)
 
 
 func _new_list(list_name: String, mesh: Mesh, shape: bool) -> MultiMeshInstance3D:
@@ -486,8 +487,8 @@ func _show_people(eye: Vector3) -> void:
 	_fill(_spots, spots)
 
 
-## The parked motorbikes near the eye: their shapes with the shade, and a soft
-## spot under each one without it.
+## The parked motorbikes near the eye: their shapes with the shade, and a soft spot under each one. The
+## spot is the only dark place under a motorbike that stands in the shade of a tree or a house (plan 0040).
 func _show_parked(eye: Vector3) -> void:
 	var on := is_on()
 	if _wait < LOOK_S and eye.distance_to(_parked_eye) < 3.0:
@@ -500,13 +501,13 @@ func _show_parked(eye: Vector3) -> void:
 		places.append_array(_row_places(eye))
 	_fill(_parked_shapes, places.duplicate() if on else PackedFloat32Array())
 	var spots := PackedFloat32Array()
-	if not on:
-		for i in range(0, places.size(), 12):
-			var x := Vector3(places[i], places[i + 4], places[i + 8])
-			var y := Vector3(places[i + 1], places[i + 5], places[i + 9])
-			var z := Vector3(places[i + 2], places[i + 6], places[i + 10]) * 2.2
-			spots.append_array(TreeField._transform_floats(Transform3D(Basis(x, y, z),
-					Vector3(places[i + 3], places[i + 7] + 0.03, places[i + 11]))))
+	# The height of the patch gives its darkness.
+	for i in range(0, places.size(), 12):
+		var x := Vector3(places[i], places[i + 4], places[i + 8])
+		var y := Vector3(places[i + 1], places[i + 5], places[i + 9])
+		var z := Vector3(places[i + 2], places[i + 6], places[i + 10])
+		spots.append_array(TreeField._transform_floats(Transform3D(Basis(x, y, z),
+				Vector3(places[i + 3], places[i + 7] + 0.03, places[i + 11]))))
 	_fill(_parked_spots, spots)
 
 

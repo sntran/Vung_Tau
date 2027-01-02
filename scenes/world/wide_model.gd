@@ -56,7 +56,7 @@ static func has(model_id: String) -> bool:
 ## until that pack comes, the vehicle shows its far picture.
 static func near_is_there(model_id: String) -> bool:
 	var path := ROOT + model_id + ".low.glb"
-	return ResourceLoader.exists(path) and not WebPacks.hides(path)
+	return ResourceLoader.exists(path) and not WebPacks.hides(path) and (not FinishedModel.has(model_id) or FinishedModel.low_is_there(model_id))
 
 
 ## The box of the body of a vehicle (m), also with no near file.
@@ -131,6 +131,10 @@ static func of(model_id: String) -> WideModel:
 			mesh.surface_set_material(0, _driver_material(false))
 			out.people.append(mesh)
 	scene.free()
+	if FinishedModel.has(model_id):
+		# Plan 0040: the body with its wheels and its pedals has its own file and its own picture.
+		out.body = FinishedModel.low_mesh(model_id)
+		out.body_open = FinishedModel.low_mesh(model_id, "body_open")
 	out.radius = float(facts_of(model_id).get("wheel_radius", 0.3))
 	_models[model_id] = out
 	return out

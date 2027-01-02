@@ -157,6 +157,11 @@ var _with: _Wide
 var _rider_low := PackedFloat32Array()
 ## D-0035-04: the parts with instances in the last frame.
 var _used: Array[_Part] = []
+## Plan 0040, R2: the vehicles with meshes of the last frame that have a near form (FinishedModel): the entries of NearForms, with
+## the part of the low form and the number of the copy in it. "finished_stamp" changes in each frame.
+var finished_here: Array = []
+var finished_stamp := 0
+var _kind_finished: Array[String] = []
 
 const MID := 0
 const FAR := 1
@@ -410,7 +415,9 @@ func _index() -> void:
 	_kind_wide.clear()
 	_kind_lit.clear()
 	_kind_light.clear()
+	_kind_finished.clear()
 	for kind: Dictionary in _kinds:
+		_kind_finished.append(kind.id if FinishedModel.has(kind.id) else "")
 		var wide: _Wide = kind.get("wide")
 		_kind_wide.append(wide)
 		_kind_lit.append(not VehicleLight.DARK.has(str(kind.id)))
@@ -478,6 +485,8 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 	# D-0035-04: only the parts of the last frame have instances.
 	var last := _used
 	_used = []
+	finished_here.clear()
+	finished_stamp += 1
 	for part in last:
 		part.count = 0
 	_mesh_vehicles = _nearest_ones.slice(0, most_meshes)
@@ -535,7 +544,10 @@ func show_vehicles(vehicles: Array, eye: Vector3, preset: String, most_triangles
 			var parts: _Level = _kind_levels[k * 3 + level]
 			var degrees := v.wheel
 			var paint := v.paint
-			_put(parts.body, at, Color(paint.r, paint.g, paint.b, fposmod(degrees / 360.0 / WideModel.TURNS, 1.0)))
+			var own := Color(paint.r, paint.g, paint.b, fposmod(degrees / 360.0 / WideModel.TURNS, 1.0))
+			_put(parts.body, at, own)
+			if _kind_finished[k] != "":
+				finished_here.append([v, _kind_finished[k], at, Color.WHITE, own, self, parts.body, parts.body.count - 1])
 			_wheel_at[i] = [at, parts.wheels, degrees]
 			_put(_rider_parts[r * 3 + level], Transform3D(b, lifted_origin), Color.WHITE)
 			var with := v.with
@@ -641,7 +653,11 @@ func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool, patch
 	var degrees := v.wheel
 	# The shader turns the wheels and the crank. A red of less than 0 is a taxi in white and green.
 	var own := Color(paint.r if paint.a >= 0.7 else -1.0, paint.g, paint.b, fposmod(degrees / 360.0 / WideModel.TURNS, 1.0))
-	_put(wide.body_open if goods >= 0 and wide.goods[goods].open and wide.body_open != null else wide.body, on, own)
+	var open: bool = goods >= 0 and wide.goods[goods].open and wide.body_open != null
+	var body := wide.body_open if open else wide.body
+	_put(body, on, own)
+	if _kind_finished[v.kind] != "":
+		finished_here.append([v, _kind_finished[v.kind], on, FinishedModel.copy_color(0.0, 0.0, 2 if open else 1), own, self, body, body.count - 1])
 	if goods >= 0:
 		_put(wide.loads[goods], at, Color.WHITE)
 	_wheel_at[index] = [at, wide.wheels, degrees]
@@ -654,6 +670,12 @@ func _put_wide(wide: _Wide, index: int, v: Shown, near: bool, shade: bool, patch
 		_put(wide.drivers[v.rider % wide.drivers.size()], on, Color(crank_turn, 0.0, 0.0, 0.0))
 	if paint.a < 0.9:
 		_put(_taxi_sign, on * Transform3D(Basis(), wide.roof), Color.WHITE)
+
+
+## Hides the low form of an entry of finished_here while NearForms shows its near form. (The next frame puts each vehicle again.)
+func hide_finished(entry: Array, hidden: bool) -> void:
+	var at: Transform3D = entry[2]
+	RenderingServer.multimesh_instance_set_transform((entry[6] as _Part).rid, entry[7], Transform3D(Basis.from_scale(Vector3.ZERO), at.origin) if hidden else at)
 
 
 ## D11, PT-69: the most vehicles with meshes on a preset, when the traffic has a budget of
@@ -981,6 +1003,8 @@ func _add_kind_levels(kind: Dictionary, levels: Array[String]) -> bool:
 	if kind.has("wide"):
 		return true
 	var id: String = kind.id
+	if FinishedModel.has(id):
+		return _add_finished(kind, levels)
 	var some := _with_file(id, levels)
 	var model := WorldModel.make(id, WorldMaterials.DEFAULT_PAINT, "", {}, some)
 	if model == null:
@@ -1001,6 +1025,21 @@ func _add_kind_levels(kind: Dictionary, levels: Array[String]) -> bool:
 	if kind.parts.is_empty():
 		push_error("TrafficView: the model \"%s\" has no level of %s." % [id, levels])
 	return not kind.parts.is_empty()
+
+
+## Plan 0040: the low form of a finished model is each level of its kind. NearForms shows the near form over it.
+func _add_finished(kind: Dictionary, levels: Array[String]) -> bool:
+	var mesh := FinishedModel.low_mesh(kind.id)
+	if mesh == null:
+		push_error("TrafficView: the finished model \"%s\" has no low form." % kind.id)
+		return false
+	var facts := FinishedModel.facts_of(kind.id)
+	var part: _Part = (kind.parts.values()[0] as Dictionary).body if not kind.parts.is_empty() else _new_part(mesh, false, "mesh", false, true)
+	for level in levels:
+		kind.parts[level] = {"body": part, "wheels": FinishedModel.wheels_of(kind.id)}
+	kind.radius = float(facts.radius)
+	kind.seat_top = float(facts.seat_top)
+	return true
 
 
 ## The levels of a model that have a file. A model with no level "low" has its far level in place of it.
