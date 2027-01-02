@@ -5,6 +5,7 @@
 | Plan | [0040](../plans/0040-models-with-a-finished-surface.md) |
 | Steps | 1: the finishing tool. 2: the Super Cub and the xích lô (2027-01-02). Then the work stops and waits for my answer (D7) |
 | Branch | `feat/0040-finished-models` |
+| Preview | https://feat-0040-finished-models-vung-tau.fifo.workers.dev |
 | Pictures | `docs/playtests/0040/` |
 
 If a line does not say another place, the numbers are from this computer (a software renderer), on Low.
@@ -17,9 +18,10 @@ If a line does not say another place, the numbers are from this computer (a soft
 - **Thin rods break into points on Low from about 5 m:** the rods of the roof, and the spokes. Low has no smooth edges. The spokes get wider with the distance, so this is less than before, but I can still see it.
 - **The xích lô at 40 m is paler than before.** The old one had a large red seat. The new one has grey side panels, as in the photos.
 - **The feet of the xích lô driver** are up to 13 cm from the pedals (14 cm before).
-- **The pages of the web are larger:** the start pack by 0.66 MB (limit 1 MB), and the pack `models` by 2.6 MB (limit 1.5 MB for each model).
+- **Ba Cu with the traffic is 2.6 % slower on the web** (304 ms to 312 ms for a frame, limit 5 %). This computer draws the web with no graphics card. Section 4 has the other values.
+- **The pages of the web are larger:** the start pack by 0.45 MB (limit 1 MB), and the pack `models` by 2.6 MB (limit 1.5 MB for each model).
 - **The traffic costs a little more.** Section 4 has the values.
-- **The traffic is off in `finished_models` (PT-114),** in the change of the form in `near_forms` (PT-115, run 3), and in the row on Lê Lợi (run 4). The other two runs of PT-115 have the traffic on.
+- **The traffic is off in `finished_models` (PT-114),** in the change of the form in `near_forms` (PT-115, run 3), and in the row on Lê Lợi (run 4). It is off in PT-106, run 3, too. The other two runs of PT-115 have the traffic on.
 
 ## 2. The sheets (R9)
 
@@ -47,6 +49,10 @@ Each sheet has the photos, then the model of today and the new model at 2 m, 5 m
 
 ![The xích lô with its goods](0040/goods.jpg)
 
+**In a real browser, from the preview of this branch** (the finished Cub stands between two motorbikes that are not finished):
+
+![A finished Cub in the browser](0040/web_cub.jpg)
+
 What I see:
 
 - The Cub has a seat with folds, a headlight that is glass and not black, a red lamp at the back, tires with a profile, and dust on the low parts. On Medium its metal was bright blue. Now it is grey.
@@ -72,7 +78,7 @@ What I see:
 | Super Cub | 11 599 triangles | 1 900 | 1.2 MB |
 | Xích lô | 11 898 triangles | 1 800, and 2 999 with its driver and its crank (limit 3 000) | 1.4 MB |
 
-**A fault that I found in the pictures, and that is in the live game too:** the wheels of the parked vehicles stood 11 cm to 16 cm deep in the brick of the sidewalk on the 12 streets of `lots.json`, for example on Lê Lợi and Ba Cu. The stools of the quán cóc had the same fault, and so had the feet of the walkers on a street such as Lê Lợi. They took the height of the ground, and not the height of the sidewalk on it. Now all of them use the height that the game draws (`DataLots.walk_top()`). `test_parked_rows.gd` failed before (124 of 124 wheels), and now it passes. The first two pictures of the last sheet show it.
+**A fault that I found in the pictures, and that is in the live game too:** the wheels of the parked vehicles stood 11 cm to 16 cm deep in the brick of the sidewalk on the 12 streets of `lots.json`, for example on Lê Lợi and Ba Cu. The stools of the quán cóc had the same fault, and so had the feet of the walkers on a street such as Lê Lợi. They took the height of the ground, and not the height of the sidewalk on it. Now all of them use the height that the game draws (`DataLots.walk_top()`). `test_parked_rows.gd` failed before (124 of 124 wheels), and now it passes. The first two pictures of the sheet "In the street" show it.
 
 ## 4. The budgets (section 6 of the plan)
 
@@ -87,8 +93,14 @@ What I see:
 | PT-94, the time of the traffic in a frame: runs 1, 2 (Low), 3, 4 (High) | 1.05, 1.09, 1.14, 1.23 ms | 1.10, 1.20, 1.27, 1.42 ms | 2 ms |
 | PT-99, 8 rides: the most draw calls and triangles | 428 and 221 628 | 427 and 224 940 | 600 and 300 000 |
 | PT-99, the video memory on Low | 753 MB to 800 MB | 732 MB to 801 MB | 60 MB more, 1 024 MB in all |
-| Web, the start pack | 107.84 MB | 108.50 MB | 1 MB more |
+| Web, the start pack | 108.05 MB | 108.51 MB | 1 MB more |
 | Web, the pack `models` | 128.80 MB | 131.42 MB | 20 MB more |
+| Web, a ride on Ba Cu with the traffic: the middle frame time | 304 ms | 312 ms (2.6 % more) | 5 % more |
+| Web, a ride at Bãi Trước: the middle frame time | 258 ms | 259 ms (0.3 % more) | 5 % more |
+| Web, a ride on Ba Cu: the most triangles | 210 265 | 236 644 | 300 000 |
+| Web, the heaps | 856 MB to 859 MB | 860 MB to 863 MB | 1 000 MB |
+
+The web values are from eight pages for each build, on this computer, in the order before, after, after, before. My first measure compared the preview with the live game, always in the same order, and it gave 7.6 % more on Ba Cu. That was not a fair measure: the live game was older, and this computer got slower from one page to the next one. So I measured again with two builds on the same server.
 
 One ride of PT-99 (Nguyễn An Ninh to Bình Giã) has 210 096 triangles at most, and it had 168 608 before. That is 41 488 more, and the limit is 36 000 more. I think that the other vehicles in the view are the cause: the traffic is not the same in two rides. The near forms cannot add so much. There are at most 3, each has at most 11 898 triangles, so they add at most 35 694. The low form of the Cub has the same number as before (1 900, and 1 899 before). I did not do this ride again with the same vehicles.
 
@@ -102,8 +114,16 @@ The pictures of the near forms were 3.3 MB and 3.7 MB for each model at first. N
 | PT-115 `near_forms` (new), 4 runs | Pass. On Ba Cu I pass 30 vehicles with a near form, on Lê Lợi 15 |
 | The change of a form (PT-115, run 3) | Cub: color 1.0 to 3.1, outline 2.2 % to 3.6 %. Xích lô: color 1.4 to 2.2, outline 1.1 % to 3.0 % (limits 6 and 5 %) |
 | PT-106 `wide_vehicles`, run 3 (the goods) | Pass |
-| All unit tests | 631 pass |
+| All unit tests | Pass |
 | CI on `4e58d919`, the first head of this branch | Test 53252372222: 18 jobs pass. The job "Tree build check" (164912390875) failed: its computer had no scipy, and the card of a finished model needs it. I put scipy in `tools/trees/requirements.txt`. Export 53252372197 and Models of World 53252372216 pass |
+| CI on `13112206`, the second head | Test 53263555432: 16 jobs pass, and 3 fail (below). Export 53263555434 passes |
+| PT-85 on the preview | The page starts in 21 s to 22 s, and I can move at 23 s to 24 s. Four lines fail: a long frame while the packs `models` and `people` load. The live game has the same four |
+
+**The three failures of Test 53263555432:**
+
+1. `cross_the_street` (PT-109), run 6, job 164947770447: nobody crossed Ba Cu in 75 s. In the three runs 4, 5, and 6 there were 4 people together, and 19 to 33 in the three earlier runs of CI. **I think that my correction of the height was a part of the cause, but I cannot prove it.** A person steps aside only on the same sidewalk, and the code compared the heights. The new height changes a little along one sidewalk, so some free places were not free. And it took 52 microseconds for each point, so a new way took longer. Now the code compares the level of the sidewalk, and the height takes 19 microseconds. A new unit test failed before. I counted twenty runs with no pictures: 182 people cross on this branch, and 181 on `main`.
+2. `finished_models` (PT-114), run 3, job 164947770413: the run took more than 300 s. It waited for 40 frames before each picture, and a frame of Medium takes 0.8 s in CI. Now it waits for 40 frames, or for 2 s when 10 frames are done.
+3. `town_ride_north` (PT-99), run 2, job 164947770476: at Bình Giã and 2 Tháng 9, I rode into one person at 22.4 km/h, at (2539.8, -1646.5), after a stop behind a vehicle at a junction. This check is new (D-0038-06), and it must find such touches. No finished model and no changed sidewalk is on this street. So I wrote it here, and I did not change the traffic.
 
 **A name in the files.** The files of the motorbikes from World have the name of a real model in the name of a part (`assets/world/cub_50.glb`, `dream_100.glb`, `scooter_tay_ga_1.glb`). No picture shows it. The finished files in `assets/finished/` do not have it. I did not change the files of World.
 
