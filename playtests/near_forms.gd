@@ -4,10 +4,12 @@ extends RefCounted
 # most 3 at the same time on Low, in the room of the plan (triangles and draw calls), and no vehicle shows two forms.
 # Run 3: a Super Cub and a xích lô at the distance where the form changes: the test takes a picture of each form, and it compares
 # the mean color (CIELAB) and the outline. The wheels turn in each form.
+# Run 4: I stand in front of three of the parked Super Cubs of that street, as a person sees them (R9), and each of them has its near form.
 # sizes: 1280x720
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=some --shade=on --ride
 # phase: --world=vung_tau --start=ba_cu --start-time=17:00 --quality=low --traffic=some --shade=on
 # phase: --renderer=compatibility --world=vung_tau --start=truong_cong_dinh --start-time=14:00 --quality=low --traffic=off --shade=on
+# phase: --renderer=compatibility --world=vung_tau --start=truong_cong_dinh --start-time=17:00 --quality=low --traffic=off --shade=on
 
 const TownRide := preload("res://playtests/town_ride.gd")
 const Rider := preload("res://scripts/playtest_rider.gd")
@@ -26,6 +28,9 @@ const OUTLINE_CHANGE := 0.05
 ## A pixel of the vehicle is this different from the street behind it (the sum of the three colors, 0 to 3).
 const DIFFERENT := 0.06
 const FILL := 3
+## The place on Lê Lợi of run 2 and run 4, from the quán cóc: along the street, and from the wall to the curb.
+const ALONG_M := 40.0
+const CURB_M := 2.45
 
 var _seen: Dictionary = {}
 var _at_once := 0
@@ -48,6 +53,9 @@ func run(d: PlaytestDriver) -> void:
 			await _walk(d, w)
 		3:
 			await _change(d, w)
+			return
+		4:
+			await _in_the_row(d, w)
 			return
 	print("near_forms: %d frames, %d vehicles with a near form (%s), at most %d at the same time, at most %d triangles and %d draw calls"
 			% [_frames, _seen.size(), _kinds(), _at_once, _cost.triangles, _cost.draw_calls])
@@ -118,6 +126,44 @@ func _walk(d: PlaytestDriver, w: VungTau) -> void:
 	w.get_tree().process_frame.disconnect(look)
 	await d.screenshot("walk_end")
 	d.expect(ok, "I walk %.0f m along Lê Lợi" % (half * 2.0))
+
+
+func _in_the_row(d: PlaytestDriver, w: VungTau) -> void:
+	var stalls := range(w.standing.stalls.size()).filter(func(i: int) -> bool: return w.standing.stalls[i][2] == "Lê Lợi")
+	if not d.expect(not stalls.is_empty(), "a quán cóc is on Lê Lợi"):
+		return
+	var place := w.quan_coc.place_of(stalls[0])
+	var along := place.basis.x
+	w.town.prepare_at(place.origin, TownField.range_end)
+	await d.start_at(place * Vector3(-3.0, 0.0, CURB_M), rad_to_deg(atan2(-along.x, -along.z)))
+	await d.wait_ground(120.0)
+	await d.wait_seconds(1.5)
+	# I look along the curb, and I keep the Super Cubs that show their near form.
+	var found := {}
+	for k in 9:
+		var eye := place * Vector3(-ALONG_M * 0.5 + k * ALONG_M / 8.0, 0.0, CURB_M)
+		eye.y = w.ground_height(eye.x, eye.z) + 1.6
+		await d.fly_to(eye, eye + along)
+		await d.wait_frames(4)
+		for one in w.near_forms.shown:
+			if one.id == "cub_50":
+				found[one.key] = one.at
+	d.expect(found.size() >= 3, "at least 3 parked Super Cubs have a near form on Lê Lợi: %d" % found.size())
+	var number := 0
+	var before := Vector3.INF
+	for key: Variant in found:
+		var at: Transform3D = found[key]
+		if number == 3 or before.distance_to(at.origin) < 1.5:
+			continue
+		before = at.origin
+		number += 1
+		var local := place.affine_inverse() * at.origin
+		var eye := place * Vector3(local.x - 1.3, 0.0, CURB_M)
+		eye.y = w.ground_height(eye.x, eye.z) + 1.6
+		await d.fly_to(eye, at.origin + Vector3.UP * 0.6)
+		await d.wait_frames(40)
+		d.expect(w.near_forms.shown.any(func(one: Dictionary) -> bool: return one.key == key), "the Super Cub %d has its near form" % number)
+		await d.screenshot("row_%d" % number)
 
 
 func _change(d: PlaytestDriver, w: VungTau) -> void:
