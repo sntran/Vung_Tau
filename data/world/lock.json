@@ -130,11 +130,11 @@
 		"cub_50": {
 			"hash": "66a53fb39c1a7756d189acfbed400830",
 			"files": {
-				"cub_50.far.glb": "617da4f902476a8670782e0cd2df9213bc5b083e2865e3279a20a0d5c78da24f",
-				"cub_50.glb": "a2caebcc7a22e7596da5dbaf4f1920c2cdbee4aa59aedbddeb63fdd5c2edf27f",
-				"cub_50.mid.glb": "c3abcf3ddac1a6c0d9144a64a5493114430548e2848c7e85f15b35f5f32c5ed3",
-				"cub_50.parts.json": "10a5eff2484c82168975719b275e1ee753e26cc56c30c3fe8e17322e18521066",
-				"cub_50.receipt.json": "c196f4efe52a03ffc781cb447c008b8fd5f1b1c206dbab772bb27a5d40fbe451"
+				"cub_50.far.glb": "b29c11f757d2be3d95b29b7a76c335f2079e857d6eb6a5de850f44689576d658",
+				"cub_50.glb": "fff1181f5c43b30ad80d4b562d81cc03a9108c16451b331fc58ff7b3e862e598",
+				"cub_50.mid.glb": "fdf7778748e4d914543d2e767d339f7207179ab01306372731ce80667fd789fc",
+				"cub_50.parts.json": "09963e5a801b723744a25ec8b3b35e7e908c2eb21b581cd87668a0fe46b80249",
+				"cub_50.receipt.json": "65d852b6886b9e1965f83cf2d32f8eab8dd541865367279f256237023fc3119f"
 			}
 		},
 		"den_cot_den_cau": {

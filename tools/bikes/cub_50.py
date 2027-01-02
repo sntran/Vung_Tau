@@ -79,22 +79,30 @@ def shield_pn(y, z):
     return best if best else (h[0].x, 0.0, 1.0)
 def shield_x(y, z):
     return shield_pn(y, z)[0]
-for side in (-1, 1):
+def on_shield(side, y0, z0, half_y, half_z, p, steps, mats, n=24, lean=0.0):
+    """A small raised or sunk form on the outer face of the shield. steps: (part of the size, the distance from the face)."""
     rings_ = []
-    for f, off in [(1.0, -0.002), (1.0, 0.004), (0.85, 0.007)]:
+    for f, off in steps:
         r = []
-        for k in range(24):
-            a = 2 * math.pi * k / 24
-            u, v = se(a, 2.6)
-            y = -0.17 + 0.06 * f * u; z = 0.456 + 0.047 * f * v
+        for k in range(n):
+            u, v = se(2 * math.pi * k / n, p)
+            z = z0 + half_z * f * v
+            y = y0 + half_y * f * u + lean * half_z * f * v
             x, nx, ny = shield_pn(y, z)
             r.append(Vector((side * (x + off * nx), y + off * ny, z)))
         rings_.append(r)
-    B.add('root', loft(rings_, 'cream', subsurf=0))
-    x, nx, ny = shield_pn(-0.30, 0.576)
-    g = Vector((side * (x + 0.003), -0.30, 0.576))
-    B.add('root', xf(revolve([(0.0, 0.0), (0.011, 0.0), (0.012, 0.004), (0.0, 0.006)], Vector((0, 0, 0)), n=12, mats='black'),
-                     Matrix.Translation(g) @ Matrix.Rotation(math.radians(-90 * side), 4, 'Y')))
+    B.add('root', loft(rings_, mats, subsurf=0))
+for side in (-1, 1):
+    # The hole at the side, in front of the engine: a rim, and the dark inner side.
+    on_shield(side, -0.205, 0.462, 0.058, 0.036, 2.3, [(1.16, -0.002), (1.14, 0.0045), (1.04, 0.0055), (0.98, 0.003)], 'cream', lean=-0.35)
+    on_shield(side, -0.205, 0.462, 0.058, 0.036, 2.3, [(1.0, 0.0034), (0.9, 0.0042)], 'black', lean=-0.35)
+    # The round cover of the spark plug, and its screw.
+    on_shield(side, -0.212, 0.335, 0.034, 0.034, 2.0, [(1.0, -0.002), (1.0, 0.003), (0.9, 0.005)], 'cream')
+    # The screws of the shield.
+    for y, z in ((-0.30, 0.60), (-0.02, 0.43), (-0.175, 0.24)):
+        x, nx, ny = shield_pn(y, z)
+        B.add('root', xf(revolve([(0.0, 0.0), (0.009, 0.0), (0.010, 0.003), (0.0, 0.005)], Vector((0, 0, 0)), n=10, mats='chrome'),
+                         Matrix.Translation(Vector((side * (x + 0.002), y, z))) @ Matrix.Rotation(0 if side > 0 else math.pi, 4, 'Z')))
 
 # ---------------------------------------------------------------- backbone cover (root)
 # The pressed-steel backbone: from the head tube, back and down behind the shield to the
@@ -183,54 +191,62 @@ B.add('root', box(Vector((0, 0.905, 0.585)), (0.07, 0.05, 0.04), 'black', bevel=
 B.add('root', box(Vector((0, 0.93, 0.63)), (0.105, 0.03, 0.08), 'chrome', bevel=0.01))
 B.add('root', box(Vector((0, 0.944, 0.63)), (0.09, 0.006, 0.066), 'light_back', bevel=0.006))
 for side in (-1, 1):
-    c = Vector((side * 0.135, 0.80, 0.665))
-    B.add('root', tube([Vector((side * 0.095, 0.80, 0.675)), c], 0.008, 'chrome', n=6))
+    c = Vector((side * 0.125, 0.80, 0.625))
+    B.add('root', tube([Vector((side * 0.060, 0.80, 0.575)), Vector((side * 0.10, 0.80, 0.615)), c], 0.008, 'chrome', n=7))
     B.add('root', xf(revolve([(0.0, 0.0), (0.028, 0.0), (0.031, 0.025), (0.024, 0.045), (0.0, 0.05)], Vector((0, 0, 0)), n=12, mats='glass_amber'),
                      Matrix.Translation(c) @ Matrix.Rotation(math.radians(90), 4, 'Z')))
 
-# ---------------------------------------------------------------- rack (root)
-# Flat and wide, from the back of the seat over the end of the fender, a chrome plate with
-# long slots on top, the front bent up behind the seat.
-RK = 0.71
-Y0, Y1, XR = 0.47, 0.90, 0.112
-frame = []
-for k in range(24):           # a rounded rectangle, in the plane z = RK
-    t = 2 * math.pi * k / 24
-    u, v = se(t, 5.0)
-    frame.append(Vector((XR * v, (Y0 + Y1) / 2 + (Y1 - Y0) / 2 * u, RK)))
-frame.append(frame[0])
-B.add('root', tube(frame, 0.008, 'chrome', n=8, caps=False))
-B.add('root', box(Vector((0, 0.69, RK)), (0.19, 0.34, 0.004), 'chrome'))
-for k in range(5):
-    B.add('root', box(Vector((0, 0.56 + 0.065 * k, RK + 0.001)), (0.15, 0.022, 0.0045), 'black'))
+# ---------------------------------------------------------------- rack and grab rail (root)
+# The grab rail goes around the back of the seat, and up behind it. A small rack is behind it.
+RK = 0.70
 for side in (-1, 1):
-    B.add('root', tube([Vector((side * 0.10, Y0 + 0.01, RK)), Vector((side * 0.10, Y0 - 0.005, RK + 0.06)), Vector((side * 0.06, Y0 - 0.012, RK + 0.075))], 0.008, 'chrome', n=8))
-    B.add('root', tube([Vector((side * 0.085, 0.44, 0.645)), Vector((side * 0.10, Y0 + 0.01, RK))], 0.008, 'chrome', n=8))
-    B.add('root', tube([Vector((side * 0.105, 0.70, RK)), Vector((side * 0.077, 0.66, 0.625))], 0.007, 'chrome', n=6))
-    B.add('root', tube([Vector((side * 0.105, 0.84, RK)), Vector((side * 0.07, 0.86, 0.58))], 0.007, 'chrome', n=6))
-B.add('root', tube([Vector((-0.06, Y0 - 0.012, RK + 0.075)), Vector((0.06, Y0 - 0.012, RK + 0.075))], 0.008, 'chrome', n=8))
+    B.add('root', tube([Vector((side * 0.137, 0.45, 0.632)), Vector((side * 0.137, 0.58, 0.645)), Vector((side * 0.130, 0.68, 0.668)),
+                        Vector((side * 0.118, 0.745, 0.735)), Vector((side * 0.108, 0.785, 0.815)), Vector((side * 0.085, 0.795, 0.838))], 0.0085, 'chrome', n=9))
+    B.add('root', tube([Vector((side * 0.130, 0.68, 0.668)), Vector((side * 0.085, 0.70, 0.620))], 0.007, 'chrome', n=7))
+B.add('root', tube([Vector((-0.085, 0.795, 0.838)), Vector((0.0, 0.800, 0.842)), Vector((0.085, 0.795, 0.838))], 0.0085, 'chrome', n=9))
+frame = []
+for k in range(25):           # a rounded rectangle, in the plane z = RK
+    u, v = se(2 * math.pi * k / 24, 5.0)
+    frame.append(Vector((0.105 * v, 0.855 + 0.115 * u, RK)))
+B.add('root', tube(frame, 0.007, 'chrome', n=8, caps=False))
+for k in range(4):
+    B.add('root', tube([Vector((-0.104, 0.785 + 0.046 * k, RK)), Vector((0.104, 0.785 + 0.046 * k, RK))], 0.005, 'chrome', n=6))
+for side in (-1, 1):
+    B.add('root', tube([Vector((side * 0.104, 0.75, RK)), Vector((side * 0.120, 0.725, 0.705))], 0.007, 'chrome', n=7))
+    B.add('root', tube([Vector((side * 0.100, 0.90, RK)), Vector((side * 0.066, 0.87, 0.575))], 0.006, 'chrome', n=6))
 
 # ---------------------------------------------------------------- seat (seat joint)
-# One rider seat: from y 0.06 to 0.44, top near z 0.75, wider at the back.
-SEAT = [(0.04, 0.62, 0.70, 0.05), (0.06, 0.62, 0.75, 0.10), (0.10, 0.625, 0.772, 0.125), (0.20, 0.63, 0.78, 0.135),
-        (0.32, 0.635, 0.782, 0.138), (0.39, 0.64, 0.776, 0.13), (0.42, 0.645, 0.76, 0.11), (0.435, 0.65, 0.735, 0.07), (0.44, 0.655, 0.71, 0.03)]
-rings = []
-for y, zb, zt, w in SEAT:
-    # a soft cushion: round on top, the sides straight down to a flat base
+# The long seat for two persons (the photos of 1975 and 2007): a black cushion on a light band, and a strap.
+SEAT = [(0.035, 0.650, 0.695, 0.045), (0.05, 0.643, 0.735, 0.085), (0.085, 0.64, 0.765, 0.112), (0.18, 0.64, 0.782, 0.128),
+        (0.30, 0.642, 0.780, 0.132), (0.40, 0.646, 0.781, 0.130), (0.55, 0.652, 0.789, 0.124), (0.64, 0.657, 0.788, 0.115),
+        (0.685, 0.662, 0.775, 0.095), (0.705, 0.668, 0.750, 0.065), (0.712, 0.680, 0.725, 0.030)]
+def seat_ring(y, zb, zt, w, f=1.0):
     r = []
     n = 28
     for k in range(n):
         t = 2 * math.pi * k / n
-        c, sn = math.cos(t), math.sin(t)
-        if sn >= 0:
-            a_, b_ = se(t, 2.3)
-            z = zb + (zt - zb) * 0.45 + (zt - zb) * 0.55 * b_
-        else:
-            a_, b_ = se(t, 5.0)
-            z = zb + (zt - zb) * 0.45 + (zt - zb) * 0.45 * b_
-        r.append(Vector((w * a_, y, z)))
-    rings.append(r)
-B.add('seat', loft(rings, lambda c, n: 'black' if n.z < -0.4 else 'seat', subsurf=1))
+        a_, b_ = se(t, 2.5 if math.sin(t) >= 0 else 5.0)
+        part = 0.55 if math.sin(t) >= 0 else 0.45
+        r.append(Vector((w * f * a_, y, zb + (zt - zb) * (0.45 + part * b_))))
+    return r
+B.add('seat', loft([seat_ring(*r) for r in SEAT], lambda c, n: 'black' if n.z < -0.4 else 'seat', subsurf=1))
+# The band under the back half of the cushion.
+band = [seat_ring(y, zb - 0.006, zb + 0.062 * t, w, 1.025) for y, zb, w, t in
+        [(0.27, 0.642, 0.131, 0.35), (0.36, 0.645, 0.131, 0.75), (0.50, 0.650, 0.127, 1.0), (0.64, 0.657, 0.117, 1.0),
+         (0.69, 0.663, 0.097, 0.95), (0.712, 0.670, 0.066, 0.8), (0.719, 0.682, 0.03, 0.5)]]
+B.add('seat', loft(band, 'cream', subsurf=1))
+# The strap over the middle of the seat, with its two buckles.
+strap = []
+for k in range(17):
+    t = math.radians(-12 + 204 * k / 16)
+    a_, b_ = se(t, 2.5)
+    z = 0.646 + 0.135 * (0.45 + 0.55 * b_)
+    c = Vector((0.1325 * a_, 0.385, z))
+    out = Vector((a_, 0, b_)).normalized() * 0.005
+    strap.append([c + out + Vector((0, d, 0)) for d in (-0.014, 0.014)] + [c - out * 0.8 + Vector((0, d, 0)) for d in (0.014, -0.014)])
+B.add('seat', loft(strap, 'black', subsurf=0))
+for side in (-1, 1):
+    B.add('seat', box(Vector((side * 0.134, 0.385, 0.672)), (0.010, 0.036, 0.026), 'chrome', bevel=0.003))
 
 # ---------------------------------------------------------------- engine (root, the frame holds it)
 # The crankcase under the floor, the round covers on both sides; the cylinder lies forward
@@ -309,65 +325,86 @@ wheel(RA, 'rear_wheel', False)
 # ---------------------------------------------------------------- fork (steered): leading link, fender, handlebar cover
 def on_axis(t):
     return STEER_TOP + STEER_DIR * t
+# The fork of pressed steel: two broad legs that end behind the axle, and a link to the axle (the photos of 1975 and 2007).
+LINK = FA + Vector((0, 0.062, 0.012))
 for side in (-1, 1):
-    x = side * 0.075
-    top = on_axis(-0.12) + Vector((x, 0, 0)); bot = on_axis(0.47) + Vector((x, 0, 0))
-    # the pressed-steel leg: broad from the front, the color of the body
-    B.add('fork', sweep([top, top.lerp(bot, 0.3), top.lerp(bot, 0.8), bot], [(0.024, 0.042), (0.024, 0.044), (0.022, 0.04), (0.02, 0.028)], 'paint', p=2.8, n=12, subsurf=0))
-    # the link forward to the axle, and the small shock in front of the leg
-    B.add('fork', tube([bot, FA + Vector((x * 0.95, 0, 0))], 0.012, 'black', n=8))
-    B.add('fork', tube([FA + Vector((x * 0.95, 0.0, 0.0)) + Vector((0, -0.02, 0.03)), bot.lerp(top, 0.35) + Vector((0, -0.04, 0))], 0.011, 'chrome', n=8))
-B.add('fork', tube([FA + Vector((-0.08, 0, 0)), FA + Vector((0.08, 0, 0))], 0.008, 'steel', n=8))
-B.add('fork', tube([on_axis(-0.10) + Vector((-0.075, 0, 0)), on_axis(-0.10) + Vector((0.075, 0, 0))], 0.02, 'paint', n=8))
-# The front fender: deep, the color of the body.
+    x = side * 0.068
+    way = [on_axis(-0.07), on_axis(0.03), on_axis(0.14), on_axis(0.25) + Vector((0, 0.006, 0)), LINK + Vector((0, -0.006, 0.075)), LINK + Vector((0, 0.0, 0.008)), LINK + Vector((0, 0.001, -0.022))]
+    wide = [(0.020, 0.040), (0.022, 0.050), (0.022, 0.054), (0.021, 0.050), (0.019, 0.040), (0.017, 0.032), (0.012, 0.018)]
+    B.add('fork', sweep([p + Vector((x, 0, 0)) for p in way], wide, 'paint', p=3.0, n=14, subsurf=1))
+    B.add('fork', tube([LINK + Vector((side * 0.092, 0.012, 0)), LINK + Vector((side * 0.092, -0.02, -0.004)), FA + Vector((side * 0.088, -0.012, 0))], 0.014, 'aluminum', n=8))
+    for q in (LINK, FA):
+        B.add('fork', tube([q + Vector((side * 0.084, 0, 0)), q + Vector((side * 0.101, 0, 0))], 0.011, 'chrome', n=6))
+B.add('fork', tube([FA + Vector((-0.09, 0, 0)), FA + Vector((0.09, 0, 0))], 0.008, 'steel', n=8))
+# The cover in the middle, over the wheel and up to the handlebar.
+B.add('fork', sweep([on_axis(-0.275), on_axis(-0.20), on_axis(-0.10), on_axis(0.0), on_axis(0.10)],
+                    [(0.040, 0.044), (0.046, 0.048), (0.056, 0.050), (0.066, 0.050), (0.070, 0.046)], 'paint', p=3.2, n=18, subsurf=1))
+# The fender: a wide peak in front of the fork, and a long flap behind the wheel, wider at its end.
+# (the angle from the front, the radius, the half width, the depth of the sides, the height of the middle)
+FENDER = [(43, 0.358, 0.026, 0.006, 0.006), (45, 0.356, 0.048, 0.014, 0.011), (51, 0.348, 0.059, 0.024, 0.014), (60, 0.338, 0.064, 0.036, 0.016),
+          (69, 0.331, 0.066, 0.046, 0.017), (80, 0.326, 0.066, 0.052, 0.017), (95, 0.322, 0.065, 0.054, 0.017), (115, 0.318, 0.064, 0.054, 0.017),
+          (135, 0.316, 0.064, 0.056, 0.018), (153, 0.318, 0.066, 0.058, 0.022), (168, 0.325, 0.072, 0.054, 0.028), (181, 0.337, 0.080, 0.046, 0.032),
+          (190, 0.350, 0.088, 0.034, 0.032), (193, 0.354, 0.088, 0.026, 0.030)]
 fr = []
-for k in range(14):
-    a = math.radians(60 + k * 10.4)
+for deg, radius, half, side_, high in FENDER:
+    a = math.radians(deg)
     d = Vector((0, -math.cos(a), math.sin(a)))
-    p = FA + d * 0.315
-    sec = [(-0.058, -0.035), (-0.06, 0.0), (-0.05, 0.012), (0.0, 0.016), (0.05, 0.012), (0.06, 0.0), (0.058, -0.035),
-           (0.052, -0.035), (0.054, -0.002), (0.0, 0.006), (-0.054, -0.002), (-0.052, -0.035)]
-    fr.append([p + Vector((x, 0, 0)) + d * dz for x, dz in sec])
+    p = FA + d * radius
+    out = [(-half, -side_), (-half * 1.0, -side_ * 0.35), (-half * 0.86, high * 0.25), (-half * 0.5, high * 0.78), (0.0, high),
+           (half * 0.5, high * 0.78), (half * 0.86, high * 0.25), (half * 1.0, -side_ * 0.35), (half, -side_)]
+    inner = [(x * 0.955, z - 0.0045 if abs(x) < half * 0.9 else z) for x, z in reversed(out)]
+    fr.append([p + Vector((x, 0, 0)) + d * z for x, z in out + inner])
 B.add('fork', loft(fr, 'paint', subsurf=1))
 
-# The handlebar cover: small and round, around the top of the steering axis; the round headlight
-# in front, the speedometer on top, the round amber signals on stalks at its sides.
-HC = [(-0.345, 0.885, 0.995, 0.06), (-0.33, 0.865, 1.01, 0.085), (-0.29, 0.855, 1.02, 0.098), (-0.235, 0.862, 1.022, 0.095),
-      (-0.185, 0.885, 1.012, 0.078), (-0.155, 0.915, 0.995, 0.05), (-0.145, 0.935, 0.98, 0.025)]
-rings = [ring_xz(y, 0, (zb + zt) / 2, w, (zt - zb) / 2, p=2.6, n=24) for y, zb, zt, w in HC]
-B.add('fork', loft(rings, 'paint', subsurf=1))
-# the covers of the fork top, down from the cover to the legs, in front of the shield
+# The handlebar cover of pressed steel: one form from grip to grip, like the wings of a bird. The
+# headlight is in its front, and the speedometer on its top (the photos of 1975 and 2007).
+WING = [(0.000, -0.268, 0.938, 0.080, 0.072, 2.6), (0.045, -0.266, 0.941, 0.078, 0.069, 2.6), (0.078, -0.256, 0.950, 0.063, 0.055, 2.5),
+        (0.105, -0.245, 0.960, 0.045, 0.040, 2.3), (0.140, -0.232, 0.970, 0.033, 0.031, 2.2), (0.180, -0.216, 0.981, 0.027, 0.026, 2.1),
+        (0.212, -0.203, 0.988, 0.023, 0.023, 2.0)]
+def ring_yz(x, y, z, d, h, p, n=22):
+    r = []
+    for k in range(n):
+        u, v = se(2 * math.pi * k / n, p)
+        r.append(Vector((x, y + d * u, z + h * v)))
+    return r
+B.add('fork', loft([ring_yz(-x, *q) for x, *q in reversed(WING[1:])] + [ring_yz(x, *q) for x, *q in WING], 'paint', subsurf=1))
+HL = Vector((0, -0.368, 0.934))
+AIM = Matrix.Translation(HL) @ Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Rotation(math.radians(-5), 4, 'Y')
+B.add('fork', sweep([HL + Vector((0, 0.13, 0.004)), HL + Vector((0, 0.07, 0.002)), HL + Vector((0, 0.03, 0.001)), HL + Vector((0, 0.008, 0))],
+                    [(0.070, 0.066), (0.076, 0.074), (0.0765, 0.0765), (0.0755, 0.0755)], 'paint', p=2.1, n=26, subsurf=0))
+B.add('fork', xf(revolve([(0.071, 0.014), (0.0785, 0.012), (0.080, 0.0), (0.077, -0.010), (0.070, -0.014), (0.0665, -0.011)], Vector((0, 0, 0)), n=32, mats='chrome'), AIM))
+# The glass of the headlight is a dome, with the silver bowl and the bulb behind it.
+B.add('fork', xf(revolve([(0.0, -0.028), (0.022, -0.0265), (0.042, -0.0225), (0.058, -0.016), (0.068, -0.009)], Vector((0, 0, 0)), n=32, mats='light_front'), AIM))
+# The speedometer: an oval rim, and its glass.
+DIAL = Matrix.Translation((0, -0.248, 1.004)) @ Matrix.Rotation(math.radians(13), 4, 'X')
+def oval(z, w, d):
+    return [Vector((w * math.cos(2 * math.pi * k / 24), d * math.sin(2 * math.pi * k / 24), z)) for k in range(24)]
+B.add('fork', xf(loft([oval(z, w, d) for z, w, d in [(-0.012, 0.064, 0.046), (0.004, 0.063, 0.045), (0.009, 0.058, 0.040), (0.007, 0.054, 0.036)]], 'chrome', cap1=False, subsurf=0), DIAL))
+B.add('fork', xf(loft([oval(0.0068, 0.0545, 0.0365), oval(0.0085, 0.040, 0.026), oval(0.009, 0.015, 0.01)], 'glass_dark', subsurf=0), DIAL))
 for side in (-1, 1):
-    a = on_axis(-0.14) + Vector((side * 0.06, -0.02, 0)); b = on_axis(0.08) + Vector((side * 0.07, -0.01, 0))
-    B.add('fork', sweep([a, a.lerp(b, 0.5), b], [(0.03, 0.035), (0.03, 0.035), (0.028, 0.03)], 'paint', p=2.6, n=12, subsurf=0))
-HL = Vector((0, -0.352, 0.94))
-B.add('fork', xf(revolve([(0.0, 0.03), (0.06, 0.03), (0.072, 0.02), (0.076, 0.0), (0.074, -0.012), (0.066, -0.016)], Vector((0, 0, 0)), n=28, mats='chrome'),
-                 Matrix.Translation(HL) @ Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Rotation(math.radians(-6), 4, 'Y')))
-B.add('fork', xf(revolve([(0.0, -0.02), (0.04, -0.017), (0.064, -0.012), (0.0665, -0.014)], Vector((0, 0, 0)), n=28, mats='light_front'),
-                 Matrix.Translation(HL) @ Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Rotation(math.radians(-6), 4, 'Y')))
-# the speedometer: an oval dome with a dark face
-B.add('fork', loft([ring_xy(z, -0.255, 0, w, d, p=2.2, n=16) for z, w, d in [(1.015, 0.06, 0.042), (1.035, 0.056, 0.038), (1.042, 0.046, 0.03)]],
-                   lambda c, n: 'glass_dark' if n.z > 0.8 else 'black', subsurf=0))
-# The bar: from the sides of the cover, back to the grips (x 0.21 to 0.34, y -0.19, z 0.99).
-for side in (-1, 1):
-    B.add('fork', tube([Vector((side * 0.08, -0.255, 0.975)), Vector((side * 0.15, -0.235, 0.985)), Vector((side * 0.215, -0.20, 0.99))], 0.011, 'chrome', n=10))
-    B.add('fork', tube([Vector((side * 0.21, -0.198, 0.99)), Vector((side * 0.34, -0.185, 0.992))], 0.0165, 'rubber', n=12))
-    B.add('fork', box(Vector((side * 0.195, -0.205, 0.99)), (0.035, 0.045, 0.045), 'black', bevel=0.008))
-    B.add('fork', tube([Vector((side * 0.20, -0.24, 0.995)), Vector((side * 0.26, -0.255, 0.995)), Vector((side * 0.33, -0.235, 0.99))], 0.006, 'chrome', n=6))
-    # mirrors: round, on tall stems
-    m0 = Vector((side * 0.17, -0.21, 1.01)); m1 = Vector((side * 0.215, -0.20, 1.17))
-    B.add('fork', tube([m0, m0.lerp(m1, 0.6) + Vector((-side * 0.01, 0, 0)), m1], 0.006, 'chrome', n=6))
-    mc = m1 + Vector((0, 0, 0.045))
-    B.add('fork', xf(revolve([(0.0, 0.0), (0.048, 0.0), (0.05, 0.008), (0.044, 0.02), (0.0, 0.024)], Vector((0, 0, 0)), n=16, mats='black'),
+    # The grips, the levers, and the switches.
+    B.add('fork', tube([Vector((side * 0.208, -0.204, 0.988)), Vector((side * 0.222, -0.200, 0.990))], 0.021, 'black', n=12))
+    B.add('fork', tube([Vector((side * 0.220, -0.200, 0.990)), Vector((side * 0.235, -0.196, 0.991)), Vector((side * 0.325, -0.184, 0.993)), Vector((side * 0.338, -0.182, 0.993))], 0.0165, 'rubber', n=12))
+    B.add('fork', tube([Vector((side * 0.336, -0.1825, 0.993)), Vector((side * 0.343, -0.1815, 0.993))], 0.0195, 'rubber', n=12))
+    B.add('fork', box(Vector((side * 0.196, -0.232, 0.984)), (0.034, 0.030, 0.026), 'aluminum', bevel=0.006))
+    B.add('fork', tube([Vector((side * 0.196, -0.246, 0.984)), Vector((side * 0.245, -0.262, 0.985)), Vector((side * 0.318, -0.244, 0.982)), Vector((side * 0.332, -0.236, 0.981))], 0.0058, 'chrome', n=7))
+    # The mirrors: round, on tall stems.
+    m0 = Vector((side * 0.165, -0.222, 1.000)); m1 = Vector((side * 0.222, -0.200, 1.150))
+    B.add('fork', tube([m0, m0 + Vector((0, 0, 0.022))], 0.009, 'chrome', n=7))
+    B.add('fork', tube([m0 + Vector((0, 0, 0.018)), m0.lerp(m1, 0.55) + Vector((-side * 0.006, 0, 0.004)), m1], 0.0052, 'chrome', n=7))
+    mc = m1 + Vector((0, 0, 0.044))
+    B.add('fork', xf(revolve([(0.0, 0.0), (0.048, 0.0), (0.0505, 0.005), (0.047, 0.014), (0.028, 0.022), (0.0, 0.025)], Vector((0, 0, 0)), n=22, mats='chrome'),
                      Matrix.Translation(mc) @ Matrix.Rotation(math.radians(-90), 4, 'Z')))
-    B.add('fork', loft([ring_xz(mc.y + 0.004, mc.x, mc.z, 0.044, 0.044, p=2, n=16), ring_xz(mc.y + 0.006, mc.x, mc.z, 0.044, 0.044, p=2, n=16)], 'glass', subsurf=0))
-    # the round front signals on stalks out of the sides of the cover
-    c = Vector((side * 0.135, -0.30, 0.95))
-    B.add('fork', tube([Vector((side * 0.08, -0.30, 0.95)), c], 0.008, 'paint', n=6))
-    B.add('fork', xf(revolve([(0.0, 0.0), (0.028, 0.0), (0.032, -0.018), (0.026, -0.034), (0.0, -0.04)], Vector((0, 0, 0)), n=16, mats='glass_amber'),
-                     Matrix.Translation(c + Vector((0, 0.01, 0))) @ Matrix.Rotation(math.radians(90), 4, 'Z')))
-    B.add('fork', xf(revolve([(0.0, 0.0), (0.028, 0.0), (0.03, 0.02), (0.0, 0.03)], Vector((0, 0, 0)), n=16, mats='black'),
-                     Matrix.Translation(c + Vector((0, 0.01, 0))) @ Matrix.Rotation(math.radians(90), 4, 'Z')))
+    B.add('fork', loft([ring_xz(mc.y + 0.0006, mc.x, mc.z, 0.0465, 0.0465, p=2, n=22), ring_xz(mc.y + 0.0016, mc.x, mc.z, 0.044, 0.044, p=2, n=22)], 'glass', subsurf=0))
+    # The amber signals: short cones at the front of the wings.
+    c = Vector((side * 0.122, -0.285, 0.956))
+    B.add('fork', tube([Vector((side * 0.095, -0.262, 0.955)), c], 0.012, 'paint', n=8))
+    lamp = Matrix.Translation(c + Vector((side * 0.012, 0.0, 0))) @ Matrix.Rotation(math.radians(90), 4, 'Z')
+    B.add('fork', xf(revolve([(0.0, 0.026), (0.018, 0.022), (0.029, 0.006), (0.0305, -0.002), (0.0, -0.002)], Vector((0, 0, 0)), n=18, mats='chrome'), lamp))
+    B.add('fork', xf(revolve([(0.0295, -0.002), (0.028, -0.016), (0.020, -0.028), (0.009, -0.033), (0.0, -0.034)], Vector((0, 0, 0)), n=18, mats='glass_amber'), lamp))
+# The cables of the brake and of the throttle, from the levers into the shield.
+for side, back in ((-1, 0.0), (1, 0.012)):
+    B.add('fork', tube([Vector((side * 0.188, -0.248, 0.980)), Vector((side * 0.150, -0.292, 0.950)), Vector((side * 0.105, -0.318 + back, 0.890)), Vector((side * 0.062, -0.318 + back, 0.800)), Vector((side * 0.050, -0.330 + back, 0.740))], 0.0042, 'black', n=6))
 # ---------------------------------------------------------------- stands
 st = J['stand'].matrix_world.translation
 B.add('stand', tube([Vector((-0.12, st.y, st.z)), Vector((0.12, st.y, st.z))], 0.012, 'black'))

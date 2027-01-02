@@ -49,10 +49,10 @@
   {
    "count": 1,
    "kind": "seat",
-   "name": "seat_single",
+   "name": "seat_long_cub",
    "params": {},
    "sources": [
-    "A seat for one person, with a rack behind it."
+    "A long seat for two persons, with a grab rail and a small rack behind it."
    ]
   }
  ]

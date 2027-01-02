@@ -56,7 +56,10 @@ MODELS = {
     "cub_50": {
         "sources": [
             "A 50 cc underbone motorbike of the 1980s and 1990s in Vietnam, with wheels of 17 in.",
-            "The leg shield, the body, the seat, and the rack: by eye, from photos from the side and from the rear.",
+            "https://commons.wikimedia.org/wiki/File:HondaC50.JPG (2007-09-16, Plahendriks, CC BY-SA 3.0): the right side",
+            "https://commons.wikimedia.org/wiki/File:Red_Honda_C50_(1975%3F)_in_Athens_on_10-13-2023.jpg (2023-10-13, George E. Koronaios, CC BY-SA 4.0): the left side",
+            "https://commons.wikimedia.org/wiki/File:Honda_SuperCub_C100.jpg (2006-03-30, John Goetzinger, CC BY-SA 2.0): from the front and the left side",
+            "https://commons.wikimedia.org/wiki/File:Honda_Super_Cub_with_watering_can.jpg (2010-12-26, tomohisa suna, CC BY 2.0): the right side and the rack, an old one",
         ],
         "parts": [
             ("frame", "frame_underbone", "An underbone frame of pressed steel."),
@@ -64,7 +67,7 @@ MODELS = {
             ("engine", "engine_50", "A 50 cc engine, air cooled, the cylinder to the front."),
             ("fork", "fork_leading_link", "A leading link fork."),
             ("wheel", "wheel_17", "Wire wheels, 17 in, drum brakes."),
-            ("seat", "seat_single", "A seat for one person, with a rack behind it."),
+            ("seat", "seat_long_cub", "A long seat for two persons, with a grab rail and a small rack behind it."),
         ],
     },
     "dream_100": {
