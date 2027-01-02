@@ -7,7 +7,7 @@
 	"sights": [
 		{"id": "six", "vehicle": "cub_50", "with": "family of six", "lens": {
 			"name": "Sáu người một xe", "name_en": "Six people on one scooter", "phrase_vi": "chở cả nhà", "phrase_en": "carrying the whole family",
-			"text": "Two adults, and four children in the gaps. The smallest one stands in front and holds the mirrors. It is against the law, and it is rare now. When I was a child, one motorbike was the car of the family."}},
+			"text": "Two adults, and four children in the gaps. The smallest one stands in front and holds the mirrors. It is against the law, and it is rare now. For many families, one motorbike was the family car."}},
 		{"id": "taxi", "group": "family", "lens": {
 			"name": "Cả nhà đi taxi", "name_en": "A family of six and one small taxi", "phrase_vi": "Sáu người đi một xe được hông chú?", "phrase_en": "Can six of us go in one car?",
 			"text": "The car has four seats for guests. The family talks with the driver until he agrees. The children sit on the laps, and low, so that the police do not see them."}},

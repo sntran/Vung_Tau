@@ -31,9 +31,10 @@ const RIDE_M := 75.0
 const PICTURE_M := 45.0
 const KMH := 26.0
 const HEM_KMH := 15.0
-## A ride takes at most this time (s). Before, it was 60 s: at 17:00 I can wait longer where Lê Hồng Phong meets Thùy Vân (CI run
-## 52343040061, 2026-12-28).
-const RIDE_S := 100.0
+## A ride takes at most this time (s).
+const RIDE_S := 60.0
+## On Thùy Vân at 17:00 I can wait longer where Lê Hồng Phong meets it (CI run 52343040061, 2026-12-28).
+const THUY_VAN_RIDE_S := 100.0
 
 
 func run(d: PlaytestDriver) -> void:
@@ -64,10 +65,11 @@ func run(d: PlaytestDriver) -> void:
 				bumps.append("(%.1f, %.1f): %s" % [player.ride_middle().x, player.ride_middle().z, player.hit_note])
 		player.bumped.connect(on_bump)
 		var kmh := HEM_KMH if hem else KMH
+		var most_s := THUY_VAN_RIDE_S if id == "thuy_van" else RIDE_S
 		var rider: Object = Rider.new(w, player, route, kmh)
-		var ok := await d.ride_along(route, PICTURE_M, kmh, Callable(), false, RIDE_S, Callable(), "%s_ride" % id, false, rider.speed, rider.aside)
+		var ok := await d.ride_along(route, PICTURE_M, kmh, Callable(), false, most_s, Callable(), "%s_ride" % id, false, rider.speed, rider.aside)
 		d.expect_not_flat("%s_ride" % id)
-		ok = ok and await d.ride_along(route, end, kmh, Callable(), true, RIDE_S, Callable(), "", false, rider.speed, rider.aside)
+		ok = ok and await d.ride_along(route, end, kmh, Callable(), true, most_s, Callable(), "", false, rider.speed, rider.aside)
 		player.bumped.disconnect(on_bump)
 		if not d.expect(ok, "%s: I ride %.0f m" % [id, end]):
 			var people: Array = w.traffic._step_people.filter(func(one: Array) -> bool:

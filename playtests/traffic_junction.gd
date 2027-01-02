@@ -8,6 +8,9 @@ extends RefCounted
 # the vehicles that stand at one time there. The checks: vehicles of each of
 # the four ways pass through, no vehicle stands for more than STAND_MOST_S,
 # and no group of more than GROUP_MOST vehicles stands at one time.
+# A stand is in the time of the game (plan 0038, audit 1, D-0038-03): in a
+# long frame a vehicle lives for Traffic.MOST_STEP_S only, so the clock of the
+# computer made a stand too long (9.2 s of the computer were 6.4 s of the game).
 # Then I stand in the middle of the junction for HORN_WATCH_S seconds (plan
 # 0032, Q7, my answer of 2026-12-10; report 0032, D-0032-07: there 66 horns
 # sounded in 60 s): the vehicles sound their horns, and at most one horn in
@@ -76,15 +79,15 @@ func run(d: PlaytestDriver) -> void:
 	await d.screenshot("junction")
 	d.expect_not_flat("the junction")
 	var through: Array = c.through
-	d.step("in %.0f s: through the junction by each way %s; the longest stand %.1f s (vehicle %d, %s); the most that stand at one time %d" % [
-			WATCH_S, through, c.longest, c.longest_id, c.where, c.group])
+	d.step("in %.0f s of the clock and %.0f s of the game: through the junction by each way %s; the longest stand %.1f s of the game (vehicle %d, %s); the most that stand at one time %d" % [
+			WATCH_S, c.lived, through, c.longest, c.longest_id, c.where, c.group])
 	if float(c.longest) > STAND_MOST_S:
 		for line: String in (c.record as PackedStringArray).slice(0, 30):
 			d.step(line)
 	for k in 4:
 		d.expect(int(through[k]) >= 1, "vehicles of way %d (%.0f°) pass through the junction: %d" % [
 				k, rad_to_deg(ways[k]), int(through[k])])
-	d.expect(float(c.longest) <= STAND_MOST_S, "no vehicle stands for more than %.0f s: the longest %.1f s" % [STAND_MOST_S, c.longest])
+	d.expect(float(c.longest) <= STAND_MOST_S, "no vehicle stands for more than %.0f s of the game: the longest %.1f s" % [STAND_MOST_S, c.longest])
 	for line: String in c.group_why:
 		d.step(line)
 	d.expect(int(c.group) <= GROUP_MOST, "no group of more than %d vehicles stands at one time: %d" % [GROUP_MOST, c.group])
@@ -200,15 +203,22 @@ func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
 	var came := {}
 	var counted := {}
 	var stands := {}
-	# The time of the clock: a wait of SAMPLE_S ends at the frame after it (at
-	# 5 frames each second, a wait of 0.25 s was 0.36 s).
+	# The watch takes WATCH_S of the clock: a wait of SAMPLE_S ends at the frame
+	# after it (at 5 frames each second, a wait of 0.25 s was 0.36 s).
 	var time := 0.0
 	var last := Time.get_ticks_msec()
+	# The time that the vehicles live, for the stands.
+	var lived := [0.0]
+	var tree := d.main().get_tree()
+	var on_frame := func() -> void:
+		lived[0] += minf(player.get_process_delta_time(), Traffic.MOST_STEP_S)
+	tree.process_frame.connect(on_frame)
 	while time < WATCH_S:
+		var before: float = lived[0]
 		await d.wait_seconds(SAMPLE_S)
-		var dt := (Time.get_ticks_msec() - last) / 1000.0 * Engine.time_scale
+		time += (Time.get_ticks_msec() - last) / 1000.0 * Engine.time_scale
 		last = Time.get_ticks_msec()
-		time += dt
+		var dt: float = lived[0] - before
 		var group := 0
 		var now_stands := {}
 		for v: Dictionary in w.traffic.vehicles():
@@ -242,4 +252,6 @@ func _watch(d: PlaytestDriver, w: VungTau, ways: Array) -> Dictionary:
 				if now_stands.has(v.id):
 					c.group_why.append("%.0f s: %s" % [time, _why(w, v, now_stands[v.id])])
 		c.group = maxi(int(c.group), group)
+	tree.process_frame.disconnect(on_frame)
+	c.lived = lived[0]
 	return c

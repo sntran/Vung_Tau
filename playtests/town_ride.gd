@@ -174,6 +174,8 @@ func run(d: PlaytestDriver) -> void:
 		for line in rider.trace:
 			d.step("  " + line)
 	d.expect(record.bumps.is_empty(), "%s: no bump into a building or another thing on my lane: %s" % [part.id, record.bumps])
+	# Plan 0038, audit 1 (D-0038-06). A touch of a vehicle stays a number in the record for now.
+	d.expect(record.person_bumps.is_empty(), "%s: I touch no person: %s" % [part.id, record.person_bumps])
 	d.expect(record.ground.is_empty() and record.over.is_empty(), "%s: no step and no hole of the ground: %s %s" % [part.id, record.ground, record.over])
 	for place: Dictionary in record.places:
 		d.expect(place.draw_calls <= LIMITS.draw_calls, "%s at (%.0f, %.0f): at most %d draw calls: %d" % [part.id, place.x, place.z, LIMITS.draw_calls, place.draw_calls])
