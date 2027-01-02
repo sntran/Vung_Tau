@@ -90,9 +90,13 @@ jobs:
       - name: Check the files of the other vehicles
         run: python tools/world/wide_level.py --check
 
+      # Plan 0040, R5: the finished models are of the sources and the recipes of now. CI does not bake them again.
+      - name: Check the finished models
+        run: python tools/finish/finish.py --check
+
       # R4: the factory and a clone of World at the same commit give the same bytes.
       - name: Run the Python tests
-        run: python -m pytest -q tools/world/tests tools/web/tests tools/ci/tests
+        run: python -m pytest -q tools/world/tests tools/web/tests tools/ci/tests tools/finish/tests
 
   trees:
     name: Tree build check

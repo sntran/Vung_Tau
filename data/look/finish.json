@@ -1,0 +1,69 @@
+{
+	"note": "The finish of the near models (plan 0040, R1). \"recipes\": each number has a value for a new surface and a value for an old one; the age of the surface is between them. \"models\": the source, the recipe and the color of each material (\"own\" is the paint of the vehicle in data/traffic.json), and the two forms of the game. tools/finish/finish.py makes the files of assets/finished/. Change a number here, and run the tool.",
+	"picture": {"bake": 2048, "near": 1024, "low": 256},
+	"samples": {"color": 12, "shine": 8, "relief": 12, "shade": 24},
+	"recipes": {
+		"paint": {"kind": "paint", "fade": [0.15, 0.85], "sun": [0.0, 0.30], "scratches": [0.05, 0.40], "chips": [0.05, 1.0], "shine": [0.18, 0.50], "dust": [0.08, 0.38], "mud_m": [0.25, 0.55], "dust_color": "#9a8c78"},
+		"bare_metal": {"kind": "metal", "rust": [0.0, 0.75], "dull": [0.2, 0.9], "shine": [0.22, 0.44], "dust": [0.08, 0.34], "mud_m": [0.25, 0.55], "dust_color": "#9a8c78"},
+		"chrome": {"kind": "metal", "rust": [0.0, 0.9], "dull": [0.0, 0.55], "shine": [0.10, 0.36], "dust": [0.05, 0.40], "mud_m": [0.20, 0.50], "dust_color": "#9a8c78"},
+		"steel": {"kind": "metal", "rust": [0.05, 1.3], "dull": [0.2, 0.9], "shine": [0.32, 0.55], "dust": [0.15, 0.60], "mud_m": [0.25, 0.60], "dust_color": "#8a7a64"},
+		"rubber": {"kind": "rubber", "fade": [0.2, 1.0], "grooves": 74.0, "face_m": [0.262, 0.276], "dust": [0.08, 0.30], "mud_m": [0.10, 0.30], "dust_color": "#7d746a"},
+		"vinyl": {"kind": "vinyl", "fade": [0.1, 0.55], "cracks": [0.0, 1.0], "shine": [0.36, 0.50], "dust": [0.03, 0.18], "mud_m": [0.0, 0.0], "dust_color": "#9a8c78"},
+		"canvas": {"kind": "canvas", "fade": [0.1, 0.6], "sun": [0.03, 0.25], "stains": [0.0, 1.0], "folds_m": [0.004, 0.009], "dust": [0.05, 0.40], "mud_m": [0.0, 0.0], "dust_color": "#9a8c78"},
+		"plastic": {"kind": "plastic", "fade": [0.0, 0.8], "old_color": "#b9a98a", "scratches": [0.05, 0.40], "dirt": [0.15, 0.75], "shine": [0.28, 0.50], "dust": [0.08, 0.45], "mud_m": [0.25, 0.55], "dust_color": "#9a8c78"},
+		"glass": {"kind": "glass", "shine": [0.06, 0.16], "dust": [0.03, 0.18], "mud_m": [0.0, 0.0], "dust_color": "#a99c88"},
+		"plate": {"kind": "plate", "dust": [0.10, 0.40], "mud_m": [0.30, 0.60], "dust_color": "#9a8c78"}
+	},
+	"models": {
+		"cub_50": {
+			"glb": "assets/world/cub_50.glb",
+			"wheels": {"front_wheel": 1, "rear_wheel": 1},
+			"moves": {"front_wheel": "wheel", "rear_wheel": "wheel", "fork": "steer", "stand": "stand"},
+			"steer": ["fork", "front_wheel"],
+			"near": {"triangles": 11600, "views": 96, "least_part_m": 0.012, "least_triangles": 8, "more_weight": {"glass": 3.0, "glass_dark": 3.0, "light_front": 3.0, "glass_amber": 2.0, "fork": 1.5}, "ring": {"tire": {"steps": 36, "profile": 7}}, "strips": {"steel": {"each": 1, "wider": 1.0, "two_sides": true}}},
+			"low": {"triangles": 1900, "thicker_m": 0.004, "views": 48, "least_part_m": 0.07, "least_width_m": 0.027, "least_triangles": 4, "more_weight": {"glass": 6.0, "light_front": 6.0, "cream": 3.0, "paint": 2.0, "seat": 3.0, "chrome": 0.4, "aluminum": 0.4, "black": 1.2, "trim": 0.3, "steel": 0.3}, "ring": {"tire": {"steps": 18, "profile": 1}, "chrome": {"steps": 14, "profile": 2}}, "strips": {"steel": {"each": 2, "wider": 1.6}}},
+			"looks": {
+				"paint": {"recipe": "paint", "color": "own", "age": 0.45},
+				"cream": {"recipe": "plastic", "color": "#d9d2bd", "age": 0.55},
+				"trim": {"recipe": "plastic", "color": "#3a3c3d", "age": 0.5},
+				"black": {"recipe": "plastic", "color": "#242526", "age": 0.5, "numbers": {"old_color": "#55524c"}},
+				"seat": {"recipe": "vinyl", "color": "#232122", "age": 0.5},
+				"rubber": {"recipe": "rubber", "color": "#232324", "age": 0.5},
+				"tire": {"recipe": "rubber", "color": "#242425", "age": 0.55, "numbers": {"grooves": 74.0, "face_m": [0.262, 0.274]}},
+				"chrome": {"recipe": "chrome", "color": "#c4c5c4", "age": 0.45},
+				"stainless": {"recipe": "chrome", "color": "#b4b5b4", "age": 0.45},
+				"aluminum": {"recipe": "bare_metal", "color": "#a3a4a2", "age": 0.5},
+				"steel": {"recipe": "steel", "color": "#7f807f", "age": 0.5},
+				"glass": {"recipe": "glass", "color": "#c9cccb", "form": "mirror", "age": 0.5},
+				"glass_dark": {"recipe": "glass", "color": "#22262a", "form": "dial", "age": 0.5},
+				"glass_amber": {"recipe": "glass", "color": "#c8660f", "form": "lens", "age": 0.5},
+				"light_front": {"recipe": "glass", "color": "#d8dad4", "form": "headlight", "age": 0.5},
+				"light_back": {"recipe": "glass", "color": "#a5150f", "form": "lens", "age": 0.5},
+				"white": {"recipe": "plate", "color": "#d8d6cd", "age": 0.5}
+			}
+		},
+		"xich_lo": {
+			"drawing": "xich_lo",
+			"wheels": {"wheel_0": 0, "wheel_1": 0, "wheel_2": 0},
+			"moves": {"wheel_0": "wheel", "wheel_1": "wheel", "wheel_2": "wheel", "crank": "crank"},
+			"apart": ["roof_up", "roof_down"],
+			"near": {"triangles": 9000, "apart": {"roof_up": 1450, "roof_down": 1450}, "views": 96, "least_part_m": 0.012, "least_triangles": 8, "more_weight": {}, "ring": {"tire": {"steps": 32, "profile": 6}, "chrome": {"steps": 32, "profile": 4}}, "strips": {"spoke": {"each": 1, "wider": 1.0, "two_sides": true}}},
+			"low": {"triangles": 1455, "thicker_m": 0.004, "apart": {"roof_up": 345, "roof_down": 260}, "views": 48, "least_part_m": 0.1, "least_width_m": 0.03, "least_triangles": 4, "more_weight": {"sheet": 4.0, "vinyl": 4.0, "canvas": 4.0, "steel": 0.25, "frame": 0.6, "piping": 0.2, "chain": 0.1, "chrome": 0.5}, "ring": {"tire": {"steps": 18, "profile": 1}, "chrome": {"steps": 14, "profile": 2}}, "strips": {"spoke": {"each": 2, "wider": 1.6}}},
+			"looks": {
+				"frame": {"recipe": "paint", "color": "own", "age": 0.85},
+				"sheet": {"recipe": "bare_metal", "color": "#a5a5a1", "age": 0.75},
+				"steel": {"recipe": "steel", "color": "#7f7f7d", "age": 0.8},
+				"chrome": {"recipe": "chrome", "color": "#b9bab8", "age": 0.7},
+				"spoke": {"recipe": "chrome", "color": "#9c9d9b", "age": 0.8},
+				"chain": {"recipe": "steel", "color": "#4c4844", "age": 0.8},
+				"tire": {"recipe": "rubber", "color": "#262526", "age": 0.75, "numbers": {"grooves": 92.0, "face_m": [0.314, 0.322]}},
+				"rubber": {"recipe": "rubber", "color": "#262627", "age": 0.7},
+				"vinyl": {"recipe": "vinyl", "color": "#5a2a20", "age": 0.8},
+				"piping": {"recipe": "vinyl", "color": "#8a7a62", "age": 0.7},
+				"saddle": {"recipe": "vinyl", "color": "#33261f", "age": 0.8},
+				"canvas": {"recipe": "canvas", "color": "#48513f", "age": 0.8},
+				"plate": {"recipe": "plate", "color": "#c9c7bd", "age": 0.8}
+			}
+		}
+	}
+}
